@@ -72,8 +72,7 @@ Not done from sprint 2 — carried into sprint 3:
 
 ## Sprint 3 — shipped (updated 2026-12-01)
 
-Two cards are still open and carry into sprint 4: Auth (branch pushed, PR not merged) and the
-Windows Event parser.
+One card is still open and carries into sprint 4: Auth (branch pushed, PR not merged).
 
 | Task | Lane | PR |
 |---|---|---|
@@ -85,6 +84,7 @@ Windows Event parser.
 | 6. Design documentation for the thesis (`docs/design/`) | Design | #50 |
 | — Export for thesis figures | Design | #41 |
 | — Syslog parser (RFC 3164 / 5424) | Threat intel | #43 |
+| — Windows Event XML parser | Threat intel | #53, #54 |
 | — Recorded ransomware municipal scenario | Threat intel | #42 |
 
 Not done from sprint 3 — carried into sprint 4:
@@ -92,15 +92,13 @@ Not done from sprint 3 — carried into sprint 4:
 - [ ] **Auth (Platform)** — `feat/api-auth` has the commit "require ingest bearer token and
   restrict ws messages"; it still needs a PR, the flow documented in `docs/api-contract.md`,
   and a green CI.
-- [ ] **Windows Event parser (Threat intel)** — `backend/app/ingest` has `zeek.py`,
-  `suricata.py` and the syslog parser only.
 - [ ] **"Narrate in <30 s" check** — not run with a non-team member yet; note the result in a PR.
 
 ---
 
 ## Sprint 4 — next
 
-Carried over: Auth, Windows Event parser, the narration check (see above). New: drill-down
+Carried over: Auth, the narration check (see above). New: drill-down
 timeline (Design + Threat intel) and the Platform follow-ups below.
 
 ### Cybersecurity B (Platform) — follow-ups
