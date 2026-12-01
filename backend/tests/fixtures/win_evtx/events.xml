@@ -1,0 +1,189 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Events xmlns="http://schemas.microsoft.com/win/2004/08/events/event">
+  <Event>
+    <System>
+      <Provider Name="Microsoft-Windows-Security-Auditing" Guid="{54849625-5478-4994-a5ba-3e3b0328c30d}"/>
+      <EventID>4625</EventID>
+      <Level>0</Level>
+      <Task>12544</Task>
+      <Channel>Security</Channel>
+      <Computer>dc01.corp.local</Computer>
+      <TimeCreated SystemTime="2026-11-10T09:14:22.4812345Z"/>
+      <EventRecordID>1001</EventRecordID>
+    </System>
+    <EventData>
+      <Data Name="TargetUserName">alice</Data>
+      <Data Name="TargetDomainName">CORP</Data>
+      <Data Name="LogonType">3</Data>
+      <Data Name="IpAddress">203.0.113.44</Data>
+      <Data Name="WorkstationName">KALI</Data>
+      <Data Name="Status">0xc000006d</Data>
+      <Data Name="FailureReason">%%2313</Data>
+      <Data Name="ProcessName">C:\Windows\System32\lsass.exe</Data>
+    </EventData>
+  </Event>
+  <Event>
+    <System>
+      <Provider Name="Microsoft-Windows-Security-Auditing" Guid="{54849625-5478-4994-a5ba-3e3b0328c30d}"/>
+      <EventID>4624</EventID>
+      <Level>0</Level>
+      <Task>12544</Task>
+      <Channel>Security</Channel>
+      <Computer>egov-portal</Computer>
+      <TimeCreated SystemTime="2026-11-10T09:15:20.114Z"/>
+      <EventRecordID>1002</EventRecordID>
+    </System>
+    <EventData>
+      <Data Name="TargetUserName">bob</Data>
+      <Data Name="TargetDomainName">CORP</Data>
+      <Data Name="LogonType">3</Data>
+      <Data Name="IpAddress">10.10.4.21</Data>
+      <Data Name="WorkstationName">WS01</Data>
+    </EventData>
+  </Event>
+  <Event>
+    <System>
+      <Provider Name="Microsoft-Windows-Security-Auditing" Guid="{54849625-5478-4994-a5ba-3e3b0328c30d}"/>
+      <EventID>4688</EventID>
+      <Level>0</Level>
+      <Task>13312</Task>
+      <Channel>Security</Channel>
+      <Computer>ws01.corp.local</Computer>
+      <TimeCreated SystemTime="2026-11-10T09:16:01.900Z"/>
+      <EventRecordID>1003</EventRecordID>
+    </System>
+    <EventData>
+      <Data Name="SubjectUserName">alice</Data>
+      <Data Name="SubjectDomainName">CORP</Data>
+      <Data Name="NewProcessName">C:\Windows\System32\cmd.exe</Data>
+      <Data Name="CommandLine">cmd.exe /c whoami</Data>
+      <Data Name="ParentProcessName">C:\Windows\explorer.exe</Data>
+    </EventData>
+  </Event>
+  <Event>
+    <System>
+      <Provider Name="Microsoft-Windows-Security-Auditing" Guid="{54849625-5478-4994-a5ba-3e3b0328c30d}"/>
+      <EventID>1102</EventID>
+      <Level>0</Level>
+      <Task>104</Task>
+      <Channel>Security</Channel>
+      <Computer>dc01.corp.local</Computer>
+      <TimeCreated SystemTime="2026-11-10T09:17:00.000Z"/>
+      <EventRecordID>1004</EventRecordID>
+    </System>
+    <EventData>
+      <Data Name="SubjectUserName">attacker</Data>
+      <Data Name="SubjectDomainName">CORP</Data>
+      <Data Name="SubjectLogonId">0x3e7</Data>
+    </EventData>
+  </Event>
+  <Event>
+    <System>
+      <Provider Name="Microsoft-Windows-Security-Auditing" Guid="{54849625-5478-4994-a5ba-3e3b0328c30d}"/>
+      <EventID>4720</EventID>
+      <Level>0</Level>
+      <Task>13824</Task>
+      <Channel>Security</Channel>
+      <Computer>dc01.corp.local</Computer>
+      <TimeCreated SystemTime="2026-11-10T09:18:00.000Z"/>
+      <EventRecordID>1005</EventRecordID>
+    </System>
+    <EventData>
+      <Data Name="TargetUserName">svc-backup</Data>
+      <Data Name="TargetDomainName">CORP</Data>
+      <Data Name="SubjectUserName">admin</Data>
+      <Data Name="SubjectDomainName">CORP</Data>
+    </EventData>
+  </Event>
+  <Event>
+    <System>
+      <Provider Name="Microsoft-Windows-Sysmon" Guid="{5770385f-c22a-43e0-bf4c-06f5698ffbd9}"/>
+      <EventID>1</EventID>
+      <Level>4</Level>
+      <Task>1</Task>
+      <Channel>Microsoft-Windows-Sysmon/Operational</Channel>
+      <Computer>ws01.corp.local</Computer>
+      <TimeCreated SystemTime="2026-11-10T09:19:00.000Z"/>
+      <EventRecordID>2001</EventRecordID>
+    </System>
+    <EventData>
+      <Data Name="Image">C:\Windows\System32\powershell.exe</Data>
+      <Data Name="CommandLine">powershell.exe -nop -w hidden</Data>
+      <Data Name="User">CORP\alice</Data>
+      <Data Name="ProcessId">4242</Data>
+    </EventData>
+  </Event>
+  <Event>
+    <System>
+      <Provider Name="Microsoft-Windows-Sysmon" Guid="{5770385f-c22a-43e0-bf4c-06f5698ffbd9}"/>
+      <EventID>3</EventID>
+      <Level>4</Level>
+      <Task>3</Task>
+      <Channel>Microsoft-Windows-Sysmon/Operational</Channel>
+      <Computer>ws01.corp.local</Computer>
+      <TimeCreated SystemTime="2026-11-10T09:20:00.000Z"/>
+      <EventRecordID>2002</EventRecordID>
+    </System>
+    <EventData>
+      <Data Name="Image">C:\Windows\System32\powershell.exe</Data>
+      <Data Name="User">CORP\alice</Data>
+      <Data Name="SourceIp">10.10.4.21</Data>
+      <Data Name="SourceHostname">ws01.corp.local</Data>
+      <Data Name="DestinationIp">192.0.2.88</Data>
+      <Data Name="DestinationHostname">cdn.evil.example</Data>
+      <Data Name="DestinationPort">4444</Data>
+      <Data Name="Initiated">true</Data>
+    </EventData>
+  </Event>
+  <Event>
+    <System>
+      <Provider Name="Microsoft-Windows-Sysmon" Guid="{5770385f-c22a-43e0-bf4c-06f5698ffbd9}"/>
+      <EventID>8</EventID>
+      <Level>4</Level>
+      <Task>8</Task>
+      <Channel>Microsoft-Windows-Sysmon/Operational</Channel>
+      <Computer>ws01.corp.local</Computer>
+      <TimeCreated SystemTime="2026-11-10T09:21:00.000Z"/>
+      <EventRecordID>2003</EventRecordID>
+    </System>
+    <EventData>
+      <Data Name="SourceImage">C:\Users\alice\evil.exe</Data>
+      <Data Name="TargetImage">C:\Windows\System32\lsass.exe</Data>
+      <Data Name="NewThreadId">9001</Data>
+      <Data Name="StartAddress">0x00007FF8A1B2C3D4</Data>
+    </EventData>
+  </Event>
+  <Event>
+    <System>
+      <Provider Name="Microsoft-Windows-Sysmon" Guid="{5770385f-c22a-43e0-bf4c-06f5698ffbd9}"/>
+      <EventID>22</EventID>
+      <Level>4</Level>
+      <Task>22</Task>
+      <Channel>Microsoft-Windows-Sysmon/Operational</Channel>
+      <Computer>ws01.corp.local</Computer>
+      <TimeCreated SystemTime="2026-11-10T09:22:00.000Z"/>
+      <EventRecordID>2004</EventRecordID>
+    </System>
+    <EventData>
+      <Data Name="QueryName">cdn.evil.example</Data>
+      <Data Name="Image">C:\Windows\System32\powershell.exe</Data>
+      <Data Name="User">CORP\alice</Data>
+      <Data Name="QueryStatus">0</Data>
+    </EventData>
+  </Event>
+  <Event>
+    <System>
+      <Provider Name="Microsoft-Windows-Application-Experience"/>
+      <EventID>9999</EventID>
+      <Level>4</Level>
+      <Task>0</Task>
+      <Channel>Application</Channel>
+      <Computer>app01.corp.local</Computer>
+      <TimeCreated SystemTime="2026-11-10T09:23:00.000Z"/>
+      <EventRecordID>3001</EventRecordID>
+    </System>
+    <EventData>
+      <Data Name="Something">unmapped</Data>
+    </EventData>
+  </Event>
+</Events>
