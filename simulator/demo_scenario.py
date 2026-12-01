@@ -5,9 +5,9 @@ Targets are inventory assets that exist as devices in the room (see
 ``frontend/src/scene/roomMap.ts``), so every arc lands on a real device.
 
     python3 simulator/demo_scenario.py            # print to stdout
-    python3 simulator/demo_scenario.py --out simulator/scenarios/defence-demo.json \
+    python3 simulator/demo_scenario.py --out simulator/demo/defence-demo.json \
         --out frontend/src/ui/demoScenario.json   # write the same bytes to both copies
-    python3 simulator/demo_scenario.py --check simulator/scenarios/defence-demo.json
+    python3 simulator/demo_scenario.py --check simulator/demo/defence-demo.json
 """
 
 from __future__ import annotations
