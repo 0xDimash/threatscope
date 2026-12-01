@@ -7,10 +7,10 @@ and this file is wrong.
 ## Scope of this phase
 
 Implemented: mapping a raw source event to a contract `type`, a `severity`, an optional MITRE
-ATT&CK technique, and a `risk_delta` — for Zeek `notice.log` and Suricata `eve.json` alerts.
-Also implemented: resolving event endpoints to inventory assets (`backend/app/services/mapping.py`)
-and accumulating those events into a per-asset `RiskState`
-(`backend/app/services/risk.py`, `risk_snapshots`).
+ATT&CK technique, and a `risk_delta` — for Zeek `notice.log`, Suricata `eve.json` alerts,
+RFC 3164 / RFC 5424 syslog, and Windows Event XML. Also implemented: resolving event endpoints
+to inventory assets (`backend/app/services/mapping.py`) and accumulating those events into a
+per-asset `RiskState` (`backend/app/services/risk.py`, `risk_snapshots`).
 
 Not implemented yet: correlation into incidents. Kill-chain progress is derived directly from
 event types (below), but it does not yet group events into a single narrative incident.
@@ -250,6 +250,67 @@ Notes:
 - RFC 3164 timestamps have no year; the parser assigns the current UTC year and rolls back one
   year if the result would be more than a day in the future.
 
+## Windows Event XML mapping
+
+Implemented in `backend/app/ingest/win_evtx.py` (`parse_event_xml`). It reads the XML text
+produced by Event Viewer ("Save All Events As XML") and by
+`wevtutil qe <channel> /f:xml`; it does **not** read the binary `.evtx` container. Both an
+`<Event>` root (one record copied from the details pane) and an `<Events>` root (a saved
+export) are accepted. Records without a parseable `System/TimeCreated` are skipped; malformed
+XML or a root that is neither `<Event>` nor `<Events>` raises `ValueError`, because that is an
+input-format error rather than bad telemetry.
+
+Classification is by **provider family + event id**, never by event id alone. The provider
+name (`Microsoft-Windows-Security-Auditing`, `Microsoft-Windows-Sysmon`) selects the family,
+with the channel (`Security`, `Microsoft-Windows-Sysmon/Operational`) as the fallback when the
+provider element is missing. Security 4625 and Sysmon 4625 are different events, so an id is
+not interpreted without its family. Unknown providers, families and ids degrade to
+`other` / `info` / `mitre: null` / `risk_delta: 0.0`.
+
+**Security-Auditing (`Security` channel).**
+
+| Event ID | Meaning | Contract `type` | Severity | ATT&CK | Tactic |
+|---|---|---|---|---|---|
+| 4624 | Successful logon | `other` | info | — | — |
+| 4625 | Failed logon | `credential_attack` | low | T1110 Brute Force | credential-access |
+| 4648 | Explicit credential logon | `lateral_movement` | medium | T1550 Use Alternate Authentication Material | lateral-movement |
+| 4688 | Process created | `other` | info | — | — |
+| 4698 | Scheduled task created | `anomaly` | medium | T1053.005 Scheduled Task | persistence |
+| 4720 | User account created | `anomaly` | medium | T1136.001 Local Account | persistence |
+| 4728 | Member added to a global security group | `credential_attack` | high | T1098 Account Manipulation | persistence |
+| 4732 | Member added to a local security group | `credential_attack` | high | T1098 Account Manipulation | persistence |
+| 4756 | Member added to a universal security group | `credential_attack` | high | T1098 Account Manipulation | persistence |
+| 1102 | Audit log cleared | `anomaly` | high | T1070 Indicator Removal | defense-evasion |
+
+**Sysmon (`Microsoft-Windows-Sysmon/Operational` channel).**
+
+| Event ID | Meaning | Contract `type` | Severity | ATT&CK | Tactic |
+|---|---|---|---|---|---|
+| 1 | Process created | `other` | info | — | — |
+| 3 | Network connection | `other` | info | — | — |
+| 8 | CreateRemoteThread | `malware` | high | T1055 Process Injection | defense-evasion |
+| 10 | ProcessAccess | `malware` | high | T1055 Process Injection | defense-evasion |
+| 11 | File created | `other` | info | — | — |
+| 22 | DNS query | `other` | info | — | — |
+| 25 | ProcessTampering | `malware` | high | T1055 Process Injection | defense-evasion |
+
+Notes:
+
+- A single 4625 is `low`, not `high`: Windows records every mistyped password, so one row is
+  weak signal. Repetition accumulates through the risk engine; the adapter does not promote a
+  lone failure to a credible attack.
+- Process, file and DNS records are **context**, not verdicts. Mapping every process start or
+  DNS lookup to an attack type would flood the timeline and inflate risk, so only the
+  injection-flavoured Sysmon events (8, 10, 25) carry one.
+- `System/Computer` becomes `dst.host`. Logon events put `EventData/IpAddress` and
+  `WorkstationName` in `src`; Sysmon 3 uses `SourceIp` / `DestinationIp` and their hostnames.
+  Only valid IP strings are copied, never `-`.
+- `meta` keeps `event_id`, `provider`, `channel`, `computer`, `record_id`, `user`,
+  `logon_type`, `process`, `command_line` and `target` so an analyst can pivot back to the
+  source record.
+- `SystemTime` is normalised to ISO-8601 UTC milliseconds. Windows writes 100 ns fractions
+  (seven digits); the parser truncates them to microseconds before formatting.
+
 ## Data hygiene rules
 
 - One malformed row must never drop a capture: rows with an unparseable `ts` are skipped.
@@ -261,6 +322,9 @@ Notes:
   mid-line, and that must not lose the alerts before it.
 - Suricata `flow_id`, `signature_id`, `category`, `rev`, `proto`, `app_proto` go into `meta`
   so an analyst can pivot back to the raw record.
+- Windows Event `EventData/Data` values are read by their `Name`, not by position; empty or
+  missing fields become `null`. The provider family decides the mapping, so an unknown
+  provider cannot inherit the Security table by coincidence of id.
 
 ## Demo scenario
 
