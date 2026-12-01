@@ -120,18 +120,23 @@ real risk.
 `frontend/src/viz`, `simulator/` · **Depends on:** nothing (`GET /api/events` already takes
 `from,to`) · **Branch:** `feat/ui-replay`
 
-- [ ] pause / play / speed and a scrub bar over a time window
-- [ ] replay re-drives the same arcs and HUD as the live feed
-- [ ] one recorded demo scenario that plays the same way every time (defence safety net)
+- [x] pause / play / speed and a scrub bar over a time window
+- [x] replay re-drives the same arcs and HUD as the live feed
+- [x] one recorded demo scenario that plays the same way every time (defence safety net)
 
 ### 6. Design documentation for the thesis
 
 **Owner:** Design · **Zone:** `docs/design/` · **Depends on:** nothing
 · **Branch:** `docs/design-system`
 
-- [ ] palette, severity encoding (why monochrome), typography, HUD layout and breakpoints
-- [ ] key decisions with before/after screenshots (reuse `docs/images/ui/`)
-- [ ] figures exportable for the thesis
+- [x] palette, severity encoding (why monochrome), typography, HUD layout and breakpoints
+- [x] key decisions with before/after screenshots (reuse `docs/images/ui/`)
+- [x] figures exportable for the thesis
+
+Pages: [index](design/README.md) · [palette](design/palette.md) ·
+[severity encoding](design/severity-encoding.md) ·
+[typography and layout](design/typography-and-layout.md) ·
+[decisions](design/decisions.md) · [figures](design/figures.md).
 
 ---
 
