@@ -18,9 +18,9 @@ movement → exfiltration → ransomware) with a fixed seed, base time and event
 is byte-identical on every run. It needs no backend.
 
 ```bash
-python3 simulator/demo_scenario.py --out simulator/scenarios/defence-demo.json \
+python3 simulator/demo_scenario.py --out simulator/demo/defence-demo.json \
   --out frontend/src/ui/demoScenario.json                  # regenerate both copies
-python3 simulator/demo_scenario.py --check simulator/scenarios/defence-demo.json \
+python3 simulator/demo_scenario.py --check simulator/demo/defence-demo.json \
   --check frontend/src/ui/demoScenario.json                # exit 1 if either copy is stale
 ```
 
