@@ -156,8 +156,38 @@ def test_sysmon_injection_events_are_malware() -> None:
         "technique_id": "T1055",
         "technique": "Process Injection",
     }
+    assert event["meta"]["target"] == "C:\\Windows\\System32\\lsass.exe"
+    assert event["meta"]["process"] == "C:\\Users\\alice\\evil.exe"
     assert event["description"] == (
-        "remote thread created: C:\\Users\\alice\\evil.exe on ws01.corp.local"
+        "remote thread created: C:\\Windows\\System32\\lsass.exe on ws01.corp.local"
+    )
+
+
+def test_sysmon_dns_query_describes_the_name_not_the_image() -> None:
+    event = by_id(parse_event_xml(fixture_text()), 22)
+
+    assert event["meta"]["target"] == "cdn.evil.example"
+    assert event["meta"]["process"] == "C:\\Windows\\System32\\powershell.exe"
+    assert event["description"] == (
+        "DNS query: cdn.evil.example by CORP\\alice on ws01.corp.local"
+    )
+
+
+def test_sysmon_file_create_describes_the_file_not_the_image() -> None:
+    raw = single_event(
+        event_id="11",
+        provider=SYSMON_PROVIDER,
+        channel="Microsoft-Windows-Sysmon/Operational",
+        data=(
+            '<Data Name="Image">C:\\Windows\\System32\\cmd.exe</Data>'
+            '<Data Name="TargetFilename">C:\\Users\\alice\\payload.exe</Data>'
+        ),
+    )
+
+    event = parse_event_xml(raw)[0]
+    assert event["meta"]["target"] == "C:\\Users\\alice\\payload.exe"
+    assert event["description"] == (
+        "file created: C:\\Users\\alice\\payload.exe on ws01.corp.local"
     )
 
 

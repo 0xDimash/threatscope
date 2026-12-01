@@ -162,7 +162,19 @@ SYSMON_RULES: dict[int, Rule] = {
 DEFAULT_TYPE = "other"
 DEFAULT_SEVERITY: Severity = "info"
 
-#: EventData fields that make a useful description, in priority order.
+#: Per-event description target. A Sysmon DNS record has both ``Image`` and
+#: ``QueryName``; showing the image there would hide the domain that was resolved.
+_TARGET_FIELDS_BY_EVENT: dict[int, tuple[str, ...]] = {
+    1: ("Image",),
+    8: ("TargetImage", "SourceImage"),
+    10: ("TargetImage", "SourceImage"),
+    11: ("TargetFilename",),
+    22: ("QueryName",),
+    4688: ("NewProcessName",),
+    4698: ("TaskName",),
+}
+
+#: Fallback for events without a specific target rule.
 _TARGET_FIELDS = (
     "NewProcessName",
     "Image",
@@ -371,7 +383,8 @@ def _target_for(event_id: Optional[int], data: dict[str, Optional[str]]) -> Opti
         if address and port:
             return f"{address}:{port}"
         return address
-    return _first_text(data, _TARGET_FIELDS)
+    fields = _TARGET_FIELDS_BY_EVENT.get(event_id, _TARGET_FIELDS)
+    return _first_text(data, fields)
 
 
 def _event_data(node: ET.Element) -> dict[str, Optional[str]]:
