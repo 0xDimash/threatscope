@@ -12,7 +12,7 @@ export interface AggregateState {
 export interface HudApi {
   addEvent(event: SecurityEvent): void;
   setState(state: AggregateState): void;
-  selectAsset(id: string | null, risk?: RiskState | null): void;
+  selectAsset(id: string | null, risk?: RiskState | null, bound?: boolean | null): void;
   updateRisk(assetId: string, risk: RiskState): void;
   /** Inventory used to name assets in the detail card and event rows. Safe to call with `[]`. */
   setInventory(assets: readonly Asset[] | null | undefined): void;
@@ -111,6 +111,7 @@ export function createHud(host: HTMLElement): HudApi {
   let clock: (() => number) | null = null;
   let inventory: AssetIndex = indexAssets([]);
   let lastRisk: RiskState | null = null;
+  let lastBound: boolean | null = null;
   function renderEvent(ev: SecurityEvent): HTMLElement {
     const row = document.createElement('button');
     row.className = `hud-event hud-sev-${ev.severity}`;
@@ -156,7 +157,7 @@ export function createHud(host: HTMLElement): HudApi {
   }
 
   /** Built with textContent only: inventory strings come from data and must never reach innerHTML. */
-  function renderDetail(id: string, risk: RiskState | null): void {
+  function renderDetail(id: string, risk: RiskState | null, bound: boolean | null): void {
     const head = document.createElement('div');
     head.className = 'hud-detail-head';
     const title = document.createElement('strong');
@@ -191,7 +192,10 @@ export function createHud(host: HTMLElement): HudApi {
     const divider = document.createElement('div');
     divider.className = 'hud-detail-divider';
     body.appendChild(divider);
-    if (risk) {
+    if (bound === false) {
+      // a placed device with no asset binding: say so instead of a misleading "no risk data"
+      body.appendChild(detailRow('asset', 'Not bound to an asset'));
+    } else if (risk) {
       if (risk.risk > 0) {
         body.appendChild(detailRow('risk', `${risk.risk.toFixed(1)} / 100`));
         body.appendChild(detailRow('state', risk.state));
@@ -236,16 +240,17 @@ export function createHud(host: HTMLElement): HudApi {
         .map((s) => `<span class="hud-kill" style="opacity:${(kc[s] ?? 0).toFixed(2)}">${s.replace('_', ' ')}</span>`)
         .join('');
     },
-    selectAsset(id: string | null, risk: RiskState | null = null): void {
+    selectAsset(id: string | null, risk: RiskState | null = null, bound: boolean | null = null): void {
       currentId = id;
       lastRisk = risk;
+      lastBound = bound;
       if (!id) {
         detail.hidden = true;
         detail.replaceChildren();
         return;
       }
       detail.hidden = false;
-      renderDetail(id, risk);
+      renderDetail(id, risk, bound);
     },
     setInventory(assets: readonly Asset[] | null | undefined): void {
       inventory = indexAssets(assets);
@@ -254,13 +259,13 @@ export function createHud(host: HTMLElement): HudApi {
         const label = row.querySelector<HTMLElement>('.hud-event-asset');
         if (ev && label) label.textContent = dstLabel(ev.dst, inventory);
       });
-      if (currentId && !detail.hidden) renderDetail(currentId, lastRisk);
+      if (currentId && !detail.hidden) renderDetail(currentId, lastRisk, lastBound);
     },
     updateRisk(assetId: string, risk: RiskState): void {
       if (currentId !== assetId || detail.hidden) {
         return;
       }
-      api.selectAsset(assetId, risk);
+      api.selectAsset(assetId, risk, true);
     },
     selectedId(): string | null {
       return detail.hidden ? null : currentId;
