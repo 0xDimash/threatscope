@@ -70,87 +70,45 @@ Not done from sprint 2 — carried into sprint 3:
 
 ---
 
-## Sprint 3
+## Sprint 3 — shipped (updated 2026-12-01)
 
-### 1. Persistent spaces — `spaces` resource
+Two cards are still open and carry into sprint 4: Auth (branch pushed, PR not merged) and the
+Windows Event parser.
 
-**Owner:** Platform (Threat intel for per-device scoring) · **Zone:** `backend/app/models`,
-`backend/app/schemas`, `backend/app/api`, `backend/app/services`, `backend/tests`,
-`docs/api-contract.md` · **Depends on:** nothing · **Branch:** `feat/api-spaces`
+| Task | Lane | PR |
+|---|---|---|
+| 1. Persistent spaces — `spaces` resource | Platform | #44, #46 |
+| 2. Spaces on the backend — frontend (create / edit / delete via `/api/spaces`) | Design | #51 |
+| 3. Honest arcs for unmapped destinations (unknown-target marker, room fps recorded) | Design | #48 |
+| 4. HUD detail card + event rows use the inventory | Design | #47 |
+| 5. Replay / time controls + deterministic defence demo scenario | Design | #49, #52 |
+| 6. Design documentation for the thesis (`docs/design/`) | Design | #50 |
+| — Export for thesis figures | Design | #41 |
+| — Syslog parser (RFC 3164 / 5424) | Threat intel | #43 |
+| — Recorded ransomware municipal scenario | Threat intel | #42 |
 
-Full spec: [`tasks/backend-spaces.md`](tasks/backend-spaces.md).
+Not done from sprint 3 — carried into sprint 4:
 
-**Done when:** a space created in one browser opens in another, and its bound devices show
-real risk.
-
-### 2. Spaces on the backend — frontend
-
-**Owner:** Design · **Zone:** `frontend/src/ui`, `frontend/src/scene` (client calls in
-`frontend/src/data` with Platform) · **Depends on:** #1 (starts on a mock of the contract)
-· **Branch:** `feat/ui-spaces-api`
-
-- [x] create / edit / delete through `/api/spaces`; `localStorage` kept only as an offline cache
-- [x] each placed device gets a stable `id` and an optional `asset_id` binding in the builder
-- [x] `roomMap.ts` hard-coded pairs replaced by the seeded `room` space
-- [x] unbound devices say so in the detail card instead of `no risk data`
-
-### 3. Honest arcs for unmapped destinations
-
-**Owner:** Design · **Zone:** `frontend/src/viz` · **Depends on:** nothing
-· **Branch:** `fix/viz-unmapped-dst`
-
-- [ ] remove the hash fallback in `viz/roomArcs.ts`
-- [ ] unmapped events end at a neutral "unknown target" marker (or are counted, not drawn) —
-  decision recorded in the PR
-- [ ] fps measured in the room under `make simulate`, added to `docs/scene.md`
-
-### 4. HUD detail card + event rows use the inventory
-
-**Owner:** Design · **Zone:** `frontend/src/ui` · **Depends on:** nothing
-· **Branch:** `feat/ui-asset-detail`
-
-- [ ] detail card: name, kind, criticality, district, ip, tags (from `/api/assets`) above RiskState
-- [ ] event rows show the asset name when `dst.asset_id` is mapped, host/ip otherwise
-- [ ] missing values render as `—`
-- [ ] narration test with one non-team person, result noted in the PR
-
-### 5. Replay / time controls
-
-**Owner:** Design (Threat intel for a recorded scenario) · **Zone:** `frontend/src/ui`,
-`frontend/src/viz`, `simulator/` · **Depends on:** nothing (`GET /api/events` already takes
-`from,to`) · **Branch:** `feat/ui-replay`
-
-- [x] pause / play / speed and a scrub bar over a time window
-- [x] replay re-drives the same arcs and HUD as the live feed
-- [x] one recorded demo scenario that plays the same way every time (defence safety net)
-
-### 6. Design documentation for the thesis
-
-**Owner:** Design · **Zone:** `docs/design/` · **Depends on:** nothing
-· **Branch:** `docs/design-system`
-
-- [x] palette, severity encoding (why monochrome), typography, HUD layout and breakpoints
-- [x] key decisions with before/after screenshots (reuse `docs/images/ui/`)
-- [x] figures exportable for the thesis
-
-Pages: [index](design/README.md) · [palette](design/palette.md) ·
-[severity encoding](design/severity-encoding.md) ·
-[typography and layout](design/typography-and-layout.md) ·
-[decisions](design/decisions.md) · [figures](design/figures.md).
+- [ ] **Auth (Platform)** — `feat/api-auth` has the commit "require ingest bearer token and
+  restrict ws messages"; it still needs a PR, the flow documented in `docs/api-contract.md`,
+  and a green CI.
+- [ ] **Windows Event parser (Threat intel)** — `backend/app/ingest` has `zeek.py`,
+  `suricata.py` and the syslog parser only.
+- [ ] **"Narrate in <30 s" check** — not run with a non-team member yet; note the result in a PR.
 
 ---
 
-## Next after this sprint
+## Sprint 4 — next
 
-Drill-down timeline and export for thesis figures (Design + Threat intel); auth, deployment,
-hardening (Platform, below). More parsers — syslog, Windows Event (Threat intel).
+Carried over: Auth, Windows Event parser, the narration check (see above). New: drill-down
+timeline (Design + Threat intel) and the Platform follow-ups below.
 
 ### Cybersecurity B (Platform) — follow-ups
 
 Ordered by dependency; every item needs its own branch and PR.
 
-- [ ] **Auth** — token issue/verify, protect `/api/ingest*` and the WS handshake; document the
-  flow in `docs/api-contract.md` before merging
+- [ ] **Auth** — carried from sprint 3: token issue/verify, protect `/api/ingest*` and the WS
+  handshake; document the flow in `docs/api-contract.md` before merging
 - [ ] **Postgres cut-over** — verify `DATABASE_URL` swap, migrations and the two event indexes
   on a real Postgres instance; no model changes
 - [ ] **Deployment** — reverse proxy + TLS in front of `infra/docker-compose.yml`, healthchecks,
