@@ -17,7 +17,8 @@ import {
 } from '../data/api';
 import { mockSpaces } from '../data/mock';
 import type { RoomComponent } from '../scene/room';
-import { showNotice } from './notice';
+import { describeStatus, isTransportError } from './apiMessages';
+import { showNotice, showNoticeOnce } from './notice';
 
 export type SpaceTemplate = 'room';
 
@@ -221,8 +222,12 @@ async function runLoad(): Promise<void> {
     const signal = AbortSignal.timeout(4000);
     const listed = await apiListSpaces(signal, { fallback: false });
     remote = listed.spaces.map(defFromSpace);
-  } catch {
+  } catch (error) {
     remote = mockSpaces.map(defFromSpace);
+    // No answer at all is the connection banner's job; an answer that is an error is ours to report.
+    if (error instanceof ApiError) {
+      showNoticeOnce('spaces-load', `The server could not list spaces (HTTP ${error.status}). Showing the offline copy of the built-in room.`);
+    }
     return;
   }
 
@@ -259,7 +264,13 @@ async function pushLocalOnly(): Promise<void> {
       syncedIds().add(space.id);
       changed = true;
     } catch (error) {
-      if (!(error instanceof ApiError)) continue; // offline: retry on the next load
+      if (!(error instanceof ApiError)) {
+        // no answer: retry on the next load; a response the app cannot read is worth saying
+        if (!isTransportError(error)) {
+          showNoticeOnce(`push-${space.id}`, `“${space.title}” stayed on this device: the server sent a response this app could not read.`);
+        }
+        continue;
+      }
       if (error.status === 409) {
         pushed.add(space.id);
         syncedIds().add(space.id);
@@ -268,6 +279,7 @@ async function pushLocalOnly(): Promise<void> {
           const existing = await apiGetSpace(space.id);
           remote = upsert(remote, defFromSpace(existing));
           local = upsert(local, defFromSpace(existing));
+          showNotice(`“${space.title}” already exists on the server. Showing the server's copy.`);
         } catch {
           /* keep the local copy until the next load */
         }
@@ -275,6 +287,9 @@ async function pushLocalOnly(): Promise<void> {
         pushed.add(space.id);
         changed = true;
         showNotice(`“${space.title}” stayed on this device: ${messageFor(error)}`);
+      } else {
+        // 5xx, 401/403, anything else: not marked as pushed, so the next load retries it
+        showNoticeOnce(`push-${space.id}`, `“${space.title}” is only on this device for now. ${messageFor(error)}`);
       }
     }
   }
@@ -304,12 +319,11 @@ function titleError(clean: string): string | null {
   return null;
 }
 
-function messageFor(error: ApiError): string {
-  if (error.status === 404) return 'That space no longer exists on the server.';
-  if (error.status === 409) return 'The server already has a space with that id.';
-  if (error.status === 422) return `The server rejected this layout: ${error.message}`;
-  return error.message;
+function messageFor(error: ApiError, what = 'save the space'): string {
+  return describeStatus(error.status, error.message, what);
 }
+
+const UNREADABLE = 'The server sent a response this app could not read. Nothing was changed.';
 
 function spaceIdFor(title: string): string {
   const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || 'space';
@@ -342,6 +356,7 @@ export async function createSpace(
     return { ok: true, space: def };
   } catch (err) {
     if (err instanceof ApiError) return { ok: false, error: messageFor(err) };
+    if (!isTransportError(err)) return { ok: false, error: UNREADABLE };
     const def: SpaceDef = {
       id,
       title: clean,
@@ -382,13 +397,15 @@ export async function deleteSpace(id: string): Promise<CreateSpaceResult> {
       await apiDeleteSpace(id);
     } catch (err) {
       if (err instanceof ApiError) {
-        if (err.status !== 404) return { ok: false, error: messageFor(err) };
+        if (err.status !== 404) return { ok: false, error: messageFor(err, 'delete the space') };
         // 404: already gone on the server — drop the cache entry too.
         drop();
         return { ok: true, notice: 'That space had already been deleted on the server.' };
       }
-      drop();
-      return { ok: true, notice: 'Backend offline — the space was removed from this device.' };
+      if (!isTransportError(err)) return { ok: false, error: UNREADABLE };
+      // A shared space is only really deleted when the server says so; dropping it here would
+      // bring it back on the next load with no warning.
+      return { ok: false, error: 'Backend offline. The space was not deleted; try again when the connection is back.' };
     }
   }
   drop();
@@ -438,9 +455,8 @@ export async function updateSpace(
       }
       return { ok: false, error: messageFor(err) };
     }
-    const next: SpaceDef = { ...current, title: clean, components };
-    local = upsert(local, next);
-    writeLocal(local);
-    return { ok: true, space: next, notice: 'Backend offline — changes are cached on this device.' };
+    if (!isTransportError(err)) return { ok: false, error: UNREADABLE };
+    // The server's copy wins on the next load, so an edit kept only here would silently vanish.
+    return { ok: false, error: 'Backend offline. The changes were not saved; try again when the connection is back.' };
   }
 }

@@ -22,7 +22,9 @@ import { mountTimeline, type TimelineApi } from './ui/timeline';
 import { clearRoomArcs } from './viz/roomArcs';
 import { renderMenu } from './ui/menu';
 import { openSpaceEditor } from './ui/newSpace';
-import { showNotice } from './ui/notice';
+import { showNotice, showNoticeOnce } from './ui/notice';
+import { connection, mountConnectionBanner } from './ui/connection';
+import { describeStatus } from './ui/apiMessages';
 import { findSpace, loadSpaces, type SpaceDef, type SpaceTemplate } from './ui/spaces';
 import { openSettings, readSetting } from './ui/settings';
 import { createFigureTools } from './ui/figures';
@@ -82,12 +84,16 @@ async function refreshActiveRisk(): Promise<void> {
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) {
       showNotice('This space no longer exists on the server. It may have been deleted elsewhere.');
+    } else if (error instanceof ApiError) {
+      // The server answered with an error: the numbers on screen may be stale. No answer at all is the banner's job.
+      showNoticeOnce('risk', `${describeStatus(error.status, error.message, 'load risk scores')} Risk numbers may be out of date.`);
     }
   }
 }
 
 let activeReplay: ReplayUi | null = null;
 let activeTimeline: TimelineApi | null = null;
+let stopConnectionView: (() => void) | null = null;
 
 // Thesis figure export. Figure mode belongs to the room view and is re-applied whenever a scene is built.
 const figures = createFigureTools({
@@ -105,6 +111,8 @@ function settingsOptions(): { bloom: boolean; labels: boolean } {
 function disposeActive(): void {
   if (active && (active as any).__hudTimer) window.clearInterval((active as any).__hudTimer);
   if (active && (active as any).__stopFeed) (active as any).__stopFeed();
+  stopConnectionView?.();
+  stopConnectionView = null;
   activeReplay?.dispose();
   activeReplay = null;
   activeTimeline?.dispose();
@@ -155,6 +163,7 @@ function openSpace(spaceId: string): void {
   const space = findSpace(spaceId);
   const factory = space ? FACTORIES[space.template] : null;
   if (!factory || !space || !space.available) {
+    showNotice('That space is not available. Back to the menu.');
     window.location.hash = '#/';
     return;
   }
@@ -239,6 +248,12 @@ function openSpace(spaceId: string): void {
       activeReplay = replayUi;
       replayRef.current = replayUi;
 
+      // Status chip, empty-list text and the replay's Live badge follow the connection.
+      stopConnectionView = connection.subscribe(({ link, connectedBefore }) => {
+        hud.setConnection(link, connectedBefore);
+        replayUi.setLink(link);
+      });
+
       // Live feed via the real WebSocket client.
       const stopFeed = connectFeed({
         onFrame(frame) {
@@ -269,7 +284,12 @@ function openSpace(spaceId: string): void {
         }
         fetchAssetRisk(assetId)
           .then((risk) => hud.selectAsset(assetId, risk, true))
-          .catch(() => hud.selectAsset(assetId, null, true));
+          .catch((error) => {
+            if (error instanceof ApiError) {
+              showNoticeOnce('asset-risk', describeStatus(error.status, error.message, 'load this asset’s risk'), 10_000);
+            }
+            hud.selectAsset(assetId, null, true);
+          });
       });
       hudHost.addEventListener('hud:hover', (e: any) => {
         scene.highlight?.(deviceForAsset(e.detail) ?? e.detail);
@@ -358,6 +378,7 @@ window.__threatscopeLive = live;
 const stopFeed = connectFeed({
   onStatus(status: FeedStatus, detail?: string): void {
     live.feed = status;
+    connection.reportFeed(status);
     console.info(`[threatscope] live feed ${status}${detail ? ` (${detail})` : ''}`);
   },
   onFrame(frame): void {
@@ -375,3 +396,20 @@ const stopFeed = connectFeed({
 });
 
 window.addEventListener('beforeunload', stopFeed, { once: true });
+
+// Offline banner (API unreachable) lives for the whole session; the chip lives in each room's HUD.
+mountConnectionBanner();
+
+// When the feed comes back after an outage, refetch what the frozen screen missed.
+connection.onRecovered(() => {
+  if (!activeHud) return;
+  if (activeReplay?.isLive() !== false) {
+    fetchState()
+      .then((state) => activeHud?.setState(state))
+      .catch(() => {});
+  }
+  void refreshActiveRisk();
+  fetchInventory()
+    .then((inv) => activeHud?.setInventory(inv.assets))
+    .catch(() => {});
+});

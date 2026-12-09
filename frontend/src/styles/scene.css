@@ -59,6 +59,15 @@ body {
   margin-left: auto;
   display: flex;
   gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.hud-banner-level,
+.hud-banner-counts,
+.hud-kill {
+  white-space: nowrap;
 }
 
 .hud-kill {

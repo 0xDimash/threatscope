@@ -1,0 +1,135 @@
+/* ---------- connection state (monochrome: words, glyph and border style carry the state) ---------- */
+
+.hud-conn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
+  border-radius: 10px;
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+/* solid outline, filled dot */
+.hud-conn-live {
+  border: 1px solid #ffffff;
+}
+
+/* dashed outline, half dot that pulses: the screen is frozen, not quiet */
+.hud-conn-reconnecting {
+  border: 1px dashed #ffffff;
+}
+
+.hud-conn-reconnecting .hud-conn-glyph {
+  animation: hud-conn-pulse 1.2s ease-in-out infinite;
+}
+
+/* inverted block: the strongest cue, for "this is the offline mock" */
+.hud-conn-offline {
+  border: 1px solid #ffffff;
+  background: #ffffff;
+  color: #000000;
+}
+
+@keyframes hud-conn-pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-conn-reconnecting .hud-conn-glyph {
+    animation: none;
+  }
+}
+
+/* the numbers next to a dead feed are the last known ones: show them as such */
+.hud-banner[data-link='reconnecting'] .hud-banner-counts,
+.hud-banner[data-link='reconnecting'] .hud-banner-kill,
+.hud-banner[data-link='offline'] .hud-banner-counts,
+.hud-banner[data-link='offline'] .hud-banner-kill {
+  opacity: 0.45;
+}
+
+.hud-empty {
+  padding: 16px 14px;
+  color: #6b6f76;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+/* API unreachable: non-blocking strip under the HUD banner */
+.conn-banner {
+  position: fixed;
+  top: 100px;
+  left: 18px;
+  z-index: 17;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(560px, calc(100vw - 380px));
+  padding: 8px 12px;
+  border: 1px solid #ffffff;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.94);
+  color: #e8eaed;
+  font-family: 'SF Mono', Consolas, Menlo, monospace;
+  font-size: 11px;
+  line-height: 1.45;
+  pointer-events: auto;
+}
+
+.conn-banner[hidden] {
+  display: none;
+}
+
+.conn-banner-retry {
+  flex: none;
+  min-height: 28px;
+  padding: 3px 12px;
+  border: 1px solid #ffffff;
+  border-radius: 4px;
+  background: #000000;
+  color: #ffffff;
+  font: inherit;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.conn-banner-retry:hover:not(:disabled) {
+  background: #ffffff;
+  color: #000000;
+}
+
+.conn-banner-retry:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.conn-banner-retry:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+@media (max-width: 768px) {
+  .conn-banner {
+    top: 138px; /* below the dev-only threat-rate selector (top 96px) */
+    left: 12px;
+    right: 12px;
+    max-width: none;
+  }
+  .conn-banner-retry {
+    min-height: 36px;
+    min-width: 64px;
+  }
+}
+
+body.figure-mode .conn-banner {
+  display: none !important;
+}

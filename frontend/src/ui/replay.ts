@@ -7,7 +7,8 @@
 import './replay.css';
 import type { SecurityEvent } from '../types/contract';
 import type { AggregateState } from './hud';
-import { fetchEvents } from '../data/api';
+import { ApiError, fetchEvents } from '../data/api';
+import { liveBadge, type Link } from './connectionState';
 import { createReplay, type ReplaySnapshot } from './replayController';
 import {
   SPEEDS, collectPages, fractionOf, formatClock, killChainOf, lastWindow, levelOf, positionFromFraction,
@@ -42,6 +43,8 @@ export interface ReplayUi {
   hold(on: boolean): void;
   toggle(): void;
   pause(): void;
+  /** Feed state, so the Live badge never says LIVE while the feed is down. */
+  setLink(link: Link): void;
   dispose(): void;
 }
 
@@ -129,6 +132,7 @@ export function mountReplay(hudHost: HTMLElement, host: ReplayHost): ReplayUi {
   let loadToken = 0;
   let dragging = false;
   let lastSnapshot: ReplaySnapshot | null = null;
+  let link: Link = 'live';
 
   const replay = createReplay({
     emit: (event, animate) => host.applyEvent(event, animate),
@@ -151,7 +155,7 @@ export function mountReplay(hudHost: HTMLElement, host: ReplayHost): ReplayUi {
   });
 
   function modeLabel(): string {
-    if (mode === 'live') return 'LIVE';
+    if (mode === 'live') return liveBadge(link);
     if (mode === 'demo') return 'REPLAY · DEMO';
     return `REPLAY · LAST ${WINDOWS.find((w) => w.minutes === minutes)?.label.toUpperCase() ?? ''}`;
   }
@@ -226,9 +230,12 @@ export function mountReplay(hudHost: HTMLElement, host: ReplayHost): ReplayUi {
       replay.load(result.events);
       replay.play();
       if (result.truncated) note.textContent = `Showing the newest ${result.events.length} events.`;
-    } catch {
+    } catch (error) {
       if (token !== loadToken) return;
-      note.textContent = 'Backend unreachable. Demo plays offline.';
+      note.textContent =
+        error instanceof ApiError
+          ? `The server returned an error (HTTP ${error.status}). Demo plays offline.`
+          : 'Backend unreachable. Demo plays offline.';
       paint();
     }
   }
@@ -281,6 +288,10 @@ export function mountReplay(hudHost: HTMLElement, host: ReplayHost): ReplayUi {
     hold: (on) => replay.hold(on),
     toggle: () => replay.toggle(),
     pause: () => replay.pause(),
+    setLink(next): void {
+      link = next;
+      paint();
+    },
     dispose(): void {
       window.clearInterval(timer);
       loadToken += 1;
