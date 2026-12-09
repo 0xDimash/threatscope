@@ -27,11 +27,21 @@ export interface ReplayHost {
   setClock(clock: (() => number) | null): void;
   /** Back to live: refetch the aggregate counters. */
   restoreLive(): void;
+  /** The events a replay just loaded, or null when it was unloaded (the timeline draws these). */
+  onLoad?(loaded: { events: readonly SecurityEvent[]; source: 'demo' | 'history'; truncated: boolean } | null): void;
+  /** The playhead moved or the play state changed. */
+  onProgress?(progress: { position: number; duration: number; playing: boolean }): void;
 }
 
 export interface ReplayUi {
   /** True while the live feed should drive the screen. */
   isLive(): boolean;
+  /** Jump to a window offset in ms (the timeline's playhead and marks). */
+  seek(positionMs: number): void;
+  /** While true the playhead holds still (a drag on the timeline). */
+  hold(on: boolean): void;
+  toggle(): void;
+  pause(): void;
   dispose(): void;
 }
 
@@ -125,6 +135,7 @@ export function mountReplay(hudHost: HTMLElement, host: ReplayHost): ReplayUi {
     clear: () => host.clear(),
     progress(played, snapshot) {
       lastSnapshot = snapshot;
+      host.onProgress?.({ position: snapshot.position, duration: snapshot.duration, playing: snapshot.status === 'playing' });
       if (mode !== 'live') {
         const counts = tally(played);
         host.applyState({
@@ -176,6 +187,7 @@ export function mountReplay(hudHost: HTMLElement, host: ReplayHost): ReplayUi {
     const token = loadToken;
     mode = next;
     replay.unload(); // clears arcs in flight and HUD rows
+    host.onLoad?.(null);
     if (next === 'live') {
       host.setClock(null);
       note.textContent = 'Showing the live feed.';
@@ -186,6 +198,7 @@ export function mountReplay(hudHost: HTMLElement, host: ReplayHost): ReplayUi {
     host.setClock(() => replay.snapshot().clock);
     if (next === 'demo') {
       note.textContent = '';
+      host.onLoad?.({ events: demoScenario.events as SecurityEvent[], source: 'demo', truncated: false });
       replay.load(demoScenario.events as SecurityEvent[]);
       const at = startAt();
       if (at === null) {
@@ -209,6 +222,7 @@ export function mountReplay(hudHost: HTMLElement, host: ReplayHost): ReplayUi {
         paint();
         return;
       }
+      host.onLoad?.({ events: result.events, source: 'history', truncated: result.truncated });
       replay.load(result.events);
       replay.play();
       if (result.truncated) note.textContent = `Showing the newest ${result.events.length} events.`;
@@ -263,10 +277,15 @@ export function mountReplay(hudHost: HTMLElement, host: ReplayHost): ReplayUi {
 
   return {
     isLive: () => mode === 'live',
+    seek: (positionMs) => replay.seek(positionMs),
+    hold: (on) => replay.hold(on),
+    toggle: () => replay.toggle(),
+    pause: () => replay.pause(),
     dispose(): void {
       window.clearInterval(timer);
       loadToken += 1;
       replay.unload();
+      host.onLoad?.(null);
       host.setClock(null);
       document.body.classList.remove('replay-mode');
       root.remove();
