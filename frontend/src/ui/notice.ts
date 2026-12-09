@@ -32,3 +32,14 @@ export function showNotice(message: string): void {
     if (strip.children.length === 0) strip.remove();
   }, LIFETIME_MS);
 }
+
+const lastShown = new Map<string, number>();
+
+/** `showNotice` at most once per `everyMs` for the same key, so a failing poll cannot stack messages. */
+export function showNoticeOnce(key: string, message: string, everyMs = 30_000): void {
+  const now = Date.now();
+  const last = lastShown.get(key);
+  if (last !== undefined && now - last < everyMs) return;
+  lastShown.set(key, now);
+  showNotice(message);
+}
