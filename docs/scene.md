@@ -303,6 +303,42 @@ about 6 s, and `LIVE` again about 3.5 s after the backend comes back, with no re
 ![Offline](images/ui/desktop-1440-conn-offline.png)
 ![Phone, offline](images/ui/phone-390-conn-offline.png)
 
+## Panels: hide, resize, motion
+
+The HUD has several panels at once (Events, asset card, replay bar, timeline, banner). They can be
+tidied without leaving the room:
+
+| Control | What it does |
+|---|---|
+| `›` in the Events head | hides the Events panel; a small **‹ Events** tab under the banner brings it back |
+| drag the Events panel's left edge | resizes it, 240 to 560 px, never more than 45% of the window; double-click or `Home` resets, `←` / `→` on the focused edge move it in 16 px steps |
+| `–` on the asset card | shrinks the card to its title row; it opens expanded for a different asset |
+| `▾` on the timeline | collapses it (already there) |
+| `H` | hides every panel for a clean view of the scene; `H` again, or the **Show panels · H** pill, restores them. Ignored while typing and while a dialog is open |
+
+The banner, timeline and replay bar follow the Events panel: it publishes `--events-w` and
+`--events-inset` on the root, so hiding or widening the panel gives the others the space (or takes
+it) with a short slide. The width and the hidden state are saved in `localStorage`
+(`threatscope.hud.events`); a saved width is clamped again when the window shrinks. Event filters now
+sit on their own row under the title, so the head no longer crowds at narrow widths.
+
+On phones the Events panel stays a bottom sheet with its own **Events** button; the desktop
+collapse button and resize edge are not shown there.
+
+Motion: the banner and asset card fade in from above/below, the Events panel slides in from the
+right, the timeline and replay bar rise in, new event rows ease in, and panels slide away rather
+than vanish. Durations are 0.22 to 0.4 s. With `prefers-reduced-motion` every animation and
+transition here is off, and the panels still work the same. Nothing animates during a drag.
+
+![Default](images/ui/desktop-1440-panels-default.png)
+![Events panel hidden, tab under the banner](images/ui/desktop-1440-panels-events-hidden.png)
+![Events panel dragged wider, banner and timeline follow](images/ui/desktop-1440-panels-events-wider.png)
+![All panels hidden with H](images/ui/desktop-1440-panels-all-hidden.png)
+![Phone: events sheet](images/ui/phone-390-panels-events.png)
+
+Code: `ui/panelLayout.ts` (pure limits, tested in `panelLayout.test.ts`), `ui/panels.ts` (controls),
+`ui/panels.css` (layout variables and motion).
+
 ## Next
 
 Link conduits, attack arcs and event-driven risk states belong to `frontend/src/viz` and
