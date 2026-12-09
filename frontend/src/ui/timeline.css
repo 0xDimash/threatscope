@@ -1,0 +1,362 @@
+/* ---------- drill-down timeline (monochrome; severity is shape, size and outline, never colour) ---------- */
+
+.timeline {
+  position: fixed;
+  left: 18px;
+  right: 350px; /* clear of the 320px Events panel and its gutters */
+  bottom: 18px;
+  z-index: 15;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px 10px;
+  border: 1px solid #1a1a1a;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.82);
+  backdrop-filter: blur(6px);
+  color: #b0b3b8;
+  font-family: 'SF Mono', Consolas, Menlo, monospace;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  pointer-events: auto;
+}
+
+.timeline[hidden],
+.timeline-toggle[hidden] {
+  display: none;
+}
+
+.tl-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.tl-title {
+  color: #ffffff;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.tl-scope {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 2px 8px;
+  border: 1px solid #333333;
+  border-radius: 10px;
+  color: #b0b3b8;
+}
+
+.tl-scope.is-filtered {
+  border-color: #ffffff;
+  color: #ffffff;
+}
+
+.tl-scope-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tl-count {
+  margin-left: auto;
+  color: #6b6f76;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.timeline button {
+  min-width: 28px;
+  min-height: 24px;
+  padding: 2px 8px;
+  border: 1px solid #2a2a2a;
+  border-radius: 4px;
+  background: #000000;
+  color: #b0b3b8;
+  font: inherit;
+  cursor: pointer;
+}
+
+.timeline button:hover {
+  border-color: #555555;
+  color: #ffffff;
+}
+
+.timeline button[hidden] {
+  display: none;
+}
+
+.timeline button:focus-visible,
+.timeline-toggle:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+.tl-note {
+  color: #6b6f76;
+  font-size: 10px;
+}
+
+.tl-note:empty {
+  display: none;
+}
+
+.tl-plot {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.tl-svg {
+  display: block;
+  touch-action: pan-y;
+  cursor: ew-resize;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.tl-rowline {
+  stroke: #1a1a1a;
+  stroke-width: 1;
+}
+
+.tl-rowlabel {
+  fill: #6b6f76;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.tl-tick {
+  stroke: #333333;
+}
+
+.tl-ticklabel {
+  fill: #555555;
+  font-size: 9.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tl-empty {
+  fill: #6b6f76;
+  font-size: 11px;
+}
+
+/* marks: critical solid and large ... info small and faint, like the arc widths and opacities */
+.tl-hit {
+  fill: transparent;
+  cursor: pointer;
+}
+
+.tl-mark {
+  transition: opacity 0.15s linear;
+}
+
+.tl-glyph {
+  fill: #ffffff;
+  stroke: none;
+}
+
+.tl-sev-critical .tl-glyph { opacity: 0.95; }
+.tl-sev-high .tl-glyph { opacity: 0.82; }
+.tl-sev-medium .tl-glyph { fill: none; stroke: #ffffff; stroke-width: 1.6; opacity: 0.68; }
+.tl-sev-low .tl-glyph { fill: none; stroke: #ffffff; stroke-width: 1.2; stroke-dasharray: 2 2; opacity: 0.5; }
+.tl-sev-info .tl-glyph { opacity: 0.32; }
+
+.tl-badge {
+  fill: #000000;
+  stroke: #ffffff;
+  stroke-width: 1;
+}
+
+.tl-sev-critical .tl-badge { stroke-width: 2.6; }
+.tl-sev-high .tl-badge { stroke-width: 2; }
+.tl-sev-medium .tl-badge { stroke-width: 1.5; }
+.tl-sev-low .tl-badge { stroke-width: 1; stroke-dasharray: 3 2; }
+.tl-sev-info .tl-badge { stroke-width: 1; opacity: 0.6; }
+
+.tl-badge-text {
+  fill: #ffffff;
+  font-size: 9.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+/* events the playhead has not reached yet stay visible but quiet, so the plot shows where to scrub */
+.tl-future {
+  opacity: 0.3;
+}
+
+.tl-mark:hover {
+  opacity: 1;
+}
+
+.tl-ring {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 2;
+}
+
+.tl-playhead line {
+  stroke: #ffffff;
+  stroke-width: 1.5;
+}
+
+.tl-playhead-handle {
+  fill: #ffffff;
+}
+
+.tl-detail {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 18px;
+  padding-top: 6px;
+  border-top: 1px solid #1a1a1a;
+}
+
+.tl-hint {
+  color: #555555;
+  font-size: 10px;
+}
+
+.tl-fields {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  min-width: 0;
+}
+
+.tl-field {
+  display: inline-flex;
+  gap: 6px;
+  min-width: 0;
+}
+
+.tl-field-label {
+  color: #6b6f76;
+  text-transform: uppercase;
+}
+
+.tl-field-value {
+  color: #ffffff;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tl-position {
+  margin-left: auto;
+  color: #6b6f76;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.timeline.collapsed .tl-note,
+.timeline.collapsed .tl-plot,
+.timeline.collapsed .tl-detail {
+  display: none;
+}
+
+.timeline-toggle {
+  display: none;
+}
+
+/* desktop: the replay controls and the detail card ride above the timeline */
+@media (min-width: 769px) {
+  body.has-timeline .replay,
+  body.has-timeline .hud-detail {
+    bottom: calc(var(--timeline-h, 0px) + 26px);
+  }
+}
+
+/* between the side panel and the phone layout the timeline keeps clear of the narrower panel */
+@media (max-width: 1100px) {
+  .tl-field-label {
+    display: none;
+  }
+}
+
+/* phones: a bottom sheet opened from its own button, left of Events */
+@media (max-width: 768px) {
+  .timeline {
+    left: 12px;
+    right: 12px;
+    bottom: 64px;
+    max-height: min(56vh, 400px);
+    overflow-y: auto;
+    transform: translateY(calc(100% + 96px));
+    transition: transform 0.24s ease;
+    visibility: hidden;
+  }
+  .timeline.open {
+    transform: translateY(0);
+    visibility: visible;
+  }
+  .timeline-toggle {
+    position: fixed;
+    bottom: 12px;
+    left: 12px;
+    z-index: 16;
+    display: block;
+    min-height: 40px;
+    padding: 10px 16px;
+    border: 1px solid #ffffff;
+    border-radius: 6px;
+    background: #000000;
+    color: #ffffff;
+    font-family: 'SF Mono', Consolas, Menlo, monospace;
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    pointer-events: auto;
+  }
+  .timeline-toggle[hidden] {
+    display: none;
+  }
+  .timeline-toggle.open {
+    background: #ffffff;
+    color: #000000;
+  }
+  .timeline button {
+    min-height: 36px;
+    min-width: 38px;
+  }
+  .tl-collapse {
+    display: none;
+  }
+  .tl-head {
+    flex-wrap: wrap;
+  }
+  .tl-count {
+    margin-left: 0;
+  }
+  .tl-play {
+    margin-left: auto;
+  }
+  .tl-field-label {
+    display: inline;
+  }
+  .tl-detail {
+    flex-direction: column;
+    gap: 4px;
+  }
+  .tl-position {
+    margin-left: 0;
+  }
+  /* the sheet takes the strip the replay controls use; its own play button stays in the head */
+  body.timeline-sheet-open .replay {
+    display: none;
+  }
+}
+
+body.figure-mode .timeline,
+body.figure-mode .timeline-toggle {
+  display: none !important;
+}

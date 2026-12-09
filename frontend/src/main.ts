@@ -18,6 +18,7 @@ import type { FeedStatus } from './data';
 import { createHud, type HudApi } from './ui/hud';
 import { mountFeedControl } from './ui/feedControl';
 import { mountReplay, type ReplayUi } from './ui/replay';
+import { mountTimeline, type TimelineApi } from './ui/timeline';
 import { clearRoomArcs } from './viz/roomArcs';
 import { renderMenu } from './ui/menu';
 import { openSpaceEditor } from './ui/newSpace';
@@ -86,6 +87,7 @@ async function refreshActiveRisk(): Promise<void> {
 }
 
 let activeReplay: ReplayUi | null = null;
+let activeTimeline: TimelineApi | null = null;
 
 // Thesis figure export. Figure mode belongs to the room view and is re-applied whenever a scene is built.
 const figures = createFigureTools({
@@ -105,6 +107,8 @@ function disposeActive(): void {
   if (active && (active as any).__stopFeed) (active as any).__stopFeed();
   activeReplay?.dispose();
   activeReplay = null;
+  activeTimeline?.dispose();
+  activeTimeline = null;
   active?.dispose();
   active = null;
   activeHud?.dispose();
@@ -175,12 +179,36 @@ function openSpace(spaceId: string): void {
       activeHud = hud;
       mountFeedControl(hudHost);
       const deviceCounts = new Map<string, number>();
+      // The replay is created below; the timeline's callbacks reach it through this holder.
+      const replayRef: { current: ReplayUi | null } = { current: null };
+      const timeline = mountTimeline(hudHost, {
+        seek: (positionMs) => replayRef.current?.seek(positionMs),
+        hold: (on) => replayRef.current?.hold(on),
+        toggle: () => replayRef.current?.toggle(),
+        pause: () => replayRef.current?.pause(),
+        select(event): void {
+          // Highlight the device the event hit and draw its arc again; null clears.
+          scene.highlight?.(event ? deviceForAsset(event.dst.asset_id) : null);
+          if (event) scene.spawnArc?.(event);
+        },
+      });
+      activeTimeline = timeline;
 
       // Initial state from the backend.
-      fetchState().then((st) => hud.setState(st)).catch(() => {});
+      // A replay opened from the URL can win the race; its own counters must not be overwritten.
+      fetchState()
+        .then((st) => {
+          if (activeReplay?.isLive() !== false) hud.setState(st);
+        })
+        .catch(() => {});
       void refreshActiveRisk();
       // Names for the detail card and event rows; the HUD works without it (offline / mock).
-      fetchInventory().then((inv) => hud.setInventory(inv.assets)).catch(() => {});
+      fetchInventory()
+        .then((inv) => {
+          hud.setInventory(inv.assets);
+          timeline.setInventory(inv.assets);
+        })
+        .catch(() => {});
 
       // One render path for every event, live or replayed. `animate` is false only for the HUD
       // rows rebuilt after a scrub, which must not draw arcs.
@@ -205,8 +233,11 @@ function openSpace(spaceId: string): void {
         restoreLive(): void {
           fetchState().then((st) => hud.setState(st)).catch(() => {});
         },
+        onLoad: (loaded) => timeline.setEvents(loaded),
+        onProgress: (progress) => timeline.setProgress(progress),
       });
       activeReplay = replayUi;
+      replayRef.current = replayUi;
 
       // Live feed via the real WebSocket client.
       const stopFeed = connectFeed({
@@ -227,6 +258,7 @@ function openSpace(spaceId: string): void {
       hudHost.addEventListener('hud:select', (e: any) => {
         const assetId = e.detail as string;
         const component = activeSpace?.components?.find((candidate) => candidate.asset_id === assetId);
+        timeline.setAssetFilter(assetId);
         scene.focusAsset(deviceForAsset(assetId) ?? assetId);
         if (component) {
           hud.selectAsset(assetId, riskStateFor(activeRisk.get(component.id)), true);
@@ -295,6 +327,7 @@ canvas.addEventListener('click', (event: MouseEvent) => {
     return;
   }
   const assetId = component.asset_id;
+  activeTimeline?.setAssetFilter(assetId);
   const show = (): void => {
     if (activeSpaceId !== spaceId) return;
     activeHud?.selectAsset(assetId, riskStateFor(activeRisk.get(component.id)), true);
