@@ -106,6 +106,25 @@ The event list has an 8×8 px dot per row. It uses fill / outline instead of wid
 The five filter chips (`critical`, `high`, `medium`, `low`, `info`) are all active on load. They
 filter rows by the event's `severity` string and do not change the arcs.
 
+## The timeline repeats the encoding
+
+Each event on the timeline (`ui/timeline.ts`, styles in `ui/timeline.css`) is an SVG mark in the
+same monochrome. Size, fill and outline stand in for the arc's width, opacity and dash:
+
+| Severity | Mark | Opacity |
+|---|---|---:|
+| `critical` | solid circle, r 5.5 | 0.95 |
+| `high` | solid circle, r 4.5 | 0.82 |
+| `medium` | hollow circle, 1.6 outline | 0.68 |
+| `low` | hollow circle, dashed 1.2 outline | 0.5 |
+| `info` | small solid circle, r 2.2 | 0.32 |
+
+Events in the same row closer than 28 px merge into a pill with a count. The pill takes the outline
+of its **most severe** event (2.6 / 2 / 1.5 / dashed 1 / faint), so a dense period still says how bad
+it was. Marks the playhead has not reached are drawn at 0.3 opacity. An unknown severity takes the
+`info` mark, like `STYLES[event.severity] ?? STYLES.info` does for arcs; an unknown type goes to the
+neutral `other` row.
+
 ## Edge cases checked in code
 
 - **Unknown severity on an arc** falls back to the `info` row: `STYLES[event.severity] ??
