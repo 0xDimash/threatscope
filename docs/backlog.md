@@ -96,24 +96,164 @@ Not done from sprint 3 — carried into sprint 4:
 
 ---
 
-## Sprint 4 — next
+## Sprint 4 — Dec 10–23
 
-Carried over: Auth, the narration check (see above). New: drill-down
-timeline (Design + Threat intel) and the Platform follow-ups below.
+Goal: Auth merged and the demo still works, the drill-down timeline shipped, the room proven at
+60 fps, and the database settled before the production work in sprint 5.
 
-### Cybersecurity B (Platform) — follow-ups
+Agent prompts for every task below: [`tasks/sprint-4-agent-prompts.md`](tasks/sprint-4-agent-prompts.md).
 
-Ordered by dependency; every item needs its own branch and PR.
+| # | Task | Lane (who) | Depends on |
+|---|---|---|---|
+| 1 | Auth — finish and merge | Platform (Gorbunok) | — |
+| 2 | Simulator sends the ingest token | Threat intel (Dimash) | lands together with 1 |
+| 3 | Register syslog + Windows Event adapters | Threat intel (Dimash) | — |
+| 4 | Scenario + data for the drill-down timeline | Threat intel (Dimash) | — |
+| 5 | Drill-down timeline | Design (Pazun) | replay (shipped); 4 for good demo data |
+| 6 | Connection & failure states in the HUD | Design (Pazun) | — |
+| 7 | Measure and hold 60 fps in a standalone window | Design (Pazun) | re-run once 5 merges |
+| 8 | Frontend tests run in CI | Platform (Gorbunok) | — |
+| 9 | Postgres cut-over | Platform (Gorbunok) | 1 |
 
-- [ ] **Auth** — carried from sprint 3: token issue/verify, protect `/api/ingest*` and the WS
-  handshake; document the flow in `docs/api-contract.md` before merging
-- [ ] **Postgres cut-over** — verify `DATABASE_URL` swap, migrations and the two event indexes
-  on a real Postgres instance; no model changes
-- [ ] **Deployment** — reverse proxy + TLS in front of `infra/docker-compose.yml`, healthchecks,
-  restart policy, `.env` template for production
-- [ ] **Retention & backup** — scheduled prune of old `events` / `risk_snapshots`, SQLite backup
-  step in the runbook
-- [ ] **Hardening** — request size limits on ingest, rate limiting, CORS allow-list per
-  environment, dependency audit in CI
-- [ ] **Operational runbook** — start, seed, reset, migrate, troubleshoot in `README.md`
+### 1. Auth — finish and merge
 
+**Owner:** Platform · **Zone:** `backend/app/api`, `backend/app/core`, `backend/tests`, `infra/`,
+`docs/api-contract.md` · **Branch:** `feat/api-auth` · **Depends on:** nothing
+
+Carried from sprint 3. `POST /api/ingest*` requires `Authorization: Bearer <INGEST_TOKEN>`;
+`/ws/events` stays read-only and open.
+
+- [ ] rebase on `origin/main`, `ruff check . && pytest -q` green
+- [ ] flow documented in `docs/api-contract.md` exactly as the code behaves
+- [ ] `make up` passes `INGEST_TOKEN` through and fails loudly without one
+- [ ] Threat intel told it merged (task 2)
+
+**Done when:** curl with the header is accepted, without it returns 401, CI green on `main`.
+
+### 2. Simulator sends the ingest token
+
+**Owner:** Threat intel · **Zone:** `simulator/` · **Branch:** `fix/sim-ingest-token`
+· **Depends on:** #1 (start now, merge right after it)
+
+The simulator sends no auth header today, so `make simulate` and the defence demo would get 401
+once Auth merges.
+
+- [ ] `simulate.py` and `demo_scenario.py` read `INGEST_TOKEN` and send the header
+- [ ] readable message on 401, no stack trace
+- [ ] `simulator/README.md` explains the flow; no real token in any file
+- [ ] the recorded defence scenario still plays end to end
+
+### 3. Register syslog + Windows Event adapters
+
+**Owner:** Threat intel · **Zone:** `backend/app/api/ingest.py` (adapter registry only),
+`backend/tests` · **Branch:** `feat/ingest-register-adapters` · **Depends on:** nothing
+
+The parsers shipped in #43, #53 and #54, but `ADAPTERS` only lists `zeek` and `suricata`, so
+the new sources cannot be posted to `/api/ingest`.
+
+- [ ] both adapters registered (same pattern as #28)
+- [ ] one API test per source: raw text in, events stored and broadcast
+- [ ] unknown `source` still returns the readable "known: …" error
+- [ ] valid `source` values listed in `docs/api-contract.md`
+
+### 4. Scenario + data for the drill-down timeline
+
+**Owner:** Threat intel · **Zone:** `simulator/`, `backend/app/services`,
+`docs/threat-model.md` · **Branch:** `feat/sim-timeline-data` · **Depends on:** nothing
+
+- [ ] recorded scenario covers every stage in order: reconnaissance, initial_access, c2,
+  exploitation, lateral_movement, impact
+- [ ] every event has a MITRE technique id and name, or an explicit `null`
+- [ ] sources mixed: Zeek, Suricata, syslog, Windows Event
+- [ ] stage list and event-type → stage mapping documented in `docs/threat-model.md`
+  (the UI mirrors `kill_chain.py`)
+- [ ] a test asserts every stage appears in the scenario
+
+### 5. Drill-down timeline
+
+**Owner:** Design (Threat intel for data) · **Zone:** `frontend/src/ui`, `frontend/src/viz`,
+`frontend/src/styles`, `docs/scene.md` · **Branch:** `feat/ui-timeline`
+· **Depends on:** replay controls (shipped, #49)
+
+Full prompt: `tasks/design-timeline-export.md`, Task A (branch `docs/sprint-3-agent-prompts`).
+
+- [ ] bottom panel (bottom sheet on phones): time axis over the replay window, one row per
+  kill-chain stage, marks encoded like the arcs (no colour), count badges for dense periods
+- [ ] playhead follows the replay position; dragging it scrubs
+- [ ] clicking an asset filters the timeline to it; "All assets" returns
+- [ ] clicking a mark highlights its arc and device and shows a detail row (time, type,
+  severity, src → dst, MITRE id + name)
+- [ ] keyboard: left/right between events, Esc clears
+- [ ] follows `next_cursor`, capped at 2 000 events and says so
+- [ ] unknown type or severity goes to a neutral "other" row, never throws
+
+**Done when:** the recorded scenario fills the timeline stage by stage, and drilling into
+`asset-municipal-dc` shows only its events.
+
+### 6. Connection & failure states in the HUD
+
+**Owner:** Design · **Zone:** `frontend/src/ui`, `frontend/src/styles` · **Branch:**
+`feat/ui-connection-state` · **Depends on:** nothing
+
+`data/socket.ts` reconnects with backoff but the HUD never says the feed is down.
+
+- [ ] status chip: live / reconnecting / offline-mock (text and shape, not colour only)
+- [ ] API unreachable: banner says the data is the offline mock, with a retry
+- [ ] 404 / 409 / 422 / 5xx paths in `ui/spaces.ts` always show a non-blocking message
+- [ ] empty state for a space with no events yet
+- [ ] phone layout checked; screenshots in the PR
+
+**Done when:** stopping the backend mid-demo shows "reconnecting" within 2 s and recovers alone.
+
+### 7. Measure and hold 60 fps in a standalone window
+
+**Owner:** Design · **Zone:** `frontend/src/scene`, `frontend/src/viz`, `docs/scene.md`
+· **Branch:** `perf/room-60fps` · **Depends on:** nothing (re-run with the timeline open)
+
+The room's fps was only measured in a preview pane capped at 36 fps (`docs/scene.md`).
+
+- [ ] idle, `make simulate` at 2 and 10 events/s, replay running, timeline open — in a
+  standalone Chrome window and on one phone
+- [ ] table in `docs/scene.md`: fps, ms/frame, draw calls, triangles, device
+- [ ] below 60 fps: fix the top offender (reuse arcs, fewer draw calls, pixel-ratio cap)
+- [ ] on-screen arc cap, oldest fades first
+
+### 8. Frontend tests run in CI
+
+**Owner:** Platform · **Zone:** `.github/workflows/frontend-ci.yml`, `frontend/package.json`
+(shared file — announce) · **Branch:** `chore/frontend-tests-ci` · **Depends on:** nothing
+
+`*.test.ts` files exist (`replayMath`, `assetInfo`, `arcEndpoints`) but there is no test script
+and CI only runs typecheck and build.
+
+- [ ] vitest as the only new dev dependency, `npm test`
+- [ ] run between typecheck and build in `frontend-ci.yml`
+- [ ] `make test` also runs the frontend tests
+- [ ] failing tests are fixed, not deleted
+
+### 9. Postgres cut-over
+
+**Owner:** Platform · **Zone:** `backend/app/core/db.py`, `backend/migrations`, `backend/tests`,
+`docs/adr/` · **Branch:** `feat/db-postgres` · **Depends on:** #1
+
+- [ ] `alembic upgrade head` from empty and `make seed` work on a real Postgres
+- [ ] backend tests green on Postgres and SQLite; dialect fixes in code, not in tests
+- [ ] the two event indexes verified with `EXPLAIN`, plans pasted in the PR
+- [ ] no model changes; a migration fix is a new migration
+- [ ] short ADR records the default database and why
+
+---
+
+## Sprint 5 — Dec 24 – Jan 6 (planned)
+
+Goal: deployable, hardened, rehearsed. Order inside Platform follows the dependencies.
+
+| Task | Lane (who) | Depends on |
+|---|---|---|
+| Deployment — proxy, TLS, healthchecks, production `.env` template | Platform (Gorbunok) | Auth |
+| Production frontend build behind the proxy | Design (Pazun) | Deployment URLs agreed |
+| Hardening — size limits, rate limit, CORS allow-list per environment, dependency audit in CI | Platform (Gorbunok) | Auth |
+| Retention & backup — scheduled prune, backup step | Platform (Gorbunok) | Postgres cut-over |
+| Operational runbook in `README.md` | Platform (Gorbunok) | the four above |
+| Detection evaluation for the thesis (tables, chart-ready CSV, one command) | Threat intel (Dimash) | sprint 4 scenario |
+| Defence rehearsal pack — 5-minute script, fallback plan, narration test, figures refresh, two timed dry runs | Design (Pazun), all three rehearse | timeline merged |
