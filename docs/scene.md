@@ -254,6 +254,55 @@ timeline on screen:
 The timeline is DOM/SVG outside the WebGL frame, so it adds no draw calls; the playhead moves with
 one `transform` per replay tick and marks are rebuilt only on load, filter or resize.
 
+## Connection and failure states
+
+The HUD banner carries a status chip. State is shown by words, a glyph and the outline style, never
+by colour alone (the UI is monochrome):
+
+| State | Chip | Outline | When |
+|---|---|---|---|
+| live | `● LIVE` | solid | the `/ws/events` socket is open |
+| reconnecting | `◐ RECONNECTING` (pulses) | dashed | the socket is down and retrying; the numbers and arcs on screen are the last known ones, so they are dimmed |
+| offline | `× OFFLINE · MOCK` | inverted block | the socket has been down 5 s or more **and** the API probe got no answer |
+
+Rules live in `ui/connectionState.ts` (pure, tested in `connectionState.test.ts`); `ui/connection.ts`
+holds the monitor that feeds them. The monitor probes the API every 2 s while the socket is down.
+Any HTTP answer, even a 500, counts as the API being up: a sick server is "reconnecting", not
+"offline". The same link state drives the Menu status line, the replay bar badge
+(`LIVE · RECONNECTING`, `LIVE · OFFLINE`) and the events panel.
+
+- **API unreachable.** A non-blocking banner under the HUD says the data is the offline mock and
+  offers **Retry**. It disappears by itself when the API answers. On a phone it sits below the HUD and
+  the dev threat-rate selector.
+- **Recovery.** Nothing to press: the socket keeps its capped backoff (0.5 s to 8 s). When it
+  reopens, the room refetches state and the events list, and the chip returns to live.
+- **Empty space.** A space with no events yet shows "No events yet. They appear here as they arrive."; while the feed is reconnecting or the API is
+  offline the text says so instead, so a frozen screen never reads as a quiet network.
+- **Spaces API errors** (`ui/spaces.ts`, texts in `ui/apiMessages.ts`). Every failure produces a
+  visible, non-blocking notice; none is only a console line.
+
+| Response | Notice |
+|---|---|
+| network error / timeout | a new space is kept on this device and says so ("cached on this device, will sync on the next load"); update and delete say "Backend offline ... not saved / not deleted; try again" |
+| 404 | "That space no longer exists on the server." |
+| 409 | "The server already has a space with that id." |
+| 422 | "The server rejected this layout: <detail>" |
+| 5xx | "The server had a problem (HTTP 5xx) ... Nothing was changed; try again in a moment." |
+| 401 / 403 / 429 / other | a sentence naming the status |
+| unreadable body | "The server sent a response this app could not read. Nothing was changed." |
+
+Offline edits to a space that lives on the server (update, delete) now report an error instead of
+silently changing only the local copy, so the list cannot drift from the server unnoticed.
+
+Measured with a real backend killed and restarted under the Room (`make` backend, headed Chrome over
+CDP): chip says `RECONNECTING` within 100 ms of the kill, `OFFLINE · MOCK` with the banner after
+about 6 s, and `LIVE` again about 3.5 s after the backend comes back, with no reload.
+
+![Live](images/ui/desktop-1440-conn-live.png)
+![Reconnecting](images/ui/desktop-1440-conn-reconnecting.png)
+![Offline](images/ui/desktop-1440-conn-offline.png)
+![Phone, offline](images/ui/phone-390-conn-offline.png)
+
 ## Next
 
 Link conduits, attack arcs and event-driven risk states belong to `frontend/src/viz` and
