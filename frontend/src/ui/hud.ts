@@ -1,6 +1,7 @@
 import type { Asset, RiskState, SecurityEvent, Severity } from '../types/contract';
 import { MISSING, assetFields, dstLabel, indexAssets, type AssetIndex } from './assetInfo';
 import { chipFor, emptyEventsText, type Link } from './connectionState';
+import { attachCardMinimise, attachEventsPanel, mountHideAll } from './panels';
 
 export interface AggregateState {
   threat_level: 'low' | 'guarded' | 'elevated' | 'high' | 'severe';
@@ -76,11 +77,15 @@ export function createHud(host: HTMLElement): HudApi {
   `;
   host.appendChild(panel);
 
+  const panelControls = attachEventsPanel(panel, panel.querySelector<HTMLElement>('.hud-panel-head')!);
+  const stopHideAll = mountHideAll(host);
+
   const filtersEl = panel.querySelector<HTMLElement>('.hud-filters')!;
   const eventsEl = panel.querySelector<HTMLElement>('.hud-events')!;
 
   // Detail card
   let currentId: string | null = null;
+  let shownId: string | null = null;
   const detail = document.createElement('div');
   detail.className = 'hud-detail';
   detail.hidden = true;
@@ -197,8 +202,15 @@ export function createHud(host: HTMLElement): HudApi {
     close.addEventListener('click', () => {
       detail.hidden = true;
       currentId = null;
+      shownId = null;
     });
     head.append(title, close);
+    const minimise = attachCardMinimise(detail, head);
+    if (detail.classList.contains('is-minimised')) {
+      minimise.textContent = '+';
+      minimise.setAttribute('aria-label', 'Expand the asset card');
+      minimise.setAttribute('aria-expanded', 'false');
+    }
 
     const body = document.createElement('div');
     body.className = 'hud-detail-body';
@@ -274,10 +286,14 @@ export function createHud(host: HTMLElement): HudApi {
       lastRisk = risk;
       lastBound = bound;
       if (!id) {
+        shownId = null;
         detail.hidden = true;
         detail.replaceChildren();
         return;
       }
+      // a different asset opens expanded; refreshes of the same one keep the card as the user left it
+      if (id !== shownId) detail.classList.remove('is-minimised');
+      shownId = id;
       detail.hidden = false;
       renderDetail(id, risk, bound);
     },
@@ -322,6 +338,8 @@ export function createHud(host: HTMLElement): HudApi {
       panel.remove();
       detail.remove();
       toggle.remove();
+      panelControls.dispose();
+      stopHideAll();
     },
   };
 
