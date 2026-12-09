@@ -1,5 +1,6 @@
 import { allSpaces, deleteSpace, type SpaceDef } from './spaces';
 import { showNotice } from './notice';
+import { connection } from './connection';
 
 export interface MenuCallbacks {
   onOpen(spaceId: string): void;
@@ -331,41 +332,22 @@ function startPixelMap(canvas: HTMLCanvasElement): void {
   handle = requestAnimationFrame(frame);
 }
 
-const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? 'http://localhost:8000';
-
+/** Backend status line, driven by the app-wide connection monitor (no polling or fetch of its own). */
 function startConnectionStatus(root: HTMLElement): void {
   const text = root.querySelector<HTMLElement>('.menu-status-text');
-
-  const setState = (connected: boolean, label: string): void => {
-    root.classList.toggle('menu-status-ok', connected);
-    root.classList.toggle('menu-status-bad', !connected);
-    if (text) text.textContent = label;
-  };
-
-  const check = async (): Promise<void> => {
-    if (!root.isConnected) return;
-    const controller = new AbortController();
-    const timeout = window.setTimeout(() => controller.abort(), 3000);
-    try {
-      const response = await fetch(`${API_BASE}/healthz`, { signal: controller.signal });
-      if (response.ok) {
-        setState(true, 'Backend connected');
-      } else {
-        setState(false, `Backend error ${response.status}`);
-      }
-    } catch {
-      setState(false, 'Backend offline');
-    } finally {
-      clearTimeout(timeout);
-    }
-  };
-
-  void check();
-  const interval = window.setInterval(() => {
-    if (!root.isConnected) {
-      window.clearInterval(interval);
+  let first = true; // the listener runs once before the menu is attached to the page
+  let stop = (): void => {};
+  stop = connection.subscribe(({ link, connectedBefore }) => {
+    if (!first && !root.isConnected) {
+      stop();
       return;
     }
-    void check();
-  }, 5000);
+    first = false;
+    root.classList.toggle('menu-status-ok', link === 'live');
+    root.classList.toggle('menu-status-bad', link !== 'live');
+    if (text) {
+      text.textContent =
+        link === 'live' ? 'Backend connected' : link === 'offline' ? 'Backend offline' : connectedBefore ? 'Backend reconnecting…' : 'Connecting to backend…';
+    }
+  });
 }

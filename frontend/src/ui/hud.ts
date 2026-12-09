@@ -1,5 +1,6 @@
 import type { Asset, RiskState, SecurityEvent, Severity } from '../types/contract';
 import { MISSING, assetFields, dstLabel, indexAssets, type AssetIndex } from './assetInfo';
+import { chipFor, emptyEventsText, type Link } from './connectionState';
 
 export interface AggregateState {
   threat_level: 'low' | 'guarded' | 'elevated' | 'high' | 'severe';
@@ -22,6 +23,8 @@ export interface HudApi {
   reset(): void;
   /** Clock used for the relative time on rows; null means wall time (live). Replay passes the playhead. */
   setClock(clock: (() => number) | null): void;
+  /** Feed state for the status chip and the empty-list text. */
+  setConnection(link: Link, connectedBefore: boolean): void;
   dispose(): void;
 }
 
@@ -48,6 +51,17 @@ export function createHud(host: HTMLElement): HudApi {
     <span class="hud-banner-counts"></span>
     <span class="hud-banner-kill"></span>
   `;
+  // Connection chip: glyph + words + border style, so it never depends on colour.
+  const chip = document.createElement('span');
+  chip.className = 'hud-conn hud-conn-reconnecting';
+  chip.setAttribute('role', 'status');
+  const chipGlyph = document.createElement('span');
+  chipGlyph.className = 'hud-conn-glyph';
+  chipGlyph.setAttribute('aria-hidden', 'true');
+  const chipLabel = document.createElement('span');
+  chipLabel.className = 'hud-conn-label';
+  chip.append(chipGlyph, chipLabel);
+  banner.prepend(chip);
   host.appendChild(banner);
 
   // Right panel
@@ -112,6 +126,20 @@ export function createHud(host: HTMLElement): HudApi {
   let inventory: AssetIndex = indexAssets([]);
   let lastRisk: RiskState | null = null;
   let lastBound: boolean | null = null;
+  let link: Link = 'reconnecting';
+
+  // Empty list: say why it is empty. A frozen feed must never read as "no attacks".
+  const emptyEl = document.createElement('div');
+  emptyEl.className = 'hud-empty';
+  function paintEmpty(): void {
+    const hasRows = eventsEl.querySelector('.hud-event') !== null;
+    if (hasRows) {
+      emptyEl.remove();
+      return;
+    }
+    emptyEl.textContent = emptyEventsText(link);
+    if (!emptyEl.isConnected) eventsEl.appendChild(emptyEl);
+  }
   function renderEvent(ev: SecurityEvent): HTMLElement {
     const row = document.createElement('button');
     row.className = `hud-event hud-sev-${ev.severity}`;
@@ -224,6 +252,7 @@ export function createHud(host: HTMLElement): HudApi {
       if (events.length > 60) events.pop();
       const row = renderEvent(event);
       if (!activeFilters.has(event.severity)) row.hidden = true;
+      emptyEl.remove();
       eventsEl.insertBefore(row, eventsEl.firstChild);
     },
     setState(state: AggregateState): void {
@@ -273,6 +302,17 @@ export function createHud(host: HTMLElement): HudApi {
     reset(): void {
       events.length = 0;
       eventsEl.replaceChildren();
+      paintEmpty();
+    },
+    setConnection(next: Link, connectedBefore: boolean): void {
+      link = next;
+      const view = chipFor(next, connectedBefore);
+      chip.className = `hud-conn hud-conn-${next}`;
+      chip.setAttribute('aria-label', `${view.label}. ${view.hint}`);
+      chipGlyph.textContent = view.glyph;
+      chipLabel.textContent = view.label;
+      banner.dataset.link = next;
+      paintEmpty();
     },
     setClock(next): void {
       clock = next;
@@ -285,5 +325,6 @@ export function createHud(host: HTMLElement): HudApi {
     },
   };
 
+  paintEmpty();
   return api;
 }
