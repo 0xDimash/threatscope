@@ -332,7 +332,9 @@ const stopFeed = connectFeed({
     if (frame.kind === 'event') {
       live.events += 1;
       live.lastEvent = frame.data;
-      active?.spawnArc?.(frame.data);
+      // A room draws its own arcs from the feed opened in openSpace(); spawning here too drew every
+      // arc twice. Other templates have no feed of their own, so they still draw from this one.
+      if (activeSpace?.template !== 'room') active?.spawnArc?.(frame.data);
     } else if (frame.kind === 'state') {
       live.state = frame.data;
     }
