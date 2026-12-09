@@ -115,6 +115,66 @@ frames, not render cost. What the table does show is that arcs cost little: goin
 events per second adds about 20 draw calls and 1 800 triangles and does not move the fps beyond the
 pane's own limit. A 60 fps reading needs a standalone browser window; it was not measured here.
 
+### Room at 60 fps, standalone Chrome
+
+The embedded pane above caps frame pacing, so the room was re-measured in a standalone window:
+Chrome 158 (headed) on a MacBook Air, Apple M4, driven over the DevTools protocol. Production build
+(`vite build` + `vite preview`), the built-in 8-device room, local backend, `scene.getStats()` every
+0.5 s for 12 s plus a page-side `requestAnimationFrame` counter. `make simulate`'s generator
+(`simulator/simulate.py --rate N`) was the load. "Replay" is `?replay=demo` after the scenario has
+started; "timeline open" is the drill-down timeline docked with its marks drawn.
+
+`fps` is pinned to the display refresh, so it cannot show headroom; **CPU ms/frame** is the page's
+main-thread time per frame (Chrome `TaskDuration`), which is what grows when a scene gets heavier
+(GPU time is not visible from the page). The budget at 60 fps is 16.7 ms.
+
+| device | scenario | fps (min) | ms/frame | CPU ms/frame | draw calls | triangles |
+|---|---|---|---|---|---|---|
+| laptop, 1440×813 @1× | idle | 60 (60) | 16.7 | 1.2 | 56 | 974 |
+| laptop | `--rate 2` | 60 (60) | 16.7 | 1.3 | 67 | 1 867 |
+| laptop | `--rate 10` | 60 (59.9) | 16.7 | 1.3 | 99 | 4 909 |
+| laptop | `--rate 50` (stress) | 60 (60) | 16.7 | 1.8 | 164 | 11 302 |
+| laptop | replay running | 60 (59.9) | 16.7 | 1.6 | 59 | 1 270 |
+| laptop | replay + timeline open | 60 (59.9) | 16.7 | 1.4 | 59 | 1 270 |
+| phone emulation, 390×844 @3×, 4× CPU throttle | idle | 60 (59.9) | 16.7 | 0.3 | 56 | 974 |
+| phone emulation | `--rate 2` | 60 (59.9) | 16.7 | 1.1 | 67 | 1 877 |
+| phone emulation | `--rate 10` | 60 (59.9) | 16.7 | 1.9 | 102 | 5 228 |
+| phone emulation | `--rate 50` (stress) | 60 (59.9) | 16.7 | 5.3 | 164 | 11 310 |
+| phone emulation | replay running | 60 (59.9) | 16.7 | 0.9 | 59 | 1 270 |
+| phone emulation | replay + timeline open (sheet) | 60 (59.9) | 16.7 | 2.7 | 59 | 1 278 |
+
+The laptop holds 60 fps at 10 events/s, and at 50/s.
+
+**Not measured on a real phone.** No phone was available to this session. The "phone emulation"
+rows are the same laptop GPU with a 390×844 viewport at device pixel ratio 3 (canvas 877×1899) and
+the main thread slowed 4×. They show the CPU side and the pixel-ratio cost scale well, but they say
+nothing about a phone GPU. The timeline row was measured on the timeline branch build, before the
+arc changes below; the timeline adds no draw calls to the scene (it is DOM/SVG).
+
+**What changed.** At 60 fps there was no frame to rescue on this laptop, but the numbers showed a
+real offender: **every arc was drawn twice** (`main.ts` opened a second `connectFeed` that also
+called `spawnArc`, on top of the room's own feed), so draw calls and triangles were double what the
+events justified. Before and after, same harness:
+
+| scenario | draw calls before → after | triangles before → after | CPU ms/frame before → after (laptop / phone emu.) |
+|---|---|---|---|
+| `--rate 10` | 138 → 99 | 8 695 → 4 909 | 1.4 → 1.3 / 3.0 → 1.9 |
+| `--rate 50` | 347 → 164 | 28 892 → 11 302 | 2.3 → 1.8 / 7.6 → 5.3 |
+
+- The global feed no longer spawns arcs for a room (other templates still use it).
+- **Arc cap.** At most `MAX_ARCS` (48) arcs are on screen. A new arc over the cap makes the oldest
+  ones fade out in 0.35 s instead of living their full 2.6 s, so the newest events stay readable and
+  draw calls stop growing with the event rate. Past the cap the room briefly holds the cap plus the
+  arcs still fading (about 0.35 s of the event rate).
+- **Reuse.** The packet cube geometry (one per severity) and packet material are shared, and line
+  materials go back to a per-severity pool instead of being rebuilt for every arc.
+- A **pixel-ratio cap for phones** was not added: the room already caps at 1.5 and the emulated
+  phone held 60 fps with 5 ms of main-thread time at 50 events/s. Add a lower cap only if a real
+  phone measures below 60.
+
+![Room at 50 events per second, arcs capped](images/ui/desktop-1440-room-arcs-capped.png)
+![Phone, same load](images/ui/phone-390-room-arcs-capped.png)
+
 ## Room arcs: unmapped destinations
 
 An event whose `dst.asset_id` is not a device in the room used to be hashed onto an arbitrary
