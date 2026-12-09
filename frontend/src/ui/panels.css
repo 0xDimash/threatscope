@@ -1,0 +1,331 @@
+/* ---------- HUD panel controls and motion (monochrome) ----------
+   The Events panel can be collapsed or dragged wider. Two variables on the root carry its size so
+   the banner, timeline and replay bar make room without knowing about it:
+     --events-w      width of the Events panel
+     --events-inset  right space the other panels leave free (panel + gutters, or a plain margin) */
+
+:root {
+  --events-w: 320px;
+  --events-inset: 350px;
+  --hud-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* ----- the Events panel head: title and hide button on one row, filters below ----- */
+
+.hud-panel-head {
+  flex-wrap: wrap;
+}
+
+.hud-panel-title {
+  flex: 1;
+}
+
+.hud-filters {
+  order: 3;
+  flex: 0 0 100%;
+}
+
+.hud-panel-collapse,
+.hud-detail-min {
+  flex: none;
+  min-width: 24px;
+  height: 24px;
+  border: 1px solid #2a2a2a;
+  border-radius: 4px;
+  background: transparent;
+  color: #8a8d93;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  transition: color 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}
+
+.hud-panel-collapse:hover,
+.hud-detail-min:hover {
+  color: #ffffff;
+  border-color: #ffffff;
+}
+
+.hud-panel-collapse:focus-visible,
+.hud-detail-min:focus-visible,
+.hud-panel-tab:focus-visible,
+.hud-reveal:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+/* drag handle on the panel's left edge */
+.hud-panel-resize {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 10px;
+  z-index: 2;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.hud-panel-resize::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 3px;
+  width: 3px;
+  height: 36px;
+  margin-top: -18px;
+  border-radius: 2px;
+  background: #ffffff;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.hud-panel-resize:hover::after,
+.hud-panel-resize:focus-visible::after,
+body.hud-resizing .hud-panel-resize::after {
+  opacity: 0.7;
+}
+
+.hud-panel-resize:focus-visible {
+  outline: none;
+}
+
+/* the small tab that brings a hidden Events panel back */
+.hud-panel-tab {
+  position: fixed;
+  top: 102px; /* below the banner, which runs to the right edge while the panel is hidden */
+  right: 18px;
+  z-index: 15;
+  padding: 7px 12px;
+  border: 1px solid #ffffff;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.85);
+  color: #ffffff;
+  font-family: 'SF Mono', Consolas, Menlo, monospace;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  pointer-events: auto;
+  animation: hud-slide-in 0.3s var(--hud-ease) backwards;
+}
+
+.hud-panel-tab[hidden] {
+  display: none;
+}
+
+.hud-panel-tab:hover {
+  background: #ffffff;
+  color: #000000;
+}
+
+/* ----- asset card ----- */
+
+.hud-detail-head strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hud-detail-head {
+  gap: 6px;
+}
+
+.hud-detail.is-minimised .hud-detail-body {
+  display: none;
+}
+
+.hud-detail.is-minimised .hud-detail-head {
+  margin-bottom: 0;
+}
+
+/* ----- hide every panel ----- */
+
+.hud-reveal {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  z-index: 20;
+  transform: translateX(-50%);
+  padding: 7px 14px;
+  border: 1px solid #ffffff;
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.85);
+  color: #ffffff;
+  font-family: 'SF Mono', Consolas, Menlo, monospace;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  pointer-events: auto;
+  animation: hud-reveal-in 0.3s var(--hud-ease) 0.15s backwards;
+}
+
+.hud-reveal[hidden] {
+  display: none;
+}
+
+.hud-reveal:hover {
+  background: #ffffff;
+  color: #000000;
+}
+
+/* ----- motion ----- */
+
+@keyframes hud-fade-down {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes hud-fade-up {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes hud-slide-in {
+  from { opacity: 0; transform: translateX(18px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes hud-replay-in {
+  from { opacity: 0; transform: translate(-50%, 10px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+@keyframes hud-reveal-in {
+  from { opacity: 0; transform: translate(-50%, 8px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+@keyframes hud-row-in {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* `backwards` only: the end state is the element's own CSS, so a collapsed panel stays collapsed */
+:root .hud-banner {
+  animation: hud-fade-down 0.4s var(--hud-ease) backwards;
+  transition: right 0.26s var(--hud-ease), opacity 0.22s ease, visibility 0s linear var(--vis-delay, 0s);
+}
+
+:root .conn-banner:not([hidden]) {
+  animation: hud-fade-down 0.3s var(--hud-ease) backwards;
+}
+
+:root .hud-detail:not([hidden]) {
+  animation: hud-fade-up 0.3s var(--hud-ease) backwards;
+}
+
+:root .feed-control.ready {
+  animation: hud-fade-down 0.4s var(--hud-ease) 0.1s backwards;
+}
+
+.hud-event {
+  animation: hud-row-in 0.28s ease-out backwards;
+}
+
+/* desktop: the side panel, replay bar and timeline slide in; they follow the Events panel width */
+@media (min-width: 769px) {
+  :root .hud-panel {
+    box-sizing: border-box;
+    width: var(--events-w);
+    animation: hud-slide-in 0.4s var(--hud-ease) backwards;
+    transition: transform 0.26s var(--hud-ease), opacity 0.22s ease, visibility 0s linear var(--vis-delay, 0s);
+  }
+
+  :root .hud-panel.is-collapsed {
+    transform: translateX(calc(100% + 30px));
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    --vis-delay: 0.26s;
+  }
+
+  :root .hud-banner {
+    right: calc(var(--events-inset) + 10px);
+  }
+
+  :root .timeline {
+    right: var(--events-inset);
+    transition: right 0.26s var(--hud-ease), opacity 0.22s ease, visibility 0s linear var(--vis-delay, 0s);
+  }
+
+  :root .timeline:not([hidden]) {
+    animation: hud-fade-up 0.35s var(--hud-ease) backwards;
+  }
+
+  :root .replay {
+    width: min(520px, calc(100vw - var(--events-inset) - 90px));
+    /* centred on the window by default; follows the free area when the Events panel is resized or hidden */
+    left: calc(50% - (var(--events-inset) - 350px) / 2);
+    animation: hud-replay-in 0.4s var(--hud-ease) 0.05s backwards;
+    transition: width 0.26s var(--hud-ease), left 0.26s var(--hud-ease), opacity 0.22s ease, visibility 0s linear var(--vis-delay, 0s);
+  }
+}
+
+/* phones: the sheet and its own toggle stay as they are; the desktop controls are not shown */
+@media (max-width: 768px) {
+  .hud-panel-collapse,
+  .hud-panel-resize,
+  .hud-panel-tab {
+    display: none !important;
+  }
+}
+
+/* H: fade everything out, keep it out of the tab order once the fade has finished */
+body.hud-hidden :is(
+  .hud-banner,
+  .hud-panel,
+  .hud-detail,
+  .replay,
+  .timeline,
+  .feed-control,
+  .hud-toggle,
+  .timeline-toggle,
+  .conn-banner,
+  .hud-panel-tab
+) {
+  --vis-delay: 0.22s;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none !important;
+}
+
+/* no layout animation while dragging the resize handle: the panels must follow the pointer */
+body.hud-resizing,
+body.hud-resizing * {
+  user-select: none;
+  cursor: ew-resize !important;
+}
+
+body.hud-resizing :is(.hud-banner, .timeline, .replay, .hud-panel) {
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root .hud-banner,
+  :root .conn-banner,
+  :root .hud-detail,
+  :root .feed-control,
+  :root .hud-panel,
+  :root .timeline,
+  :root .replay,
+  .hud-panel-tab,
+  .hud-reveal,
+  .hud-event {
+    animation: none !important;
+  }
+  :root .hud-banner,
+  :root .hud-panel,
+  :root .timeline,
+  :root .replay {
+    transition: none !important;
+  }
+}
+
+body.figure-mode :is(.hud-panel-collapse, .hud-panel-resize, .hud-panel-tab, .hud-detail-min, .hud-reveal) {
+  display: none !important;
+}
