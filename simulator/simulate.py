@@ -111,7 +111,7 @@ def build_scenario_event(
         "description": step.get("description"),
         "mitre": step.get("mitre"),
         "risk_delta": RISK_DELTA.get(severity, RISK_DELTA["info"]),
-        "raw_source": "simulator",
+        "raw_source": step.get("source", "simulator"),
         "meta": {"scenario": scenario, "step": index, "at": step.get("at")},
     }
 

@@ -64,23 +64,27 @@ def test_scenario_steps_build_contract_valid_events(path: Path) -> None:
             "at",
             "type",
             "severity",
+            "source",
             "src",
             "dst_asset_id",
             "mitre",
             "description",
         }
         assert step["severity"] in SEVERITIES
+        assert step["source"] in {"zeek", "suricata", "syslog", "win_evtx"}
         assert step["dst_asset_id"] in ASSET_IDS, (
             f"{path.name} step {index}: unknown dst {step['dst_asset_id']!r}"
         )
         assert isinstance(step["src"], dict)
         assert set(step["src"]) >= {"ip", "host", "asset_id"}
-        assert isinstance(step["mitre"], dict)
-        assert set(step["mitre"]) >= {"tactic", "technique_id", "technique"}
+        if step["mitre"] is not None:
+            assert isinstance(step["mitre"], dict)
+            assert set(step["mitre"]) >= {"tactic", "technique_id", "technique"}
 
         event = SIMULATOR.build_scenario_event(path.stem, 1700000000, index, step)
         SecurityEvent.model_validate(event)
         assert tuple(event) == CONTRACT_KEYS
+        assert event["raw_source"] == step["source"]
         assert set(event["src"]) == {"ip", "host", "asset_id"}
         assert set(event["dst"]) == {"ip", "host", "asset_id"}
         assert event["severity"] in SEVERITIES
@@ -112,3 +116,23 @@ def test_scenario_kill_chain_stages_appear_in_order(path: Path) -> None:
 
 def test_at_least_one_scenario_exists() -> None:
     assert SCENARIO_FILES, f"no scenario files found in {SCENARIOS_DIR}"
+
+
+@pytest.mark.parametrize("path", SCENARIO_FILES, ids=lambda p: p.stem)
+def test_scenario_covers_every_kill_chain_stage(path: Path) -> None:
+    steps = json.loads(path.read_text(encoding="utf-8"))
+
+    stages = {stage_for(step["type"]) for step in steps}
+    assert stages == set(KILL_CHAIN_STAGES), (
+        f"{path.name}: expected all kill-chain stages, got {sorted(stages)}"
+    )
+
+
+@pytest.mark.parametrize("path", SCENARIO_FILES, ids=lambda p: p.stem)
+def test_scenario_mixes_adapter_sources(path: Path) -> None:
+    steps = json.loads(path.read_text(encoding="utf-8"))
+
+    sources = {step["source"] for step in steps}
+    assert sources == {"zeek", "suricata", "syslog", "win_evtx"}, (
+        f"{path.name}: expected all adapter sources, got {sorted(sources)}"
+    )

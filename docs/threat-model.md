@@ -350,6 +350,27 @@ Every stage has at least five events, so the kill-chain meter reaches 1.0 for ea
 | lateral_movement | 130–150s | 6 | The attacker pivots portal → gateway → municipal DC, then reaches the citizen registry, CCTV segment and open data portal via remote services (T1021). |
 | impact | 156–180s | 5 | Citizen records are staged and exfiltrated from `asset-citizen-registry-db` (T1041), while a DDoS hits the open data portal (T1498). |
 
+### Timeline data
+
+The drill-down timeline (Design) reads the same scenario. It draws one row per stage in
+`KILL_CHAIN_STAGES` order and a detail row from `mitre.technique_id` + `mitre.technique`; an
+explicit `null` `mitre` is rendered as a dash. The event-type → stage mapping is exactly
+`STAGE_BY_TYPE` in `backend/app/services/kill_chain.py`, so the two must change together:
+
+| Stage | Event types | `raw_source` values in the recorded scenario |
+|---|---|---|
+| `reconnaissance` | `recon`, `port_scan` | `zeek`, `suricata` |
+| `initial_access` | `phishing`, `credential_attack`, `web_attack` | `syslog`, `win_evtx`, `suricata` |
+| `c2` | `malware`, `c2_beacon` | `zeek`, `suricata` |
+| `exploitation` | `exploitation`, `ransomware` | `win_evtx` |
+| `lateral_movement` | `lateral_movement` | `win_evtx`, `syslog` |
+| `impact` | `ddos`, `defacement`, `data_exfiltration`, `scada_intrusion` | `suricata`, `syslog` |
+
+Each step in the scenario carries a `source` (`zeek`, `suricata`, `syslog` or `win_evtx`), and
+`simulator/simulate.py` copies it to `raw_source`, so a replay shows mixed provenance instead
+of forty identical simulator rows. Every step carries a complete `mitre` object; a step with
+`mitre: null` remains valid and the timeline shows a dash.
+
 Run it deterministically:
 
 ```bash
