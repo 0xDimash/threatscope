@@ -180,6 +180,9 @@ through `repository.get_risk()`. Cyber A's scoring does not write spaces.
 | WS | `/ws/events` | live frames, see below |
 | GET | `/healthz` | `{ "status": "ok" }` |
 
+`POST /api/ingest` takes `{ "source": ..., "raw": ... }`; valid `source` values are `zeek`,
+`suricata`, `syslog` and `win_evtx`.
+
 ## WebSocket frames
 
 Server → client only (v0.1). Every frame:
