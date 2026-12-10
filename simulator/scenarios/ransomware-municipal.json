@@ -3,6 +3,7 @@
     "at": 2,
     "type": "recon",
     "severity": "low",
+    "source": "zeek",
     "src": {
       "ip": "203.0.113.10",
       "host": null,
@@ -20,6 +21,7 @@
     "at": 5,
     "type": "recon",
     "severity": "low",
+    "source": "suricata",
     "src": {
       "ip": "203.0.113.11",
       "host": null,
@@ -37,6 +39,7 @@
     "at": 8,
     "type": "recon",
     "severity": "low",
+    "source": "zeek",
     "src": {
       "ip": "203.0.113.12",
       "host": null,
@@ -54,6 +57,7 @@
     "at": 11,
     "type": "recon",
     "severity": "low",
+    "source": "suricata",
     "src": {
       "ip": "203.0.113.13",
       "host": null,
@@ -71,6 +75,7 @@
     "at": 14,
     "type": "recon",
     "severity": "low",
+    "source": "zeek",
     "src": {
       "ip": "203.0.113.14",
       "host": null,
@@ -88,6 +93,7 @@
     "at": 17,
     "type": "recon",
     "severity": "low",
+    "source": "suricata",
     "src": {
       "ip": "203.0.113.15",
       "host": null,
@@ -105,6 +111,7 @@
     "at": 20,
     "type": "recon",
     "severity": "low",
+    "source": "zeek",
     "src": {
       "ip": "203.0.113.16",
       "host": null,
@@ -122,6 +129,7 @@
     "at": 23,
     "type": "recon",
     "severity": "low",
+    "source": "suricata",
     "src": {
       "ip": "203.0.113.17",
       "host": null,
@@ -139,6 +147,7 @@
     "at": 28,
     "type": "port_scan",
     "severity": "medium",
+    "source": "suricata",
     "src": {
       "ip": "203.0.113.44",
       "host": null,
@@ -156,6 +165,7 @@
     "at": 30,
     "type": "port_scan",
     "severity": "medium",
+    "source": "zeek",
     "src": {
       "ip": "203.0.113.44",
       "host": null,
@@ -173,6 +183,7 @@
     "at": 32,
     "type": "port_scan",
     "severity": "medium",
+    "source": "suricata",
     "src": {
       "ip": "203.0.113.44",
       "host": null,
@@ -190,6 +201,7 @@
     "at": 34,
     "type": "port_scan",
     "severity": "medium",
+    "source": "zeek",
     "src": {
       "ip": "203.0.113.44",
       "host": null,
@@ -207,6 +219,7 @@
     "at": 40,
     "type": "phishing",
     "severity": "medium",
+    "source": "syslog",
     "src": {
       "ip": "203.0.113.51",
       "host": "mail-spoof",
@@ -224,6 +237,7 @@
     "at": 45,
     "type": "phishing",
     "severity": "medium",
+    "source": "syslog",
     "src": {
       "ip": "203.0.113.51",
       "host": "mail-spoof",
@@ -241,6 +255,7 @@
     "at": 52,
     "type": "credential_attack",
     "severity": "high",
+    "source": "syslog",
     "src": {
       "ip": "203.0.113.60",
       "host": null,
@@ -258,6 +273,7 @@
     "at": 56,
     "type": "credential_attack",
     "severity": "high",
+    "source": "win_evtx",
     "src": {
       "ip": "203.0.113.60",
       "host": null,
@@ -275,6 +291,7 @@
     "at": 60,
     "type": "credential_attack",
     "severity": "high",
+    "source": "syslog",
     "src": {
       "ip": "203.0.113.60",
       "host": null,
@@ -292,6 +309,7 @@
     "at": 66,
     "type": "credential_attack",
     "severity": "medium",
+    "source": "win_evtx",
     "src": {
       "ip": "203.0.113.60",
       "host": null,
@@ -309,6 +327,7 @@
     "at": 72,
     "type": "web_attack",
     "severity": "high",
+    "source": "suricata",
     "src": {
       "ip": "203.0.113.60",
       "host": null,
@@ -326,6 +345,7 @@
     "at": 78,
     "type": "c2_beacon",
     "severity": "high",
+    "source": "zeek",
     "src": {
       "ip": "10.10.4.21",
       "host": "egov-portal",
@@ -343,6 +363,7 @@
     "at": 84,
     "type": "c2_beacon",
     "severity": "high",
+    "source": "suricata",
     "src": {
       "ip": "10.10.4.21",
       "host": "egov-portal",
@@ -360,6 +381,7 @@
     "at": 90,
     "type": "c2_beacon",
     "severity": "high",
+    "source": "zeek",
     "src": {
       "ip": "10.10.4.21",
       "host": "egov-portal",
@@ -377,6 +399,7 @@
     "at": 96,
     "type": "c2_beacon",
     "severity": "high",
+    "source": "suricata",
     "src": {
       "ip": "10.10.4.21",
       "host": "egov-portal",
@@ -394,6 +417,7 @@
     "at": 102,
     "type": "c2_beacon",
     "severity": "high",
+    "source": "zeek",
     "src": {
       "ip": "10.10.4.21",
       "host": "egov-portal",
@@ -411,6 +435,7 @@
     "at": 108,
     "type": "ransomware",
     "severity": "critical",
+    "source": "win_evtx",
     "src": {
       "ip": "10.10.4.21",
       "host": "egov-portal",
@@ -428,6 +453,7 @@
     "at": 112,
     "type": "ransomware",
     "severity": "critical",
+    "source": "win_evtx",
     "src": {
       "ip": "10.10.4.21",
       "host": "egov-portal",
@@ -445,6 +471,7 @@
     "at": 116,
     "type": "ransomware",
     "severity": "critical",
+    "source": "win_evtx",
     "src": {
       "ip": "10.10.4.21",
       "host": "egov-portal",
@@ -462,6 +489,7 @@
     "at": 120,
     "type": "ransomware",
     "severity": "critical",
+    "source": "win_evtx",
     "src": {
       "ip": "10.10.1.10",
       "host": "municipal-dc",
@@ -479,6 +507,7 @@
     "at": 124,
     "type": "ransomware",
     "severity": "critical",
+    "source": "win_evtx",
     "src": {
       "ip": "10.10.1.10",
       "host": "municipal-dc",
@@ -496,6 +525,7 @@
     "at": 130,
     "type": "lateral_movement",
     "severity": "high",
+    "source": "win_evtx",
     "src": {
       "ip": "10.10.4.21",
       "host": "egov-portal",
@@ -513,6 +543,7 @@
     "at": 134,
     "type": "lateral_movement",
     "severity": "high",
+    "source": "syslog",
     "src": {
       "ip": "10.10.0.2",
       "host": "egov-gateway",
@@ -530,6 +561,7 @@
     "at": 138,
     "type": "lateral_movement",
     "severity": "high",
+    "source": "win_evtx",
     "src": {
       "ip": "10.10.0.2",
       "host": "egov-gateway",
@@ -547,6 +579,7 @@
     "at": 142,
     "type": "lateral_movement",
     "severity": "medium",
+    "source": "syslog",
     "src": {
       "ip": "10.10.1.10",
       "host": "municipal-dc",
@@ -564,6 +597,7 @@
     "at": 146,
     "type": "lateral_movement",
     "severity": "medium",
+    "source": "win_evtx",
     "src": {
       "ip": "10.10.1.10",
       "host": "municipal-dc",
@@ -581,6 +615,7 @@
     "at": 150,
     "type": "lateral_movement",
     "severity": "medium",
+    "source": "syslog",
     "src": {
       "ip": "10.10.1.10",
       "host": "municipal-dc",
@@ -598,6 +633,7 @@
     "at": 156,
     "type": "data_exfiltration",
     "severity": "critical",
+    "source": "suricata",
     "src": {
       "ip": "10.10.2.5",
       "host": "citizen-registry-db",
@@ -615,6 +651,7 @@
     "at": 162,
     "type": "data_exfiltration",
     "severity": "critical",
+    "source": "syslog",
     "src": {
       "ip": "10.10.2.5",
       "host": "citizen-registry-db",
@@ -632,6 +669,7 @@
     "at": 168,
     "type": "data_exfiltration",
     "severity": "critical",
+    "source": "suricata",
     "src": {
       "ip": "10.10.2.5",
       "host": "citizen-registry-db",
@@ -649,6 +687,7 @@
     "at": 174,
     "type": "ddos",
     "severity": "high",
+    "source": "suricata",
     "src": {
       "ip": "203.0.113.200",
       "host": "botnet-node",
@@ -666,6 +705,7 @@
     "at": 180,
     "type": "data_exfiltration",
     "severity": "critical",
+    "source": "syslog",
     "src": {
       "ip": "10.10.2.5",
       "host": "citizen-registry-db",
