@@ -13,6 +13,8 @@ from app.core.config import REPO_ROOT
 SAMPLE_EVENTS: Path = REPO_ROOT / "contract" / "events.sample.json"
 ZEEK_NOTICE: Path = Path(__file__).parent / "fixtures" / "zeek" / "notice.log"
 SURICATA_EVE: Path = Path(__file__).parent / "fixtures" / "suricata" / "eve.json"
+SYSLOG_AUTH: Path = Path(__file__).parent / "fixtures" / "syslog" / "auth.log"
+WIN_EVTX_XML: Path = Path(__file__).parent / "fixtures" / "win_evtx" / "events.xml"
 
 
 def sample_events() -> list[dict[str, Any]]:
@@ -83,6 +85,49 @@ def test_source_is_case_insensitive(client: TestClient) -> None:
     assert response.json()["stored"] == 4
 
 
+def test_syslog_source_stores_and_broadcasts_events(client: TestClient) -> None:
+    raw = SYSLOG_AUTH.read_text(encoding="utf-8")
+
+    with client.websocket_connect("/ws/events") as socket:
+        socket.receive_json()  # initial state frame
+        response = client.post("/api/ingest", json={"source": "syslog", "raw": raw})
+        frame = socket.receive_json()
+
+    assert response.status_code == 200
+    assert response.json() == {"accepted": 13, "stored": 13}
+    assert frame["kind"] == "event"
+    assert frame["data"]["raw_source"] == "syslog"
+
+    stored = client.get("/api/events").json()["events"]
+    assert len(stored) == 13
+    assert {event["raw_source"] for event in stored} == {"syslog"}
+    assert {event["type"] for event in stored} == {"credential_attack", "port_scan"}
+
+
+def test_win_evtx_source_stores_and_broadcasts_events(client: TestClient) -> None:
+    raw = WIN_EVTX_XML.read_text(encoding="utf-8")
+
+    with client.websocket_connect("/ws/events") as socket:
+        socket.receive_json()  # initial state frame
+        response = client.post("/api/ingest", json={"source": "win_evtx", "raw": raw})
+        frame = socket.receive_json()
+
+    assert response.status_code == 200
+    assert response.json() == {"accepted": 10, "stored": 10}
+    assert frame["kind"] == "event"
+    assert frame["data"]["raw_source"] == "win_evtx"
+
+    stored = client.get("/api/events").json()["events"]
+    assert len(stored) == 10
+    assert {event["raw_source"] for event in stored} == {"win_evtx"}
+    assert {event["type"] for event in stored} == {
+        "anomaly",
+        "credential_attack",
+        "malware",
+        "other",
+    }
+
+
 def test_empty_raw_text_is_accepted_and_stores_nothing(client: TestClient) -> None:
     response = client.post("/api/ingest", json={"source": "zeek", "raw": "   \n"})
 
@@ -91,11 +136,12 @@ def test_empty_raw_text_is_accepted_and_stores_nothing(client: TestClient) -> No
 
 
 def test_unknown_source_is_a_client_error(client: TestClient) -> None:
-    response = client.post("/api/ingest", json={"source": "syslog", "raw": "{}"})
+    response = client.post("/api/ingest", json={"source": "netflow", "raw": "{}"})
 
     assert response.status_code == 400
     detail = response.json()["detail"]
-    assert "zeek" in detail and "suricata" in detail
+    for source in ("zeek", "suricata", "syslog", "win_evtx"):
+        assert source in detail
 
 
 def test_unparseable_raw_text_is_a_client_error(client: TestClient) -> None:
