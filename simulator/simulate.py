@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import random
 import sys
 import time
@@ -23,6 +24,8 @@ from typing import Any
 
 DATA_FILE = Path(__file__).resolve().parent.parent / "data" / "assets.json"
 SCENARIOS_DIR = Path(__file__).resolve().parent / "scenarios"
+TOKEN_ENV = "INGEST_TOKEN"
+AUTH_HINT = f"set {TOKEN_ENV} to the backend's value"
 
 
 def load_assets() -> list[dict[str, Any]]:
@@ -155,14 +158,33 @@ def make_event() -> dict[str, Any]:
     }
 
 
+def auth_headers() -> dict[str, str]:
+    """Bearer header for ``/api/ingest*`` when ``INGEST_TOKEN`` is set.
+
+    The token is read from the environment and never written to a file or a log line.
+    When the variable is unset the header is omitted, which is correct for a backend
+    started in demo/unauthenticated mode.
+    """
+    token = os.environ.get(TOKEN_ENV, "").strip()
+    return {"Authorization": f"Bearer {token}"} if token else {}
+
+
 def post_batch(url: str, events: list[dict[str, Any]]) -> None:
     payload = json.dumps({"events": events}).encode()
-    request = urllib.request.Request(
-        url, data=payload, headers={"Content-Type": "application/json"}, method="POST"
-    )
+    headers = {"Content-Type": "application/json", **auth_headers()}
+    request = urllib.request.Request(url, data=payload, headers=headers, method="POST")
     try:
         with urllib.request.urlopen(request, timeout=5) as response:
             response.read()
+    except urllib.error.HTTPError as exc:
+        if exc.code == 401:
+            print(
+                f"[simulator] 401 Unauthorized; {AUTH_HINT} "
+                f"(the backend reads the same {TOKEN_ENV} variable).",
+                flush=True,
+            )
+            raise SystemExit(2) from None
+        print(f"[simulator] backend returned HTTP {exc.code}: {exc.reason}", flush=True)
     except urllib.error.URLError as exc:
         print(f"[simulator] backend unreachable: {exc}", flush=True)
 
