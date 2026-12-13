@@ -129,7 +129,7 @@
 }
 
 /* phones: full width above the Events button, wrapping rows, 40px touch targets */
-@media (max-width: 768px) {
+@media (max-width: 768px), (max-height: 500px) and (max-width: 950px) {
   .replay {
     left: 12px;
     right: 12px;
@@ -160,4 +160,9 @@
 
 body.figure-mode .replay {
   display: none !important;
+}
+
+/* the fold button only exists on phones (see styles/mobile.css) */
+.replay-fold {
+  display: none;
 }

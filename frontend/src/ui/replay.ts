@@ -15,6 +15,7 @@ import {
   tally, topTypes,
 } from './replayMath';
 import demoScenario from './demoScenario.json';
+import { isCompact } from './compact';
 
 export type ReplayMode = 'live' | 'demo' | 'history';
 
@@ -95,7 +96,9 @@ export function mountReplay(hudHost: HTMLElement, host: ReplayHost): ReplayUi {
   };
   const badge = node('span', 'replay-badge', 'LIVE');
   badge.setAttribute('role', 'status');
-  modeRow.append(modeButtons.live, modeButtons.demo, modeButtons.history, badge);
+  // phones only (hidden by CSS elsewhere): folds the controls down to this row so the scene stays visible
+  const foldBtn = button('replay-fold', '▾', 'Hide controls');
+  modeRow.append(modeButtons.live, modeButtons.demo, modeButtons.history, badge, foldBtn);
 
   const windowRow = node('div', 'replay-row replay-windows');
   const windowButtons = WINDOWS.map((w) => {
@@ -128,6 +131,7 @@ export function mountReplay(hudHost: HTMLElement, host: ReplayHost): ReplayUi {
   hudHost.appendChild(root);
 
   let mode: ReplayMode = 'live';
+  let folded = isCompact();
   let minutes = 15;
   let loadToken = 0;
   let dragging = false;
@@ -164,6 +168,10 @@ export function mountReplay(hudHost: HTMLElement, host: ReplayHost): ReplayUi {
     const replaying = mode !== 'live';
     document.body.classList.toggle('replay-mode', replaying);
     root.classList.toggle('is-replay', replaying);
+    root.classList.toggle('is-folded', folded);
+    foldBtn.textContent = folded ? '▴' : '▾';
+    foldBtn.setAttribute('aria-label', folded ? 'Show controls' : 'Hide controls');
+    foldBtn.setAttribute('aria-expanded', String(!folded));
     badge.textContent = modeLabel();
     for (const key of Object.keys(modeButtons) as ReplayMode[]) {
       modeButtons[key].classList.toggle('active', key === mode);
@@ -190,6 +198,7 @@ export function mountReplay(hudHost: HTMLElement, host: ReplayHost): ReplayUi {
     loadToken += 1;
     const token = loadToken;
     mode = next;
+    if (next !== 'live') folded = false; // they asked for a replay: show its controls, they can fold them again
     replay.unload(); // clears arcs in flight and HUD rows
     host.onLoad?.(null);
     if (next === 'live') {
@@ -249,6 +258,10 @@ export function mountReplay(hudHost: HTMLElement, host: ReplayHost): ReplayUi {
       void enter('history');
     }),
   );
+  foldBtn.addEventListener('click', () => {
+    folded = !folded;
+    paint();
+  });
   playBtn.addEventListener('click', () => {
     replay.toggle();
   });

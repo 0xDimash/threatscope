@@ -1,0 +1,457 @@
+/* ---------- phone layout: portrait and landscape ----------
+   Everything here sits inside the "compact" query, so the desktop layout is untouched. The query
+   matches ui/compact.ts. This file is imported last (main.ts) so it wins over the per-feature CSS.
+
+   Rules: every tap target is at least 44px; the scene stays visible, so each panel folds away
+   behind a toggle; secondary text is light enough to read on a dim screen. */
+
+@media (max-width: 768px), (max-height: 500px) and (max-width: 950px) {
+  :root {
+    --tap: 44px;
+    --gap: 12px;
+    --bar-bottom: 12px;
+    --sheet-bottom: calc(var(--bar-bottom) + var(--tap) + 8px);
+    --top-clear: 108px; /* below the top bar and the status banner */
+    --ink: #eceef1;
+    --ink-soft: #b9bdc4;
+    --line: #4a4d53;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  button,
+  input[type='range'] {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #scene {
+    touch-action: none; /* one finger orbits, two pinch and pan: the page must not scroll or zoom */
+    -webkit-touch-callout: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  /* ----- top bar ----- */
+  #topbar {
+    padding: 6px var(--gap);
+    gap: 8px;
+  }
+  .topbar-btn {
+    min-height: var(--tap);
+    padding: 0 16px;
+    font-size: 14px;
+    color: var(--ink);
+    border-color: var(--line);
+    background: rgba(10, 10, 10, 0.92);
+    backdrop-filter: none;
+  }
+  .topbar-title {
+    font-size: 12px;
+    color: var(--ink-soft);
+  }
+
+  /* ----- status banner ----- */
+  .hud-banner {
+    top: 62px;
+    left: var(--gap);
+    right: var(--gap);
+    font-size: 12px;
+    color: var(--ink);
+    background: rgba(0, 0, 0, 0.88);
+    backdrop-filter: none;
+  }
+  .hud-banner-counts,
+  .hud-banner-kill,
+  .hud-kill {
+    color: var(--ink-soft);
+  }
+  .hud-kill {
+    font-size: 11px;
+  }
+  .hud-conn {
+    font-size: 12px;
+  }
+
+  /* ----- bottom toggles ----- */
+  .hud-toggle,
+  .timeline-toggle {
+    min-height: var(--tap);
+    min-width: 96px;
+    bottom: var(--bar-bottom);
+    padding: 0 18px;
+    font-size: 13px;
+  }
+  .hud-toggle {
+    right: var(--gap);
+  }
+  .timeline-toggle {
+    left: var(--gap);
+  }
+
+  /* ----- Events sheet ----- */
+  .hud-panel {
+    box-sizing: border-box;
+    left: var(--gap);
+    right: var(--gap);
+    bottom: var(--sheet-bottom);
+    background: rgba(6, 6, 6, 0.95);
+    backdrop-filter: none;
+    font-size: 13px;
+  }
+  .hud-panel-head {
+    padding: 8px 12px;
+  }
+  .hud-panel-title {
+    font-size: 13px;
+    color: var(--ink);
+  }
+  .hud-filters {
+    gap: 6px;
+  }
+  .hud-filter {
+    min-height: var(--tap);
+    padding: 0 12px;
+    font-size: 12px;
+    color: var(--ink-soft);
+    border-color: var(--line);
+  }
+  .hud-filter.active {
+    color: #ffffff;
+    border-color: #ffffff;
+  }
+  .hud-event {
+    min-height: var(--tap);
+    padding: 8px 12px;
+  }
+  .hud-event-type {
+    font-size: 13px;
+  }
+  .hud-event-asset {
+    font-size: 12px;
+    color: var(--ink-soft);
+  }
+  .hud-event-time {
+    font-size: 12px;
+    color: var(--ink-soft);
+  }
+  .hud-empty {
+    font-size: 13px;
+    color: var(--ink-soft);
+  }
+
+  /* ----- asset card ----- */
+  .hud-detail {
+    box-sizing: border-box;
+    top: var(--top-clear);
+    background: rgba(6, 6, 6, 0.95);
+    backdrop-filter: none;
+    font-size: 13px;
+  }
+  .hud-detail-head strong {
+    font-size: 14px;
+  }
+  .hud-detail-row {
+    font-size: 13px;
+  }
+  .hud-detail-row span:first-child,
+  .hud-detail-close,
+  .hud-detail-min {
+    color: var(--ink-soft);
+  }
+  .hud-detail-close,
+  .hud-detail-min {
+    min-width: var(--tap);
+    min-height: var(--tap);
+    margin: -8px -6px -8px 0;
+    border-color: transparent;
+    font-size: 22px;
+  }
+  .hud-tag {
+    font-size: 12px;
+    color: var(--ink);
+  }
+  .hud-reveal {
+    min-height: var(--tap);
+    padding: 0 18px;
+    font-size: 13px;
+  }
+
+  /* ----- connection notices and the dev feed selector ----- */
+  .conn-banner {
+    font-size: 13px;
+    background: rgba(0, 0, 0, 0.96);
+  }
+  .conn-banner-retry {
+    min-height: var(--tap);
+  }
+  .feed-control {
+    top: var(--top-clear);
+    gap: 8px;
+    font-size: 12px;
+    color: var(--ink-soft);
+    backdrop-filter: none;
+  }
+  .feed-control button {
+    min-width: var(--tap);
+    min-height: var(--tap);
+    font-size: 13px;
+    color: var(--ink);
+  }
+
+  /* ----- replay bar: always on screen, folds down to its first row ----- */
+  .replay {
+    bottom: var(--sheet-bottom);
+    font-size: 12px;
+    color: var(--ink);
+    background: rgba(6, 6, 6, 0.95);
+    backdrop-filter: none;
+    max-height: calc(100vh - var(--top-clear) - var(--sheet-bottom) - 8px);
+    max-height: calc(100dvh - var(--top-clear) - var(--sheet-bottom) - 8px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .replay button {
+    min-height: var(--tap);
+    min-width: var(--tap);
+    padding: 0 12px;
+    font-size: 13px;
+    color: var(--ink);
+    border-color: var(--line);
+  }
+  .replay button.active {
+    color: #000000;
+  }
+  .replay-label,
+  .replay-note {
+    color: var(--ink-soft);
+    font-size: 12px;
+  }
+  .replay-badge {
+    font-size: 12px;
+    border-color: var(--line);
+    /* portrait: the badge takes its own line, so the fold button stays on the buttons' row */
+    order: 3;
+    flex: 1 0 100%;
+    text-align: left;
+    box-sizing: border-box;
+  }
+  .replay-time {
+    font-size: 13px;
+  }
+  .replay-scrub {
+    height: var(--tap);
+  }
+  .replay-fold {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-left: auto;
+  }
+  .replay.is-folded .replay-windows,
+  .replay.is-folded .replay-transport,
+  .replay.is-folded .replay-scrub,
+  .replay.is-folded .replay-note {
+    display: none;
+  }
+
+  /* ----- timeline sheet ----- */
+  .timeline {
+    bottom: var(--sheet-bottom);
+    font-size: 12px;
+    color: var(--ink);
+    background: rgba(6, 6, 6, 0.95);
+    backdrop-filter: none;
+  }
+  .timeline button {
+    min-height: var(--tap);
+    min-width: var(--tap);
+    font-size: 13px;
+    color: var(--ink);
+    border-color: var(--line);
+  }
+  .tl-scope,
+  .tl-count,
+  .tl-note,
+  .tl-hint,
+  .tl-position,
+  .tl-field-label {
+    color: var(--ink-soft);
+    font-size: 12px;
+  }
+  .tl-field-value {
+    font-size: 13px;
+  }
+  .tl-rowlabel,
+  .tl-ticklabel,
+  .tl-empty {
+    fill: var(--ink-soft);
+    font-size: 11px;
+  }
+  .tl-tick,
+  .tl-rowline {
+    stroke: #3a3d42;
+  }
+}
+
+/* ----- landscape phones: short screen, so panels become side or centre sheets ----- */
+@media (max-height: 500px) and (max-width: 950px) {
+  :root {
+    --top-clear: 106px;
+    --sheet-bottom: 76px; /* clears the folded replay row, which is 62px tall */
+  }
+
+  /* folded: one slim row between the two bottom toggles */
+  .replay {
+    left: calc(var(--gap) * 2 + 96px);
+    right: calc(var(--gap) * 2 + 96px);
+    bottom: var(--bar-bottom);
+  }
+  /* open: full width above the toggles, window and speed rows side by side to save height */
+  .replay:not(.is-folded) {
+    left: var(--gap);
+    right: var(--gap);
+    bottom: var(--sheet-bottom);
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 10px;
+    row-gap: 6px;
+    max-height: calc(100vh - var(--top-clear) - var(--sheet-bottom));
+    max-height: calc(100dvh - var(--top-clear) - var(--sheet-bottom));
+  }
+  .replay:not(.is-folded) .replay-modes,
+  .replay:not(.is-folded) .replay-scrub {
+    flex: 1 0 100%;
+  }
+  .replay:not(.is-folded) .replay-windows,
+  .replay:not(.is-folded) .replay-transport {
+    flex: 0 1 auto;
+  }
+  .replay:not(.is-folded) .replay-transport {
+    margin-left: auto;
+  }
+  .replay-badge {
+    order: 0;
+    flex: 0 1 auto;
+  }
+  .replay-label {
+    display: none;
+  }
+  .replay-note {
+    display: none;
+  }
+
+  /* Events: a column on the right, the scene stays visible on the left */
+  .hud-panel {
+    top: var(--top-clear);
+    left: auto;
+    width: min(380px, 48vw);
+    height: auto;
+    max-height: none;
+  }
+  /* asset card: a column on the left */
+  .hud-detail {
+    right: auto;
+    width: min(340px, 44vw);
+    max-height: calc(100vh - var(--top-clear) - var(--sheet-bottom));
+    max-height: calc(100dvh - var(--top-clear) - var(--sheet-bottom));
+  }
+
+  .timeline {
+    max-height: calc(100vh - var(--top-clear) - var(--sheet-bottom));
+    max-height: calc(100dvh - var(--top-clear) - var(--sheet-bottom));
+  }
+}
+
+/* ----- menu and dialogs: tap targets and legible secondary text ----- */
+@media (max-width: 768px), (max-height: 500px) and (max-width: 950px) {
+  .menu-new,
+  .menu-settings-bottom,
+  .menu-row,
+  .menu-item button,
+  .modal button,
+  .modal select,
+  .modal input:not([type='checkbox']):not([type='radio']) {
+    min-height: var(--tap);
+  }
+  .menu-new,
+  .menu-settings-bottom {
+    padding-top: 0;
+    padding-bottom: 0;
+    display: inline-flex;
+    align-items: center;
+  }
+  .modal {
+    box-sizing: border-box; /* the base width is content-box, which made the dialog exactly screen-wide */
+    max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
+    color: var(--ink);
+  }
+}
+
+@media (max-width: 768px), (max-height: 500px) and (max-width: 950px) {
+  .modal-close,
+  .menu-row-edit,
+  .menu-row-delete,
+  .menu-notice-close {
+    min-width: var(--tap);
+    min-height: var(--tap);
+  }
+  .modal-close {
+    color: var(--ink-soft);
+  }
+  .modal-note,
+  .modal-row-text span {
+    color: var(--ink-soft);
+    font-size: 12.5px;
+  }
+  .modal-foot {
+    color: #8a8e95;
+  }
+  .menu-status-text,
+  .menu-notice {
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 768px), (max-height: 500px) and (max-width: 950px) {
+  .menu-row-edit,
+  .menu-row-delete {
+    color: #a4a8af;
+    border-color: var(--line);
+  }
+}
+
+/* landscape phones: the menu keeps its two columns instead of stacking into a screen-tall brand block */
+@media (max-height: 500px) and (max-width: 950px) {
+  .menu-layout {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: none;
+    overflow: hidden;
+  }
+  .menu-brand {
+    border-right: 1px solid #1a1a1a;
+    border-bottom: none;
+    padding: 12px 20px;
+    gap: 8px;
+    min-height: 0;
+  }
+  .menu-wordmark {
+    font-size: clamp(26px, 5vw, 40px);
+  }
+  .menu-brand canvas,
+  .menu-brand svg,
+  .menu-brand img {
+    max-height: 38vh;
+    width: auto;
+    max-width: 100%;
+  }
+  .menu-side {
+    padding: 12px 20px 76px;
+    gap: 10px;
+    overflow-y: auto;
+  }
+}

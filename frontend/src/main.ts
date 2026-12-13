@@ -28,6 +28,7 @@ import { describeStatus } from './ui/apiMessages';
 import { findSpace, loadSpaces, type SpaceDef, type SpaceTemplate } from './ui/spaces';
 import { openSettings, readSetting } from './ui/settings';
 import { createFigureTools } from './ui/figures';
+import './styles/mobile.css'; // last on purpose: phone overrides must win over every other stylesheet
 
 function requireElement<T extends HTMLElement>(selector: string, name: string): T {
   const element = document.querySelector<T>(selector);

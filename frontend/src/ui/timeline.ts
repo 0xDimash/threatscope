@@ -10,6 +10,7 @@
  * asset it asks the API (`fetchEvents` with `asset_id`, from, to), except for the offline demo
  * scenario, which has no API behind it and is filtered locally.
  */
+import { isCompact } from './compact';
 import './timeline.css';
 import type { Asset, SecurityEvent, Severity } from '../types/contract';
 import { fetchEvents } from '../data/api';
@@ -59,9 +60,10 @@ export interface TimelineApi {
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const AXIS_H = 24;
 const ROW_H = 24;
+/** Rows are tall enough on phones that a fingertip lands on one mark, not its neighbour. */
+const ROW_H_PHONE = 44;
 const PAD_R = 14;
 const PAGE_SIZE = 500;
-const PHONE_QUERY = '(max-width: 768px)';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
@@ -153,8 +155,9 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
   let ring: SVGCircleElement | null = null;
   let labelWidth = 126;
 
-  const phone = (): boolean => window.matchMedia(PHONE_QUERY).matches;
-  const rowY = (row: Row): number => AXIS_H + rows.indexOf(row) * ROW_H + ROW_H / 2;
+  const phone = (): boolean => isCompact();
+  const rowH = (): number => (phone() ? ROW_H_PHONE : ROW_H);
+  const rowY = (row: Row): number => AXIS_H + rows.indexOf(row) * rowH() + rowH() / 2;
   const plotWidth = (): number => Math.max(1, width - labelWidth - PAD_R);
   const markX = (offset: number): number => labelWidth + xOf(offset, duration, plotWidth());
 
@@ -173,7 +176,7 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
     if (mark.count === 1) {
       const known = typeof lead.event.severity === 'string' && lead.event.severity === severity;
       group.append(
-        svg('circle', { class: 'tl-hit', cx: x, cy: y, r: 11 }),
+        svg('circle', { class: 'tl-hit', cx: x, cy: y, r: rowH() / 2 }),
         svg('circle', { class: 'tl-glyph', cx: x, cy: y, r: GLYPH_RADIUS[severity] }),
         svg('title', {}, `${clockText(lead.event.ts)} · ${textOrDash(lead.event.type)} · ${known ? severity : 'unknown severity'}`),
       );
@@ -181,7 +184,7 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
       const w = Math.max(24, String(mark.count).length * 7 + 14);
       group.classList.add('tl-badge-mark');
       group.append(
-        svg('rect', { class: 'tl-hit', x: x - w / 2 - 3, y: y - 11, width: w + 6, height: 22 }),
+        svg('rect', { class: 'tl-hit', x: x - w / 2 - 3, y: y - rowH() / 2, width: w + 6, height: rowH() }),
         svg('rect', { class: 'tl-badge', x: x - w / 2, y: y - 7, width: w, height: 14, rx: 7 }),
         svg('text', { class: 'tl-badge-text', x, y: y + 3.5, 'text-anchor': 'middle' }, String(mark.count)),
         svg('title', {}, `${plural(mark.count, 'event', 'events')} · most severe: ${severity}`),
@@ -221,7 +224,7 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
     labelWidth = phone() ? 62 : 126;
     rows = visibleRows(view);
     if (rows.length === 0) rows = ROWS.filter((row) => row !== 'other');
-    const height = AXIS_H + rows.length * ROW_H + 4;
+    const height = AXIS_H + rows.length * rowH() + 4;
     const canvas = svg('svg', {
       class: 'tl-svg', width, height, viewBox: `0 0 ${width} ${height}`, role: 'img',
       'aria-label': `${plural(view.length, 'event', 'events')} by kill-chain stage`,
@@ -229,7 +232,7 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
 
     // rows: a label and a hairline each
     rows.forEach((row, i) => {
-      const cy = AXIS_H + i * ROW_H + ROW_H / 2;
+      const cy = AXIS_H + i * rowH() + rowH() / 2;
       canvas.append(
         svg('line', { class: 'tl-rowline', x1: labelWidth, x2: width - PAD_R, y1: cy, y2: cy }),
         svg('text', { class: 'tl-rowlabel', x: 8, y: cy + 3.5 }, phone() ? STAGE_SHORT[row] : STAGE_LABEL[row]),

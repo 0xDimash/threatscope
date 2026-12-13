@@ -616,8 +616,29 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
       const raycaster = new Raycaster();
       raycaster.setFromCamera(pointer, camera);
       const hits = raycaster.intersectObjects(clickables, false);
-      const id = hits[0]?.object.userData.assetId;
-      return typeof id === 'string' ? id : null;
+      const direct = hits[0]?.object.userData.assetId;
+      if (typeof direct === 'string') return direct;
+      // A fingertip is far wider than a mouse pointer: when the tap misses every box by a few
+      // pixels, take the nearest box whose centre is within reach (not on a fine pointer).
+      if (!window.matchMedia('(pointer: coarse)').matches) return null;
+      const reach = 28; // CSS px
+      let best: string | null = null;
+      let bestDist = reach;
+      const centre = new Vector3();
+      for (const mesh of clickables) {
+        const id = mesh.userData.assetId;
+        if (typeof id !== 'string') continue;
+        mesh.getWorldPosition(centre).project(camera);
+        if (centre.z > 1) continue; // behind the camera
+        const dx = ((centre.x + 1) / 2) * rect.width + rect.left - clientX;
+        const dy = ((1 - centre.y) / 2) * rect.height + rect.top - clientY;
+        const dist = Math.hypot(dx, dy);
+        if (dist < bestDist) {
+          best = id;
+          bestDist = dist;
+        }
+      }
+      return best;
     },
     focusAsset(id: string, _distance = 6): void {
       const dev = devices.find((d) => d.id === id);

@@ -268,7 +268,7 @@
 }
 
 /* desktop: the replay controls and the detail card ride above the timeline */
-@media (min-width: 769px) {
+@media (min-width: 769px) and (not ((max-height: 500px) and (max-width: 950px))) {
   body.has-timeline .replay,
   body.has-timeline .hud-detail {
     bottom: calc(var(--timeline-h, 0px) + 26px);
@@ -283,7 +283,7 @@
 }
 
 /* phones: a bottom sheet opened from its own button, left of Events */
-@media (max-width: 768px) {
+@media (max-width: 768px), (max-height: 500px) and (max-width: 950px) {
   .timeline {
     left: 12px;
     right: 12px;
