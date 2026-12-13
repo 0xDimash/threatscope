@@ -53,6 +53,42 @@ export function forAsset(items: readonly TimelineItem[], assetId: string | null)
   return items.filter((item) => item.event.dst.asset_id === assetId);
 }
 
+/**
+ * The attack an event belongs to: the scenario named in `meta.scenario`, which the simulator
+ * writes. `meta` is free-form, so anything that is not a non-blank string means "no attack" (null).
+ * Real incidents from the correlation engine would replace this; until then a scenario is an attack.
+ */
+export function attackOf(event: SecurityEvent): string | null {
+  const meta: unknown = event.meta;
+  if (typeof meta !== 'object' || meta === null) return null;
+  const scenario = (meta as Record<string, unknown>).scenario;
+  if (typeof scenario !== 'string') return null;
+  const name = scenario.trim();
+  return name === '' ? null : name;
+}
+
+export interface AttackOption {
+  name: string;
+  /** how many of the given items belong to it */
+  count: number;
+}
+
+/** Each attack present in `items` once, in the order it first appears, with its event count. */
+export function attacksIn(items: readonly TimelineItem[]): AttackOption[] {
+  const counts = new Map<string, number>();
+  for (const item of items) {
+    const name = attackOf(item.event);
+    if (name !== null) counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  return [...counts].map(([name, count]) => ({ name, count }));
+}
+
+/** Events of one attack. null keeps everything, including events that name no attack. */
+export function forAttack(items: readonly TimelineItem[], attack: string | null): TimelineItem[] {
+  if (attack === null) return [...items];
+  return items.filter((item) => attackOf(item.event) === attack);
+}
+
 /** Rows that have at least one item, in kill-chain order; `other` only when it is used. */
 export function visibleRows(items: readonly TimelineItem[]): Row[] {
   const used = new Set<Row>(items.map((item) => item.row));

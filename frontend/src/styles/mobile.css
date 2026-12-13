@@ -272,6 +272,12 @@
     color: var(--ink);
     border-color: var(--line);
   }
+  .tl-attack {
+    min-height: var(--tap);
+    color: var(--ink);
+    border-color: var(--line);
+    background: #000000;
+  }
   .tl-scope,
   .tl-count,
   .tl-note,

@@ -8,7 +8,9 @@
  *
  * It draws what the replay loaded (`setEvents`) and follows its position (`setProgress`). For one
  * asset it asks the API (`fetchEvents` with `asset_id`, from, to), except for the offline demo
- * scenario, which has no API behind it and is filtered locally.
+ * scenario, which has no API behind it and is filtered locally. An attack (the `meta.scenario` of
+ * the events, see `attackOf`) is always filtered locally from what the replay loaded, and it
+ * combines with the asset filter.
  */
 import { isCompact } from './compact';
 import './timeline.css';
@@ -18,8 +20,8 @@ import { dstLabel, indexAssets, textOrDash, type AssetIndex } from './assetInfo'
 import { collectPages, formatClock } from './replayMath';
 import { ROWS, STAGE_LABEL, STAGE_SHORT, type Row } from '../viz/killChain';
 import {
-  MAX_TIMELINE_EVENTS, buildItems, capItems, forAsset, layoutMarks, offsetAt, playedCount, severityOf, stepIndex,
-  visibleRows, xOf, type Mark, type TimelineItem,
+  MAX_TIMELINE_EVENTS, attacksIn, buildItems, capItems, forAsset, forAttack, layoutMarks, offsetAt, playedCount,
+  severityOf, stepIndex, visibleRows, xOf, type AttackOption, type Mark, type TimelineItem,
 } from '../viz/timelineMath';
 
 export interface TimelineHost {
@@ -53,6 +55,8 @@ export interface TimelineApi {
   setProgress(progress: TimelineProgress): void;
   /** Filter to one asset; null is "All assets". */
   setAssetFilter(assetId: string | null): void;
+  /** Filter to one attack (a scenario name); null is "All attacks". A name that is not loaded is ignored. */
+  setAttackFilter(attack: string | null): void;
   setInventory(assets: readonly Asset[] | null | undefined): void;
   dispose(): void;
 }
@@ -115,10 +119,13 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
   const allBtn = button('tl-all', 'All assets', 'Show all assets');
   allBtn.hidden = true;
   scope.append(scopeName, allBtn);
+  const attackSelect = el('select', 'tl-attack');
+  attackSelect.setAttribute('aria-label', 'Filter by attack');
+  attackSelect.hidden = true;
   const count = el('span', 'tl-count');
   const playBtn = button('tl-play', '▶', 'Play');
   const collapseBtn = button('tl-collapse', '▾', 'Collapse the timeline');
-  head.append(title, scope, count, playBtn, collapseBtn);
+  head.append(title, scope, attackSelect, count, playBtn, collapseBtn);
 
   const note = el('div', 'tl-note');
   note.setAttribute('role', 'status');
@@ -140,6 +147,8 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
   let view: TimelineItem[] = [];
   let assetId: string | null = null;
   let assetNote = '';
+  let attack: string | null = null;
+  let attackOptions: AttackOption[] = [];
   let inventory: AssetIndex = indexAssets([]);
   let selected: number | null = null;
   let position = 0;
@@ -163,6 +172,33 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
 
   function assetName(id: string): string {
     return inventory.get(id)?.name ?? id;
+  }
+
+  /** What the view is narrowed to, e.g. `ransomware-municipal · Gateway`; empty when nothing is. */
+  function scopeParts(): string[] {
+    const parts: string[] = [];
+    if (attack !== null) parts.push(`Attack: ${attack}`);
+    if (assetId !== null) parts.push(`Asset: ${assetName(assetId)}`);
+    return parts;
+  }
+
+  /** The attack filter is a native select (works with a phone keyboard and screen readers). */
+  function paintAttackOptions(): void {
+    attackSelect.hidden = attackOptions.length === 0;
+    const total = attackOptions.reduce((sum, option) => sum + option.count, 0);
+    const choices = [{ value: '', text: `All attacks (${total.toLocaleString('en-US')})` }].concat(
+      attackOptions.map((option) => ({ value: option.name, text: `${option.name} (${option.count.toLocaleString('en-US')})` })),
+    );
+    attackSelect.replaceChildren(
+      ...choices.map((choice) => {
+        const option = document.createElement('option');
+        option.value = choice.value;
+        option.textContent = choice.text;
+        return option;
+      }),
+    );
+    attackSelect.value = attack ?? '';
+    attackSelect.classList.toggle('is-filtered', attack !== null);
   }
 
   // ---------- drawing ----------
@@ -269,7 +305,8 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
     canvas.append(playhead);
 
     if (view.length === 0) {
-      const text = assetId ? `No events for ${assetName(assetId)} in this window.` : 'No events in this window.';
+      const parts = scopeParts();
+      const text = parts.length > 0 ? `No events match ${parts.join(' · ')} in this window.` : 'No events in this window.';
       canvas.append(svg('text', { class: 'tl-empty', x: labelWidth + plotWidth() / 2, y: height / 2 + 4, 'text-anchor': 'middle' }, text));
     }
 
@@ -281,8 +318,9 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
 
   function paintHead(): void {
     const filtered = assetId !== null;
-    scopeName.textContent = filtered ? `Asset: ${assetName(assetId as string)}` : 'All assets';
-    scope.classList.toggle('is-filtered', filtered);
+    const parts = scopeParts();
+    scopeName.textContent = parts.length > 0 ? parts.join(' · ') : 'All assets';
+    scope.classList.toggle('is-filtered', parts.length > 0);
     allBtn.hidden = !filtered;
     count.textContent = plural(view.length, 'event', 'events');
     playBtn.textContent = playing ? '❚❚' : '▶';
@@ -343,6 +381,9 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
     if (!next || next.events.length === 0) {
       all = [];
       allDropped = 0;
+      attackOptions = [];
+      attack = null;
+      paintAttackOptions();
       view = [];
       origin = 0;
       duration = 0;
@@ -358,6 +399,9 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
     const capped = capItems(buildItems(next.events, origin));
     all = capped.items;
     allDropped = capped.dropped;
+    attackOptions = attacksIn(all);
+    if (attack !== null && !attackOptions.some((option) => option.name === attack)) attack = null;
+    paintAttackOptions();
     root.hidden = false;
     toggle.hidden = false;
     document.body.classList.add('has-timeline');
@@ -370,15 +414,16 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
     const token = loadToken;
     assetNote = '';
     if (!assetId || !loaded) {
-      setView(all);
+      setView(forAttack(all, attack));
       return;
     }
     const target = assetId;
+    const selectedAttack = attack;
     if (loaded.source === 'demo') {
-      setView(forAsset(all, target));
+      setView(forAttack(forAsset(all, target), selectedAttack));
       return;
     }
-    setView(forAsset(all, target)); // draw the local answer at once, refine from the API below
+    setView(forAttack(forAsset(all, target), selectedAttack)); // draw the local answer at once, refine from the API below
     assetNote = `Loading ${assetName(target)}…`;
     paintHead();
     const from = new Date(origin).toISOString();
@@ -389,7 +434,7 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
     )
       .then((result) => {
         if (token !== loadToken) return;
-        setView(buildItems(result.events, origin));
+        setView(forAttack(buildItems(result.events, origin), selectedAttack));
         assetNote = result.truncated ? `Capped: showing the newest ${plural(result.events.length, 'event', 'events')} of this asset.` : '';
         paintHead();
       })
@@ -446,6 +491,7 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
   plot.addEventListener('pointercancel', endScrub);
 
   allBtn.addEventListener('click', () => api.setAssetFilter(null));
+  attackSelect.addEventListener('change', () => api.setAttackFilter(attackSelect.value === '' ? null : attackSelect.value));
   playBtn.addEventListener('click', () => host.toggle());
   collapseBtn.addEventListener('click', () => {
     const collapsed = root.classList.toggle('collapsed');
@@ -510,6 +556,17 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
     setAssetFilter(next): void {
       if (next === assetId) return;
       assetId = next;
+      if (loaded) refilter();
+      else paintHead();
+    },
+    setAttackFilter(next): void {
+      if (next !== null && loaded && !attackOptions.some((option) => option.name === next)) {
+        attackSelect.value = attack ?? ''; // not in this window: keep the current filter, keep the select honest
+        return;
+      }
+      if (next === attack) return;
+      attack = next;
+      paintAttackOptions();
       if (loaded) refilter();
       else paintHead();
     },
