@@ -2,42 +2,74 @@
    Everything here sits inside the "compact" query, so the desktop layout is untouched. The query
    matches ui/compact.ts. This file is imported last (main.ts) so it wins over the per-feature CSS.
 
-   Rules: every tap target is at least 44px; the scene stays visible, so each panel folds away
-   behind a toggle; secondary text is light enough to read on a dim screen. */
+   The page is a grid and every piece has its own cell, so nothing can cover anything else:
+     portrait   top bar / status / 3D view / asset card / open panel / bottom bar
+     landscape  top bar / status, then a left rail of buttons, the open panel (left half) and the 3D view
+   The 3D view takes whatever the others leave, and is resized, not covered, when a panel opens.
+   Rules: every tap target is at least 44px; secondary text is light enough to read on a dim screen. */
 
 @media (max-width: 768px), (max-height: 500px) and (max-width: 950px) {
   :root {
     --tap: 44px;
     --gap: 12px;
-    --bar-bottom: 12px;
-    --sheet-bottom: calc(var(--bar-bottom) + var(--tap) + 8px);
-    --top-clear: 108px; /* below the top bar and the status banner */
     --ink: #eceef1;
     --ink-soft: #b9bdc4;
     --line: #4a4d53;
+    --panel: rgba(6, 6, 6, 0.97);
+    --mono: 'SF Mono', Consolas, Menlo, monospace;
   }
 
   html {
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
   }
-
   button,
   input[type='range'] {
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
   }
+
+  /* ----- the grid ----- */
+  body {
+    display: grid;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+    grid-template-columns: minmax(0, 1fr);
+    /* card and dock rows: min-content, not 0 - their boxes scroll, and a scroll box would otherwise squash to nothing */
+    grid-template-rows: auto auto auto auto minmax(24dvh, 1fr) minmax(min-content, auto) minmax(min-content, auto) auto;
+    grid-template-areas: 'top' 'banner' 'notice' 'feed' 'scene' 'card' 'dock' 'bar';
+  }
+  #hud {
+    display: contents; /* its children are the grid items */
+  }
+  #modal-root {
+    position: fixed; /* dialogs float; the empty root must not take a grid row */
+  }
+
   #scene {
+    position: relative;
+    inset: auto;
+    grid-area: scene;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    contain: size; /* the canvas buffer size must not push the tracks */
     touch-action: none; /* one finger orbits, two pinch and pan: the page must not scroll or zoom */
     -webkit-touch-callout: none;
     user-select: none;
     -webkit-user-select: none;
   }
 
-  /* ----- top bar ----- */
+  /* ----- top bar and status ----- */
   #topbar {
+    position: static;
+    grid-area: top;
     padding: 6px var(--gap);
     gap: 8px;
+    background: #000000;
+    border-bottom: 1px solid #1a1a1a;
   }
   .topbar-btn {
     min-height: var(--tap);
@@ -45,7 +77,7 @@
     font-size: 14px;
     color: var(--ink);
     border-color: var(--line);
-    background: rgba(10, 10, 10, 0.92);
+    background: #0a0a0a;
     backdrop-filter: none;
   }
   .topbar-title {
@@ -53,14 +85,13 @@
     color: var(--ink-soft);
   }
 
-  /* ----- status banner ----- */
   .hud-banner {
-    top: 62px;
-    left: var(--gap);
-    right: var(--gap);
+    position: static;
+    grid-area: banner;
+    margin: 8px var(--gap);
     font-size: 12px;
     color: var(--ink);
-    background: rgba(0, 0, 0, 0.88);
+    background: var(--panel);
     backdrop-filter: none;
   }
   .hud-banner-counts,
@@ -75,80 +106,154 @@
     font-size: 12px;
   }
 
-  /* ----- bottom toggles ----- */
-  .hud-toggle,
-  .timeline-toggle {
+  .conn-banner {
+    position: static;
+    grid-area: notice;
+    max-width: none;
+    margin: 0 var(--gap) 8px;
+    font-size: 13px;
+    background: #000000;
+  }
+  .conn-banner-retry {
     min-height: var(--tap);
-    min-width: 96px;
-    bottom: var(--bar-bottom);
-    padding: 0 18px;
-    font-size: 13px;
   }
-  .hud-toggle {
-    right: var(--gap);
-  }
-  .timeline-toggle {
-    left: var(--gap);
-  }
-
-  /* ----- Events sheet ----- */
-  .hud-panel {
-    box-sizing: border-box;
-    left: var(--gap);
-    right: var(--gap);
-    bottom: var(--sheet-bottom);
-    background: rgba(6, 6, 6, 0.95);
+  .feed-control {
+    position: static;
+    grid-area: feed;
+    transform: none;
+    justify-self: start;
+    margin: 0 var(--gap) 8px;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--ink-soft);
     backdrop-filter: none;
-    font-size: 13px;
   }
-  .hud-panel-head {
-    padding: 8px 12px;
-  }
-  .hud-panel-title {
+  .feed-control button {
+    min-width: var(--tap);
+    min-height: var(--tap);
     font-size: 13px;
     color: var(--ink);
   }
-  .hud-filters {
-    gap: 6px;
+
+  /* ----- the dock bar: Replay / Timeline / Events in one place ----- */
+  .dock-bar {
+    display: grid;
+    grid-area: bar;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 8px var(--gap) calc(8px + env(safe-area-inset-bottom, 0px));
+    background: #000000;
+    border-top: 1px solid #1a1a1a;
+    pointer-events: auto;
   }
-  .hud-filter {
+  .dock-bar > button {
+    position: static;
+    inset: auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-width: 0;
     min-height: var(--tap);
-    padding: 0 12px;
-    font-size: 12px;
-    color: var(--ink-soft);
-    border-color: var(--line);
+    margin: 0;
+    padding: 0 8px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #000000;
+    color: var(--ink);
+    font: 13px/1 var(--mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
   }
-  .hud-filter.active {
-    color: #ffffff;
+  .dock-bar > button[hidden] {
+    display: none;
+  }
+  .dock-bar > button.open {
+    background: #ffffff;
     border-color: #ffffff;
+    color: #000000;
   }
-  .hud-event {
-    min-height: var(--tap);
-    padding: 8px 12px;
+  .dock-bar > button:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 2px;
   }
-  .hud-event-type {
-    font-size: 13px;
-  }
-  .hud-event-asset {
-    font-size: 12px;
-    color: var(--ink-soft);
-  }
-  .hud-event-time {
-    font-size: 12px;
-    color: var(--ink-soft);
-  }
-  .hud-empty {
-    font-size: 13px;
-    color: var(--ink-soft);
+  @media (hover: hover) {
+    .dock-bar > button:not(.open):hover {
+      border-color: #ffffff;
+    }
   }
 
-  /* ----- asset card ----- */
-  .hud-detail {
+  /* ----- panels: each is one cell, shown only while open ----- */
+  .hud-panel,
+  .timeline,
+  .replay {
+    position: static;
+    inset: auto;
+    grid-area: dock;
+    display: none;
     box-sizing: border-box;
-    top: var(--top-clear);
-    background: rgba(6, 6, 6, 0.95);
+    width: auto;
+    min-width: 0;
+    height: auto;
+    max-height: 34vh;
+    max-height: 34dvh;
+    margin: 0 var(--gap) 8px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    transform: none;
+    transition: none;
+    visibility: visible;
+    animation: none;
+    background: var(--panel);
+    backdrop-filter: none;
+    color: var(--ink);
+  }
+  .timeline {
+    max-height: 42vh;
+    max-height: 42dvh; /* six kill-chain rows need the room */
+  }
+  .hud-panel.open {
+    display: flex;
+    overflow: hidden;
+  }
+  /* an asset card is showing as well: both shrink so the 3D view keeps a quarter of the height */
+  body.has-card .hud-panel,
+  body.has-card .timeline,
+  body.has-card .replay {
+    max-height: 28vh;
+    max-height: 28dvh;
+  }
+  body.has-card .hud-detail {
+    max-height: 18vh;
+    max-height: 18dvh;
+  }
+  .timeline.open {
+    display: flex;
+  }
+  .replay:not(.is-folded) {
+    display: flex;
+  }
+  .timeline[hidden] {
+    display: none;
+  }
+  .hud-detail {
+    position: static;
+    inset: auto;
+    grid-area: card;
+    box-sizing: border-box;
+    width: auto;
+    max-height: 26vh;
+    max-height: 26dvh;
+    margin: 0 var(--gap) 10px;
+    overflow-y: auto;
+    background: var(--panel);
     backdrop-filter: none;
     font-size: 13px;
+  }
+  .hud-detail[hidden] {
+    display: none;
   }
   .hud-detail-head strong {
     font-size: 14px;
@@ -179,39 +284,58 @@
     font-size: 13px;
   }
 
-  /* ----- connection notices and the dev feed selector ----- */
-  .conn-banner {
+  /* ----- Events panel contents ----- */
+  .hud-panel {
+    flex-direction: column;
     font-size: 13px;
-    background: rgba(0, 0, 0, 0.96);
   }
-  .conn-banner-retry {
+  .hud-events {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .hud-panel-head {
+    padding: 8px 12px;
+  }
+  .hud-panel-title {
+    font-size: 13px;
+    color: var(--ink);
+  }
+  .hud-filters {
+    gap: 6px;
+  }
+  .hud-filter {
     min-height: var(--tap);
-  }
-  .feed-control {
-    top: var(--top-clear);
-    gap: 8px;
+    padding: 0 12px;
     font-size: 12px;
     color: var(--ink-soft);
-    backdrop-filter: none;
+    border-color: var(--line);
   }
-  .feed-control button {
-    min-width: var(--tap);
+  .hud-filter.active {
+    color: #ffffff;
+    border-color: #ffffff;
+  }
+  .hud-event {
     min-height: var(--tap);
+    padding: 8px 12px;
+  }
+  .hud-event-type {
     font-size: 13px;
-    color: var(--ink);
+  }
+  .hud-event-asset,
+  .hud-event-time,
+  .hud-empty {
+    font-size: 12px;
+    color: var(--ink-soft);
+  }
+  .hud-empty {
+    font-size: 13px;
   }
 
-  /* ----- replay bar: always on screen, folds down to its first row ----- */
+  /* ----- Replay contents ----- */
   .replay {
-    bottom: var(--sheet-bottom);
+    flex-direction: column;
     font-size: 12px;
-    color: var(--ink);
-    background: rgba(6, 6, 6, 0.95);
-    backdrop-filter: none;
-    max-height: calc(100vh - var(--top-clear) - var(--sheet-bottom) - 8px);
-    max-height: calc(100dvh - var(--top-clear) - var(--sheet-bottom) - 8px);
-    overflow-y: auto;
-    overscroll-behavior: contain;
   }
   .replay button {
     min-height: var(--tap);
@@ -224,6 +348,10 @@
   .replay button.active {
     color: #000000;
   }
+  .replay-toggle {
+    /* a dock button, not a button inside the panel */
+    min-width: 0;
+  }
   .replay-label,
   .replay-note {
     color: var(--ink-soft);
@@ -232,7 +360,6 @@
   .replay-badge {
     font-size: 12px;
     border-color: var(--line);
-    /* portrait: the badge takes its own line, so the fold button stays on the buttons' row */
     order: 3;
     flex: 1 0 100%;
     text-align: left;
@@ -250,20 +377,11 @@
     justify-content: center;
     margin-left: auto;
   }
-  .replay.is-folded .replay-windows,
-  .replay.is-folded .replay-transport,
-  .replay.is-folded .replay-scrub,
-  .replay.is-folded .replay-note {
-    display: none;
-  }
 
-  /* ----- timeline sheet ----- */
+  /* ----- Timeline contents ----- */
   .timeline {
-    bottom: var(--sheet-bottom);
+    flex-direction: column;
     font-size: 12px;
-    color: var(--ink);
-    background: rgba(6, 6, 6, 0.95);
-    backdrop-filter: none;
   }
   .timeline button {
     min-height: var(--tap);
@@ -302,42 +420,55 @@
   }
 }
 
-/* ----- landscape phones: short screen, so panels become side or centre sheets ----- */
+/* ----- landscape phones: a rail of buttons, the open panel on the left half, the 3D view on the right ----- */
 @media (max-height: 500px) and (max-width: 950px) {
-  :root {
-    --top-clear: 106px;
-    --sheet-bottom: 76px; /* clears the folded replay row, which is 62px tall */
+  body {
+    grid-template-columns: 116px 0 minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto minmax(min-content, auto) minmax(0, 1fr);
+    grid-template-areas:
+      'top top top'
+      'banner banner banner'
+      'notice notice notice'
+      'feed feed feed'
+      'rail card scene'
+      'rail dock scene';
+  }
+  /* a panel is open: the left half (rail + panel) is the panel's, the right half is the 3D view */
+  body.dock-open {
+    grid-template-columns: 116px minmax(0, calc(50vw - 116px)) minmax(0, 1fr);
   }
 
-  /* folded: one slim row between the two bottom toggles */
+  .dock-bar {
+    grid-area: rail;
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    grid-auto-rows: var(--tap);
+    align-content: start;
+    padding: 8px;
+    border-top: none;
+    border-right: 1px solid #1a1a1a;
+  }
+
+  .hud-panel,
+  .timeline,
   .replay {
-    left: calc(var(--gap) * 2 + 96px);
-    right: calc(var(--gap) * 2 + 96px);
-    bottom: var(--bar-bottom);
+    max-height: 100%;
+    margin: 0 8px 8px;
+    align-self: start;
   }
-  /* open: full width above the toggles, window and speed rows side by side to save height */
-  .replay:not(.is-folded) {
-    left: var(--gap);
-    right: var(--gap);
-    bottom: var(--sheet-bottom);
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    column-gap: 10px;
-    row-gap: 6px;
-    max-height: calc(100vh - var(--top-clear) - var(--sheet-bottom));
-    max-height: calc(100dvh - var(--top-clear) - var(--sheet-bottom));
+  .hud-panel {
+    align-self: stretch;
   }
-  .replay:not(.is-folded) .replay-modes,
-  .replay:not(.is-folded) .replay-scrub {
-    flex: 1 0 100%;
+  .hud-detail,
+  body.has-card .hud-detail {
+    margin: 0 8px 8px;
+    max-height: 26vh;
+    max-height: 26dvh; /* header and a few rows, scrolls; the timeline keeps the rest of the half */
   }
-  .replay:not(.is-folded) .replay-windows,
-  .replay:not(.is-folded) .replay-transport {
-    flex: 0 1 auto;
-  }
-  .replay:not(.is-folded) .replay-transport {
-    margin-left: auto;
+  body.has-card .hud-panel,
+  body.has-card .timeline,
+  body.has-card .replay {
+    max-height: 100%;
   }
   .replay-badge {
     order: 0;
@@ -346,29 +477,13 @@
   .replay-label {
     display: none;
   }
-  .replay-note {
-    display: none;
+  .tl-hint {
+    display: none; /* the arrow-key hint: no use on a touch screen, and the half is short */
   }
 
-  /* Events: a column on the right, the scene stays visible on the left */
-  .hud-panel {
-    top: var(--top-clear);
-    left: auto;
-    width: min(380px, 48vw);
-    height: auto;
-    max-height: none;
-  }
-  /* asset card: a column on the left */
-  .hud-detail {
-    right: auto;
-    width: min(340px, 44vw);
-    max-height: calc(100vh - var(--top-clear) - var(--sheet-bottom));
-    max-height: calc(100dvh - var(--top-clear) - var(--sheet-bottom));
-  }
-
-  .timeline {
-    max-height: calc(100vh - var(--top-clear) - var(--sheet-bottom));
-    max-height: calc(100dvh - var(--top-clear) - var(--sheet-bottom));
+  /* the dock panels are the only place the extra text goes: keep the status line to one row */
+  .hud-banner {
+    margin: 6px var(--gap);
   }
 }
 

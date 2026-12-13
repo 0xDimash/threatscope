@@ -13,6 +13,7 @@
  * combines with the asset filter.
  */
 import { isCompact } from './compact';
+import { addToDock, announceOpen, closeWhenOtherOpens } from './dock';
 import './timeline.css';
 import type { Asset, SecurityEvent, Severity } from '../types/contract';
 import { fetchEvents } from '../data/api';
@@ -137,7 +138,8 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
   // Phones: the timeline is a bottom sheet opened from this button, like the Events sheet.
   const toggle = button('timeline-toggle', 'Timeline', 'Open the timeline');
   toggle.hidden = true;
-  hudHost.appendChild(toggle);
+  toggle.setAttribute('aria-expanded', 'false');
+  addToDock(hudHost, toggle, 'timeline');
 
   let loaded: LoadedEvents | null = null;
   let origin = 0;
@@ -506,18 +508,16 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
     toggle.classList.toggle('open', open);
     document.body.classList.toggle('timeline-sheet-open', open);
     toggle.setAttribute('aria-label', open ? 'Close the timeline' : 'Open the timeline');
+    toggle.setAttribute('aria-expanded', String(open));
     if (open) {
-      // one sheet at a time on a phone: the Events sheet closes
-      hudHost.querySelector('.hud-panel.open')?.classList.remove('open');
-      hudHost.querySelector('.hud-toggle.open')?.classList.remove('open');
+      announceOpen('timeline'); // one panel at a time on a phone: the others close
       window.requestAnimationFrame(render);
     }
   }
   toggle.addEventListener('click', () => setSheet(!root.classList.contains('open')));
-  const closeOnEvents = (event: Event): void => {
-    if ((event.target as Element).closest('.hud-toggle')) setSheet(false);
-  };
-  hudHost.addEventListener('click', closeOnEvents, true);
+  const stopDock = closeWhenOtherOpens('timeline', () => {
+    if (root.classList.contains('open')) setSheet(false);
+  });
 
   const onKey = (event: KeyboardEvent): void => {
     if (root.hidden || view.length === 0) return;
@@ -579,7 +579,7 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
       loadToken += 1;
       observer?.disconnect();
       document.removeEventListener('keydown', onKey);
-      hudHost.removeEventListener('click', closeOnEvents, true);
+      stopDock();
       document.body.classList.remove('has-timeline', 'timeline-sheet-open');
       document.body.style.removeProperty('--timeline-h');
       host.select(null);

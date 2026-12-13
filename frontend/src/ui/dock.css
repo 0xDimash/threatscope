@@ -1,0 +1,4 @@
+/* The dock bar is invisible plumbing on a desktop; styles/mobile.css lays it out on phones. */
+.dock-bar {
+  display: contents;
+}

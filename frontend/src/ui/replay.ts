@@ -16,6 +16,7 @@ import {
 } from './replayMath';
 import demoScenario from './demoScenario.json';
 import { isCompact } from './compact';
+import { addToDock, announceOpen, closeWhenOtherOpens } from './dock';
 
 export type ReplayMode = 'live' | 'demo' | 'history';
 
@@ -84,6 +85,7 @@ function button(className: string, text: string, label?: string): HTMLButtonElem
 
 export function mountReplay(hudHost: HTMLElement, host: ReplayHost): ReplayUi {
   hudHost.querySelector('.replay')?.remove();
+  hudHost.querySelector('.replay-toggle')?.remove();
 
   const root = node('section', 'replay');
   root.setAttribute('aria-label', 'Replay controls');
@@ -98,7 +100,13 @@ export function mountReplay(hudHost: HTMLElement, host: ReplayHost): ReplayUi {
   badge.setAttribute('role', 'status');
   // phones only (hidden by CSS elsewhere): folds the controls down to this row so the scene stays visible
   const foldBtn = button('replay-fold', '▾', 'Hide controls');
+  for (const key of Object.keys(modeButtons) as ReplayMode[]) modeButtons[key].dataset.mode = key;
   modeRow.append(modeButtons.live, modeButtons.demo, modeButtons.history, badge, foldBtn);
+
+  // the bar button that opens this panel on a phone (hidden on a desktop, where the panel floats)
+  const toggleBtn = button('replay-toggle', 'Replay', 'Open the replay controls');
+  toggleBtn.setAttribute('aria-expanded', 'false');
+  addToDock(hudHost, toggleBtn, 'replay');
 
   const windowRow = node('div', 'replay-row replay-windows');
   const windowButtons = WINDOWS.map((w) => {
@@ -169,9 +177,12 @@ export function mountReplay(hudHost: HTMLElement, host: ReplayHost): ReplayUi {
     document.body.classList.toggle('replay-mode', replaying);
     root.classList.toggle('is-replay', replaying);
     root.classList.toggle('is-folded', folded);
-    foldBtn.textContent = folded ? '▴' : '▾';
-    foldBtn.setAttribute('aria-label', folded ? 'Show controls' : 'Hide controls');
-    foldBtn.setAttribute('aria-expanded', String(!folded));
+    foldBtn.textContent = '✕';
+    foldBtn.setAttribute('aria-label', 'Close the replay controls');
+    toggleBtn.classList.toggle('open', !folded);
+    toggleBtn.textContent = replaying ? 'Replay •' : 'Replay';
+    toggleBtn.setAttribute('aria-expanded', String(!folded));
+    toggleBtn.setAttribute('aria-label', folded ? 'Open the replay controls' : 'Close the replay controls');
     badge.textContent = modeLabel();
     for (const key of Object.keys(modeButtons) as ReplayMode[]) {
       modeButtons[key].classList.toggle('active', key === mode);
@@ -198,7 +209,10 @@ export function mountReplay(hudHost: HTMLElement, host: ReplayHost): ReplayUi {
     loadToken += 1;
     const token = loadToken;
     mode = next;
-    if (next !== 'live') folded = false; // they asked for a replay: show its controls, they can fold them again
+    if (next !== 'live' && folded) {
+      folded = false; // they asked for a replay: show its controls, they can close them again
+      announceOpen('replay');
+    }
     replay.unload(); // clears arcs in flight and HUD rows
     host.onLoad?.(null);
     if (next === 'live') {
@@ -258,9 +272,18 @@ export function mountReplay(hudHost: HTMLElement, host: ReplayHost): ReplayUi {
       void enter('history');
     }),
   );
-  foldBtn.addEventListener('click', () => {
+  const toggleOpen = (): void => {
     folded = !folded;
+    if (!folded) announceOpen('replay');
     paint();
+  };
+  foldBtn.addEventListener('click', toggleOpen);
+  toggleBtn.addEventListener('click', toggleOpen);
+  const stopDock = closeWhenOtherOpens('replay', () => {
+    if (!folded) {
+      folded = true;
+      paint();
+    }
   });
   playBtn.addEventListener('click', () => {
     replay.toggle();
@@ -312,6 +335,8 @@ export function mountReplay(hudHost: HTMLElement, host: ReplayHost): ReplayUi {
       host.onLoad?.(null);
       host.setClock(null);
       document.body.classList.remove('replay-mode');
+      stopDock();
+      toggleBtn.remove();
       root.remove();
     },
   };

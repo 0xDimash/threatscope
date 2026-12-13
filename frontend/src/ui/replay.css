@@ -162,7 +162,8 @@ body.figure-mode .replay {
   display: none !important;
 }
 
-/* the fold button only exists on phones (see styles/mobile.css) */
-.replay-fold {
+/* the fold button and the dock button only exist on phones (see styles/mobile.css) */
+.replay-fold,
+.replay-toggle {
   display: none;
 }
