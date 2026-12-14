@@ -103,17 +103,22 @@ Goal: Auth merged and the demo still works, the drill-down timeline shipped, the
 
 Agent prompts for every task below: [`tasks/sprint-4-agent-prompts.md`](tasks/sprint-4-agent-prompts.md).
 
-| # | Task | Lane (who) | Depends on |
-|---|---|---|---|
-| 1 | Auth — finish and merge | Platform (Gorbunok) | — |
-| 2 | Simulator sends the ingest token | Threat intel (Dimash) | lands together with 1 |
-| 3 | Register syslog + Windows Event adapters | Threat intel (Dimash) | — |
-| 4 | Scenario + data for the drill-down timeline | Threat intel (Dimash) | — |
-| 5 | Drill-down timeline | Design (Pazun) | replay (shipped); 4 for good demo data |
-| 6 | Connection & failure states in the HUD | Design (Pazun) | — |
-| 7 | Measure and hold 60 fps in a standalone window | Design (Pazun) | re-run once 5 merges |
-| 8 | Frontend tests run in CI | Platform (Gorbunok) | — |
-| 9 | Postgres cut-over | Platform (Gorbunok) | 1 |
+Status as of 2026-12-14 (checked against `main` and the open pull requests; the per-task
+checklists below were not re-ticked item by item):
+
+| # | Task | Lane (who) | Depends on | Status |
+|---|---|---|---|---|
+| 1 | Auth — finish and merge | Platform (Gorbunok) | — | open: #45, not merged |
+| 2 | Simulator sends the ingest token | Threat intel (Dimash) | lands together with 1 | open: #60, merge right after #45 |
+| 3 | Register syslog + Windows Event adapters | Threat intel (Dimash) | — | shipped: #59 |
+| 4 | Scenario + data for the drill-down timeline | Threat intel (Dimash) | — | shipped: #61 |
+| 5 | Drill-down timeline | Design (Pazun) | replay (shipped); 4 for good demo data | shipped: #55, #58; attack filter and phone layout in #62 (open) |
+| 6 | Connection & failure states in the HUD | Design (Pazun) | — | shipped: #56 |
+| 7 | Measure and hold 60 fps in a standalone window | Design (Pazun) | re-run once 5 merges | shipped: #57; phone-emulation re-run in #62; not measured on a real phone |
+| 8 | Frontend tests run in CI | Platform (Gorbunok) | — | not started: no PR; `frontend/package.json` still has no `test` script |
+| 9 | Postgres cut-over | Platform (Gorbunok) | 1 | not started: no PR, waits on #45 |
+
+Carried risk: #45 blocks #2, #9 and the sprint 5 deployment and hardening work.
 
 ### 1. Auth — finish and merge
 
@@ -257,3 +262,24 @@ Goal: deployable, hardened, rehearsed. Order inside Platform follows the depende
 | Operational runbook in `README.md` | Platform (Gorbunok) | the four above |
 | Detection evaluation for the thesis (tables, chart-ready CSV, one command) | Threat intel (Dimash) | sprint 4 scenario |
 | Defence rehearsal pack — 5-minute script, fallback plan, narration test, figures refresh, two timed dry runs | Design (Pazun), all three rehearse | timeline merged |
+
+### Defence readiness checklist (proposed, for the three lanes to agree)
+
+Breaks the rehearsal pack into checks that can be ticked. Owners are suggestions.
+
+- [ ] **Demo path on both devices.** The recorded scenario (`ransomware-municipal`) plays end to
+  end on a laptop and on a phone, with the timeline open, from a fresh `make up` — Design
+- [ ] **Offline fallback.** With the backend stopped, the HUD says so (#56) and the replay of the
+  recorded scenario still runs — Design
+- [ ] **Ingest token in the demo.** After #45 merges, `make simulate` and the defence scenario run
+  with `INGEST_TOKEN` set and fail readably without it (#60) — Threat intel + Platform
+- [ ] **Narration test.** One non-team person narrates the room in under 30 s, result written down.
+  Open since sprint 2 — Design
+- [ ] **Real-phone fps.** One physical phone, same four scenarios as `docs/scene.md`; below 60 fps
+  adds a pixel-ratio cap — Design
+- [ ] **Figures refresh.** Re-export the thesis figures from `main` after the last UI merge
+  (`docs/design/figures.md`) — Design
+- [ ] **Docs match the build.** `docs/scene.md` and `docs/design/` describe the phone dock and Easy
+  mode — Design
+- [ ] **Two timed dry runs** of the 5-minute script, all three on the call, one with the network
+  cut — all
