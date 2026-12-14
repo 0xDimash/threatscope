@@ -3,6 +3,7 @@
  * is (re)created — changing one rebuilds the current space, which is cheap.
  */
 import type { FigureTools } from './figures';
+import { appVersion, renderWhatsNew } from './whatsNew';
 
 export type SettingsKey = 'bloom' | 'labels';
 
@@ -99,9 +100,11 @@ export function openSettings(root: HTMLElement, callbacks: SettingsCallbacks, fi
       </div>
       <p class="modal-note">Applies immediately — the current space reloads with the new look.</p>
       <div class="modal-rows"></div>
-      <p class="modal-foot">ThreatScope 3D · diploma prototype</p>
+      <p class="modal-foot"></p>
     </div>
   `;
+  const foot = modal.querySelector<HTMLElement>('.modal-foot');
+  if (foot) foot.textContent = `ThreatScope 3D ${appVersion()} · diploma prototype`;
 
   const rows = modal.querySelector<HTMLElement>('.modal-rows');
   if (rows) {
@@ -129,6 +132,11 @@ export function openSettings(root: HTMLElement, callbacks: SettingsCallbacks, fi
   if (figures) {
     renderFigureSection(modal, figures);
   }
+
+  const whatsNew = document.createElement('section');
+  whatsNew.className = 'modal-section';
+  renderWhatsNew(whatsNew);
+  modal.querySelector('.modal-foot')?.before(whatsNew);
 
   function close(): void {
     modal.remove();
