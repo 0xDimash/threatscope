@@ -46,6 +46,9 @@ Work on `main` since 0.3.0 (sprint 4, 10 to 23 December). It becomes 0.4.0 when 
   (#55)
 - **Connection states in the HUD.** The HUD says whether the feed is live, reconnecting or offline,
   and shows a message when the API is unreachable or a request fails (#56)
+- **Version and release notes in the app.** Settings has a "What's new" section with the current
+  version and what changed in each one, and the landing page shows the version. Both are read from
+  this file, so the number can no longer drift from it
 - **Hide and resize HUD panels**, with enter animations (#58)
 - **Syslog and Windows Event sources** can now be posted to `/api/ingest`. The parsers existed
   since 0.3.0 but were not registered (#59)
