@@ -175,6 +175,29 @@ events justified. Before and after, same harness:
 ![Room at 50 events per second, arcs capped](images/ui/desktop-1440-room-arcs-capped.png)
 ![Phone, same load](images/ui/phone-390-room-arcs-capped.png)
 
+### Phone grid layout (re-measured 2026-12-14)
+
+Re-run on the final build of the phone grid layout (dock bar, one panel in its own grid cell, Easy
+mode) with the per-attack timeline filter. Same method as above: Chrome 158 (headed) driven over the
+DevTools protocol, production build served with `vite preview`, 390×844 at device pixel ratio 3, main
+thread slowed 4×, `scene.getStats()` every 0.5 s for 12 s plus a page-side `requestAnimationFrame`
+counter. Load was `simulate.py --rate N`. The backend ran with `DEMO_FEED=1`, so the "idle" row
+includes the demo feed's occasional arcs (56–67 draw calls instead of a flat 56).
+
+| scenario (phone emulation) | fps (min) | ms/frame | CPU ms/frame | draw calls | triangles |
+|---|---|---|---|---|---|
+| idle (demo feed on) | 60 (59.9) | 16.7 | 1.1 | 56–67 | 974–1 878 |
+| `--rate 10` | 60 (59.9) | 16.6 | 1.7 | 108–111 | 5 802–6 150 |
+| `--rate 50` (stress) | 60 (60) | 16.7 | 2.8 | 164–166 | 11 310–11 646 |
+| replay + timeline open (dock panel) | 60 (59.9) | 16.6 | 1.5 | 58–61 | 1 154–1 502 |
+
+The phone-emulation rows hold 60 fps under load and the timeline panel adds no draw calls. They are
+still **not a real phone**: same laptop GPU, only the viewport, pixel ratio and CPU speed differ.
+
+**Laptop rows were not re-measured.** A re-run on this machine gave frame counts that disagreed with
+the scene's own fps (the window was throttled by the OS while another app was in front), so those
+numbers are not reported. The laptop table above stands.
+
 ## Room arcs: unmapped destinations
 
 An event whose `dst.asset_id` is not a device in the room used to be hashed onto an arbitrary
