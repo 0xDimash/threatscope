@@ -6,7 +6,7 @@ help:
 	@echo "backend   - run FastAPI locally (no docker)"
 	@echo "frontend  - run Vite locally (no docker)"
 	@echo "simulate  - stream synthetic attacks into the backend"
-	@echo "test      - run backend tests"
+	@echo "test      - run backend and frontend tests"
 	@echo "lint      - ruff + tsc"
 	@echo "seed      - load data/assets.json into the database"
 	@echo "migrate   - apply alembic migrations"
@@ -32,6 +32,7 @@ simulate:
 
 test:
 	cd backend && python3 -m pytest -q
+	cd frontend && npm test
 
 lint:
 	cd backend && ruff check .
