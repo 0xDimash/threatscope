@@ -1,0 +1,11 @@
+/* Easy mode: fewer buttons. Everything hidden here comes back in Full mode (Settings → Easy mode). */
+body.ui-easy .replay [data-mode='history'],
+body.ui-easy .replay-windows,
+body.ui-easy .replay-speed,
+body.ui-easy .replay-scrub,
+body.ui-easy .replay-note,
+body.ui-easy .hud-filters,
+body.ui-easy .tl-attack,
+body.ui-easy .hud-detail-min {
+  display: none !important;
+}

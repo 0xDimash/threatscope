@@ -2,6 +2,7 @@ import type { Asset, RiskState, SecurityEvent, Severity } from '../types/contrac
 import { MISSING, assetFields, dstLabel, indexAssets, type AssetIndex } from './assetInfo';
 import { chipFor, emptyEventsText, type Link } from './connectionState';
 import { attachCardMinimise, attachEventsPanel, mountHideAll } from './panels';
+import { addToDock, announceOpen, closeWhenOtherOpens } from './dock';
 
 export interface AggregateState {
   threat_level: 'low' | 'guarded' | 'elevated' | 'high' | 'severe';
@@ -96,11 +97,19 @@ export function createHud(host: HTMLElement): HudApi {
   toggle.className = 'hud-toggle';
   toggle.type = 'button';
   toggle.textContent = 'Events';
+  toggle.setAttribute('aria-expanded', 'false');
+  const setEventsOpen = (open: boolean): void => {
+    panel.classList.toggle('open', open);
+    toggle.classList.toggle('open', open);
+    toggle.setAttribute('aria-expanded', String(open));
+  };
   toggle.addEventListener('click', () => {
-    panel.classList.toggle('open');
-    toggle.classList.toggle('open', panel.classList.contains('open'));
+    const open = !panel.classList.contains('open');
+    setEventsOpen(open);
+    if (open) announceOpen('events');
   });
-  host.appendChild(toggle);
+  const stopDock = closeWhenOtherOpens('events', () => setEventsOpen(false));
+  addToDock(host, toggle, 'events');
 
   // Filter state
   const activeFilters = new Set<Severity>(SEVERITIES);
@@ -338,6 +347,7 @@ export function createHud(host: HTMLElement): HudApi {
       panel.remove();
       detail.remove();
       toggle.remove();
+      stopDock();
       panelControls.dispose();
       stopHideAll();
     },

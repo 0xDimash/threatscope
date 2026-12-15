@@ -7,8 +7,8 @@ import type { SecurityEvent } from '../types/contract';
 import demo from '../ui/demoScenario.json';
 import { STAGES, rowOf } from './killChain';
 import {
-  MAX_TIMELINE_EVENTS, buildItems, capItems, forAsset, layoutMarks, offsetAt, playedCount, severityOf, stepIndex,
-  visibleRows, xOf,
+  MAX_TIMELINE_EVENTS, attackOf, attacksIn, buildItems, capItems, forAsset, forAttack, layoutMarks, offsetAt,
+  playedCount, severityOf, stepIndex, visibleRows, xOf,
 } from './timelineMath';
 
 let failures = 0;
@@ -105,6 +105,35 @@ check('step left with no selection goes to the last played', stepIndex(timed, nu
 check('step from a selection', [stepIndex(timed, 1, 0, 1), stepIndex(timed, 1, 0, -1)], [2, 0]);
 check('step stops at the ends', [stepIndex(timed, 2, 0, 1), stepIndex(timed, 0, 0, -1)], [null, null]);
 check('step on an empty list', stepIndex([], null, 0, 1), null);
+
+// attacks: one attack is one scenario, named in `meta.scenario`
+function evScenario(id: string, secs: number, scenario: unknown, dst: string | null = 'asset-a'): SecurityEvent {
+  return { ...ev(id, secs, 'recon', 'low', dst), meta: scenario === undefined ? {} : { scenario } };
+}
+check('attackOf reads meta.scenario', attackOf(evScenario('a', 0, 'ransomware-municipal')), 'ransomware-municipal');
+check('attackOf trims the name', attackOf(evScenario('a', 0, '  phishing-wave ')), 'phishing-wave');
+check('attackOf is null without a scenario', attackOf(evScenario('a', 0, undefined)), null);
+check('attackOf is null for an empty or blank name', [attackOf(evScenario('a', 0, '')), attackOf(evScenario('a', 0, '  '))], [null, null]);
+check('attackOf ignores a non-string scenario', [attackOf(evScenario('a', 0, 7)), attackOf(evScenario('a', 0, { x: 1 })), attackOf(evScenario('a', 0, null))], [null, null, null]);
+check('attackOf survives meta that is null or not an object',
+  [attackOf({ ...ev('a', 0), meta: null } as unknown as SecurityEvent), attackOf({ ...ev('a', 0), meta: 'x' } as unknown as SecurityEvent)], [null, null]);
+
+const attackItems = buildItems([
+  evScenario('1', 1, 'ransomware', 'asset-a'),
+  evScenario('2', 2, 'ddos-demo', 'asset-b'),
+  evScenario('3', 3, 'ransomware', 'asset-b'),
+  evScenario('4', 4, undefined, 'asset-a'),
+], Date.UTC(2026, 0, 1));
+check('attacksIn lists each attack once, in first-seen order, with counts',
+  attacksIn(attackItems), [{ name: 'ransomware', count: 2 }, { name: 'ddos-demo', count: 1 }]);
+check('attacksIn is empty when no event names a scenario', attacksIn(buildItems([ev('x', 1)], Date.UTC(2026, 0, 1))), []);
+check('forAttack keeps only that attack, in order', forAttack(attackItems, 'ransomware').map((i) => i.event.id), ['1', '3']);
+check('forAttack with null keeps everything, even events with no attack', forAttack(attackItems, null).length, 4);
+check('forAttack for an unknown attack is empty', forAttack(attackItems, 'nope'), []);
+check('forAttack does not match events with no attack', forAttack(attackItems, '').length, 0);
+check('attack and asset filters combine', forAsset(forAttack(attackItems, 'ransomware'), 'asset-b').map((i) => i.event.id), ['3']);
+check('the order of the two filters does not matter',
+  forAttack(forAsset(attackItems, 'asset-b'), 'ransomware').map((i) => i.event.id), ['3']);
 
 if (failures > 0) {
   throw new Error(`${failures} timeline test(s) failed`);
