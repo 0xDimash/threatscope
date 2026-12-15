@@ -115,7 +115,7 @@ checklists below were not re-ticked item by item):
 | 5 | Drill-down timeline | Design (Pazun) | replay (shipped); 4 for good demo data | shipped: #55, #58; attack filter and phone layout in #62 (open) |
 | 6 | Connection & failure states in the HUD | Design (Pazun) | — | shipped: #56 |
 | 7 | Measure and hold 60 fps in a standalone window | Design (Pazun) | re-run once 5 merges | shipped: #57; phone-emulation re-run in #62; not measured on a real phone |
-| 8 | Frontend tests run in CI | Platform (Gorbunok) | — | not started: no PR; `frontend/package.json` still has no `test` script |
+| 8 | Frontend tests run in CI | Platform (Gorbunok) | — | open: #66 (plain node runner, `npm test` and `make test`; no vitest, see the task) |
 | 9 | Postgres cut-over | Platform (Gorbunok) | 1 | not started: no PR, waits on #45 |
 
 Carried risk: #45 blocks #2, #9 and the sprint 5 deployment and hardening work.
@@ -231,9 +231,10 @@ The room's fps was only measured in a preview pane capped at 36 fps (`docs/scene
 `*.test.ts` files exist (`replayMath`, `assetInfo`, `arcEndpoints`) but there is no test script
 and CI only runs typecheck and build.
 
-- [ ] vitest as the only new dev dependency, `npm test`
-- [ ] run between typecheck and build in `frontend-ci.yml`
-- [ ] `make test` also runs the frontend tests
+- [x] `npm test` (#66). Not vitest: the existing tests are plain scripts that throw, so
+  `scripts/run-tests.mjs` bundles each with esbuild and runs it with node; no new dependency
+- [x] run after typecheck, before build, in `frontend-ci.yml` (#66)
+- [x] `make test` also runs the frontend tests (#66)
 - [ ] failing tests are fixed, not deleted
 
 ### 9. Postgres cut-over
