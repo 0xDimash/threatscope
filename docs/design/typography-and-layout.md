@@ -1,14 +1,15 @@
 # Typography and layout
 
 All type is system monospace. There is no `@font-face`, no webfont request and no font token
-layer; the stacks are repeated in `frontend/src/styles/scene.css` and `menu.css`. Sizes are CSS
-pixels as written in those files.
+layer; the stacks are repeated in `frontend/src/styles/scene.css`, `menu.css` and `mobile.css`.
+Sizes are CSS pixels as written in those stylesheets.
 
 ## Font stacks
 
 | Surface | Stack | Where |
 |---|---|---|
 | HUD (banner, panel, detail, toggle, feed control, room label) | `'SF Mono', Consolas, Menlo, monospace` | `scene.css` 42, 84, 213, 310, 398, 422 |
+| Phone dock and panels | `'SF Mono', Consolas, Menlo, monospace` (via `--mono` in the compact query) | `mobile.css` 19, 165 |
 | Landing / menu | `'SF Mono', Consolas, 'JetBrains Mono', Menlo, monospace` | `menu.css` 10 |
 | Top bar, settings modal | `'SF Mono', Consolas, Menlo, monospace` | `menu.css` 230, 283 |
 | 3D device labels | `bold 76px "SF Mono", Consolas, monospace` painted into a 1024×192 canvas texture, then drawn as a sprite scaled 3.2×0.6 | `textures.ts` 30–43; `room.ts` 319 |
@@ -33,7 +34,8 @@ Menlo or the generic monospace.
 | Detail title | `.hud-detail-head strong` | 13 px | bold |
 | Detail rows | `.hud-detail-row` | 11 px | normal |
 | Tag chips | `.hud-tag` | 10 px / 16 px line-height | normal |
-| Events toggle (phone) | `.hud-toggle` | 12 px | `0.08em`, uppercase |
+| Events toggle (phone) | `.hud-toggle` | 12 px base, 13 px in the dock | `0.08em`, uppercase |
+| Dock buttons (phone) | `.dock-bar > button` | 13 px | normal, `0.08em`, uppercase |
 | 3D label | canvas texture | 76 px in a 1024×192 texture | bold, white 10 px outline |
 | Room label | `.room-label` | 11 px | `0.06em` |
 | Feed control | `.feed-control` | 10 px | `0.08em`; label and unit uppercase |
@@ -75,7 +77,8 @@ above them.
 | Threat banner | `.hud-banner` | `top: 58px; left: 18px; right: 360px`; padding 8×14; radius 6 | 15 |
 | Event panel | `.hud-panel` | `top: 58px; right: 18px; bottom: 18px; width: 320px` | 15 |
 | Detail card | `.hud-detail` | `bottom: 18px; left: 18px; width: 300px`; padding 12×14; radius 6 | 15 |
-| Mobile toggle | `.hud-toggle` | `bottom: 18px; right: 18px`; hidden above 768 | 16 |
+| Mobile toggle | `.hud-toggle` | `bottom: 18px; right: 18px`; hidden above 768; moves into the dock bar on the phone layout | 16 |
+| Phone dock bar | `.dock-bar` | `display: contents` on desktop; bottom grid row (portrait) or 116 px left rail (landscape) on a phone | — |
 | Demo feed control | `.feed-control` | `top: 100px`, horizontally centred | 16 |
 | Top bar | `#topbar` | `top: 0; left/right: 0`; padding 14×18 | 20 |
 | Landing | `#menu` | `inset: 0` | 20 |
@@ -99,45 +102,90 @@ width.
 
 ### Phone 390×844
 
-![Phone room, panel closed](../images/ui/phone-390-room.png)
+On a phone the page is a CSS grid and every piece has its own cell, so no panel can cover the 3D
+view. The 3D view is resized when a panel opens. The compact query is
+`(max-width: 768px), (max-height: 500px) and (max-width: 950px)`; it matches `COMPACT_QUERY` in
+`ui/compact.ts`, and `styles/mobile.css` is imported last so its rules win over the per-feature CSS.
 
-Below 768 px the right panel stops being a side panel and becomes a bottom sheet:
+Portrait grid areas:
 
-- position: `left: 12px; right: 12px; bottom: 64px; width: auto`
-- height: `min(58vh, 460px)` (460 px at 844 px viewport height)
-- hidden by `transform: translateY(calc(100% + 96px))`; adding `.open` slides it to `translateY(0)`
-  over 0.24 s
-- the `Events` toggle appears at `bottom: 12px; right: 12px`
+```
+top / banner / notice / feed / scene / card / dock / bar
+```
 
-![Phone room, event sheet open](../images/ui/phone-390-sheet.png)
+- The **dock bar** (`.dock-bar`, `grid-area: bar`) holds the three panel buttons in fixed order
+  **Replay**, **Timeline**, **Events**; each button is at least 44 px tall (`--tap: 44px`), 8 px
+  apart, with the active one inverted (white background, black text). On desktop the bar is
+  `display: contents` and the buttons are hidden; the panels float as before.
+- **One panel is open at a time.** Replay, Timeline and Events share the `dock` cell and announce
+  themselves through the `dock:open` event (`ui/dock.ts`); opening one closes the others. `Esc`
+  closes the open panel (unless a dialog or text field owns the key).
+- Max heights: Events and Replay `34dvh`, Timeline `42dvh` (six kill-chain rows); with an asset
+  card showing (`body.has-card`), panels shrink to `28dvh` and the card to `18dvh`. The card sits
+  in its own `card` cell (`26dvh` normally). Panels scroll inside their cell.
+- Touch targets and secondary text are sized for a phone: minimum 44 px for buttons, inputs and
+  event rows; secondary text uses `--ink-soft: #b9bdc4` on the near-black panel.
+- The detail card is no longer absolutely positioned over the scene; it takes the `card` row above
+  the dock and scrolls.
 
-The detail card moves to `top: 104px; left: 12px; right: 12px; width: auto; max-height: 46vh;
-overflow-y: auto`, so it sits above the scene and never under the open sheet. The banner keeps
-only the threat level at this width: the counts are hidden below 900 px and the kill-chain chips
-below 1100 px. The top-bar title is hidden at 430 px and below; the two buttons remain.
+![Phone grid layout, one dock bar](../images/ui/phone-390-grid-dock.png)
+![Phone, replay controls and asset card in dock panels](../images/ui/phone-390-grid-replay-detail.png)
+
+The earlier bottom-sheet captures (`phone-390-room.png`, `phone-390-sheet.png`) predate this grid
+layout and show the previous overlay implementation.
 
 ### Phone landscape 844×390
 
-![Phone landscape at 844 by 390](../images/ui/phone-844x390-room.png)
+The compact query also matches short landscape screens (`max-height: 500px` and `max-width: 950px`).
+The grid becomes three columns:
 
-At 844×390 the viewport is wider than 768 px, so the 320 px side panel is used again, but the
-counts (≤ 900) and kill chips (≤ 1100) are gone. This is the capture where the side panel and the
-844 px-wide banner are tightest.
+- a 116 px left **rail** (`grid-area: rail`) holding the same Replay / Timeline / Events buttons
+  stacked vertically;
+- the open panel in the middle column and the 3D view in the right column; with a panel open
+  (`body.dock-open`), the panel column takes `calc(50vw - 116px)` so the panel and 3D view split the
+  width;
+- top bar, banner, notice and feed control span the full width above.
+
+The **Easy mode** default also applies to landscape phones because `isCompact()` uses the same
+query.
+
+![Phone landscape at 844 by 390, earlier side-panel capture](../images/ui/phone-844x390-room.png)
+
+### Easy mode
+
+Easy mode is a class on `<body>`: `ui-easy`. It is on by default on a compact screen and off by
+default on a desktop. Read `isEasy()` in `ui/uiMode.ts` (stored key `ts.settings.easy`). The
+Settings switch shows the default when nothing has been chosen and stores an explicit choice as
+`"true"` / `"false"`.
+
+`styles/easy.css` hides the secondary controls with `display: none !important`:
+
+- replay: History mode, window buttons, speed buttons, scrub slider and note;
+- Events severity filters (`.hud-filters`);
+- timeline attack filter (`.tl-attack`);
+- the detail card's minimise button (`.hud-detail-min`).
+
+Turning Easy mode off in Settings restores the full set without a reload; on a screen that changes
+between compact and desktop, an unset choice follows the new size.
 
 ## Breakpoints
 
-These are **all** the media queries in the two stylesheets. There is no `1440` and no `390` query:
-those numbers are the capture widths of the screenshots, not breakpoints.
+These are the media queries in the stylesheets (core HUD, menu, phone layout and per-feature CSS).
+There is no `1440` and no `390` query: those numbers are the capture widths of the screenshots, not
+breakpoints. The compact query in `mobile.css` is the same one as `ui/compact.ts`.
 
 | Query | File | Effect |
 |---|---|---|
-| `max-width: 1100px` | `scene.css` | Hide `.hud-banner-kill`; keep counts on one line. |
-| `max-width: 900px` | `scene.css` | Hide `.hud-banner-counts`; keep the level on one line. |
-| `max-width: 768px` | `scene.css` | Banner inset 12 px, 10 px type, 6×10 padding; hide counts; kill gap 4 px and 9 px type; event panel becomes the bottom sheet; show `.hud-toggle`; detail card to `top: 104px`; feed control to `top: 96px`. |
-| `max-width: 900px` | `menu.css` | Landing becomes one column; brand border moves to the bottom; wordmark shrinks; side padding 20×24; settings button at 18 px. |
+| `max-width: 1100px` | `scene.css`, `replay.css`, `timeline.css` | Hide `.hud-banner-kill`; keep counts on one line; narrow replay/timeline details. |
+| `max-width: 900px` | `scene.css`, `menu.css` | Hide `.hud-banner-counts`; landing becomes one column; brand border moves; settings button at 18 px. |
+| `max-width: 768px`, `(max-height: 500px) and (max-width: 950px)` | `scene.css`, `mobile.css`, `panels.css`, `timeline.css`, `connection.css`, `replay.css` | Phone layout: grid page, dock bar, one open panel in its own cell, 44 px touch targets, detail card in a grid row, feed/status stacked. `mobile.css` loads last and overrides the earlier phone rules. |
+| `max-height: 500px` and `max-width: 950px` | `mobile.css` | Landscape phone: 116 px button rail, panel and 3D view side by side, two-column menu. |
+| `max-width: 900px` | `menu.css` | Landing becomes one column (not compact-only). |
 | `max-width: 620px` | `menu.css` | Space builder becomes one column; palette wraps to rows at 46 % width. |
 | `max-width: 560px` | `menu.css` | Top bar padding 10×12; buttons 8×12 at 12 px; title 10 px with `0.1em`. |
 | `max-width: 430px` | `menu.css` | Hide `.topbar-title`. |
+| `hover: hover` | `mobile.css` | Dock button hover border only on hover-capable devices. |
+| `prefers-reduced-motion: reduce` | `panels.css`, `connection.css` | Disable panel and connection animations. |
 
 ## Shape and spacing tokens (as written)
 
@@ -153,10 +201,10 @@ There is no spacing scale. The recurring values are:
 
 ## What is not there
 
-- No focus-visible styles: buttons rely on the browser default. The HUD is not a keyboard-first
-  surface; the event rows are buttons but the detail card is opened by pointer events.
-- No responsive type scale beyond the wordmark and the 768 px HUD / 560 px top-bar steps.
-- No reduced-motion query. Sheet transition (0.24 s), fade transitions (0.12–0.2 s) and the focus
-  camera animation (0.7 s) always run.
+- Focus-visible styling is limited to the phone dock buttons (`.dock-bar > button:focus-visible`);
+  everything else relies on the browser default. The HUD is not a keyboard-first surface.
+- No responsive type scale beyond the wordmark and the compact / 560 px top-bar steps.
+- Reduced motion is handled in `panels.css` and `connection.css` (`prefers-reduced-motion: reduce`);
+  the focus camera animation and a few other transitions still run.
 - No dark/light theme system. “Live” and “figure mode” are the two looks, and figure mode is a
   class plus a scene call, not a CSS theme.
