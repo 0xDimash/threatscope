@@ -70,94 +70,217 @@ Not done from sprint 2 — carried into sprint 3:
 
 ---
 
-## Sprint 3
+## Sprint 3 — shipped (updated 2026-12-01)
 
-### 1. Persistent spaces — `spaces` resource
+One card is still open and carries into sprint 4: Auth (branch pushed, PR not merged).
 
-**Owner:** Platform (Threat intel for per-device scoring) · **Zone:** `backend/app/models`,
-`backend/app/schemas`, `backend/app/api`, `backend/app/services`, `backend/tests`,
-`docs/api-contract.md` · **Depends on:** nothing · **Branch:** `feat/api-spaces`
+| Task | Lane | PR |
+|---|---|---|
+| 1. Persistent spaces — `spaces` resource | Platform | #44, #46 |
+| 2. Spaces on the backend — frontend (create / edit / delete via `/api/spaces`) | Design | #51 |
+| 3. Honest arcs for unmapped destinations (unknown-target marker, room fps recorded) | Design | #48 |
+| 4. HUD detail card + event rows use the inventory | Design | #47 |
+| 5. Replay / time controls + deterministic defence demo scenario | Design | #49, #52 |
+| 6. Design documentation for the thesis (`docs/design/`) | Design | #50 |
+| — Export for thesis figures | Design | #41 |
+| — Syslog parser (RFC 3164 / 5424) | Threat intel | #43 |
+| — Windows Event XML parser | Threat intel | #53, #54 |
+| — Recorded ransomware municipal scenario | Threat intel | #42 |
 
-Full spec: [`tasks/backend-spaces.md`](tasks/backend-spaces.md).
+Not done from sprint 3 — carried into sprint 4:
 
-**Done when:** a space created in one browser opens in another, and its bound devices show
-real risk.
-
-### 2. Spaces on the backend — frontend
-
-**Owner:** Design · **Zone:** `frontend/src/ui`, `frontend/src/scene` (client calls in
-`frontend/src/data` with Platform) · **Depends on:** #1 (starts on a mock of the contract)
-· **Branch:** `feat/ui-spaces-api`
-
-- [x] create / edit / delete through `/api/spaces`; `localStorage` kept only as an offline cache
-- [x] each placed device gets a stable `id` and an optional `asset_id` binding in the builder
-- [x] `roomMap.ts` hard-coded pairs replaced by the seeded `room` space
-- [x] unbound devices say so in the detail card instead of `no risk data`
-
-### 3. Honest arcs for unmapped destinations
-
-**Owner:** Design · **Zone:** `frontend/src/viz` · **Depends on:** nothing
-· **Branch:** `fix/viz-unmapped-dst`
-
-- [ ] remove the hash fallback in `viz/roomArcs.ts`
-- [ ] unmapped events end at a neutral "unknown target" marker (or are counted, not drawn) —
-  decision recorded in the PR
-- [ ] fps measured in the room under `make simulate`, added to `docs/scene.md`
-
-### 4. HUD detail card + event rows use the inventory
-
-**Owner:** Design · **Zone:** `frontend/src/ui` · **Depends on:** nothing
-· **Branch:** `feat/ui-asset-detail`
-
-- [ ] detail card: name, kind, criticality, district, ip, tags (from `/api/assets`) above RiskState
-- [ ] event rows show the asset name when `dst.asset_id` is mapped, host/ip otherwise
-- [ ] missing values render as `—`
-- [ ] narration test with one non-team person, result noted in the PR
-
-### 5. Replay / time controls
-
-**Owner:** Design (Threat intel for a recorded scenario) · **Zone:** `frontend/src/ui`,
-`frontend/src/viz`, `simulator/` · **Depends on:** nothing (`GET /api/events` already takes
-`from,to`) · **Branch:** `feat/ui-replay`
-
-- [x] pause / play / speed and a scrub bar over a time window
-- [x] replay re-drives the same arcs and HUD as the live feed
-- [x] one recorded demo scenario that plays the same way every time (defence safety net)
-
-### 6. Design documentation for the thesis
-
-**Owner:** Design · **Zone:** `docs/design/` · **Depends on:** nothing
-· **Branch:** `docs/design-system`
-
-- [x] palette, severity encoding (why monochrome), typography, HUD layout and breakpoints
-- [x] key decisions with before/after screenshots (reuse `docs/images/ui/`)
-- [x] figures exportable for the thesis
-
-Pages: [index](design/README.md) · [palette](design/palette.md) ·
-[severity encoding](design/severity-encoding.md) ·
-[typography and layout](design/typography-and-layout.md) ·
-[decisions](design/decisions.md) · [figures](design/figures.md).
+- [ ] **Auth (Platform)** — `feat/api-auth` has the commit "require ingest bearer token and
+  restrict ws messages"; it still needs a PR, the flow documented in `docs/api-contract.md`,
+  and a green CI.
+- [ ] **"Narrate in <30 s" check** — not run with a non-team member yet; note the result in a PR.
 
 ---
 
-## Next after this sprint
+## Sprint 4 — Dec 10–23
 
-Drill-down timeline and export for thesis figures (Design + Threat intel); auth, deployment,
-hardening (Platform, below). More parsers — syslog, Windows Event (Threat intel).
+Goal: Auth merged and the demo still works, the drill-down timeline shipped, the room proven at
+60 fps, and the database settled before the production work in sprint 5.
 
-### Cybersecurity B (Platform) — follow-ups
+Agent prompts for every task below: [`tasks/sprint-4-agent-prompts.md`](tasks/sprint-4-agent-prompts.md).
 
-Ordered by dependency; every item needs its own branch and PR.
+Status as of 2026-12-14 (checked against `main` and the open pull requests; the per-task
+checklists below were not re-ticked item by item):
 
-- [ ] **Auth** — token issue/verify, protect `/api/ingest*` and the WS handshake; document the
-  flow in `docs/api-contract.md` before merging
-- [ ] **Postgres cut-over** — verify `DATABASE_URL` swap, migrations and the two event indexes
-  on a real Postgres instance; no model changes
-- [ ] **Deployment** — reverse proxy + TLS in front of `infra/docker-compose.yml`, healthchecks,
-  restart policy, `.env` template for production
-- [ ] **Retention & backup** — scheduled prune of old `events` / `risk_snapshots`, SQLite backup
-  step in the runbook
-- [ ] **Hardening** — request size limits on ingest, rate limiting, CORS allow-list per
-  environment, dependency audit in CI
-- [ ] **Operational runbook** — start, seed, reset, migrate, troubleshoot in `README.md`
+| # | Task | Lane (who) | Depends on | Status |
+|---|---|---|---|---|
+| 1 | Auth — finish and merge | Platform (Gorbunok) | — | open: #45, not merged |
+| 2 | Simulator sends the ingest token | Threat intel (Dimash) | lands together with 1 | open: #60, merge right after #45 |
+| 3 | Register syslog + Windows Event adapters | Threat intel (Dimash) | — | shipped: #59 |
+| 4 | Scenario + data for the drill-down timeline | Threat intel (Dimash) | — | shipped: #61 |
+| 5 | Drill-down timeline | Design (Pazun) | replay (shipped); 4 for good demo data | shipped: #55, #58; attack filter and phone layout in #62 (open) |
+| 6 | Connection & failure states in the HUD | Design (Pazun) | — | shipped: #56 |
+| 7 | Measure and hold 60 fps in a standalone window | Design (Pazun) | re-run once 5 merges | shipped: #57; phone-emulation re-run in #62; not measured on a real phone |
+| 8 | Frontend tests run in CI | Platform (Gorbunok) | — | open: #66 (plain node runner, `npm test` and `make test`; no vitest, see the task) |
+| 9 | Postgres cut-over | Platform (Gorbunok) | 1 | not started: no PR, waits on #45 |
 
+Carried risk: #45 blocks #2, #9 and the sprint 5 deployment and hardening work.
+
+### 1. Auth — finish and merge
+
+**Owner:** Platform · **Zone:** `backend/app/api`, `backend/app/core`, `backend/tests`, `infra/`,
+`docs/api-contract.md` · **Branch:** `feat/api-auth` · **Depends on:** nothing
+
+Carried from sprint 3. `POST /api/ingest*` requires `Authorization: Bearer <INGEST_TOKEN>`;
+`/ws/events` stays read-only and open.
+
+- [ ] rebase on `origin/main`, `ruff check . && pytest -q` green
+- [ ] flow documented in `docs/api-contract.md` exactly as the code behaves
+- [ ] `make up` passes `INGEST_TOKEN` through and fails loudly without one
+- [ ] Threat intel told it merged (task 2)
+
+**Done when:** curl with the header is accepted, without it returns 401, CI green on `main`.
+
+### 2. Simulator sends the ingest token
+
+**Owner:** Threat intel · **Zone:** `simulator/` · **Branch:** `fix/sim-ingest-token`
+· **Depends on:** #1 (start now, merge right after it)
+
+The simulator sends no auth header today, so `make simulate` and the defence demo would get 401
+once Auth merges.
+
+- [ ] `simulate.py` and `demo_scenario.py` read `INGEST_TOKEN` and send the header
+- [ ] readable message on 401, no stack trace
+- [ ] `simulator/README.md` explains the flow; no real token in any file
+- [ ] the recorded defence scenario still plays end to end
+
+### 3. Register syslog + Windows Event adapters
+
+**Owner:** Threat intel · **Zone:** `backend/app/api/ingest.py` (adapter registry only),
+`backend/tests` · **Branch:** `feat/ingest-register-adapters` · **Depends on:** nothing
+
+The parsers shipped in #43, #53 and #54, but `ADAPTERS` only lists `zeek` and `suricata`, so
+the new sources cannot be posted to `/api/ingest`.
+
+- [ ] both adapters registered (same pattern as #28)
+- [ ] one API test per source: raw text in, events stored and broadcast
+- [ ] unknown `source` still returns the readable "known: …" error
+- [ ] valid `source` values listed in `docs/api-contract.md`
+
+### 4. Scenario + data for the drill-down timeline
+
+**Owner:** Threat intel · **Zone:** `simulator/`, `backend/app/services`,
+`docs/threat-model.md` · **Branch:** `feat/sim-timeline-data` · **Depends on:** nothing
+
+- [ ] recorded scenario covers every stage in order: reconnaissance, initial_access, c2,
+  exploitation, lateral_movement, impact
+- [ ] every event has a MITRE technique id and name, or an explicit `null`
+- [ ] sources mixed: Zeek, Suricata, syslog, Windows Event
+- [ ] stage list and event-type → stage mapping documented in `docs/threat-model.md`
+  (the UI mirrors `kill_chain.py`)
+- [ ] a test asserts every stage appears in the scenario
+
+### 5. Drill-down timeline
+
+**Owner:** Design (Threat intel for data) · **Zone:** `frontend/src/ui`, `frontend/src/viz`,
+`frontend/src/styles`, `docs/scene.md` · **Branch:** `feat/ui-timeline`
+· **Depends on:** replay controls (shipped, #49)
+
+Full prompt: `tasks/design-timeline-export.md`, Task A (branch `docs/sprint-3-agent-prompts`).
+
+- [ ] bottom panel (bottom sheet on phones): time axis over the replay window, one row per
+  kill-chain stage, marks encoded like the arcs (no colour), count badges for dense periods
+- [ ] playhead follows the replay position; dragging it scrubs
+- [ ] clicking an asset filters the timeline to it; "All assets" returns
+- [ ] clicking a mark highlights its arc and device and shows a detail row (time, type,
+  severity, src → dst, MITRE id + name)
+- [ ] keyboard: left/right between events, Esc clears
+- [ ] follows `next_cursor`, capped at 2 000 events and says so
+- [ ] unknown type or severity goes to a neutral "other" row, never throws
+
+**Done when:** the recorded scenario fills the timeline stage by stage, and drilling into
+`asset-municipal-dc` shows only its events.
+
+### 6. Connection & failure states in the HUD
+
+**Owner:** Design · **Zone:** `frontend/src/ui`, `frontend/src/styles` · **Branch:**
+`feat/ui-connection-state` · **Depends on:** nothing
+
+`data/socket.ts` reconnects with backoff but the HUD never says the feed is down.
+
+- [ ] status chip: live / reconnecting / offline-mock (text and shape, not colour only)
+- [ ] API unreachable: banner says the data is the offline mock, with a retry
+- [ ] 404 / 409 / 422 / 5xx paths in `ui/spaces.ts` always show a non-blocking message
+- [ ] empty state for a space with no events yet
+- [ ] phone layout checked; screenshots in the PR
+
+**Done when:** stopping the backend mid-demo shows "reconnecting" within 2 s and recovers alone.
+
+### 7. Measure and hold 60 fps in a standalone window
+
+**Owner:** Design · **Zone:** `frontend/src/scene`, `frontend/src/viz`, `docs/scene.md`
+· **Branch:** `perf/room-60fps` · **Depends on:** nothing (re-run with the timeline open)
+
+The room's fps was only measured in a preview pane capped at 36 fps (`docs/scene.md`).
+
+- [ ] idle, `make simulate` at 2 and 10 events/s, replay running, timeline open — in a
+  standalone Chrome window and on one phone
+- [ ] table in `docs/scene.md`: fps, ms/frame, draw calls, triangles, device
+- [ ] below 60 fps: fix the top offender (reuse arcs, fewer draw calls, pixel-ratio cap)
+- [ ] on-screen arc cap, oldest fades first
+
+### 8. Frontend tests run in CI
+
+**Owner:** Platform · **Zone:** `.github/workflows/frontend-ci.yml`, `frontend/package.json`
+(shared file — announce) · **Branch:** `chore/frontend-tests-ci` · **Depends on:** nothing
+
+`*.test.ts` files exist (`replayMath`, `assetInfo`, `arcEndpoints`) but there is no test script
+and CI only runs typecheck and build.
+
+- [x] `npm test` (#66). Not vitest: the existing tests are plain scripts that throw, so
+  `scripts/run-tests.mjs` bundles each with esbuild and runs it with node; no new dependency
+- [x] run after typecheck, before build, in `frontend-ci.yml` (#66)
+- [x] `make test` also runs the frontend tests (#66)
+- [ ] failing tests are fixed, not deleted
+
+### 9. Postgres cut-over
+
+**Owner:** Platform · **Zone:** `backend/app/core/db.py`, `backend/migrations`, `backend/tests`,
+`docs/adr/` · **Branch:** `feat/db-postgres` · **Depends on:** #1
+
+- [ ] `alembic upgrade head` from empty and `make seed` work on a real Postgres
+- [ ] backend tests green on Postgres and SQLite; dialect fixes in code, not in tests
+- [ ] the two event indexes verified with `EXPLAIN`, plans pasted in the PR
+- [ ] no model changes; a migration fix is a new migration
+- [ ] short ADR records the default database and why
+
+---
+
+## Sprint 5 — Dec 24 – Jan 6 (planned)
+
+Goal: deployable, hardened, rehearsed. Order inside Platform follows the dependencies.
+
+| Task | Lane (who) | Depends on |
+|---|---|---|
+| Deployment — proxy, TLS, healthchecks, production `.env` template | Platform (Gorbunok) | Auth |
+| Production frontend build behind the proxy | Design (Pazun) | Deployment URLs agreed |
+| Hardening — size limits, rate limit, CORS allow-list per environment, dependency audit in CI | Platform (Gorbunok) | Auth |
+| Retention & backup — scheduled prune, backup step | Platform (Gorbunok) | Postgres cut-over |
+| Operational runbook in `README.md` | Platform (Gorbunok) | the four above |
+| Detection evaluation for the thesis (tables, chart-ready CSV, one command) | Threat intel (Dimash) | sprint 4 scenario |
+| Defence rehearsal pack — 5-minute script, fallback plan, narration test, figures refresh, two timed dry runs | Design (Pazun), all three rehearse | timeline merged |
+
+### Defence readiness checklist (proposed, for the three lanes to agree)
+
+Breaks the rehearsal pack into checks that can be ticked. Owners are suggestions.
+
+- [ ] **Demo path on both devices.** The recorded scenario (`ransomware-municipal`) plays end to
+  end on a laptop and on a phone, with the timeline open, from a fresh `make up` — Design
+- [ ] **Offline fallback.** With the backend stopped, the HUD says so (#56) and the replay of the
+  recorded scenario still runs — Design
+- [ ] **Ingest token in the demo.** After #45 merges, `make simulate` and the defence scenario run
+  with `INGEST_TOKEN` set and fail readably without it (#60) — Threat intel + Platform
+- [ ] **Narration test.** One non-team person narrates the room in under 30 s, result written down.
+  Open since sprint 2 — Design
+- [ ] **Real-phone fps.** One physical phone, same four scenarios as `docs/scene.md`; below 60 fps
+  adds a pixel-ratio cap — Design
+- [ ] **Figures refresh.** Re-export the thesis figures from `main` after the last UI merge
+  (`docs/design/figures.md`) — Design
+- [ ] **Docs match the build.** `docs/scene.md` and `docs/design/` describe the phone dock and Easy
+  mode — Design
+- [ ] **Two timed dry runs** of the 5-minute script, all three on the call, one with the network
+  cut — all
