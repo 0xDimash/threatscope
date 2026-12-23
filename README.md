@@ -2,6 +2,10 @@
 
 > Development of an Interactive 3D Platform for Cybersecurity Threat Visualization and Analysis
 
+**Live project: [threatscope.dpdns.org](https://threatscope.dpdns.org)** ·
+[Open the app](https://app.threatscope.dpdns.org) ·
+[Watch the demo](https://app.threatscope.dpdns.org/?replay=demo#/space/room)
+
 Real diploma project (replaces the `threat-3d-mvp` prototype). The MVP proved the 3D idea;
 this repository is the actual product: real data ingestion, a backend with an event store,
 and a maintainable 3D frontend.
