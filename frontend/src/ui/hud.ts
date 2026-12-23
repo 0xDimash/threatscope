@@ -2,6 +2,9 @@ import type { Asset, RiskState, SecurityEvent, Severity } from '../types/contrac
 import { MISSING, assetFields, dstLabel, indexAssets, type AssetIndex } from './assetInfo';
 import { chipFor, emptyEventsText, type Link } from './connectionState';
 import { attachCardMinimise, attachEventsPanel, mountHideAll } from './panels';
+import { button } from './dom';
+import { eventBadge, type ExposureIndex } from './exposure';
+import './networkMap.css';
 import { addToDock, announceOpen, closeWhenOtherOpens } from './dock';
 
 export interface AggregateState {
@@ -19,6 +22,10 @@ export interface HudApi {
   updateRisk(assetId: string, risk: RiskState): void;
   /** Inventory used to name assets in the detail card and event rows. Safe to call with `[]`. */
   setInventory(assets: readonly Asset[] | null | undefined): void;
+  /** CVE status of the checked devices, for the labels on event rows. */
+  setExposure(exposure: ExposureIndex): void;
+  /** Events on screen that pass the severity filter, newest first, and that filter. */
+  shown(): { events: SecurityEvent[]; severities: ReadonlySet<Severity> };
   /** Asset whose detail card is open, or null. */
   selectedId(): string | null;
   /** Drop every event row (replay seek, live <-> replay switch). Counters are left to `setState`. */
@@ -44,7 +51,16 @@ function timeLabel(ts: string, now: number): string {
   }
 }
 
-export function createHud(host: HTMLElement): HudApi {
+export interface HudActions {
+  investigate(event: SecurityEvent): void;
+  openDevice(assetId: string): void;
+  showOnMap(assetId: string): void;
+  exportEvents(format: 'csv' | 'json'): Promise<void>;
+}
+
+const MAX_ROWS = 60;
+
+export function createHud(host: HTMLElement, actions: HudActions): HudApi {
   // Top banner (compact on mobile)
   const banner = document.createElement('div');
   banner.className = 'hud-banner';
@@ -83,6 +99,19 @@ export function createHud(host: HTMLElement): HudApi {
 
   const filtersEl = panel.querySelector<HTMLElement>('.hud-filters')!;
   const eventsEl = panel.querySelector<HTMLElement>('.hud-events')!;
+
+  const exportBar = document.createElement('div');
+  exportBar.className = 'hud-export';
+  exportBar.append('Export events');
+  for (const format of ['csv', 'json'] as const) {
+    const item = button('export-btn', format.toUpperCase(), () => {
+      item.disabled = true;
+      void actions.exportEvents(format).finally(() => (item.disabled = false));
+    });
+    item.setAttribute('aria-label', `Export events as ${format.toUpperCase()}`);
+    exportBar.append(item);
+  }
+  panel.append(exportBar);
 
   // Detail card
   let currentId: string | null = null;
@@ -138,6 +167,9 @@ export function createHud(host: HTMLElement): HudApi {
   const events: SecurityEvent[] = [];
   let clock: (() => number) | null = null;
   let inventory: AssetIndex = indexAssets([]);
+  let exposure: ExposureIndex = new Map();
+  /** The row the open card came from, so the card can offer to investigate it. */
+  let openedEvent: SecurityEvent | null = null;
   let lastRisk: RiskState | null = null;
   let lastBound: boolean | null = null;
   let link: Link = 'reconnecting';
@@ -172,8 +204,12 @@ export function createHud(host: HTMLElement): HudApi {
     typeEl.textContent = ev.type;
     assetEl.textContent = dstLabel(ev.dst, inventory);
     timeEl.textContent = timeLabel(ev.ts, clock ? clock() : Date.now());
+    paintBadge(row, ev);
     row.addEventListener('click', () => {
-      if (ev.dst.asset_id) {
+      openedEvent = ev;
+      if (!ev.dst.asset_id) {
+        actions.investigate(ev); // no device card to open for this one
+      } else {
         host.dispatchEvent(new CustomEvent('hud:select', { detail: ev.dst.asset_id }));
       }
     });
@@ -184,6 +220,16 @@ export function createHud(host: HTMLElement): HudApi {
       host.dispatchEvent(new CustomEvent('hud:hover', { detail: null }));
     });
     return row;
+  }
+
+  function paintBadge(row: HTMLElement, ev: SecurityEvent): void {
+    row.querySelector('.hud-event-badge')?.remove();
+    const badge = eventBadge(ev, exposure);
+    if (!badge) return;
+    const label = document.createElement('span');
+    label.className = `hud-event-badge is-${badge.status}`;
+    label.textContent = badge.text;
+    row.querySelector('.hud-event-body')!.append(label);
   }
 
   function detailRow(label: string, value: string | HTMLElement): HTMLElement {
@@ -256,6 +302,19 @@ export function createHud(host: HTMLElement): HudApi {
     } else {
       body.appendChild(detailRow('no risk data', MISSING));
     }
+    const event = openedEvent;
+    const buttons = document.createElement('div');
+    buttons.className = 'hud-detail-actions';
+    if (event && event.dst.asset_id === id) {
+      buttons.append(button('export-btn', 'Investigate event', () => actions.investigate(event)));
+    }
+    if (inventory.has(id)) {
+      buttons.append(
+        button('export-btn', 'Details and CVEs', () => actions.openDevice(id)),
+        button('export-btn', 'Show on map', () => actions.showOnMap(id)),
+      );
+    }
+    if (buttons.childElementCount) body.append(buttons);
     detail.replaceChildren(head, body);
   }
 
@@ -270,7 +329,10 @@ export function createHud(host: HTMLElement): HudApi {
   const api: HudApi = {
     addEvent(event: SecurityEvent): void {
       events.unshift(event);
-      if (events.length > 60) events.pop();
+      if (events.length > MAX_ROWS) {
+        events.pop();
+        eventsEl.querySelector('.hud-event:last-of-type')?.remove(); // rows and events stay paired
+      }
       const row = renderEvent(event);
       if (!activeFilters.has(event.severity)) row.hidden = true;
       emptyEl.remove();
@@ -302,6 +364,7 @@ export function createHud(host: HTMLElement): HudApi {
       }
       // a different asset opens expanded; refreshes of the same one keep the card as the user left it
       if (id !== shownId) detail.classList.remove('is-minimised');
+      if (openedEvent && openedEvent.dst.asset_id !== id) openedEvent = null;
       shownId = id;
       detail.hidden = false;
       renderDetail(id, risk, bound);
@@ -314,6 +377,15 @@ export function createHud(host: HTMLElement): HudApi {
         if (ev && label) label.textContent = dstLabel(ev.dst, inventory);
       });
       if (currentId && !detail.hidden) renderDetail(currentId, lastRisk, lastBound);
+    },
+    setExposure(next: ExposureIndex): void {
+      exposure = next;
+      eventsEl.querySelectorAll<HTMLElement>('.hud-event').forEach((row, i) => {
+        if (events[i]) paintBadge(row, events[i]);
+      });
+    },
+    shown() {
+      return { events: events.filter((ev) => activeFilters.has(ev.severity)), severities: activeFilters };
     },
     updateRisk(assetId: string, risk: RiskState): void {
       if (currentId !== assetId || detail.hidden) {

@@ -13,7 +13,14 @@
       },
       "tags": [
         "threat-actor"
-      ]
+      ],
+      "ip": null,
+      "vendor": null,
+      "model": null,
+      "firmware": null,
+      "cpe": null,
+      "interfaces": [],
+      "redundancy_group": null
     },
     {
       "id": "asset-botnet-cluster",
@@ -28,7 +35,14 @@
       },
       "tags": [
         "threat-actor"
-      ]
+      ],
+      "ip": null,
+      "vendor": null,
+      "model": null,
+      "firmware": null,
+      "cpe": null,
+      "interfaces": [],
+      "redundancy_group": null
     },
     {
       "id": "asset-scanner-host",
@@ -43,7 +57,14 @@
       },
       "tags": [
         "threat-actor"
-      ]
+      ],
+      "ip": null,
+      "vendor": null,
+      "model": null,
+      "firmware": null,
+      "cpe": null,
+      "interfaces": [],
+      "redundancy_group": null
     },
     {
       "id": "asset-city-perimeter-fw",
@@ -59,7 +80,50 @@
       "tags": [
         "perimeter"
       ],
-      "ip": "10.10.0.1"
+      "ip": "10.10.0.1",
+      "vendor": "Fortinet",
+      "model": "FortiGate 100F",
+      "firmware": "7.0.11",
+      "cpe": "cpe:2.3:o:fortinet:fortios:7.0.11:*:*:*:*:*:*:*",
+      "interfaces": [
+        {
+          "name": "port1",
+          "ip": "10.10.0.1",
+          "subnet": "10.10.0.0/24",
+          "vlan": 10
+        }
+      ],
+      "redundancy_group": "perimeter-ha"
+    },
+    {
+      "id": "asset-city-perimeter-fw-b",
+      "name": "City Perimeter FW (standby)",
+      "kind": "gateway",
+      "criticality": 4,
+      "district": "Alatau",
+      "position": {
+        "x": 6,
+        "y": 17,
+        "z": -33
+      },
+      "tags": [
+        "perimeter",
+        "standby"
+      ],
+      "ip": "10.10.0.3",
+      "vendor": "Fortinet",
+      "model": "FortiGate 100F",
+      "firmware": "7.0.11",
+      "cpe": "cpe:2.3:o:fortinet:fortios:7.0.11:*:*:*:*:*:*:*",
+      "interfaces": [
+        {
+          "name": "port1",
+          "ip": "10.10.0.3",
+          "subnet": "10.10.0.0/24",
+          "vlan": 10
+        }
+      ],
+      "redundancy_group": "perimeter-ha"
     },
     {
       "id": "asset-egov-gateway",
@@ -75,7 +139,90 @@
       "tags": [
         "perimeter"
       ],
-      "ip": "10.10.0.2"
+      "ip": "10.10.0.2",
+      "vendor": "Cisco",
+      "model": "Catalyst 8300",
+      "firmware": "17.6.1",
+      "cpe": "cpe:2.3:o:cisco:ios_xe:17.6.1:*:*:*:*:*:*:*",
+      "interfaces": [
+        {
+          "name": "Gi0/0/0",
+          "ip": "10.10.0.2",
+          "subnet": "10.10.0.0/24",
+          "vlan": 10
+        },
+        {
+          "name": "Gi0/0/1",
+          "ip": "10.10.4.1",
+          "subnet": "10.10.4.0/24",
+          "vlan": 40
+        },
+        {
+          "name": "Gi0/0/1",
+          "ip": "10.10.1.1",
+          "subnet": "10.10.1.0/24",
+          "vlan": 11
+        }
+      ],
+      "redundancy_group": null
+    },
+    {
+      "id": "asset-core-switch",
+      "name": "Core Switch",
+      "kind": "gateway",
+      "criticality": 4,
+      "district": "Almaly",
+      "position": {
+        "x": -6,
+        "y": 4,
+        "z": 0
+      },
+      "tags": [
+        "core"
+      ],
+      "ip": "10.10.0.10",
+      "vendor": "Cisco",
+      "model": "Catalyst 9300",
+      "firmware": null,
+      "cpe": null,
+      "interfaces": [
+        {
+          "name": "mgmt0",
+          "ip": "10.10.0.10",
+          "subnet": "10.10.0.0/24",
+          "vlan": 10
+        }
+      ],
+      "redundancy_group": null
+    },
+    {
+      "id": "asset-ics-switch",
+      "name": "ICS Switch",
+      "kind": "gateway",
+      "criticality": 4,
+      "district": "Almaly",
+      "position": {
+        "x": 6,
+        "y": 4,
+        "z": 0
+      },
+      "tags": [
+        "ics"
+      ],
+      "ip": "10.20.0.2",
+      "vendor": null,
+      "model": null,
+      "firmware": null,
+      "cpe": null,
+      "interfaces": [
+        {
+          "name": "mgmt0",
+          "ip": "10.20.0.2",
+          "subnet": "10.20.0.0/24",
+          "vlan": 200
+        }
+      ],
+      "redundancy_group": null
     },
     {
       "id": "asset-egov-portal",
@@ -91,7 +238,20 @@
       "tags": [
         "public"
       ],
-      "ip": "10.10.4.21"
+      "ip": "10.10.4.21",
+      "vendor": "F5",
+      "model": "nginx",
+      "firmware": "1.20.0",
+      "cpe": "cpe:2.3:a:f5:nginx:1.20.0:*:*:*:*:*:*:*",
+      "interfaces": [
+        {
+          "name": "eth0",
+          "ip": "10.10.4.21",
+          "subnet": "10.10.4.0/24",
+          "vlan": 40
+        }
+      ],
+      "redundancy_group": null
     },
     {
       "id": "asset-akimat-portal",
@@ -107,7 +267,20 @@
       "tags": [
         "public"
       ],
-      "ip": "10.10.4.22"
+      "ip": "10.10.4.22",
+      "vendor": "Apache",
+      "model": "Tomcat",
+      "firmware": "9.0.30",
+      "cpe": "cpe:2.3:a:apache:tomcat:9.0.30:*:*:*:*:*:*:*",
+      "interfaces": [
+        {
+          "name": "eth0",
+          "ip": "10.10.4.22",
+          "subnet": "10.10.4.0/24",
+          "vlan": 40
+        }
+      ],
+      "redundancy_group": null
     },
     {
       "id": "asset-112-emergency",
@@ -123,7 +296,20 @@
       "tags": [
         "public"
       ],
-      "ip": "10.10.4.23"
+      "ip": "10.10.4.23",
+      "vendor": null,
+      "model": null,
+      "firmware": null,
+      "cpe": null,
+      "interfaces": [
+        {
+          "name": "eth0",
+          "ip": "10.10.4.23",
+          "subnet": "10.10.4.0/24",
+          "vlan": 40
+        }
+      ],
+      "redundancy_group": null
     },
     {
       "id": "asset-open-data-portal",
@@ -139,7 +325,20 @@
       "tags": [
         "public"
       ],
-      "ip": "10.10.4.24"
+      "ip": "10.10.4.24",
+      "vendor": "Apache",
+      "model": "HTTP Server",
+      "firmware": "2.4.49",
+      "cpe": "cpe:2.3:a:apache:http_server:2.4.49:*:*:*:*:*:*:*",
+      "interfaces": [
+        {
+          "name": "eth0",
+          "ip": "10.10.4.24",
+          "subnet": "10.10.4.0/24",
+          "vlan": 40
+        }
+      ],
+      "redundancy_group": null
     },
     {
       "id": "asset-municipal-dc",
@@ -155,7 +354,32 @@
       "tags": [
         "core"
       ],
-      "ip": "10.10.1.10"
+      "ip": "10.10.1.10",
+      "vendor": "VMware",
+      "model": "vCenter Server",
+      "firmware": "7.0",
+      "cpe": "cpe:2.3:a:vmware:vcenter_server:7.0:-:*:*:*:*:*:*",
+      "interfaces": [
+        {
+          "name": "eth0",
+          "ip": "10.10.1.10",
+          "subnet": "10.10.1.0/24",
+          "vlan": 11
+        },
+        {
+          "name": "eth0",
+          "ip": "10.10.2.10",
+          "subnet": "10.10.2.0/24",
+          "vlan": 12
+        },
+        {
+          "name": "eth1",
+          "ip": "10.20.0.10",
+          "subnet": "10.20.0.0/24",
+          "vlan": 200
+        }
+      ],
+      "redundancy_group": null
     },
     {
       "id": "asset-citizen-registry-db",
@@ -171,7 +395,20 @@
       "tags": [
         "core"
       ],
-      "ip": "10.10.2.5"
+      "ip": "10.10.2.5",
+      "vendor": "PostgreSQL",
+      "model": "PostgreSQL",
+      "firmware": "13.3",
+      "cpe": "cpe:2.3:a:postgresql:postgresql:13.3:*:*:*:*:*:*:*",
+      "interfaces": [
+        {
+          "name": "eth0",
+          "ip": "10.10.2.5",
+          "subnet": "10.10.2.0/24",
+          "vlan": 12
+        }
+      ],
+      "redundancy_group": null
     },
     {
       "id": "asset-utility-payment-gw",
@@ -187,7 +424,20 @@
       "tags": [
         "core"
       ],
-      "ip": "10.10.2.6"
+      "ip": "10.10.2.6",
+      "vendor": null,
+      "model": null,
+      "firmware": null,
+      "cpe": null,
+      "interfaces": [
+        {
+          "name": "eth0",
+          "ip": "10.10.2.6",
+          "subnet": "10.10.2.0/24",
+          "vlan": 12
+        }
+      ],
+      "redundancy_group": null
     },
     {
       "id": "asset-water-scada",
@@ -204,7 +454,20 @@
         "critical-infrastructure",
         "ics"
       ],
-      "ip": "10.20.0.5"
+      "ip": "10.20.0.5",
+      "vendor": "Siemens",
+      "model": "SIMATIC S7-1200",
+      "firmware": "4.4",
+      "cpe": "cpe:2.3:o:siemens:simatic_s7-1200_cpu_1214c_firmware:4.4:*:*:*:*:*:*:*",
+      "interfaces": [
+        {
+          "name": "X1",
+          "ip": "10.20.0.5",
+          "subnet": "10.20.0.0/24",
+          "vlan": 200
+        }
+      ],
+      "redundancy_group": null
     },
     {
       "id": "asset-power-grid-scada",
@@ -221,7 +484,20 @@
         "critical-infrastructure",
         "ics"
       ],
-      "ip": "10.20.0.6"
+      "ip": "10.20.0.6",
+      "vendor": null,
+      "model": null,
+      "firmware": null,
+      "cpe": null,
+      "interfaces": [
+        {
+          "name": "X1",
+          "ip": "10.20.0.6",
+          "subnet": "10.20.0.0/24",
+          "vlan": 200
+        }
+      ],
+      "redundancy_group": null
     },
     {
       "id": "asset-traffic-control",
@@ -238,7 +514,20 @@
         "critical-infrastructure",
         "ics"
       ],
-      "ip": "10.20.0.7"
+      "ip": "10.20.0.7",
+      "vendor": null,
+      "model": null,
+      "firmware": null,
+      "cpe": null,
+      "interfaces": [
+        {
+          "name": "X1",
+          "ip": "10.20.0.7",
+          "subnet": "10.20.0.0/24",
+          "vlan": 200
+        }
+      ],
+      "redundancy_group": null
     },
     {
       "id": "asset-cctv-network",
@@ -254,7 +543,20 @@
       "tags": [
         "critical-infrastructure"
       ],
-      "ip": "10.30.0.1"
+      "ip": "10.30.0.1",
+      "vendor": "Hikvision",
+      "model": "DS-2CD2143G2-IU",
+      "firmware": null,
+      "cpe": "cpe:2.3:o:hikvision:ds-2cd2143g2-iu_firmware:-:*:*:*:*:*:*:*",
+      "interfaces": [
+        {
+          "name": "eth0",
+          "ip": "10.30.0.1",
+          "subnet": "10.30.0.0/24",
+          "vlan": 300
+        }
+      ],
+      "redundancy_group": null
     },
     {
       "id": "asset-transit-onay",
@@ -271,7 +573,20 @@
         "critical-infrastructure",
         "ics"
       ],
-      "ip": "10.20.0.8"
+      "ip": "10.20.0.8",
+      "vendor": null,
+      "model": null,
+      "firmware": null,
+      "cpe": null,
+      "interfaces": [
+        {
+          "name": "X1",
+          "ip": "10.20.0.8",
+          "subnet": "10.20.0.0/24",
+          "vlan": 200
+        }
+      ],
+      "redundancy_group": null
     },
     {
       "id": "asset-city-health-net",
@@ -288,7 +603,20 @@
         "critical-infrastructure",
         "ics"
       ],
-      "ip": "10.20.0.9"
+      "ip": "10.20.0.9",
+      "vendor": null,
+      "model": null,
+      "firmware": null,
+      "cpe": null,
+      "interfaces": [
+        {
+          "name": "X1",
+          "ip": "10.20.0.9",
+          "subnet": "10.20.0.0/24",
+          "vlan": 200
+        }
+      ],
+      "redundancy_group": null
     },
     {
       "id": "asset-district-nauryzbay",
@@ -303,7 +631,14 @@
       },
       "tags": [
         "district"
-      ]
+      ],
+      "ip": null,
+      "vendor": null,
+      "model": null,
+      "firmware": null,
+      "cpe": null,
+      "interfaces": [],
+      "redundancy_group": null
     },
     {
       "id": "asset-district-auezov",
@@ -318,7 +653,14 @@
       },
       "tags": [
         "district"
-      ]
+      ],
+      "ip": null,
+      "vendor": null,
+      "model": null,
+      "firmware": null,
+      "cpe": null,
+      "interfaces": [],
+      "redundancy_group": null
     },
     {
       "id": "asset-district-almaly",
@@ -333,7 +675,14 @@
       },
       "tags": [
         "district"
-      ]
+      ],
+      "ip": null,
+      "vendor": null,
+      "model": null,
+      "firmware": null,
+      "cpe": null,
+      "interfaces": [],
+      "redundancy_group": null
     },
     {
       "id": "asset-district-bostandyk",
@@ -348,7 +697,14 @@
       },
       "tags": [
         "district"
-      ]
+      ],
+      "ip": null,
+      "vendor": null,
+      "model": null,
+      "firmware": null,
+      "cpe": null,
+      "interfaces": [],
+      "redundancy_group": null
     },
     {
       "id": "asset-district-medeu",
@@ -363,7 +719,14 @@
       },
       "tags": [
         "district"
-      ]
+      ],
+      "ip": null,
+      "vendor": null,
+      "model": null,
+      "firmware": null,
+      "cpe": null,
+      "interfaces": [],
+      "redundancy_group": null
     },
     {
       "id": "asset-district-turksib",
@@ -378,7 +741,14 @@
       },
       "tags": [
         "district"
-      ]
+      ],
+      "ip": null,
+      "vendor": null,
+      "model": null,
+      "firmware": null,
+      "cpe": null,
+      "interfaces": [],
+      "redundancy_group": null
     },
     {
       "id": "asset-district-zhetysu",
@@ -393,7 +763,14 @@
       },
       "tags": [
         "district"
-      ]
+      ],
+      "ip": null,
+      "vendor": null,
+      "model": null,
+      "firmware": null,
+      "cpe": null,
+      "interfaces": [],
+      "redundancy_group": null
     },
     {
       "id": "asset-district-alatau",
@@ -408,174 +785,440 @@
       },
       "tags": [
         "district"
-      ]
+      ],
+      "ip": null,
+      "vendor": null,
+      "model": null,
+      "firmware": null,
+      "cpe": null,
+      "interfaces": [],
+      "redundancy_group": null
     }
   ],
   "links": [
     {
       "source": "asset-apt-group",
       "target": "asset-city-perimeter-fw",
-      "kind": "network"
+      "kind": "network",
+      "layer": "logical",
+      "source_interface": null,
+      "target_interface": null
     },
     {
       "source": "asset-botnet-cluster",
       "target": "asset-city-perimeter-fw",
-      "kind": "network"
+      "kind": "network",
+      "layer": "logical",
+      "source_interface": null,
+      "target_interface": null
     },
     {
       "source": "asset-scanner-host",
       "target": "asset-city-perimeter-fw",
-      "kind": "network"
+      "kind": "network",
+      "layer": "logical",
+      "source_interface": null,
+      "target_interface": null
     },
     {
       "source": "asset-city-perimeter-fw",
       "target": "asset-egov-gateway",
-      "kind": "network"
+      "kind": "network",
+      "layer": "logical",
+      "source_interface": null,
+      "target_interface": null
     },
     {
       "source": "asset-city-perimeter-fw",
       "target": "asset-egov-portal",
-      "kind": "network"
+      "kind": "network",
+      "layer": "logical",
+      "source_interface": null,
+      "target_interface": null
     },
     {
       "source": "asset-city-perimeter-fw",
       "target": "asset-112-emergency",
-      "kind": "network"
+      "kind": "network",
+      "layer": "logical",
+      "source_interface": null,
+      "target_interface": null
     },
     {
       "source": "asset-city-perimeter-fw",
       "target": "asset-akimat-portal",
-      "kind": "network"
+      "kind": "network",
+      "layer": "logical",
+      "source_interface": null,
+      "target_interface": null
     },
     {
       "source": "asset-egov-gateway",
       "target": "asset-municipal-dc",
-      "kind": "network"
+      "kind": "network",
+      "layer": "logical",
+      "source_interface": null,
+      "target_interface": null
     },
     {
       "source": "asset-egov-portal",
       "target": "asset-municipal-dc",
-      "kind": "network"
+      "kind": "network",
+      "layer": "logical",
+      "source_interface": null,
+      "target_interface": null
     },
     {
       "source": "asset-akimat-portal",
       "target": "asset-municipal-dc",
-      "kind": "network"
+      "kind": "network",
+      "layer": "logical",
+      "source_interface": null,
+      "target_interface": null
     },
     {
       "source": "asset-112-emergency",
       "target": "asset-municipal-dc",
-      "kind": "network"
+      "kind": "network",
+      "layer": "logical",
+      "source_interface": null,
+      "target_interface": null
+    },
+    {
+      "source": "asset-city-perimeter-fw",
+      "target": "asset-open-data-portal",
+      "kind": "network",
+      "layer": "logical",
+      "source_interface": null,
+      "target_interface": null
     },
     {
       "source": "asset-open-data-portal",
       "target": "asset-municipal-dc",
-      "kind": "network"
+      "kind": "network",
+      "layer": "logical",
+      "source_interface": null,
+      "target_interface": null
     },
     {
       "source": "asset-municipal-dc",
       "target": "asset-citizen-registry-db",
-      "kind": "dependency"
+      "kind": "dependency",
+      "layer": "logical",
+      "source_interface": null,
+      "target_interface": null
     },
     {
       "source": "asset-municipal-dc",
       "target": "asset-utility-payment-gw",
-      "kind": "dependency"
+      "kind": "dependency",
+      "layer": "logical",
+      "source_interface": null,
+      "target_interface": null
     },
     {
       "source": "asset-municipal-dc",
       "target": "asset-water-scada",
-      "kind": "network"
+      "kind": "network",
+      "layer": "logical",
+      "source_interface": null,
+      "target_interface": null
     },
     {
       "source": "asset-municipal-dc",
       "target": "asset-power-grid-scada",
-      "kind": "network"
+      "kind": "network",
+      "layer": "logical",
+      "source_interface": null,
+      "target_interface": null
     },
     {
       "source": "asset-municipal-dc",
       "target": "asset-traffic-control",
-      "kind": "network"
+      "kind": "network",
+      "layer": "logical",
+      "source_interface": null,
+      "target_interface": null
     },
     {
       "source": "asset-municipal-dc",
       "target": "asset-cctv-network",
-      "kind": "network"
+      "kind": "network",
+      "layer": "logical",
+      "source_interface": null,
+      "target_interface": null
     },
     {
       "source": "asset-municipal-dc",
       "target": "asset-transit-onay",
-      "kind": "network"
+      "kind": "network",
+      "layer": "logical",
+      "source_interface": null,
+      "target_interface": null
     },
     {
       "source": "asset-municipal-dc",
       "target": "asset-city-health-net",
-      "kind": "network"
+      "kind": "network",
+      "layer": "logical",
+      "source_interface": null,
+      "target_interface": null
     },
     {
       "source": "asset-municipal-dc",
       "target": "asset-district-almaly",
-      "kind": "dataflow"
+      "kind": "dataflow",
+      "layer": "logical",
+      "source_interface": null,
+      "target_interface": null
     },
     {
       "source": "asset-municipal-dc",
       "target": "asset-district-bostandyk",
-      "kind": "dataflow"
+      "kind": "dataflow",
+      "layer": "logical",
+      "source_interface": null,
+      "target_interface": null
     },
     {
       "source": "asset-municipal-dc",
       "target": "asset-district-turksib",
-      "kind": "dataflow"
+      "kind": "dataflow",
+      "layer": "logical",
+      "source_interface": null,
+      "target_interface": null
     },
     {
       "source": "asset-municipal-dc",
       "target": "asset-district-zhetysu",
-      "kind": "dataflow"
+      "kind": "dataflow",
+      "layer": "logical",
+      "source_interface": null,
+      "target_interface": null
     },
     {
       "source": "asset-municipal-dc",
       "target": "asset-district-alatau",
-      "kind": "dataflow"
+      "kind": "dataflow",
+      "layer": "logical",
+      "source_interface": null,
+      "target_interface": null
     },
     {
       "source": "asset-water-scada",
       "target": "asset-district-nauryzbay",
-      "kind": "dataflow"
+      "kind": "dataflow",
+      "layer": "logical",
+      "source_interface": null,
+      "target_interface": null
     },
     {
       "source": "asset-water-scada",
       "target": "asset-district-auezov",
-      "kind": "dataflow"
+      "kind": "dataflow",
+      "layer": "logical",
+      "source_interface": null,
+      "target_interface": null
     },
     {
       "source": "asset-power-grid-scada",
       "target": "asset-district-medeu",
-      "kind": "dataflow"
+      "kind": "dataflow",
+      "layer": "logical",
+      "source_interface": null,
+      "target_interface": null
     },
     {
       "source": "asset-power-grid-scada",
       "target": "asset-district-zhetysu",
-      "kind": "dataflow"
+      "kind": "dataflow",
+      "layer": "logical",
+      "source_interface": null,
+      "target_interface": null
     },
     {
       "source": "asset-city-health-net",
       "target": "asset-district-bostandyk",
-      "kind": "dataflow"
+      "kind": "dataflow",
+      "layer": "logical",
+      "source_interface": null,
+      "target_interface": null
     },
     {
       "source": "asset-transit-onay",
       "target": "asset-district-turksib",
-      "kind": "dataflow"
+      "kind": "dataflow",
+      "layer": "logical",
+      "source_interface": null,
+      "target_interface": null
     },
     {
       "source": "asset-traffic-control",
       "target": "asset-district-alatau",
-      "kind": "dataflow"
+      "kind": "dataflow",
+      "layer": "logical",
+      "source_interface": null,
+      "target_interface": null
     },
     {
       "source": "asset-cctv-network",
       "target": "asset-district-almaly",
-      "kind": "dataflow"
+      "kind": "dataflow",
+      "layer": "logical",
+      "source_interface": null,
+      "target_interface": null
+    },
+    {
+      "source": "asset-core-switch",
+      "target": "asset-city-perimeter-fw",
+      "kind": "network",
+      "layer": "physical",
+      "source_interface": "Gi1/0/1",
+      "target_interface": "port1"
+    },
+    {
+      "source": "asset-core-switch",
+      "target": "asset-city-perimeter-fw-b",
+      "kind": "network",
+      "layer": "physical",
+      "source_interface": "Gi1/0/2",
+      "target_interface": "port1"
+    },
+    {
+      "source": "asset-core-switch",
+      "target": "asset-egov-gateway",
+      "kind": "network",
+      "layer": "physical",
+      "source_interface": "Gi1/0/3",
+      "target_interface": "Gi0/0/0"
+    },
+    {
+      "source": "asset-core-switch",
+      "target": "asset-egov-gateway",
+      "kind": "network",
+      "layer": "physical",
+      "source_interface": "Gi1/0/4",
+      "target_interface": "Gi0/0/1"
+    },
+    {
+      "source": "asset-core-switch",
+      "target": "asset-egov-portal",
+      "kind": "network",
+      "layer": "physical",
+      "source_interface": "Gi1/0/5",
+      "target_interface": "eth0"
+    },
+    {
+      "source": "asset-core-switch",
+      "target": "asset-akimat-portal",
+      "kind": "network",
+      "layer": "physical",
+      "source_interface": "Gi1/0/6",
+      "target_interface": "eth0"
+    },
+    {
+      "source": "asset-core-switch",
+      "target": "asset-112-emergency",
+      "kind": "network",
+      "layer": "physical",
+      "source_interface": "Gi1/0/7",
+      "target_interface": "eth0"
+    },
+    {
+      "source": "asset-core-switch",
+      "target": "asset-open-data-portal",
+      "kind": "network",
+      "layer": "physical",
+      "source_interface": "Gi1/0/8",
+      "target_interface": "eth0"
+    },
+    {
+      "source": "asset-core-switch",
+      "target": "asset-municipal-dc",
+      "kind": "network",
+      "layer": "physical",
+      "source_interface": "Gi1/0/9",
+      "target_interface": "eth0"
+    },
+    {
+      "source": "asset-core-switch",
+      "target": "asset-citizen-registry-db",
+      "kind": "network",
+      "layer": "physical",
+      "source_interface": "Gi1/0/10",
+      "target_interface": "eth0"
+    },
+    {
+      "source": "asset-core-switch",
+      "target": "asset-utility-payment-gw",
+      "kind": "network",
+      "layer": "physical",
+      "source_interface": "Gi1/0/11",
+      "target_interface": "eth0"
+    },
+    {
+      "source": "asset-core-switch",
+      "target": "asset-cctv-network",
+      "kind": "network",
+      "layer": "physical",
+      "source_interface": "Gi1/0/12",
+      "target_interface": "eth0"
+    },
+    {
+      "source": "asset-core-switch",
+      "target": "asset-ics-switch",
+      "kind": "network",
+      "layer": "physical",
+      "source_interface": "Gi1/0/13",
+      "target_interface": "Gi1/1"
+    },
+    {
+      "source": "asset-ics-switch",
+      "target": "asset-municipal-dc",
+      "kind": "network",
+      "layer": "physical",
+      "source_interface": "Gi1/2",
+      "target_interface": "eth1"
+    },
+    {
+      "source": "asset-ics-switch",
+      "target": "asset-water-scada",
+      "kind": "network",
+      "layer": "physical",
+      "source_interface": "Gi1/3",
+      "target_interface": "X1"
+    },
+    {
+      "source": "asset-ics-switch",
+      "target": "asset-power-grid-scada",
+      "kind": "network",
+      "layer": "physical",
+      "source_interface": "Gi1/4",
+      "target_interface": "X1"
+    },
+    {
+      "source": "asset-ics-switch",
+      "target": "asset-traffic-control",
+      "kind": "network",
+      "layer": "physical",
+      "source_interface": "Gi1/5",
+      "target_interface": "X1"
+    },
+    {
+      "source": "asset-ics-switch",
+      "target": "asset-transit-onay",
+      "kind": "network",
+      "layer": "physical",
+      "source_interface": "Gi1/6",
+      "target_interface": "X1"
+    },
+    {
+      "source": "asset-ics-switch",
+      "target": "asset-city-health-net",
+      "kind": "network",
+      "layer": "physical",
+      "source_interface": "Gi1/7",
+      "target_interface": "X1"
     }
   ]
 }

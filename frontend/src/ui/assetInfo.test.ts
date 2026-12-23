@@ -4,7 +4,7 @@
  *   node_modules/.bin/esbuild src/ui/assetInfo.test.ts --bundle --platform=node --format=esm | node --input-type=module
  */
 import type { Asset, Endpoint } from '../types/contract';
-import { MISSING, assetFields, dstLabel, indexAssets, textOrDash } from './assetInfo';
+import { MISSING, assetFields, dstLabel, indexAssets, modelLabel, textOrDash } from './assetInfo';
 
 let failures = 0;
 function check(name: string, actual: unknown, expected: unknown): void {
@@ -43,6 +43,13 @@ check('dst with missing inventory', dstLabel(dst({ asset_id: scada.id }), indexA
 check('fields full', assetFields(scada).map((f) => f.value), ['Water SCADA', 'scada', '5 / 5', 'Almaly', '10.20.0.5', 'ics, critical']);
 check('fields tags array', assetFields(scada)[5].tags, ['ics', 'critical']);
 check('fields sparse', assetFields(bare).map((f) => f.value), [MISSING, 'scada', '5 / 5', MISSING, MISSING, MISSING]);
+const firewall: Asset = { ...scada, vendor: 'Fortinet', model: 'FortiGate 100F', firmware: '7.0.11' };
+check('fields with a model', assetFields(firewall).slice(5, 7), [
+  { label: 'model', value: 'Fortinet FortiGate 100F' },
+  { label: 'version', value: '7.0.11' },
+]);
+check('vendor repeated in the model', modelLabel({ ...scada, vendor: 'PostgreSQL', model: 'PostgreSQL' }), 'PostgreSQL');
+check('model without a vendor', modelLabel({ ...scada, model: 'X1' }), 'X1');
 check('fields unknown asset', assetFields(undefined).map((f) => f.value), [MISSING, MISSING, MISSING, MISSING, MISSING, MISSING]);
 
 if (failures > 0) throw new Error(`${failures} check(s) failed`);

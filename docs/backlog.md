@@ -138,6 +138,18 @@ Pages: [index](design/README.md) · [palette](design/palette.md) ·
 [typography and layout](design/typography-and-layout.md) ·
 [decisions](design/decisions.md) · [figures](design/figures.md).
 
+### 7. Network investigation (from the voice messages)
+
+**Zone:** all three · **Branch:** `feat/network-investigation`
+
+- [x] network map with a physical and a logical layer
+- [x] likely attack path, and what else could have been hit
+- [x] event export (CSV, JSON) and a report per event
+- [x] device model, version, interfaces, VLANs, redundant pairs
+- [x] known CVEs per device, and whether the one an event used is still open
+- [x] analysis: how dangerous, what to do first (rules, optional AI)
+- [ ] read model and version from devices automatically instead of typing them in
+
 ---
 
 ## Next after this sprint

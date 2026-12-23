@@ -5,9 +5,11 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException
 
 from app.api.deps import SessionDep
-from app.schemas.api import AssetsResponse
-from app.schemas.contract import RiskState
+from app.models import Asset as AssetRow
+from app.schemas.api import AssetsResponse, AssetUpdateRequest
+from app.schemas.contract import Asset, RiskState
 from app.services import repository
+from app.services.cves import reconcile_cpe
 
 router = APIRouter()
 
@@ -17,6 +19,24 @@ def list_assets(session: SessionDep) -> AssetsResponse:
     """Return the inventory exactly as seeded from ``data/assets.json``."""
     assets, links = repository.list_assets(session)
     return AssetsResponse(assets=assets, links=links)
+
+
+@router.patch("/assets/{asset_id}", response_model=Asset)
+def update_asset(asset_id: str, request: AssetUpdateRequest, session: SessionDep) -> Asset:
+    """Change device details; keys that are not sent keep their value.
+
+    ``make seed`` replaces the inventory, so edits last until the next seed.
+    """
+    asset = session.get(AssetRow, asset_id)
+    if asset is None:
+        raise HTTPException(status_code=404, detail=f"unknown asset: {asset_id}")
+    before = asset.as_contract()
+    after = {**before, **request.model_dump(exclude_unset=True)}
+    after["cpe"] = reconcile_cpe(before, after)
+    for key in (*request.model_fields_set, "cpe"):
+        setattr(asset, key, after[key])
+    session.commit()
+    return Asset.model_validate(asset.as_contract())
 
 
 @router.get("/assets/{asset_id}/risk", response_model=RiskState)

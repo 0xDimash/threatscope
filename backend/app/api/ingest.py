@@ -22,6 +22,7 @@ from starlette.concurrency import run_in_threadpool
 from app.api.deps import SessionDep
 from app.api.ws import current_state, manager
 from app.ingest import suricata, syslog, win_evtx, zeek
+from app.ingest.cve import with_cves
 from app.schemas.api import IngestBatchRequest, IngestRequest, IngestResponse
 from app.services import repository
 
@@ -57,7 +58,7 @@ async def ingest(request: IngestRequest, session: SessionDep) -> IngestResponse:
         )
 
     try:
-        events = adapter(request.raw)
+        events = [with_cves(event) for event in adapter(request.raw)]
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -70,7 +71,7 @@ async def ingest(request: IngestRequest, session: SessionDep) -> IngestResponse:
 @router.post("/ingest/batch", response_model=IngestResponse)
 async def ingest_batch(batch: IngestBatchRequest, session: SessionDep) -> IngestResponse:
     """Accept already-normalised events; duplicates are silently skipped."""
-    events = [event.model_dump() for event in batch.events]
+    events = [with_cves(event.model_dump()) for event in batch.events]
     fresh = await run_in_threadpool(repository.ingest_events, session, events)
     stored = await run_in_threadpool(repository.count, session)
     await _publish(events, fresh)

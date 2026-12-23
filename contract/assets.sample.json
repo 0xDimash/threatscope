@@ -6,9 +6,34 @@
       "kind": "service",
       "criticality": 4,
       "district": "Bostandyk",
-      "position": { "x": 0, "y": 6, "z": 0 },
+      "position": {
+        "x": 0,
+        "y": 6,
+        "z": 0
+      },
       "ip": "10.10.4.21",
-      "tags": ["public"]
+      "tags": [
+        "public"
+      ],
+      "vendor": "Apache",
+      "model": "HTTP Server",
+      "firmware": "2.4.49",
+      "cpe": "cpe:2.3:a:apache:http_server:2.4.49:*:*:*:*:*:*:*",
+      "interfaces": [
+        {
+          "name": "eth0",
+          "ip": "10.10.4.21",
+          "subnet": "10.10.4.0/24",
+          "vlan": 40
+        },
+        {
+          "name": "eth0",
+          "ip": "10.10.9.21",
+          "subnet": "10.10.9.0/24",
+          "vlan": 90
+        }
+      ],
+      "redundancy_group": null
     },
     {
       "id": "asset-municipal-dc",
@@ -16,9 +41,21 @@
       "kind": "server",
       "criticality": 5,
       "district": "Almaly",
-      "position": { "x": -10, "y": 3, "z": 6 },
+      "position": {
+        "x": -10,
+        "y": 3,
+        "z": 6
+      },
       "ip": "10.10.1.10",
-      "tags": ["core"]
+      "tags": [
+        "core"
+      ],
+      "vendor": null,
+      "model": null,
+      "firmware": null,
+      "cpe": null,
+      "interfaces": [],
+      "redundancy_group": null
     },
     {
       "id": "asset-water-scada",
@@ -26,13 +63,48 @@
       "kind": "scada",
       "criticality": 5,
       "district": "Almaly",
-      "position": { "x": 12, "y": 3, "z": -8 },
+      "position": {
+        "x": 12,
+        "y": 3,
+        "z": -8
+      },
       "ip": "10.20.0.5",
-      "tags": ["critical-infrastructure", "ics"]
+      "tags": [
+        "critical-infrastructure",
+        "ics"
+      ],
+      "vendor": null,
+      "model": null,
+      "firmware": null,
+      "cpe": null,
+      "interfaces": [],
+      "redundancy_group": null
     }
   ],
   "links": [
-    { "source": "asset-egov-portal", "target": "asset-municipal-dc", "kind": "network" },
-    { "source": "asset-municipal-dc", "target": "asset-water-scada", "kind": "dependency" }
+    {
+      "source": "asset-egov-portal",
+      "target": "asset-municipal-dc",
+      "kind": "network",
+      "layer": "logical",
+      "source_interface": null,
+      "target_interface": null
+    },
+    {
+      "source": "asset-municipal-dc",
+      "target": "asset-water-scada",
+      "kind": "dependency",
+      "layer": "logical",
+      "source_interface": null,
+      "target_interface": null
+    },
+    {
+      "source": "asset-egov-portal",
+      "target": "asset-municipal-dc",
+      "kind": "network",
+      "layer": "physical",
+      "source_interface": "eth0",
+      "target_interface": "Gi0/1"
+    }
   ]
 }

@@ -23,6 +23,14 @@ export interface SecurityEvent {
   meta: Record<string, unknown>;
 }
 
+/** One address on one port. A port carrying two VLANs is two entries with the same name. */
+export interface Interface {
+  name: string;
+  ip: string | null;
+  subnet: string | null;
+  vlan: number | null;
+}
+
 export interface Asset {
   id: string;
   name: string;
@@ -30,14 +38,27 @@ export interface Asset {
   criticality: number;
   district: string | null;
   position: { x: number; y: number; z: number };
-  ip?: string;
+  ip?: string | null;
   tags: string[];
+  vendor?: string | null;
+  model?: string | null;
+  firmware?: string | null;
+  /** NVD product id including the version; makes CVE matches exact. */
+  cpe?: string | null;
+  interfaces?: Interface[];
+  /** Assets sharing a value act as one device (a high-availability pair). */
+  redundancy_group?: string | null;
 }
+
+export type LinkLayer = 'physical' | 'logical';
 
 export interface Link {
   source: string;
   target: string;
   kind: 'network' | 'dependency' | 'dataflow';
+  layer?: LinkLayer;
+  source_interface?: string | null;
+  target_interface?: string | null;
 }
 
 export interface RiskState {

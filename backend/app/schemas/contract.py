@@ -7,13 +7,15 @@ and enum values must match the document exactly — change both in the same PR.
 
 from __future__ import annotations
 
+import ipaddress
 from typing import Any, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 Severity = Literal["info", "low", "medium", "high", "critical"]
 AssetKind = Literal["scada", "server", "gateway", "district", "db", "service", "cctv", "external"]
 LinkKind = Literal["network", "dependency", "dataflow"]
+LinkLayer = Literal["physical", "logical"]
 RiskStateName = Literal["ok", "elevated", "critical", "compromised"]
 ThreatLevel = Literal["low", "guarded", "elevated", "high", "severe"]
 SpaceTemplate = Literal["room"]
@@ -76,6 +78,32 @@ class AssetPosition(BaseModel):
     z: float = 0.0
 
 
+class Interface(BaseModel):
+    """One address on one port. A port carrying two VLANs is two entries with the same name."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=48)
+    ip: Optional[str] = None
+    subnet: Optional[str] = None
+    vlan: Optional[int] = Field(default=None, ge=1, le=4094)
+
+    @field_validator("ip", "subnet", mode="before")
+    @classmethod
+    def _blank_is_null(cls, value: Any) -> Any:
+        return (value.strip() or None) if isinstance(value, str) else value
+
+    @model_validator(mode="after")
+    def _addresses(self) -> Interface:
+        address = ipaddress.ip_address(self.ip) if self.ip else None
+        if self.subnet:
+            network = ipaddress.ip_network(self.subnet, strict=False)
+            if address and (address.version != network.version or address not in network):
+                raise ValueError(f"{self.ip} is not inside {self.subnet}")
+            self.subnet = str(network)
+        return self
+
+
 class Asset(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
@@ -87,12 +115,21 @@ class Asset(BaseModel):
     position: AssetPosition = Field(default_factory=AssetPosition)
     ip: Optional[str] = None
     tags: list[str] = Field(default_factory=list)
+    vendor: Optional[str] = None
+    model: Optional[str] = None
+    firmware: Optional[str] = None
+    cpe: Optional[str] = None
+    interfaces: list[Interface] = Field(default_factory=list)
+    redundancy_group: Optional[str] = None
 
 
 class Link(BaseModel):
     source: str
     target: str
     kind: LinkKind = "network"
+    layer: LinkLayer = "logical"
+    source_interface: Optional[str] = None
+    target_interface: Optional[str] = None
 
 
 class RiskState(BaseModel):
@@ -174,9 +211,11 @@ __all__ = [
     "AssetPosition",
     "Counts",
     "Endpoint",
+    "Interface",
     "KILL_CHAIN_STAGES",
     "Link",
     "LinkKind",
+    "LinkLayer",
     "Mitre",
     "RiskState",
     "RiskStateName",

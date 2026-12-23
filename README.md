@@ -93,6 +93,20 @@ make simulate     # stream fake attacks
 
 ---
 
+### After pulling an update
+
+```bash
+make seed         # reload devices, links and CVE data; risk scores start again, events stay
+```
+
+`make seed` replaces the inventory with `data/assets.json`, so device details and patch marks edited
+in the app are lost. `backend/.venv/bin/python data/refresh_cves.py` rebuilds the shipped CVE data
+from NVD.
+
+The devices, versions and cables in `data/assets.json` are invented for the demo. The CVEs are real.
+
+---
+
 ## Using AI agents
 
 This repo carries its own agent instructions. Point an agent at [`AGENTS.md`](AGENTS.md); for a

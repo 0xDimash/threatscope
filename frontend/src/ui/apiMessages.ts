@@ -27,3 +27,13 @@ export function isTransportError(error: unknown): boolean {
   const name = (error as { name?: unknown } | null)?.name;
   return name === 'AbortError' || name === 'TimeoutError';
 }
+
+/** What to tell the user when a device, path or analysis request fails. */
+export function describeFailure(error: unknown, what: string): string {
+  const status = (error as { status?: unknown } | null)?.status;
+  if (typeof status !== 'number') return `The server could not be reached, so it could not ${what}.`;
+  const detail = detailOf((error as Error).message);
+  if (status === 404) return 'The server does not know this device. Run "make seed" if the inventory changed.';
+  if ((status === 422 || status === 502) && detail) return `Could not ${what}: ${detail}.`;
+  return describeStatus(status, '', what);
+}

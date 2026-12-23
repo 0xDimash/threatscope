@@ -38,6 +38,23 @@ export interface DetailField {
   tags?: string[];
 }
 
+/** "Fortinet FortiGate 100F"; a vendor repeated in the model ("PostgreSQL PostgreSQL") is said once. */
+export function modelLabel(asset: Asset | null | undefined): string {
+  const vendor = asset?.vendor?.trim() ?? '';
+  const model = asset?.model?.trim() ?? '';
+  return model.toLowerCase().startsWith(vendor.toLowerCase()) ? model || vendor : `${vendor} ${model}`.trim();
+}
+
+/** Shown only when recorded: most devices start without them and a wall of dashes helps nobody. */
+function deviceFields(asset: Asset | null | undefined): DetailField[] {
+  const model = modelLabel(asset);
+  const firmware = asset?.firmware?.trim();
+  return [
+    ...(model ? [{ label: 'model', value: model }] : []),
+    ...(firmware ? [{ label: 'version', value: firmware }] : []),
+  ];
+}
+
 /** Inventory fields for the detail card, in display order. Asset may be unknown. */
 export function assetFields(asset: Asset | null | undefined): DetailField[] {
   const tags = (asset?.tags ?? []).filter((t) => typeof t === 'string' && t.trim() !== '');
@@ -51,6 +68,7 @@ export function assetFields(asset: Asset | null | undefined): DetailField[] {
     },
     { label: 'district', value: textOrDash(asset?.district) },
     { label: 'ip', value: textOrDash(asset?.ip) },
+    ...deviceFields(asset),
     { label: 'tags', value: tags.length ? tags.join(', ') : MISSING, tags },
   ];
 }

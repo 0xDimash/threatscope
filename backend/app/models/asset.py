@@ -25,6 +25,22 @@ class Asset(Base):
     ip: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, index=True)
     tags: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
 
+    vendor: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
+    model: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    firmware: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
+    #: NVD product id including the version; makes CVE matches exact.
+    cpe: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    #: ``[{name, ip, subnet, vlan}]``. One port with two VLANs is two entries.
+    interfaces: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSON, nullable=False, default=list, server_default="[]"
+    )
+    #: Assets sharing a value act as one device (a high-availability pair).
+    redundancy_group: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    #: CVE ids the team has confirmed as fixed on this device. Served by the CVE endpoints.
+    patched_cves: Mapped[list[str]] = mapped_column(
+        JSON, nullable=False, default=list, server_default="[]"
+    )
+
     __table_args__ = (
         CheckConstraint("criticality BETWEEN 1 AND 5", name="ck_assets_criticality"),
     )
@@ -39,6 +55,12 @@ class Asset(Base):
             "position": dict(self.position or {}),
             "ip": self.ip,
             "tags": list(self.tags or []),
+            "vendor": self.vendor,
+            "model": self.model,
+            "firmware": self.firmware,
+            "cpe": self.cpe,
+            "interfaces": [dict(item) for item in self.interfaces or []],
+            "redundancy_group": self.redundancy_group,
         }
 
     def __repr__(self) -> str:  # pragma: no cover - debugging aid
@@ -58,9 +80,22 @@ class Link(Base):
         String(64), ForeignKey("assets.id", ondelete="CASCADE"), nullable=False, index=True
     )
     kind: Mapped[str] = mapped_column(String(32), nullable=False, default="network")
+    #: ``physical`` (a cable) or ``logical`` (who talks to whom).
+    layer: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="logical", server_default="logical"
+    )
+    source_interface: Mapped[Optional[str]] = mapped_column(String(48), nullable=True)
+    target_interface: Mapped[Optional[str]] = mapped_column(String(48), nullable=True)
 
     def as_contract(self) -> dict[str, Any]:
-        return {"source": self.source, "target": self.target, "kind": self.kind}
+        return {
+            "source": self.source,
+            "target": self.target,
+            "kind": self.kind,
+            "layer": self.layer,
+            "source_interface": self.source_interface,
+            "target_interface": self.target_interface,
+        }
 
     def __repr__(self) -> str:  # pragma: no cover - debugging aid
         return f"<Link {self.source}->{self.target}>"

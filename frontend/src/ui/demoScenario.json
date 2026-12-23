@@ -118,7 +118,7 @@
         "host": "open-data-portal",
         "asset_id": "asset-open-data-portal"
       },
-      "description": "web_attack against open-data-portal",
+      "description": "web_attack against open-data-portal using CVE-2021-41773",
       "mitre": {
         "tactic": "initial-access",
         "technique_id": "T1190",
@@ -126,7 +126,11 @@
       },
       "risk_delta": 3.0,
       "raw_source": "demo-scenario",
-      "meta": {}
+      "meta": {
+        "cves": [
+          "CVE-2021-41773"
+        ]
+      }
     },
     {
       "id": "demo-0006",
@@ -418,7 +422,7 @@
         "host": "municipal-dc",
         "asset_id": "asset-municipal-dc"
       },
-      "description": "lateral_movement against municipal-dc",
+      "description": "lateral_movement against municipal-dc using CVE-2021-21972",
       "mitre": {
         "tactic": "lateral-movement",
         "technique_id": "T1021",
@@ -426,7 +430,11 @@
       },
       "risk_delta": 6.0,
       "raw_source": "demo-scenario",
-      "meta": {}
+      "meta": {
+        "cves": [
+          "CVE-2021-21972"
+        ]
+      }
     },
     {
       "id": "demo-0018",
@@ -518,7 +526,7 @@
         "host": "cctv-network",
         "asset_id": "asset-cctv-network"
       },
-      "description": "lateral_movement against cctv-network",
+      "description": "lateral_movement against cctv-network using CVE-2021-36260",
       "mitre": {
         "tactic": "lateral-movement",
         "technique_id": "T1021",
@@ -526,7 +534,11 @@
       },
       "risk_delta": 6.0,
       "raw_source": "demo-scenario",
-      "meta": {}
+      "meta": {
+        "cves": [
+          "CVE-2021-36260"
+        ]
+      }
     },
     {
       "id": "demo-0022",
