@@ -10,7 +10,7 @@
  */
 import assetsFixture from '../../../contract/assets.sample.json';
 import eventsFixture from '../../../contract/events.sample.json';
-import type { Asset, AssetKind, Link, SecurityEvent, Severity } from '../types/contract';
+import type { Asset, AssetKind, Link, LinkLayer, SecurityEvent, Severity } from '../types/contract';
 
 const ASSET_KINDS: readonly AssetKind[] = [
   'scada',
@@ -24,6 +24,8 @@ const ASSET_KINDS: readonly AssetKind[] = [
 ];
 
 const LINK_KINDS: readonly Link['kind'][] = ['network', 'dependency', 'dataflow'];
+
+const LINK_LAYERS: readonly LinkLayer[] = ['physical', 'logical'];
 
 const SEVERITIES: readonly Severity[] = ['info', 'low', 'medium', 'high', 'critical'];
 
@@ -46,6 +48,7 @@ export const fixtureAssets: Asset[] = assetsFixture.assets.map((asset) => ({
 export const fixtureLinks: Link[] = assetsFixture.links.map((link) => ({
   ...link,
   kind: pick(LINK_KINDS, link.kind, 'link kind'),
+  layer: pick(LINK_LAYERS, link.layer, 'link layer'),
 }));
 
 export const fixtureEvents: SecurityEvent[] = eventsFixture.map((event) => ({

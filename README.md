@@ -15,6 +15,27 @@ ingestion (Zeek / Suricata / syslog) is next.
 
 ---
 
+## Project showcase
+
+[![The ThreatScope 3D room: white arcs run from an uplink ring to a server rack and a storage box](showcase/public/media/og.jpg)](showcase/)
+
+[`showcase/`](showcase/) is a small static website that presents the project: what it does, the
+design case study, how it is built, and which features work today, are in review or are planned.
+Its captures come from the app running locally on synthetic data.
+
+[Open the live demo](https://app.threatscope.dpdns.org/?replay=demo#/space/room) ·
+[Preview and build instructions](showcase/README.md)
+
+To run the showcase locally (Node 20+), then open <http://localhost:5190>:
+
+```bash
+cd showcase
+npm install
+npm run dev
+```
+
+---
+
 ## Team
 
 | Person | Background | Role | Owns |
@@ -65,9 +86,11 @@ Current backlog: [`docs/backlog.md`](docs/backlog.md)
 threatscope/
 ├── frontend/        # Vite + TypeScript + Three.js 3D UI
 ├── backend/         # FastAPI: API, ingestion, risk engine, SQLite file
+├── mcp-server/      # MCP server and skills, so AI tools can use ThreatScope
 ├── simulator/       # synthetic attack feed for demos & tests
 ├── infra/           # docker-compose, Dockerfiles
 ├── contract/        # executable fixtures shared by backend and frontend
+├── showcase/        # static website that presents the project
 ├── docs/            # architecture, threat model, API contract, ADRs, backlog
 ├── .github/         # PR template, CI
 └── Makefile         # one-liners for the whole team
@@ -97,6 +120,20 @@ make backend      # uvicorn on :8000
 make frontend     # vite on :5173
 make simulate     # stream fake attacks; set INGEST_TOKEN to the same value as backend
 ```
+
+---
+
+### After pulling an update
+
+```bash
+make seed         # reload devices, links and CVE data; risk scores start again, events stay
+```
+
+`make seed` replaces the inventory with `data/assets.json`, so device details and patch marks edited
+in the app are lost. `backend/.venv/bin/python data/refresh_cves.py` rebuilds the shipped CVE data
+from NVD.
+
+The devices, versions and cables in `data/assets.json` are invented for the demo. The CVEs are real.
 
 ---
 

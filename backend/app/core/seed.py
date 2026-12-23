@@ -23,7 +23,8 @@ from sqlalchemy.orm import Session
 
 from app.core.config import REPO_ROOT, settings
 from app.core.db import SessionLocal, init_db
-from app.models import Asset, Link, Space
+from app.core.types import parse_iso
+from app.models import Asset, CveRecord, Link, Space
 from app.schemas.contract import Asset as AssetSchema
 from app.schemas.contract import Link as LinkSchema
 
@@ -163,6 +164,12 @@ def seed_inventory(session: Session, inventory: dict[str, Any]) -> tuple[int, in
                 position=asset.position.model_dump(),
                 ip=asset.ip,
                 tags=list(asset.tags),
+                vendor=asset.vendor,
+                model=asset.model,
+                firmware=asset.firmware,
+                cpe=asset.cpe,
+                interfaces=[item.model_dump() for item in asset.interfaces],
+                redundancy_group=asset.redundancy_group,
             )
             for asset in assets
         ]
@@ -175,10 +182,31 @@ def seed_inventory(session: Session, inventory: dict[str, Any]) -> tuple[int, in
         if link.source not in known or link.target not in known:
             skipped += 1
             continue
-        rows.append(Link(source=link.source, target=link.target, kind=link.kind))
+        rows.append(Link(**link.model_dump()))
     session.add_all(rows)
     session.commit()
     return len(assets), len(rows), skipped
+
+
+def seed_cves(session: Session, path: Path) -> int:
+    """Load the shipped CVE results and patch marks; returns how many products were loaded.
+
+    A newer result already in the database (someone pressed "Check") is kept.
+    """
+    if not path.is_file():
+        return 0
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    checked_at = parse_iso(payload["checked_at"])
+    for record in payload["records"]:
+        existing = session.get(CveRecord, record["key"])
+        if existing is None or existing.checked_at < checked_at:
+            session.merge(CveRecord(checked_at=checked_at, **record))
+    for asset_id, patched in payload["patched"].items():
+        asset = session.get(Asset, asset_id)
+        if asset is not None:
+            asset.patched_cves = list(patched)
+    session.commit()
+    return len(payload["records"])
 
 
 def main(argv: Optional[list[str]] = None) -> int:
@@ -192,6 +220,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         init_db()
         with SessionLocal() as session:
             assets, links, skipped = seed_inventory(session, inventory)
+            seed_cves(session, path.with_name("cves.json"))
             ensure_seed_spaces(session)
     except SeedError as exc:
         print(f"seed failed: {exc}", file=sys.stderr)

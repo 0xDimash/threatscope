@@ -23,6 +23,11 @@ class Settings(BaseSettings):
     #: Explicit local/demo escape hatch when INGEST_TOKEN is unset.
     allow_unauthenticated_ingest: bool = False
 
+    #: Send events to Claude for analysis. Off by default: it shares network details with an
+    #: outside service. Needs ``pip install -e ".[ai]"`` and Anthropic credentials.
+    ai_analysis: bool = False
+    ai_model: str = "claude-opus-5-6"
+
     #: Shared asset inventory, relative to the repository root (owned by Design).
     assets_file: str = "data/assets.json"
     #: Contract fixture used until ``data/assets.json`` is merged.

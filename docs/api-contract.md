@@ -1,7 +1,7 @@
 # Data contract
 
 The single source of truth shared by frontend, backend and simulator.
-**Status:** draft v0.2 — owned by Cyber A, path/shape owned by Cyber B, visible-fields owned by
+**Status:** draft v0.3 — owned by Cyber A, path/shape owned by Cyber B, visible-fields owned by
 the design owner. Change via PR, all three approve.
 
 ## SecurityEvent
@@ -56,10 +56,22 @@ A node in the 3D city.
   "criticality": 5,             // 1..5, used by risk engine for weighting
   "district": "Almaly",
   "position": { "x": 12.5, "y": 3.0, "z": -8.2 },  // frontend scene coordinates
-  "ip": "10.20.0.5",            // optional
-  "tags": ["critical-infrastructure", "ics"]
+  "ip": "10.20.0.5",            // main address, optional
+  "tags": ["critical-infrastructure", "ics"],
+  "vendor": "Siemens",          // null until recorded, like the next three
+  "model": "SIMATIC S7-1200",
+  "firmware": "4.4",
+  "cpe": "cpe:2.3:o:siemens:…", // NVD product id with the version; makes CVE matches exact
+  "interfaces": [               // one entry per address; two VLANs on one port are two entries
+    { "name": "X1", "ip": "10.20.0.5", "subnet": "10.20.0.0/24", "vlan": 200 }
+  ],
+  "redundancy_group": null      // assets sharing a value act as one device (an HA pair)
 }
 ```
+
+**Consumers of the v0.3 fields:** the device form, the network map and the asset card (all of
+them); asset mapping (`interfaces[].ip`, so an event on any address finds its device); the CVE check
+(`vendor`, `model`, `cpe`); the attack path (`redundancy_group`).
 
 `kind` maps to a mesh style in `frontend/src/scene`. `position` is owned by the frontend —
 backend stores it only so layouts are reproducible.
@@ -67,10 +79,78 @@ backend stores it only so layouts are reproducible.
 ## Link
 
 ```jsonc
-{ "source": "asset-egov-portal", "target": "asset-municipal-dc", "kind": "network" }
+{
+  "source": "asset-core-switch", "target": "asset-municipal-dc", "kind": "network",
+  "layer": "physical",                 // physical (a cable) | logical (who talks to whom)
+  "source_interface": "Gi1/0/9",       // port names, null when unknown
+  "target_interface": "eth0"
+}
 ```
 
-`kind`: `network` | `dependency` | `dataflow`.
+`kind`: `network` | `dependency` | `dataflow`. `layer` defaults to `logical`. **Consumers:** the
+network map and the attack path.
+
+## CVEs
+
+A CVE id found in an event's text or sensor metadata is stored in canonical form in
+`event.meta.cves` (`["CVE-2021-41773"]`). The key is optional: it is left out when no CVE was
+found, never `null` or `[]`. **Consumers:** event labels, investigation, export.
+
+What is known about a device comes from NVD and is stored, so reading it never uses the network:
+
+- `match: "exact"`: the asset has a `cpe` with a version, and NVD answered for that version.
+- `match: "name"`: only the product is known, from vendor and model or from a `cpe` whose version
+  is `-` (not recorded). The version was not compared, so a hit is never called vulnerable.
+
+A `cpe` with a wildcard (`*`) or empty version is rejected with 422. Changing `vendor`, `model`,
+`firmware` or `cpe` removes the device's patch marks, because they belonged to the old version.
+
+| Status of a CVE on a device | Meaning |
+|---|---|
+| `vulnerable` | listed for this exact version and not marked as patched |
+| `patched` | someone marked it as patched on this device; not verified, so it never lowers danger |
+| `possible` | listed for the product; the version is not confirmed |
+| `not_listed` | exact match, and NVD does not list it for this version |
+| `unknown` | the device was not checked, or a name search did not find it |
+
+The rule exists twice on purpose: `exposure()` in `backend/app/services/cves.py` for single events,
+and `cveStatus()` in `frontend/src/ui/exposure.ts` for labelling a whole list. Change both.
+
+## Investigation
+
+`POST /api/investigations` and `POST /api/analyses` take a full `SecurityEvent` rather than an id,
+because replayed demo events are not stored.
+
+```jsonc
+{
+  "event_id": "demo-0005",
+  "physical": {                   // always present, same shape as "logical"
+    "layer": "physical",
+    "status": "routed",
+    "from_outside": true,
+    "hops": ["asset-city-perimeter-fw", "asset-core-switch", "asset-open-data-portal"],
+    "alternates": ["asset-city-perimeter-fw-b"],
+    "exposed": [{ "asset_id": "asset-municipal-dc", "via": "asset-core-switch" }]
+  },
+  "logical": {
+    "layer": "logical",
+    "status": "routed",           // routed | no_route | source_unknown | target_unknown
+    "from_outside": true,
+    "hops": ["asset-city-perimeter-fw", "asset-open-data-portal"],
+    "alternates": ["asset-city-perimeter-fw-b"],                          // redundant partners
+    "exposed": [{ "asset_id": "asset-municipal-dc", "via": "asset-open-data-portal" }]
+  },
+  "cves": [{ "id": "CVE-2021-41773", "status": "vulnerable", "score": 7.5, "summary": "…" }]
+}
+```
+
+The path is **calculated** as the shortest one over the recorded links, never observed; every
+consumer must say so. An unmapped public source enters at the perimeter. An unmapped internal
+source is `source_unknown`, never a guess.
+
+The analysis is `{ event_id, source, model, danger, summary, actions, note }`. `source` is `rules`
+(built in, offline) or `ai` (only with `AI_ANALYSIS=true`). When AI fails, the rules answer and
+`note` says why. It is advice: nothing acts on it.
 
 ## RiskState (per asset)
 
@@ -186,6 +266,13 @@ warning.
 | GET | `/api/assets` | `{ assets: Asset[], links: Link[] }` |
 | GET | `/api/events` | query: `from,to,severity,type,asset_id,limit,cursor` → `{ events, next_cursor }` |
 | GET | `/api/assets/{id}/risk` | `RiskState` |
+| PATCH | `/api/assets/{id}` | change device details (`vendor` to `redundancy_group` above) → `Asset`; only sent keys change |
+| GET | `/api/assets/{id}/cves` | stored CVE result: `asset_id, status, match, checked_at, total, open, items`; an item is `id, severity, score, summary, published, patched` (top 50 by score, plus every patched one) |
+| POST | `/api/assets/{id}/cves/check` | ask NVD now; 422 without a `cpe` or both vendor and model, 502 when NVD fails (old result kept) |
+| PUT | `/api/assets/{id}/cves/{cve}` | `{ "patched": true }` marks or unmarks a CVE as fixed here |
+| GET | `/api/vulnerabilities` | `{ assets: [{ asset_id, match, known, patched }] }` for every checked device, and for unchecked ones with patch marks (`match: null`, empty `known`) |
+| POST | `/api/investigations` | `SecurityEvent` → likely path, devices at risk, CVE status |
+| POST | `/api/analyses` | `SecurityEvent` → danger, explanation, first actions |
 | GET | `/api/state` | aggregate state |
 | GET | `/api/spaces` | `{ spaces: Space[] }` |
 | POST | `/api/spaces` | create from `Space` (optional `id`; 409 on duplicate) → `201 Space` |
@@ -223,7 +310,8 @@ Any other client message is rejected.
 
 1. Additive changes only within a phase; breaking changes bump `v0.x` in this doc and require
    all three owners to approve.
-2. Missing/unknown values are `null`, never absent keys, never `""`.
+2. Missing/unknown values are `null`, never absent keys, never `""`. Keys inside the free-form
+   `event.meta` are the exception: they are optional, `meta.cves` included.
 3. Timestamps are ISO-8601 UTC strings.
 4. IDs are stable strings; never reuse an `id`.
 5. Any new field must say who consumes it (frontend / scoring / logging).

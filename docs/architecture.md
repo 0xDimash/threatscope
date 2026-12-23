@@ -29,6 +29,12 @@ files. No DB, no HTTP inside adapters.
 - **classification** — map signature/log type to a category and a MITRE ATT&CK technique.
 - **risk engine** — accumulate per-asset risk from event severity/frequency, expose
   `compromised` state and a city-wide threat level.
+- **attack path** (`topology.py`) — likely route of an event over the recorded physical and logical
+  links, plus the devices next to it. Pure functions.
+- **known CVEs** (`cves.py`) — NVD results per product, stored in `cve_records`. The network is used
+  only when someone presses "Check NVD now"; only the product name or CPE is sent.
+- **analysis** (`analysis.py`) — danger and first actions for one event. Built-in rules by default;
+  Claude when `AI_ANALYSIS=true`, falling back to the rules on any failure.
 - **correlation** — group related events into an incident / kill-chain progress.
 
 Pure-ish logic with the DB injected, so it is testable.
@@ -50,7 +56,7 @@ OpenAPI is auto-generated at `/docs` — that is the backend's contract with the
 
 - SQLite (WAL mode), one file at `backend/data/threatscope.db`. See
   [`adr/0002-sqlite.md`](adr/0002-sqlite.md).
-- Tables: `assets`, `links`, `events`, `risk_snapshots`, `incidents`.
+- Tables: `assets`, `links`, `events`, `risk_snapshots`, `cve_records`, `incidents`.
 - Index `events(ts)` and `events(dst_asset_id)`; all queries are `ts BETWEEN` ranges.
 - SQLAlchemy models + Alembic migrations. Migrations are the only way to change schema.
 - Portable column types only, so Postgres remains a `DATABASE_URL` change.

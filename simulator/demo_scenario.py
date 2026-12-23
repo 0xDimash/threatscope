@@ -87,6 +87,10 @@ SCRIPT: list[tuple[float, str, str, str | None]] = [
     (60.0, "c2_beacon", "asset-akimat-portal", None),
 ]
 
+# Script steps that exploit a known CVE, by position (1-based). One target is still vulnerable, one
+# is patched and one is a camera, so the demo shows each answer the CVE check can give.
+CVES: dict[int, str] = {5: "CVE-2021-41773", 17: "CVE-2021-21972", 21: "CVE-2021-36260"}
+
 
 def _host(name: str) -> str:
     host = "".join(c if c.isalnum() else "-" for c in name.lower()).strip("-")
@@ -124,11 +128,12 @@ def build(seed: int = SEED) -> dict[str, Any]:
                 "severity": attack["severity"],
                 "src": src,
                 "dst": {"ip": target["ip"], "host": target["host"], "asset_id": target_id},
-                "description": f"{kind} against {target['host']}",
+                "description": f"{kind} against {target['host']}"
+                + (f" using {CVES[index]}" if index in CVES else ""),
                 "mitre": {"tactic": attack["tactic"], "technique_id": attack["id"], "technique": attack["name"]},
                 "risk_delta": RISK[attack["severity"]],
                 "raw_source": "demo-scenario",
-                "meta": {},
+                "meta": {"cves": [CVES[index]]} if index in CVES else {},
             }
         )
     return {

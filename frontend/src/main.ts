@@ -6,10 +6,13 @@ import {
   ApiError,
   connectFeed,
   fetchAssetRisk,
+  fetchEvents,
   fetchInventory,
   fetchState,
+  fetchVulnerabilities,
   getSpaceRisk,
   type AggregateState,
+  type Inventory,
   type SpaceRiskComponent,
 } from './data';
 import type { CityScene } from './scene/types';
@@ -27,7 +30,13 @@ import { connection, mountConnectionBanner } from './ui/connection';
 import { describeStatus } from './ui/apiMessages';
 import { findSpace, loadSpaces, type SpaceDef, type SpaceTemplate } from './ui/spaces';
 import { openSettings, readSetting } from './ui/settings';
-import { createFigureTools } from './ui/figures';
+import { createFigureTools, downloadBlob, figureFileName } from './ui/figures';
+import { indexAssets } from './ui/assetInfo';
+import { openDeviceDetails } from './ui/deviceDetails';
+import { eventsToCsv } from './ui/eventExport';
+import type { ExposureIndex } from './ui/exposure';
+import { openNetworkMap } from './ui/networkMap';
+import { collectPages } from './ui/replayMath';
 import { mountUiMode, applyUiMode } from './ui/uiMode';
 import { mountDockSync } from './ui/dock';
 import './styles/mobile.css'; // last on purpose: phone overrides must win over every other stylesheet
@@ -45,6 +54,7 @@ const menuRoot = requireElement<HTMLElement>('#menu', '#menu');
 const topbar = requireElement<HTMLElement>('#topbar', '#topbar');
 const spaceTitle = requireElement<HTMLElement>('#space-title', '#space-title');
 const backBtn = requireElement<HTMLButtonElement>('#back-btn', '#back-btn');
+const mapBtn = requireElement<HTMLButtonElement>('#map-btn', '#map-btn');
 const settingsBtn = requireElement<HTMLButtonElement>('#settings-btn', '#settings-btn');
 const modalRoot = requireElement<HTMLElement>('#modal-root', '#modal-root');
 
@@ -94,6 +104,73 @@ async function refreshActiveRisk(): Promise<void> {
   }
 }
 
+// Inventory and CVE status, shared by the HUD, the network map and the device form.
+let inventory: Inventory = { assets: [], links: [] };
+let exposure: ExposureIndex = new Map();
+/** Events of the replay on screen, or null while live. */
+let replayEvents: readonly SecurityEvent[] | null = null;
+
+/** Works offline too: the mock inventory names a few devices, and events simply get no CVE label. */
+async function refreshInventory(): Promise<void> {
+  const [assets, vulnerabilities] = await Promise.allSettled([fetchInventory(), fetchVulnerabilities()]);
+  if (assets.status === 'fulfilled') {
+    inventory = assets.value;
+    activeHud?.setInventory(inventory.assets);
+    activeTimeline?.setInventory(inventory.assets);
+  }
+  if (vulnerabilities.status === 'fulfilled') {
+    exposure = new Map(vulnerabilities.value.map((device) => [device.asset_id, device]));
+    activeHud?.setExposure(exposure);
+  }
+}
+
+function openDevice(assetId: string, onChanged?: () => void): void {
+  const asset = inventory.assets.find((candidate) => candidate.id === assetId);
+  if (!asset) return;
+  openDeviceDetails(modalRoot, asset, async () => {
+    await refreshInventory();
+    onChanged?.();
+  });
+}
+
+function openMap(options: { event?: SecurityEvent; assetId?: string } = {}): void {
+  if (options.event) activeReplay?.pause(); // hold the replay where the question came up
+  openNetworkMap(modalRoot, {
+    ...options, inventory: () => inventory, exposure: () => exposure, openDevice, refresh: refreshInventory,
+  });
+}
+
+const EXPORT_LIMIT = 10_000;
+
+/** Live: every stored event. Replay: the loaded recording. Both keep the severity filter. */
+async function exportEvents(format: 'csv' | 'json'): Promise<void> {
+  if (!activeHud) return;
+  const { events: onScreen, severities } = activeHud.shown();
+  let events: readonly SecurityEvent[] = replayEvents ?? [];
+  let note = '';
+  if (!replayEvents) {
+    try {
+      const stored = await collectPages((cursor) => fetchEvents({ limit: 500, cursor }), EXPORT_LIMIT);
+      events = stored.events;
+      if (stored.truncated) note = ` Only the newest ${events.length} events were read.`;
+    } catch {
+      events = onScreen;
+      note = ' The server could not be reached, so these are only the events on screen.';
+    }
+  }
+  const chosen = events.filter((event) => severities.has(event.severity));
+  if (chosen.length === 0) {
+    showNotice(`No events to export.${note}`);
+    return;
+  }
+  const body = format === 'csv'
+    ? eventsToCsv(chosen, indexAssets(inventory.assets), exposure)
+    : `${JSON.stringify(chosen, null, 2)}\n`;
+  const fileName = figureFileName(activeSpaceId ?? 'space', 'events', format);
+  downloadBlob(new Blob([body], { type: format === 'csv' ? 'text/csv' : 'application/json' }), fileName);
+  showNotice(`Saved ${chosen.length} events to ${fileName}.${note}`);
+}
+
 let activeReplay: ReplayUi | null = null;
 let activeTimeline: TimelineApi | null = null;
 let stopConnectionView: (() => void) | null = null;
@@ -129,6 +206,7 @@ function disposeActive(): void {
   activeHud?.dispose();
   activeHud = null;
   document.querySelector('#hud .dock-bar')?.remove();
+  replayEvents = null;
   activeSpaceId = null;
   activeSpace = null;
   activeRisk = new Map();
@@ -192,7 +270,12 @@ function openSpace(spaceId: string): void {
   if (space.template === 'room') {
     const hudHost = document.querySelector<HTMLElement>('#hud');
     if (hudHost) {
-      const hud = createHud(hudHost);
+      const hud = createHud(hudHost, {
+        investigate: (event) => openMap({ event }),
+        openDevice: (assetId) => openDevice(assetId),
+        showOnMap: (assetId) => openMap({ assetId }),
+        exportEvents,
+      });
       activeHud = hud;
       stopDockSync = mountDockSync(hudHost);
       mountFeedControl(hudHost);
@@ -221,12 +304,7 @@ function openSpace(spaceId: string): void {
         .catch(() => {});
       void refreshActiveRisk();
       // Names for the detail card and event rows; the HUD works without it (offline / mock).
-      fetchInventory()
-        .then((inv) => {
-          hud.setInventory(inv.assets);
-          timeline.setInventory(inv.assets);
-        })
-        .catch(() => {});
+      void refreshInventory();
 
       // One render path for every event, live or replayed. `animate` is false only for the HUD
       // rows rebuilt after a scrub, which must not draw arcs.
@@ -251,7 +329,10 @@ function openSpace(spaceId: string): void {
         restoreLive(): void {
           fetchState().then((st) => hud.setState(st)).catch(() => {});
         },
-        onLoad: (loaded) => timeline.setEvents(loaded),
+        onLoad(loaded): void {
+          replayEvents = loaded?.events ?? null;
+          timeline.setEvents(loaded);
+        },
         onProgress: (progress) => timeline.setProgress(progress),
       });
       activeReplay = replayUi;
@@ -367,6 +448,7 @@ canvas.addEventListener('click', (event: MouseEvent) => {
 });
 mountUiMode();
 settingsBtn.addEventListener('click', openSettingsModal);
+mapBtn.addEventListener('click', () => openMap());
 window.addEventListener('hashchange', () => void route());
 void route();
 
@@ -420,7 +502,5 @@ connection.onRecovered(() => {
       .catch(() => {});
   }
   void refreshActiveRisk();
-  fetchInventory()
-    .then((inv) => activeHud?.setInventory(inv.assets))
-    .catch(() => {});
+  void refreshInventory();
 });

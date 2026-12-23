@@ -94,6 +94,18 @@ Not done from sprint 3 — carried into sprint 4:
   and a green CI.
 - [ ] **"Narrate in <30 s" check** — not run with a non-team member yet; note the result in a PR.
 
+### 7. Network investigation (from the voice messages)
+
+**Zone:** all three · **Branch:** `feat/network-investigation`
+
+- [x] network map with a physical and a logical layer
+- [x] likely attack path, and what else could have been hit
+- [x] event export (CSV, JSON) and a report per event
+- [x] device model, version, interfaces, VLANs, redundant pairs
+- [x] known CVEs per device, and whether the one an event used is still open
+- [x] analysis: how dangerous, what to do first (rules, optional AI)
+- [ ] read model and version from devices automatically instead of typing them in
+
 ---
 
 ## Sprint 4 — Dec 10–23

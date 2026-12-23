@@ -24,6 +24,7 @@ from datetime import datetime, timezone
 from typing import Any, Optional
 
 from app.ingest.base import Severity, iso_utc, make_event
+from app.ingest.cve import extract_cves
 
 #: Suricata's rule level is 1 (most severe) .. 255. Anything at or below ``info`` is context.
 #: Mirrored in ``docs/threat-model.md``; keep both in sync.
@@ -162,6 +163,8 @@ def alert_to_event(
     category = _text(alert.get("category"))
     signature = _text(alert.get("signature"))
     event_type = type_for_category(category)
+    metadata = alert.get("metadata")
+    cves = extract_cves(signature, metadata.get("cve") if isinstance(metadata, dict) else None)
 
     return make_event(
         event_type=event_type,
@@ -179,6 +182,7 @@ def alert_to_event(
             "rev": alert.get("rev"),
             "proto": _text(record.get("proto")),
             "app_proto": _text(record.get("app_proto")),
+            **({"cves": cves} if cves else {}),
         },
     )
 
