@@ -18,6 +18,10 @@ class Settings(BaseSettings):
     log_level: str = "info"
     #: Dev-only synthetic threat feed, controlled from ``POST /api/demo/feed``.
     demo_feed: bool = False
+    #: Shared secret for POST /api/ingest and /api/ingest/batch.
+    ingest_token: str = ""
+    #: Explicit local/demo escape hatch when INGEST_TOKEN is unset.
+    allow_unauthenticated_ingest: bool = False
 
     #: Send events to Claude for analysis. Off by default: it shares network details with an
     #: outside service. Needs ``pip install -e ".[ai]"`` and Anthropic credentials.
