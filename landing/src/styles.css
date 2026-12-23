@@ -12,6 +12,14 @@
   font-display: swap;
 }
 
+/* Russian and Kazakh letters, which Archivo does not have */
+@font-face {
+  font-family: Inter;
+  src: url('./fonts/inter-cyrillic-wght-normal.woff2') format('woff2');
+  font-weight: 400 900;
+  font-display: swap;
+}
+
 /* The page is an exhibition of one white model. Only the attack may use --threat. */
 :root {
   --paper: #dfe5ea;
@@ -24,6 +32,7 @@
   --edge: clamp(20px, 4.2vw, 64px);
   --nav: 72px;
 }
+:root:is(:lang(ru), :lang(kk)) body { --face: Inter, system-ui, sans-serif; }
 :root.night {
   --ink: #f1f4fb;
   --soft: #c3cce4;
@@ -32,7 +41,7 @@
 
 * { box-sizing: border-box; }
 html { background: var(--page); -webkit-text-size-adjust: 100%; }
-body { margin: 0; color: var(--ink); font: 420 1.125rem/1.5 Archivo, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+body { margin: 0; color: var(--ink); font: 420 1.125rem/1.5 var(--face); --face: Archivo, Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
 h1, h2, h3, p, ol, dl, dd { margin: 0; }
 ol { padding: 0; list-style: none; }
 h1, h2 { font-weight: 720; font-stretch: 112%; letter-spacing: -0.028em; line-height: 1; text-wrap: balance; }
@@ -51,6 +60,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .btn-solid:hover { background: transparent; color: var(--ink); }
 .night .btn:hover, .night .btn-solid { color: #141c38; }
 .night .btn-solid:hover { color: var(--ink); }
+.btn-small .short { display: none; }
 .btn-small { min-height: 42px; padding: 0 18px; font-size: 1rem; }
 .link { font-weight: 620; text-underline-offset: 0.22em; text-decoration-thickness: 2px; }
 .link:hover { text-decoration-thickness: 4px; }
@@ -64,6 +74,13 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .nav > * { pointer-events: auto; }
 .brand { display: inline-flex; align-items: center; gap: 10px; margin-right: auto; font-weight: 720; font-stretch: 112%; font-size: 1.1875rem; letter-spacing: -0.02em; text-decoration: none; }
 .logo { width: 28px; height: 28px; }
+.lang { position: relative; font-size: 1rem; }
+.lang summary { padding: 9px 4px; font-weight: 560; cursor: pointer; list-style: none; text-decoration: underline; text-underline-offset: 0.3em; text-decoration-thickness: 2px; }
+.lang summary::-webkit-details-marker { display: none; }
+.lang div { position: absolute; top: calc(100% + 6px); right: 0; display: grid; border: 2px solid #161d26; background: var(--plaster); color: #161d26; font-family: Archivo, Inter, system-ui, sans-serif; }
+.lang div a { padding: 11px 20px; text-decoration: none; white-space: nowrap; }
+.lang div a:hover, .lang div a:focus-visible { background: #161d26; color: var(--paper); outline-offset: -5px; }
+.lang div a[aria-current] { font-weight: 720; }
 .nav nav { display: flex; gap: 26px; }
 .nav nav a { padding-block: 10px; font-size: 1rem; font-weight: 520; text-decoration: none; }
 .nav nav a:hover { text-decoration: underline; text-underline-offset: 0.3em; text-decoration-thickness: 2px; }
@@ -163,6 +180,10 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .foot nav { display: flex; flex-wrap: wrap; gap: 8px 28px; }
 .foot a { padding-block: 6px; text-underline-offset: 0.25em; }
 
+/* Inter is wider than Archivo and has no width axis, and Russian and Kazakh words are longer */
+:is(:lang(ru), :lang(kk)) :is(h1, h2) { letter-spacing: -0.04em; font-weight: 780; line-height: 1.04; }
+:is(:lang(ru), :lang(kk)) .brand { font-family: Archivo, sans-serif; }
+
 /* 404 */
 .lost main { min-height: 100svh; padding: var(--edge); display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 24px; }
 .lost h1 { font-size: clamp(3rem, 9vw, 7.5rem); }
@@ -181,6 +202,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   .scrim { background: linear-gradient(0deg, var(--sky) 34%, color-mix(in srgb, var(--sky) 84%, transparent) 46%, transparent 62%); }
   .open .caption { justify-content: center; padding-bottom: 40px; }
   .open h1 { font-size: clamp(2.9rem, 14.4vw, 6rem); font-stretch: 100%; }
+  :is(:lang(ru), :lang(kk)) .open h1 { font-size: clamp(2.5rem, 13.2vw, 6rem); }
   .open p { font-size: 1.125rem; }
   .taller .caption { gap: 14px; padding-bottom: 28px; }
   .taller .caption h2 { font-size: 1.75rem; }
@@ -196,17 +218,30 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 }
 
 /* Short, wide screens such as a phone on its side */
+@media (max-width: 480px) {
+  .nav { gap: 14px; }
+  .nav .long { display: none; }
+  .nav .short { display: inline; }
+}
+@media (max-width: 370px) {
+  .nav .brand span { display: none; }
+}
 @media (max-height: 560px) and (orientation: landscape) {
   h2 { font-size: 1.75rem; }
   body { font-size: 0.9375rem; line-height: 1.4; }
   .caption { gap: 10px; padding-bottom: 84px; padding-top: 56px; }
   .open h1 { font-size: 3.2rem; }
+  :is(:lang(ru), :lang(kk)) .open h1 { font-size: 2.6rem; }
+  .open .caption { padding-bottom: 20px; }
+  :is(:lang(ru), :lang(kk)) [data-chapter]:not(.open) .caption { gap: 7px; font-size: 0.875rem; line-height: 1.32; padding-bottom: 72px; }
+  :is(:lang(ru), :lang(kk)) .caption h2 { font-size: 1.375rem; }
   .open p { font-size: 1rem; }
   .taller .caption { padding-bottom: 16px; gap: 10px; }
   .taller .caption h2 { font-size: 1.375rem; }
-  .steps { gap: 6px; }
-  .steps p { font-size: 0.875rem; line-height: 1.3; margin: 0; }
-  .steps h3 { font-size: 1rem; }
+  .steps { display: block; position: relative; width: 100%; min-height: 6.5rem; }
+  .steps li { position: absolute; inset: 0; opacity: 0; }
+  .steps li.on { opacity: 1; }
+  .steps li.on:has(~ .on) { opacity: 0; }
   .strip { height: 60px; }
   .strip-time { font-size: 1.25rem; }
 }

@@ -38,7 +38,7 @@ release notes, footer.
 - Reduced motion: the scene cuts between one still pose per chapter. No WebGL: the page shows one
   picture of the scene per chapter (`landing/src/stills/`), with every caption and the clock.
 - Phone: captions sit at the bottom, the scene above; fewer pixels and a smaller shadow map.
-- Text contrast at least 4.5:1 in every light. English only.
+- Text contrast at least 4.5:1 in every light. English at `/`, Russian at `/ru/`, Kazakh at `/kk/`.
 
 ## Approaches considered
 
