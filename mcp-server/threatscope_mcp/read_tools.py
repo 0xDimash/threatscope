@@ -10,9 +10,10 @@ from pydantic import Field
 
 from threatscope_mcp.api import ThreatScopeApi
 from threatscope_mcp.devices import find_device
-from threatscope_mcp.events import event_view
+from threatscope_mcp.events import event_view, find_event
 
 READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=False)
+PATH_NOTE = "Paths are calculated from the network map, not observed. Call them likely."
 
 
 def register_read_tools(server: MCPServer, api: ThreatScopeApi) -> None:
@@ -80,3 +81,37 @@ def register_read_tools(server: MCPServer, api: ThreatScopeApi) -> None:
             "risk": await api.get(f"/api/assets/{asset['id']}/risk"),
             "cves": await api.get(f"/api/assets/{asset['id']}/cves"),
         }
+
+    @server.tool(annotations=READ_ONLY)
+    async def investigate_event(event_id: str) -> dict[str, Any]:
+        """The likely path of one event, what else it could reach, and the CVEs it names.
+
+        `physical` follows cables, `logical` follows addressing. `hops` is the likely path and
+        `exposed` lists the neighbours it could have reached.
+        """
+        event = await find_event(api, event_id)
+        found = await api.send("POST", "/api/investigations", json=event)
+        names = {item["id"]: item["name"] for item in (await api.get("/api/assets"))["assets"]}
+        ids: list[str] = []
+        for path in (found["physical"], found["logical"]):
+            exposed = [item["asset_id"] for item in path["exposed"]]
+            ids += [*path["hops"], *path["alternates"], *exposed]
+        return {
+            "event": event_view(event),
+            "physical": found["physical"],
+            "logical": found["logical"],
+            "cves": found["cves"],
+            "device_names": {asset_id: names.get(asset_id, asset_id) for asset_id in ids},
+            "note": PATH_NOTE,
+        }
+
+    @server.tool(annotations=ToolAnnotations(read_only_hint=True, open_world_hint=True))
+    async def assess_event(event_id: str) -> dict[str, Any]:
+        """How dangerous one event is and what to do first. Advice only: nothing is carried out.
+
+        `source` says whether built-in rules or an AI model wrote it. If the backend has AI
+        analysis on, this sends the event to Claude and may cost money.
+        """
+        event = await find_event(api, event_id)
+        result = await api.send("POST", "/api/analyses", json=event, timeout=90.0)
+        return {**result, "advisory": True}

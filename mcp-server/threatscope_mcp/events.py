@@ -5,6 +5,12 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from mcp.server.mcpserver.exceptions import ToolError
+
+from threatscope_mcp.api import ThreatScopeApi
+
+PAGE_SIZE = 1000  # the most the API returns at once
+MAX_PAGES = 5
 MAX_DESCRIPTION = 500
 MAX_META = 2000
 
@@ -35,3 +41,20 @@ def _cut(value: str | None) -> str | None:
 def _cut_meta(meta: dict[str, Any]) -> dict[str, Any]:
     raw = json.dumps(meta)
     return meta if len(raw) <= MAX_META else {"cut": raw[:MAX_META]}
+
+
+async def find_event(api: ThreatScopeApi, event_id: str) -> dict[str, Any]:
+    """The raw event. The API has no lookup by id, so recent pages are searched."""
+    params: dict[str, Any] = {"limit": PAGE_SIZE}
+    for _ in range(MAX_PAGES):
+        page = await api.get("/api/events", params)
+        for event in page["events"]:
+            if event["id"] == event_id:
+                return event
+        if page["next_cursor"] is None:
+            break
+        params = {"limit": PAGE_SIZE, "cursor": page["next_cursor"]}
+    raise ToolError(
+        f"Event {event_id!r} is not among the latest {PAGE_SIZE * MAX_PAGES:,} events. It may be "
+        "older, or come from the recorded demo replay, whose events are never stored."
+    )
