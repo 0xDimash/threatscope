@@ -19,7 +19,9 @@ STATE = {
 
 async def test_overview(fake):
     fake.routes["GET", "/api/state"] = ok(STATE)
-    assert data(await call(fake, "get_overview")) == STATE
+    result = data(await call(fake, "get_overview"))
+    assert "can be out of date" in result.pop("note")
+    assert result == STATE
 
 
 async def test_read_tools_are_marked_read_only(fake):

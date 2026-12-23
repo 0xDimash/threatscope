@@ -12,6 +12,7 @@ NAMES = {
     "threatscope-report",
     "threatscope-record-fix",
 }
+FIELDS = {"last_event_ts", "patch_marks"}
 CHANGE_TOOLS = {"update_device", "set_cve_patched", "check_device_cves"}
 TOOLS = CHANGE_TOOLS | {
     "get_overview",
@@ -44,6 +45,17 @@ def test_skill_is_usable(name):
 @pytest.mark.parametrize("name", sorted(NAMES))
 def test_skill_names_only_real_tools(name):
     named = set(re.findall(r"`([a-z]+(?:_[a-z]+)+)`", read(name)[1]))
-    assert named and named <= TOOLS
+    assert named - FIELDS and named <= TOOLS | FIELDS
     if name != "threatscope-record-fix":
         assert not named & CHANGE_TOOLS
+
+
+def test_record_fix_matches_what_the_server_accepts():
+    body = read("threatscope-record-fix")[1]
+    assert "no longer lists needs no mark" in body
+    assert "patch_marks" in body  # marks made for the old version or unit
+    assert "was empty" in body  # cannot be undone here
+
+
+def test_triage_does_not_trust_old_scores():
+    assert "last_event_ts" in read("threatscope-triage")[1]

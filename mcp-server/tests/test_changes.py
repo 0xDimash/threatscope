@@ -3,10 +3,14 @@ from __future__ import annotations
 import json
 import stat
 
+import anyio
 import httpx
 import pytest
 from conftest import call, data, ok, text
 from samples import ASSETS, CPE, CVES, GATEWAY, PORTAL
+
+from threatscope_mcp.change_tools import Changer
+from threatscope_mcp.changelog import ChangeLog
 
 pytestmark = pytest.mark.anyio
 
@@ -81,20 +85,30 @@ async def test_update_device(fake):
         "firmware": "1.20.0",
         "cpe": CPE,
         "cve_status": "checked",
+        "patch_marks": ["CVE-2023-44487"],
     }
     after = {**before, "firmware": "1.25.3", "cpe": None, "cve_status": "not_checked"}
     assert (result["before"], result["after"]) == (before, after)
     assert "check_device_cves" in result["next_step"]
-    [entry] = fake.log()
-    assert entry.pop("time").endswith("Z")
-    assert entry == {
+    started, done = fake.log()
+    assert started.pop("time").endswith("Z") and done.pop("time").endswith("Z")
+    assert started["change_id"] == done["change_id"]
+    assert started == {
+        "change_id": started["change_id"],
         "tool": "update_device",
         "device": "asset-egov-portal",
         "before": before,
-        "after": after,
         "reason": "Upgraded today",
-        "result": "ok",
+        "result": "started",
     }
+    assert done == {**started, "after": after, "result": "ok"}
+
+
+async def test_old_patch_marks_are_pointed_out(fake):
+    # The mark was made for the old version, and could hide a weakness in the new one.
+    result = data(await change(fake, "update_device", UPGRADE))
+    assert "CVE-2023-44487" in result["next_step"]
+    assert "still marked as patched" in result["next_step"]
 
 
 async def test_log_is_private(fake):
@@ -132,7 +146,7 @@ async def test_mark_cve_patched(fake):
     assert json.loads(fake.sent("PUT")[0].content) == {"patched": True}
     assert result["before"] == {"cve_id": "CVE-2021-23017", "patched": False}
     assert result["after"] == {"cve_id": "CVE-2021-23017", "patched": True}
-    assert fake.log()[0]["result"] == "ok"
+    assert [e["result"] for e in fake.log()] == ["started", "ok"]
 
 
 @pytest.mark.parametrize("cve_id", ["CVE-2024-1234", "../../../demo/feed"])
@@ -141,7 +155,7 @@ async def test_unlisted_cve_is_refused(fake, cve_id):
     assert result.is_error
     assert "does not list" in text(result)
     assert fake.sent("PUT") == []
-    assert fake.log()[0]["result"] == "refused"
+    assert [e["result"] for e in fake.log()] == ["refused"]
 
 
 async def test_device_without_known_cves_is_refused(fake):
@@ -167,13 +181,13 @@ async def test_timeout_is_reported_as_unknown(fake):
     result = await change(fake, "update_device", UPGRADE)
     assert result.is_error
     assert "may have been applied" in text(result) and "get_device" in text(result)
-    assert fake.log()[0]["result"] == "unknown"
+    assert [e["result"] for e in fake.log()] == ["started", "unknown"]
 
 
 async def test_failure_is_logged(fake):
-    fake.routes["PUT", f"{PORTAL_URL}/cves/CVE-2021-23017"] = ok({}, 500)
+    fake.routes["PUT", f"{PORTAL_URL}/cves/CVE-2021-23017"] = ok({"detail": "no"}, 422)
     assert (await change(fake, "set_cve_patched", cve_args("CVE-2021-23017", True))).is_error
-    assert fake.log()[0]["result"] == "failed"
+    assert [e["result"] for e in fake.log()] == ["started", "failed"]
 
 
 async def test_change_stands_when_the_check_after_it_fails(fake):
@@ -185,7 +199,7 @@ async def test_change_stands_when_the_check_after_it_fails(fake):
     result = data(await change(fake, "update_device", UPGRADE))
     assert result["after"] is None
     assert "get_device" in result["next_step"]
-    assert fake.log()[0]["result"] == "ok"
+    assert [e["result"] for e in fake.log()] == ["started", "ok"]
 
 
 async def test_no_change_without_a_log(fake, tmp_path):
@@ -213,4 +227,76 @@ async def test_cve_check_when_nvd_is_down(fake):
     assert result.is_error
     assert "NVD did not answer" in text(result)
     assert "The earlier result was kept" in text(result)
-    assert fake.log()[0]["result"] == "failed"
+    assert [e["result"] for e in fake.log()] == ["started", "failed"]
+
+
+@pytest.mark.parametrize("tool", ["update_device", "check_device_cves"])
+async def test_server_error_leaves_the_result_unknown(fake, tool):
+    # The backend saves before it answers, so a 500 does not prove that nothing changed.
+    fake.routes["PATCH", PORTAL_URL] = ok({}, 500)
+    fake.routes["POST", f"{PORTAL_URL}/cves/check"] = ok({}, 500)
+    args = UPGRADE if tool == "update_device" else {"device": "Egov Portal"}
+    result = await change(fake, tool, args)
+    assert result.is_error
+    assert "may have been applied" in text(result)
+    assert "kept" not in text(result)
+    assert [e["result"] for e in fake.log()] == ["started", "unknown"]
+
+
+async def test_change_stands_when_the_device_is_gone_afterwards(fake):
+    def patch_then_vanish(_request: httpx.Request) -> httpx.Response:
+        fake.routes["GET", "/api/assets"] = ok({"assets": [], "links": []})
+        return httpx.Response(200, json=PORTAL)
+
+    fake.routes["PATCH", PORTAL_URL] = patch_then_vanish
+    result = data(await change(fake, "update_device", UPGRADE))
+    assert result["after"] is None
+    assert [e["result"] for e in fake.log()] == ["started", "ok"]
+
+
+@pytest.mark.parametrize(("stop_in", "outcome"), [("send", "unknown"), ("read", "ok")])
+async def test_cancelled_change_is_logged(tmp_path, stop_in, outcome):
+    log = ChangeLog(tmp_path / "changes.jsonl")
+
+    async def stall() -> dict:
+        await anyio.sleep_forever()
+
+    async def done() -> dict:
+        return {}
+
+    entry = {"tool": "update_device", "device": "d", "before": {}, "reason": "r"}
+    send, read = (stall, done) if stop_in == "send" else (done, stall)
+    with anyio.move_on_after(0.01):
+        await Changer(log).apply(entry, send, read)
+    lines = [json.loads(line) for line in log.path.read_text("utf-8").splitlines()]
+    assert [line["result"] for line in lines] == ["started", outcome]
+
+
+async def test_full_disk_stops_the_change(fake, monkeypatch):
+    def full(_self, _entry):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(ChangeLog, "write", full)
+    result = await change(fake, "update_device", UPGRADE)
+    assert result.is_error
+    assert "Nothing was changed" in text(result)
+    assert fake.sent("PATCH") == []
+
+
+async def test_warns_when_only_the_outcome_cannot_be_logged(fake, monkeypatch):
+    write = ChangeLog.write
+
+    def fills_up(self, entry):
+        if entry["result"] != "started":
+            raise OSError(28, "No space left on device")
+        write(self, entry)
+
+    monkeypatch.setattr(ChangeLog, "write", fills_up)
+    assert "change log" in data(await change(fake, "update_device", UPGRADE))["warning"]
+    assert len(fake.sent("PATCH")) == 1
+
+
+def test_log_accepts_any_text(tmp_path):
+    log = ChangeLog(tmp_path / "changes.jsonl")
+    log.write({"reason": "обновил \ud800"})
+    assert "обновил" in log.path.read_text("utf-8")

@@ -120,4 +120,4 @@ async def test_full_flow(backend, tmp_path):
         assert last["device"]["firmware"] == "1.25.3"
 
     results = [json.loads(line)["result"] for line in log.read_text("utf-8").splitlines()]
-    assert results == ["ok", "ok", "refused", "ok"]
+    assert results == ["started", "ok", "started", "ok", "refused", "started", "ok"]

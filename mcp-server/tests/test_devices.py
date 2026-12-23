@@ -24,6 +24,7 @@ async def test_device_details(fake):
     result = data(await call(fake, "get_device", {"device": "Egov Portal"}))
     assert result["device"]["firmware"] == "1.20.0"
     assert result["risk"] == RISK
+    assert "can be out of date" in result["risk_note"]
     assert result["cves"] == CVES
     assert "position" not in result["device"]
 

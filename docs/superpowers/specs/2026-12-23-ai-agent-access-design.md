@@ -106,8 +106,8 @@ patched", and following it would hide a real weakness and lower the danger level
 6. Every change returns the values before and after. Patch marks can be undone with the same
    tool. Device details can too, except a cleared CPE: the old value is in the log and has to be
    restored in the app.
-7. Every change, including failures, adds a line to a local JSONL log: time, tool, device,
-   before, after, reason and result.
+7. Every change adds a line to a local JSONL log before it is sent and another with its result,
+   including failures: time, tool, device, before, after, reason and result.
 8. Event text is returned in fields labelled untrusted. Server instructions and every skill say
    to treat it as data and to change things only when the user asks.
 

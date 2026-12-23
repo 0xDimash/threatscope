@@ -17,7 +17,7 @@ Replace `/path/to/threatscope` below with the full path to this repository.
 **Claude Code**
 
 ```bash
-claude mcp add threatscope -- uv run --directory /path/to/threatscope/mcp-server threatscope-mcp
+claude mcp add --scope user threatscope -- uv run --directory /path/to/threatscope/mcp-server threatscope-mcp
 ```
 
 **Codex**
@@ -86,18 +86,20 @@ feed or `make simulate`.
 Add `THREATSCOPE_ALLOW_CHANGES=true` to the server's environment:
 
 ```bash
-claude mcp add threatscope --env THREATSCOPE_ALLOW_CHANGES=true -- uv run --directory /path/to/threatscope/mcp-server threatscope-mcp
+claude mcp add --scope user threatscope --env THREATSCOPE_ALLOW_CHANGES=true -- uv run --directory /path/to/threatscope/mcp-server threatscope-mcp
 ```
 
-If it is already added, run `claude mcp remove threatscope` first.
+If it is already added, run `claude mcp remove --scope user threatscope` first.
 
 **Do not auto-approve the three change tools.** Attackers can write text into logs, and that text
 can try to persuade an AI to hide a weakness. The server only accepts CVEs that ThreatScope lists
 for the device and logs every change, but your approval is the real check.
 
 - Changes work only with ThreatScope on this computer, because its write endpoints have no login.
-- Every change, refusal and failure is added to `~/.threatscope/agent-changes.jsonl` with the
-  values before and after.
+- Every change is written to `~/.threatscope/agent-changes.jsonl` before it is sent, then again
+  with its result: `ok`, `failed` or `unknown`. If the first line cannot be written, nothing is
+  changed. Refused CVE marks are logged too.
+- Patch marks stay when a device's product or version changes. Check them after a replacement.
 - `make seed` resets device details and patch marks.
 
 ## Settings

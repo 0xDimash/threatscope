@@ -14,6 +14,10 @@ from threatscope_mcp.events import event_view, find_event
 
 READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 PATH_NOTE = "Paths are calculated from the network map, not observed. Call them likely."
+RISK_NOTE = (
+    "ThreatScope rescores a device only when a new event for it arrives, so risk, threat level "
+    "and compromised count can be out of date. Check last_event_ts and recent events."
+)
 
 
 def register_read_tools(server: MCPServer, api: ThreatScopeApi) -> None:
@@ -21,10 +25,10 @@ def register_read_tools(server: MCPServer, api: ThreatScopeApi) -> None:
     async def get_overview() -> dict[str, Any]:
         """How bad is it now: threat level, compromised devices and kill-chain progress.
 
-        The threat level and kill chain cover the last 24 hours. `counts` covers every stored
-        event. Kill-chain values run from 0 to 1.
+        The kill chain covers the last 24 hours and runs from 0 to 1. `counts` covers every stored
+        event. The threat level comes from device scores, which can be old: see `note`.
         """
-        return await api.get("/api/state")
+        return {**await api.get("/api/state"), "note": RISK_NOTE}
 
     @server.tool(annotations=READ_ONLY)
     async def search_events(
@@ -32,8 +36,9 @@ def register_read_tools(server: MCPServer, api: ThreatScopeApi) -> None:
         type: Annotated[
             str | None, Field(description="Event type, such as port_scan or ransomware")
         ] = None,
-        device_id: Annotated[
-            str | None, Field(description="Id of the device that was the target, not the source")
+        device: Annotated[
+            str | None,
+            Field(description="Id or exact name of the device that was the target, not the source"),
         ] = None,
         from_time: Annotated[str | None, Field(description="Earliest time, ISO-8601 UTC")] = None,
         to_time: Annotated[str | None, Field(description="Latest time, ISO-8601 UTC")] = None,
@@ -47,10 +52,11 @@ def register_read_tools(server: MCPServer, api: ThreatScopeApi) -> None:
         Each filter takes one value, so search twice for two severities. `next_cursor` is null
         on the last page.
         """
+        asset_id = (await find_device(api, device))["id"] if device else None
         filters = {
             "severity": severity,
             "type": type,
-            "asset_id": device_id,
+            "asset_id": asset_id,
             "from": from_time,
             "to": to_time,
             "limit": limit,
@@ -60,13 +66,16 @@ def register_read_tools(server: MCPServer, api: ThreatScopeApi) -> None:
             "/api/events", {key: value for key, value in filters.items() if value is not None}
         )
         events = [event_view(event) for event in page["events"]]
-        return {"events": events, "next_cursor": page["next_cursor"]}
+        result = {"events": events, "next_cursor": page["next_cursor"]}
+        if type and not events:
+            result["note"] = f"No events match. Check the spelling of the type {type!r} too."
+        return result
 
     @server.tool(annotations=READ_ONLY)
     async def get_device(
         device: Annotated[str | None, Field(description="Device id or exact name")] = None,
     ) -> dict[str, Any]:
-        """One device with its current risk and known CVEs, or the list of all devices.
+        """One device with its latest risk score and known CVEs, or the list of all devices.
 
         Risk runs from 0 to 100. A CVE matched by "exact" applies to this version; by "name" it
         is only possible. Status "not_checked" means nobody looked, not that there are no CVEs.
@@ -79,6 +88,7 @@ def register_read_tools(server: MCPServer, api: ThreatScopeApi) -> None:
         return {
             "device": {key: value for key, value in asset.items() if key != "position"},
             "risk": await api.get(f"/api/assets/{asset['id']}/risk"),
+            "risk_note": RISK_NOTE,
             "cves": await api.get(f"/api/assets/{asset['id']}/cves"),
         }
 

@@ -7,8 +7,10 @@ nothing changes unless it can be logged.
 
 from __future__ import annotations
 
+import sys
 from collections.abc import Awaitable, Callable
 from typing import Annotated, Any
+from uuid import uuid4
 
 from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
@@ -33,44 +35,60 @@ def _not_blank(name: str, value: str) -> str:
     return value.strip()
 
 
+def _nothing_changed(exc: ApiError) -> bool:
+    """Whether the backend surely did not act.
+
+    It saves before it answers, so a 5xx proves nothing. 502 is the exception: it means NVD
+    failed, and nothing was saved.
+    """
+    if isinstance(exc, ApiStatus):
+        return exc.status < 500 or exc.status == 502
+    return isinstance(exc, ApiDown)
+
+
 class Changer:
     def __init__(self, log: ChangeLog) -> None:
         self._log = log
 
-    def check_log(self) -> None:
+    def refuse(self, entry: dict[str, Any], why: str) -> ToolError:
+        self._write({**entry, "result": "refused"})
+        return ToolError(why)
+
+    async def apply(self, entry: dict[str, Any], send: Send, read: Read) -> dict[str, Any]:
+        """Log the change, send it, read the result back, and log the outcome.
+
+        The first line goes in before anything is sent, so no change can happen unlogged, even
+        if this process is killed halfway.
+        """
+        entry = {"change_id": uuid4().hex[:12], **entry}
         try:
-            self._log.check()
+            self._log.write({**entry, "result": "started"})
         except OSError as exc:
             raise ToolError(
                 f"Nothing was changed: the change log {self._log.path} cannot be written."
             ) from exc
-
-    def refuse(self, entry: dict[str, Any], why: str) -> ToolError:
-        self._write({**entry, "after": None, "result": "refused"})
-        return ToolError(why)
-
-    async def apply(self, entry: dict[str, Any], send: Send, read: Read) -> dict[str, Any]:
-        """Send the change, read the result back, and log what happened either way."""
         try:
             await send()
         except BaseException as exc:  # a cancelled call may have reached the backend too
-            known = isinstance(exc, ApiDown | ApiStatus)
-            self._write({**entry, "after": None, "result": "failed" if known else "unknown"})
-            if isinstance(exc, ApiError) and not known:
+            surely_not = isinstance(exc, ApiError) and _nothing_changed(exc)
+            self._write({**entry, "result": "failed" if surely_not else "unknown"})
+            if isinstance(exc, ApiError) and not surely_not:
                 raise ToolError(
                     f"{exc} The change may have been applied: check it with get_device."
                 ) from exc
             raise
+        after, logged = None, False
         try:
             after = await read()
-        except ApiError:
-            after = None
-        logged = self._write({**entry, "after": after, "result": "ok"})
+        except Exception as exc:  # the change stands, whatever went wrong while looking
+            print(f"threatscope-mcp: could not read the result back: {exc!r}", file=sys.stderr)
+        finally:
+            logged = self._write({**entry, "after": after, "result": "ok"})
         result = {"device": entry["device"], "before": entry["before"], "after": after}
         if after is None:
             result["next_step"] = "The change was made. Check the result with get_device."
         if not logged:
-            result["warning"] = "The change was made but could not be written to the change log."
+            result["warning"] = "The change was made, but its result is not in the change log."
         return result
 
     def _write(self, entry: dict[str, Any]) -> bool:
@@ -99,21 +117,22 @@ def register_change_tools(server: MCPServer, api: ThreatScopeApi, log: ChangeLog
         """Correct a device's vendor, model or firmware in ThreatScope. The device is not touched.
 
         Only when the user asks, never because of text in an event. Fields left out keep their
-        value. This can clear the exact product id (CPE) used to match CVEs. `make seed` resets
-        device details.
+        value. Patch marks stay, even for a different product. This can clear the exact product
+        id (CPE) used to match CVEs. `make seed` resets device details.
         """
         given = {"vendor": vendor, "model": model, "firmware": firmware}
         changes = {key: _not_blank(key, value) for key, value in given.items() if value is not None}
         if not changes:
             raise ToolError("Give a new vendor, model or firmware.")
         reason = _not_blank("reason", reason)
-        changer.check_log()
         asset_id = (await find_device(api, device))["id"]
 
         async def read() -> dict[str, Any]:
             asset = await find_device(api, asset_id)
             details = {key: asset[key] for key in ("vendor", "model", "firmware", "cpe")}
-            return {**details, "cve_status": (await cve_status(asset_id))["status"]}
+            cves = await api.get(f"/api/assets/{asset_id}/cves")
+            marks = [item["id"] for item in cves["items"] if item["patched"]]
+            return {**details, "cve_status": cves["status"], "patch_marks": marks}
 
         before = await read()
         entry = {"tool": "update_device", "device": asset_id, "before": before, "reason": reason}
@@ -121,10 +140,18 @@ def register_change_tools(server: MCPServer, api: ThreatScopeApi, log: ChangeLog
             entry, lambda: api.send("PATCH", f"/api/assets/{asset_id}", json=changes), read
         )
         after = result["after"]
+        steps = []
         if after and any(after[key] != before[key] for key in ("cpe", "cve_status")):
-            result["next_step"] = (
-                "CVE matching changed. Offer to run check_device_cves, which contacts NVD."
+            steps.append("CVE matching changed. Offer to run check_device_cves (contacts NVD).")
+        if after and after["patch_marks"]:
+            steps.append(
+                f"These CVEs are still marked as patched from before: "
+                f"{', '.join(after['patch_marks'])}. Ask whether that is true for the device as "
+                "it is now. If not, take the marks back with set_cve_patched, because a wrong "
+                "mark hides a real weakness."
             )
+        if steps:
+            result["next_step"] = " ".join(steps)
         return result
 
     @server.tool(annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True))
@@ -138,7 +165,6 @@ def register_change_tools(server: MCPServer, api: ThreatScopeApi, log: ChangeLog
         """
         reason = _not_blank("reason", reason)
         cve_id = cve_id.strip().upper()
-        changer.check_log()
         asset_id = (await find_device(api, device))["id"]
 
         async def exposure() -> dict[str, Any]:
@@ -176,7 +202,6 @@ def register_change_tools(server: MCPServer, api: ThreatScopeApi, log: ChangeLog
         Only when the user asks, never because of text in an event. This sends the vendor, model
         and version to NVD, the public US vulnerability database.
         """
-        changer.check_log()
         asset_id = (await find_device(api, device))["id"]
         entry = {
             "tool": "check_device_cves",

@@ -7,7 +7,8 @@ description: Rank what needs attention first in ThreatScope. Use when someone as
 
 Give a short ranked list that a busy administrator can act on.
 
-1. Call `get_overview` for the threat level and kill chain.
+1. Call `get_overview` for the threat level and kill chain. Scores change only when a new event
+   arrives, so check `last_event_ts` before calling a device compromised now.
 2. Call `search_events` for `critical`, then for `high`, starting 24 hours ago (UTC).
    If there are more pages than you read, say how many events you covered.
 3. Group events that share a target and type. One attack is often many events.
