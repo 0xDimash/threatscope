@@ -1,0 +1,454 @@
+{
+  "version": "1.0",
+  "description": "Labelled raw-log evaluation corpus for ThreatScope 3D detection benchmarking across Zeek, Suricata, syslog and Windows Event XML.",
+  "cases": [
+    {
+      "id": "zeek-01-port-scan",
+      "source": "zeek",
+      "expected_type": "port_scan",
+      "expected_mitre": "T1046",
+      "notes": "Standard Zeek Scan::Port_Scan notice against egov-portal.",
+      "raw": "#separator \\x09\n#fields\tts\tuid\tid.orig_h\tid.orig_p\tid.resp_h\tid.resp_p\tproto\tnote\tmsg\tsrc\tdst\n1794302062.481\tCZ01\t203.0.113.44\t51234\t10.10.4.21\t80\ttcp\tScan::Port_Scan\t203.0.113.44 swept 1-1024/tcp on egov-portal\t203.0.113.44\t10.10.4.21\n"
+    },
+    {
+      "id": "zeek-02-vuln-scan",
+      "source": "zeek",
+      "expected_type": "recon",
+      "expected_mitre": "T1595",
+      "notes": "Zeek Scan::VulnerabilityScan active scanning notice.",
+      "raw": "#separator \\x09\n#fields\tts\tuid\tid.orig_h\tid.orig_p\tid.resp_h\tid.resp_p\tproto\tnote\tmsg\tsrc\tdst\n1794302070.000\tCZ02\t203.0.113.50\t42100\t10.10.4.21\t443\ttcp\tScan::VulnerabilityScan\tVulnerability scanner probed egov-portal\t203.0.113.50\t10.10.4.21\n"
+    },
+    {
+      "id": "zeek-03-address-scan",
+      "source": "zeek",
+      "expected_type": "recon",
+      "expected_mitre": "T1595",
+      "notes": "Zeek Scan::Address_Scan across municipal subnet.",
+      "raw": "#separator \\x09\n#fields\tts\tuid\tid.orig_h\tid.orig_p\tid.resp_h\tid.resp_p\tproto\tnote\tmsg\tsrc\tdst\n1794302080.000\tCZ03\t203.0.113.51\t41200\t10.10.4.25\t80\ttcp\tScan::Address_Scan\t203.0.113.51 scanned 25 hosts on 80/tcp\t203.0.113.51\t10.10.4.25\n"
+    },
+    {
+      "id": "zeek-04-ssh-brute",
+      "source": "zeek",
+      "expected_type": "credential_attack",
+      "expected_mitre": "T1110",
+      "notes": "Zeek SSH::Password_Guessing notice.",
+      "raw": "#separator \\x09\n#fields\tts\tuid\tid.orig_h\tid.orig_p\tid.resp_h\tid.resp_p\tproto\tnote\tmsg\tsrc\tdst\n1794302120.114\tCZ04\t198.51.100.7\t40222\t10.10.4.21\t22\ttcp\tSSH::Password_Guessing\t198.51.100.7 failed 15 logins on egov-portal\t198.51.100.7\t10.10.4.21\n"
+    },
+    {
+      "id": "zeek-05-sqli",
+      "source": "zeek",
+      "expected_type": "web_attack",
+      "expected_mitre": "T1190",
+      "notes": "Zeek HTTP::SQL_Injection_Victim matched by longest prefix.",
+      "raw": "#separator \\x09\n#fields\tts\tuid\tid.orig_h\tid.orig_p\tid.resp_h\tid.resp_p\tproto\tnote\tmsg\tsrc\tdst\n1794302201.900\tCZ05\t192.0.2.88\t55501\t10.10.4.21\t443\ttcp\tHTTP::SQL_Injection_Victim\tSQL injection payload in POST /login\t192.0.2.88\t10.10.4.21\n"
+    },
+    {
+      "id": "zeek-06-dir-traversal",
+      "source": "zeek",
+      "expected_type": "web_attack",
+      "expected_mitre": "T1083",
+      "notes": "Zeek HTTP::Directory_Traversal notice.",
+      "raw": "#separator \\x09\n#fields\tts\tuid\tid.orig_h\tid.orig_p\tid.resp_h\tid.resp_p\tproto\tnote\tmsg\tsrc\tdst\n1794302210.000\tCZ06\t192.0.2.89\t55502\t10.10.4.21\t443\ttcp\tHTTP::Directory_Traversal\tPath traversal attempt /../../etc/passwd\t192.0.2.89\t10.10.4.21\n"
+    },
+    {
+      "id": "zeek-07-c2-beacon",
+      "source": "zeek",
+      "expected_type": "c2_beacon",
+      "expected_mitre": "T1071",
+      "notes": "Zeek C2::HTTP_Beacon matched by C2:: prefix.",
+      "raw": "#separator \\x09\n#fields\tts\tuid\tid.orig_h\tid.orig_p\tid.resp_h\tid.resp_p\tproto\tnote\tmsg\tsrc\tdst\n1794302220.000\tCZ07\t10.10.4.21\t50412\t192.0.2.99\t443\ttcp\tC2::HTTP_Beacon\tPeriodic 60s HTTPS beacon detected\t10.10.4.21\t192.0.2.99\n"
+    },
+    {
+      "id": "zeek-08-dns-tunnel",
+      "source": "zeek",
+      "expected_type": "c2_beacon",
+      "expected_mitre": "T1071",
+      "notes": "Zeek DNS::Tunnel high-entropy DNS beaconing.",
+      "raw": "#separator \\x09\n#fields\tts\tuid\tid.orig_h\tid.orig_p\tid.resp_h\tid.resp_p\tproto\tnote\tmsg\tsrc\tdst\n1794302230.000\tCZ08\t10.10.4.21\t53100\t192.0.2.99\t53\tudp\tDNS::Tunnel_HighEntropy\tSuspected DNS tunneling to c2.example\t10.10.4.21\t192.0.2.99\n"
+    },
+    {
+      "id": "zeek-09-policy-cleartext",
+      "source": "zeek",
+      "expected_type": "policy_violation",
+      "expected_mitre": null,
+      "notes": "Zeek Policy::Cleartext_Credentials notice.",
+      "raw": "#separator \\x09\n#fields\tts\tuid\tid.orig_h\tid.orig_p\tid.resp_h\tid.resp_p\tproto\tnote\tmsg\tsrc\tdst\n1794302240.000\tCZ09\t10.10.4.30\t48221\t10.10.4.21\t80\ttcp\tPolicy::Cleartext_Credentials\tHTTP Basic auth observed over cleartext\t10.10.4.30\t10.10.4.21\n"
+    },
+    {
+      "id": "zeek-10-missed-exfil",
+      "source": "zeek",
+      "expected_type": "data_exfiltration",
+      "expected_mitre": "T1041",
+      "notes": "Known limitation: custom Zeek Exfil:: notice prefix is not in NOTICE_RULES and degrades to other/info.",
+      "raw": "#separator \\x09\n#fields\tts\tuid\tid.orig_h\tid.orig_p\tid.resp_h\tid.resp_p\tproto\tnote\tmsg\tsrc\tdst\n1794302250.000\tCZ10\t10.10.2.15\t49100\t198.51.100.88\t443\ttcp\tExfil::Large_Upload\tOutbound transfer of 850 MB to external host\t10.10.2.15\t198.51.100.88\n"
+    },
+    {
+      "id": "zeek-11-fp-weird-retrans",
+      "source": "zeek",
+      "expected_type": null,
+      "expected_mitre": null,
+      "notes": "Known limitation: benign TCP retransmission notice under Weird:: triggers blanket anomaly/low rule.",
+      "raw": "#separator \\x09\n#fields\tts\tuid\tid.orig_h\tid.orig_p\tid.resp_h\tid.resp_p\tproto\tnote\tmsg\tsrc\tdst\n1794302260.000\tCZ11\t10.10.1.5\t44012\t10.10.4.21\t443\ttcp\tWeird::TCP_Retransmission\tBenign retransmission burst on congested WAN link\t10.10.1.5\t10.10.4.21\n"
+    },
+    {
+      "id": "zeek-12-benign-captureloss",
+      "source": "zeek",
+      "expected_type": null,
+      "expected_mitre": null,
+      "notes": "Zeek CaptureLoss operational telemetry mapped to info (not flagged as attack).",
+      "raw": "#separator \\x09\n#fields\tts\tuid\tid.orig_h\tid.orig_p\tid.resp_h\tid.resp_p\tproto\tnote\tmsg\tsrc\tdst\n1794302270.000\tCZ12\t-\t-\t-\t-\t-\tCaptureLoss::Too_Much_Loss\tSensor packet drop rate 0.8%\t-\t-\n"
+    },
+    {
+      "id": "zeek-13-benign-ssl-cert",
+      "source": "zeek",
+      "expected_type": null,
+      "expected_mitre": null,
+      "notes": "Internal self-signed certificate notice degrades to other/info (not flagged).",
+      "raw": "#separator \\x09\n#fields\tts\tuid\tid.orig_h\tid.orig_p\tid.resp_h\tid.resp_p\tproto\tnote\tmsg\tsrc\tdst\n1794302280.000\tCZ13\t10.10.4.12\t51100\t10.10.4.21\t8443\ttcp\tSSL::Invalid_Server_Cert\tSelf-signed internal staging certificate\t10.10.4.12\t10.10.4.21\n"
+    },
+    {
+      "id": "zeek-14-benign-conn-summary",
+      "source": "zeek",
+      "expected_type": null,
+      "expected_mitre": null,
+      "notes": "Unclassified operational notice degrades cleanly to other/info.",
+      "raw": "#separator \\x09\n#fields\tts\tuid\tid.orig_h\tid.orig_p\tid.resp_h\tid.resp_p\tproto\tnote\tmsg\tsrc\tdst\n1794302290.000\tCZ14\t10.10.4.21\t51200\t10.10.0.2\t53\tudp\tStats::Report\tHourly sensor heartbeat\t10.10.4.21\t10.10.0.2\n"
+    },
+    {
+      "id": "suri-01-port-scan",
+      "source": "suricata",
+      "expected_type": "port_scan",
+      "expected_mitre": "T1046",
+      "notes": "Suricata ET SCAN NMAP alert with rule MITRE metadata.",
+      "raw": "{\"timestamp\":\"2026-11-10T09:14:22.481234+0000\",\"flow_id\":1001,\"event_type\":\"alert\",\"src_ip\":\"203.0.113.44\",\"dest_ip\":\"10.10.4.21\",\"proto\":\"TCP\",\"app_proto\":\"http\",\"alert\":{\"signature_id\":2000537,\"rev\":11,\"signature\":\"ET SCAN NMAP -sS window 1024\",\"category\":\"Detection of a Network Scan\",\"severity\":2,\"metadata\":{\"mitre_technique_id\":[\"T1046\"],\"mitre_technique_name\":[\"Network Service Discovery\"],\"mitre_tactic_name\":[\"Discovery\"]}}}\n"
+    },
+    {
+      "id": "suri-02-recon",
+      "source": "suricata",
+      "expected_type": "recon",
+      "expected_mitre": "T1595",
+      "notes": "Suricata Attempted Recon category with fallback ATT&CK mapping.",
+      "raw": "{\"timestamp\":\"2026-11-10T09:14:40.000000+0000\",\"flow_id\":1002,\"event_type\":\"alert\",\"src_ip\":\"203.0.113.45\",\"dest_ip\":\"10.10.4.21\",\"proto\":\"TCP\",\"alert\":{\"signature_id\":2009582,\"rev\":5,\"signature\":\"ET SCAN Nmap Scripting Engine User-Agent Detected\",\"category\":\"Attempted Recon\",\"severity\":2}}\n"
+    },
+    {
+      "id": "suri-03-web-sqli",
+      "source": "suricata",
+      "expected_type": "web_attack",
+      "expected_mitre": "T1190",
+      "notes": "Suricata Web Application Attack alert with rule MITRE metadata.",
+      "raw": "{\"timestamp\":\"2026-11-10T09:15:20.114000+0000\",\"flow_id\":1003,\"event_type\":\"alert\",\"src_ip\":\"198.51.100.7\",\"dest_ip\":\"10.10.4.21\",\"proto\":\"TCP\",\"app_proto\":\"tls\",\"alert\":{\"signature_id\":2019876,\"rev\":4,\"signature\":\"ET WEB_SPECIFIC_APPS Possible SQL Injection Attempt\",\"category\":\"Web Application Attack\",\"severity\":1,\"metadata\":{\"mitre_technique_id\":[\"T1190\"],\"mitre_technique_name\":[\"Exploit Public-Facing Application\"],\"mitre_tactic_name\":[\"Initial Access\"]}}}\n"
+    },
+    {
+      "id": "suri-04-cred-theft",
+      "source": "suricata",
+      "expected_type": "credential_attack",
+      "expected_mitre": "T1110",
+      "notes": "Suricata Attempted Credential Theft alert.",
+      "raw": "{\"timestamp\":\"2026-11-10T09:15:40.000000+0000\",\"flow_id\":1004,\"event_type\":\"alert\",\"src_ip\":\"198.51.100.8\",\"dest_ip\":\"10.10.1.10\",\"proto\":\"TCP\",\"alert\":{\"signature_id\":2021001,\"rev\":2,\"signature\":\"ET POLICY SSH Brute Force Attempt\",\"category\":\"Attempted Credential Theft\",\"severity\":1}}\n"
+    },
+    {
+      "id": "suri-05-c2-beacon",
+      "source": "suricata",
+      "expected_type": "c2_beacon",
+      "expected_mitre": "T1071",
+      "notes": "Suricata Malware Command and Control Activity Detected alert.",
+      "raw": "{\"timestamp\":\"2026-11-10T09:16:01.900500+0000\",\"flow_id\":1005,\"event_type\":\"alert\",\"src_ip\":\"10.10.4.21\",\"dest_ip\":\"192.0.2.88\",\"proto\":\"TCP\",\"alert\":{\"signature_id\":2027865,\"rev\":2,\"signature\":\"ET MALWARE Cobalt Strike Beacon Activity\",\"category\":\"Malware Command and Control Activity Detected\",\"severity\":1}}\n"
+    },
+    {
+      "id": "suri-06-malware-trojan",
+      "source": "suricata",
+      "expected_type": "malware",
+      "expected_mitre": "T1204",
+      "notes": "Suricata A Network Trojan was Detected alert.",
+      "raw": "{\"timestamp\":\"2026-11-10T09:16:15.000000+0000\",\"flow_id\":1006,\"event_type\":\"alert\",\"src_ip\":\"192.0.2.88\",\"dest_ip\":\"10.10.4.21\",\"proto\":\"TCP\",\"alert\":{\"signature_id\":2027900,\"rev\":1,\"signature\":\"ET TROJAN Win32 Dropper Payload Download\",\"category\":\"A Network Trojan was Detected\",\"severity\":1}}\n"
+    },
+    {
+      "id": "suri-07-ddos",
+      "source": "suricata",
+      "expected_type": "ddos",
+      "expected_mitre": "T1498",
+      "notes": "Suricata Attempted Denial of Service alert.",
+      "raw": "{\"timestamp\":\"2026-11-10T09:16:30.000000+0000\",\"flow_id\":1007,\"event_type\":\"alert\",\"src_ip\":\"203.0.113.90\",\"dest_ip\":\"10.10.4.25\",\"proto\":\"UDP\",\"alert\":{\"signature_id\":2028001,\"rev\":3,\"signature\":\"ET DOS DNS Amplification Flood\",\"category\":\"Attempted Denial of Service\",\"severity\":1}}\n"
+    },
+    {
+      "id": "suri-08-data-exfil",
+      "source": "suricata",
+      "expected_type": "data_exfiltration",
+      "expected_mitre": "T1041",
+      "notes": "Suricata Attempted Information Leak alert.",
+      "raw": "{\"timestamp\":\"2026-11-10T09:16:45.000000+0000\",\"flow_id\":1008,\"event_type\":\"alert\",\"src_ip\":\"10.10.2.15\",\"dest_ip\":\"198.51.100.77\",\"proto\":\"TCP\",\"alert\":{\"signature_id\":2028100,\"rev\":1,\"signature\":\"ET EXFIL Bulk Citizen Registry Export Over HTTPS\",\"category\":\"Attempted Information Leak\",\"severity\":1}}\n"
+    },
+    {
+      "id": "suri-09-missed-lateral",
+      "source": "suricata",
+      "expected_type": "lateral_movement",
+      "expected_mitre": "T1021",
+      "notes": "Known limitation: custom Suricata category 'Lateral Movement Detected' is not in CATEGORY_TO_TYPE and degrades to other.",
+      "raw": "{\"timestamp\":\"2026-11-10T09:17:00.000000+0000\",\"flow_id\":1009,\"event_type\":\"alert\",\"src_ip\":\"10.10.4.21\",\"dest_ip\":\"10.10.1.10\",\"proto\":\"TCP\",\"alert\":{\"signature_id\":2099001,\"rev\":1,\"signature\":\"LOCAL SMB Admin Share PsExec Execution\",\"category\":\"Lateral Movement Detected\",\"severity\":1}}\n"
+    },
+    {
+      "id": "suri-10-fp-misc-probe",
+      "source": "suricata",
+      "expected_type": null,
+      "expected_mitre": null,
+      "notes": "Known limitation: benign internal health probe triggers broad 'Misc activity' category at severity 2.",
+      "raw": "{\"timestamp\":\"2026-11-10T09:17:15.000000+0000\",\"flow_id\":1010,\"event_type\":\"alert\",\"src_ip\":\"10.10.0.10\",\"dest_ip\":\"10.10.4.21\",\"proto\":\"TCP\",\"alert\":{\"signature_id\":2012647,\"rev\":3,\"signature\":\"ET POLICY Internal Curl Monitoring Probe\",\"category\":\"Misc activity\",\"severity\":2}}\n"
+    },
+    {
+      "id": "suri-11-benign-dns",
+      "source": "suricata",
+      "expected_type": null,
+      "expected_mitre": null,
+      "notes": "Suricata non-alert DNS telemetry is skipped.",
+      "raw": "{\"timestamp\":\"2026-11-10T09:17:20.000000+0000\",\"flow_id\":1011,\"event_type\":\"dns\",\"src_ip\":\"10.10.4.21\",\"dest_ip\":\"10.10.0.2\",\"proto\":\"UDP\",\"dns\":{\"type\":\"query\",\"rrname\":\"gov.kz\"}}\n"
+    },
+    {
+      "id": "suri-12-benign-flow",
+      "source": "suricata",
+      "expected_type": null,
+      "expected_mitre": null,
+      "notes": "Suricata non-alert flow telemetry is skipped.",
+      "raw": "{\"timestamp\":\"2026-11-10T09:17:25.000000+0000\",\"flow_id\":1012,\"event_type\":\"flow\",\"src_ip\":\"10.10.4.21\",\"dest_ip\":\"10.10.5.9\",\"proto\":\"TCP\",\"flow\":{\"pkts_toserver\":12,\"pkts_toclient\":14}}\n"
+    },
+    {
+      "id": "suri-13-benign-http",
+      "source": "suricata",
+      "expected_type": null,
+      "expected_mitre": null,
+      "notes": "Suricata non-alert HTTP access telemetry is skipped.",
+      "raw": "{\"timestamp\":\"2026-11-10T09:17:30.000000+0000\",\"flow_id\":1013,\"event_type\":\"http\",\"src_ip\":\"10.10.4.5\",\"dest_ip\":\"10.10.4.21\",\"proto\":\"TCP\",\"http\":{\"hostname\":\"egov.local\",\"url\":\"/healthz\"}}\n"
+    },
+    {
+      "id": "suri-14-benign-sev4-info",
+      "source": "suricata",
+      "expected_type": null,
+      "expected_mitre": null,
+      "notes": "Suricata informational severity-4 alert maps to info (context only, not flagged).",
+      "raw": "{\"timestamp\":\"2026-11-10T09:17:35.000000+0000\",\"flow_id\":1014,\"event_type\":\"alert\",\"src_ip\":\"10.10.4.5\",\"dest_ip\":\"10.10.4.21\",\"proto\":\"TCP\",\"alert\":{\"signature_id\":2090001,\"rev\":1,\"signature\":\"INFO TLS 1.3 Handshake Observed\",\"category\":\"Misc activity\",\"severity\":4}}\n"
+    },
+    {
+      "id": "syslog-01-sshd-failed-3164",
+      "source": "syslog",
+      "expected_type": "credential_attack",
+      "expected_mitre": "T1110",
+      "notes": "RFC 3164 sshd Failed password for root.",
+      "raw": "<34>Nov 10 09:14:15 bastion sshd[1234]: Failed password for root from 203.0.113.44 port 50122 ssh2\n"
+    },
+    {
+      "id": "syslog-02-sshd-invalid-user",
+      "source": "syslog",
+      "expected_type": "credential_attack",
+      "expected_mitre": "T1110",
+      "notes": "RFC 3164 sshd Invalid user probe.",
+      "raw": "<34>Nov 10 09:14:17 bastion sshd[1234]: Invalid user oracle from 203.0.113.45 port 50124 ssh2\n"
+    },
+    {
+      "id": "syslog-03-sshd-accepted-after-fail",
+      "source": "syslog",
+      "expected_type": "credential_attack",
+      "expected_mitre": "T1110",
+      "notes": "RFC 5424 sshd Accepted password immediately following failed attempts from same IP.",
+      "raw": "<165>1 2026-11-10T09:14:22.481Z bastion sshd 2222 - - Failed password for admin from 203.0.113.46 port 50125 ssh2\n<165>1 2026-11-10T09:14:23.000Z bastion sshd 2222 - - Accepted password for admin from 203.0.113.46 port 50126 ssh2\n"
+    },
+    {
+      "id": "syslog-04-sudo-pam-fail",
+      "source": "syslog",
+      "expected_type": "credential_attack",
+      "expected_mitre": "T1110",
+      "notes": "RFC 3164 sudo PAM authentication failure.",
+      "raw": "<85>Nov 10 09:16:01 bastion sudo: pam_unix(sudo:auth): authentication failure; logname= uid=1000 euid=0 tty=/dev/pts/0 ruser=bob rhost=  user=bob\n"
+    },
+    {
+      "id": "syslog-05-su-fail",
+      "source": "syslog",
+      "expected_type": "credential_attack",
+      "expected_mitre": "T1110",
+      "notes": "RFC 3164 FAILED su privilege escalation attempt.",
+      "raw": "<34>Nov 10 10:00:01 bastion su[4321]: FAILED su for root by alice\n"
+    },
+    {
+      "id": "syslog-06-ufw-port-scan",
+      "source": "syslog",
+      "expected_type": "port_scan",
+      "expected_mitre": "T1046",
+      "notes": "UFW BLOCK across 6 distinct destination ports triggers port_scan threshold (>=5).",
+      "raw": "<13>Nov 10 10:05:01 fw01 kernel: [UFW BLOCK] IN=eth0 SRC=203.0.113.77 DST=10.10.4.21 PROTO=TCP SPT=45678 DPT=22\n<13>Nov 10 10:05:02 fw01 kernel: [UFW BLOCK] IN=eth0 SRC=203.0.113.77 DST=10.10.4.21 PROTO=TCP SPT=45678 DPT=23\n<13>Nov 10 10:05:03 fw01 kernel: [UFW BLOCK] IN=eth0 SRC=203.0.113.77 DST=10.10.4.21 PROTO=TCP SPT=45678 DPT=80\n<13>Nov 10 10:05:04 fw01 kernel: [UFW BLOCK] IN=eth0 SRC=203.0.113.77 DST=10.10.4.21 PROTO=TCP SPT=45678 DPT=443\n<13>Nov 10 10:05:05 fw01 kernel: [UFW BLOCK] IN=eth0 SRC=203.0.113.77 DST=10.10.4.21 PROTO=TCP SPT=45678 DPT=8080\n<13>Nov 10 10:05:06 fw01 kernel: [UFW BLOCK] IN=eth0 SRC=203.0.113.77 DST=10.10.4.21 PROTO=TCP SPT=45678 DPT=8443\n"
+    },
+    {
+      "id": "syslog-07-iptables-port-scan-5424",
+      "source": "syslog",
+      "expected_type": "port_scan",
+      "expected_mitre": "T1046",
+      "notes": "RFC 5424 iptables DROP across 5 distinct destination ports.",
+      "raw": "<165>1 2026-11-10T10:06:00.000Z fw01 iptables 1 - - DROP IN=eth0 SRC=198.51.100.10 DST=10.10.1.10 PROTO=TCP SPT=1111 DPT=22\n<165>1 2026-11-10T10:06:01.000Z fw01 iptables 1 - - DROP IN=eth0 SRC=198.51.100.10 DST=10.10.1.10 PROTO=TCP SPT=1111 DPT=23\n<165>1 2026-11-10T10:06:02.000Z fw01 iptables 1 - - DROP IN=eth0 SRC=198.51.100.10 DST=10.10.1.10 PROTO=TCP SPT=1111 DPT=25\n<165>1 2026-11-10T10:06:03.000Z fw01 iptables 1 - - DROP IN=eth0 SRC=198.51.100.10 DST=10.10.1.10 PROTO=TCP SPT=1111 DPT=53\n<165>1 2026-11-10T10:06:04.000Z fw01 iptables 1 - - DROP IN=eth0 SRC=198.51.100.10 DST=10.10.1.10 PROTO=TCP SPT=1111 DPT=110\n"
+    },
+    {
+      "id": "syslog-08-missed-stealth-4ports",
+      "source": "syslog",
+      "expected_type": "port_scan",
+      "expected_mitre": "T1046",
+      "notes": "Known limitation: targeted scan hitting 4 ports stays below _PORT_SCAN_THRESHOLD (5) and is missed.",
+      "raw": "<13>Nov 10 10:08:01 fw01 kernel: [UFW BLOCK] IN=eth0 SRC=203.0.113.99 DST=10.10.4.21 PROTO=TCP SPT=52000 DPT=22\n<13>Nov 10 10:08:02 fw01 kernel: [UFW BLOCK] IN=eth0 SRC=203.0.113.99 DST=10.10.4.21 PROTO=TCP SPT=52000 DPT=445\n<13>Nov 10 10:08:03 fw01 kernel: [UFW BLOCK] IN=eth0 SRC=203.0.113.99 DST=10.10.4.21 PROTO=TCP SPT=52000 DPT=3389\n<13>Nov 10 10:08:04 fw01 kernel: [UFW BLOCK] IN=eth0 SRC=203.0.113.99 DST=10.10.4.21 PROTO=TCP SPT=52000 DPT=5432\n"
+    },
+    {
+      "id": "syslog-09-missed-nginx-sqli",
+      "source": "syslog",
+      "expected_type": "web_attack",
+      "expected_mitre": "T1190",
+      "notes": "Known limitation: nginx web-attack log lines are not covered by current syslog rules.",
+      "raw": "<165>1 2026-11-10T10:09:00.000Z egov-portal nginx 410 - - 192.0.2.88 \"GET /api/citizens?id=1' OR '1'='1 HTTP/1.1\" 403 162\n"
+    },
+    {
+      "id": "syslog-10-fp-sudo-typo",
+      "source": "syslog",
+      "expected_type": null,
+      "expected_mitre": null,
+      "notes": "Known limitation: legitimate operator mistyping sudo password once still triggers credential_attack/low.",
+      "raw": "<85>Nov 10 10:10:00 bastion sudo:   opsadmin : 1 incorrect password attempt ; TTY=pts/1 ; PWD=/home/opsadmin ; USER=root ; COMMAND=/usr/bin/systemctl status nginx\n"
+    },
+    {
+      "id": "syslog-11-benign-sshd-pubkey",
+      "source": "syslog",
+      "expected_type": null,
+      "expected_mitre": null,
+      "notes": "Routine sshd publickey login with no prior failure is ignored.",
+      "raw": "<165>1 2026-11-10T09:15:00.000Z bastion sshd 3333 - - Accepted publickey for deploy from 198.51.100.99 port 60000 ssh2\n"
+    },
+    {
+      "id": "syslog-12-benign-fw-noise",
+      "source": "syslog",
+      "expected_type": null,
+      "expected_mitre": null,
+      "notes": "Two blocked background scanner packets stay below firewall port-scan threshold.",
+      "raw": "<13>Nov 10 10:12:00 fw01 kernel: [UFW BLOCK] IN=eth0 SRC=203.0.113.88 DST=10.10.4.21 PROTO=TCP SPT=3333 DPT=22\n<13>Nov 10 10:12:01 fw01 kernel: [UFW BLOCK] IN=eth0 SRC=203.0.113.88 DST=10.10.4.21 PROTO=TCP SPT=3334 DPT=80\n"
+    },
+    {
+      "id": "syslog-13-benign-systemd",
+      "source": "syslog",
+      "expected_type": null,
+      "expected_mitre": null,
+      "notes": "Routine systemd service message is skipped.",
+      "raw": "<30>Nov 10 10:13:00 bastion systemd[1]: Started Daily apt upgrade and clean activities.\n"
+    },
+    {
+      "id": "syslog-14-benign-sshd-close",
+      "source": "syslog",
+      "expected_type": null,
+      "expected_mitre": null,
+      "notes": "Routine sshd connection close is skipped.",
+      "raw": "<34>Nov 10 10:14:00 bastion sshd[1234]: Connection closed by 10.10.0.10 port 51200\n"
+    },
+    {
+      "id": "win-01-4625-failed-logon",
+      "source": "win_evtx",
+      "expected_type": "credential_attack",
+      "expected_mitre": "T1110",
+      "notes": "Windows Security 4625 failed network logon from external IP.",
+      "raw": "<Event xmlns=\"http://schemas.microsoft.com/win/2004/08/events/event\"><System><Provider Name=\"Microsoft-Windows-Security-Auditing\"/><EventID>4625</EventID><Channel>Security</Channel><Computer>dc01.corp.local</Computer><TimeCreated SystemTime=\"2026-11-10T09:14:22.4812345Z\"/><EventRecordID>1001</EventRecordID></System><EventData><Data Name=\"TargetUserName\">alice</Data><Data Name=\"IpAddress\">203.0.113.44</Data><Data Name=\"WorkstationName\">KALI</Data><Data Name=\"LogonType\">3</Data></EventData></Event>"
+    },
+    {
+      "id": "win-02-4648-explicit-creds",
+      "source": "win_evtx",
+      "expected_type": "lateral_movement",
+      "expected_mitre": "T1550",
+      "notes": "Windows Security 4648 explicit credential logon for lateral pivot.",
+      "raw": "<Event xmlns=\"http://schemas.microsoft.com/win/2004/08/events/event\"><System><Provider Name=\"Microsoft-Windows-Security-Auditing\"/><EventID>4648</EventID><Channel>Security</Channel><Computer>egov-portal</Computer><TimeCreated SystemTime=\"2026-11-10T09:15:00.000Z\"/><EventRecordID>1002</EventRecordID></System><EventData><Data Name=\"SubjectUserName\">svc-web</Data><Data Name=\"TargetUserName\">admin</Data><Data Name=\"IpAddress\">10.10.4.21</Data></EventData></Event>"
+    },
+    {
+      "id": "win-03-4698-sched-task",
+      "source": "win_evtx",
+      "expected_type": "anomaly",
+      "expected_mitre": "T1053.005",
+      "notes": "Windows Security 4698 scheduled task persistence.",
+      "raw": "<Event xmlns=\"http://schemas.microsoft.com/win/2004/08/events/event\"><System><Provider Name=\"Microsoft-Windows-Security-Auditing\"/><EventID>4698</EventID><Channel>Security</Channel><Computer>dc01.corp.local</Computer><TimeCreated SystemTime=\"2026-11-10T09:16:00.000Z\"/><EventRecordID>1003</EventRecordID></System><EventData><Data Name=\"SubjectUserName\">attacker</Data><Data Name=\"TaskName\">\\WindowsUpdateHelper</Data></EventData></Event>"
+    },
+    {
+      "id": "win-04-4720-user-created",
+      "source": "win_evtx",
+      "expected_type": "anomaly",
+      "expected_mitre": "T1136.001",
+      "notes": "Windows Security 4720 rogue local account created.",
+      "raw": "<Event xmlns=\"http://schemas.microsoft.com/win/2004/08/events/event\"><System><Provider Name=\"Microsoft-Windows-Security-Auditing\"/><EventID>4720</EventID><Channel>Security</Channel><Computer>dc01.corp.local</Computer><TimeCreated SystemTime=\"2026-11-10T09:17:00.000Z\"/><EventRecordID>1004</EventRecordID></System><EventData><Data Name=\"TargetUserName\">svc-backdoor</Data><Data Name=\"SubjectUserName\">admin</Data></EventData></Event>"
+    },
+    {
+      "id": "win-05-4728-global-group",
+      "source": "win_evtx",
+      "expected_type": "credential_attack",
+      "expected_mitre": "T1098",
+      "notes": "Windows Security 4728 attacker adds account to Domain Admins.",
+      "raw": "<Event xmlns=\"http://schemas.microsoft.com/win/2004/08/events/event\"><System><Provider Name=\"Microsoft-Windows-Security-Auditing\"/><EventID>4728</EventID><Channel>Security</Channel><Computer>dc01.corp.local</Computer><TimeCreated SystemTime=\"2026-11-10T09:18:00.000Z\"/><EventRecordID>1005</EventRecordID></System><EventData><Data Name=\"TargetUserName\">Domain Admins</Data><Data Name=\"SubjectUserName\">attacker</Data></EventData></Event>"
+    },
+    {
+      "id": "win-06-1102-log-cleared",
+      "source": "win_evtx",
+      "expected_type": "anomaly",
+      "expected_mitre": "T1070",
+      "notes": "Windows Security 1102 audit log cleared (defense evasion).",
+      "raw": "<Event xmlns=\"http://schemas.microsoft.com/win/2004/08/events/event\"><System><Provider Name=\"Microsoft-Windows-Security-Auditing\"/><EventID>1102</EventID><Channel>Security</Channel><Computer>dc01.corp.local</Computer><TimeCreated SystemTime=\"2026-11-10T09:19:00.000Z\"/><EventRecordID>1006</EventRecordID></System><EventData><Data Name=\"SubjectUserName\">attacker</Data></EventData></Event>"
+    },
+    {
+      "id": "win-07-sysmon-8-inject",
+      "source": "win_evtx",
+      "expected_type": "malware",
+      "expected_mitre": "T1055",
+      "notes": "Sysmon 8 CreateRemoteThread injection into lsass.exe.",
+      "raw": "<Event xmlns=\"http://schemas.microsoft.com/win/2004/08/events/event\"><System><Provider Name=\"Microsoft-Windows-Sysmon\"/><EventID>8</EventID><Channel>Microsoft-Windows-Sysmon/Operational</Channel><Computer>ws01.corp.local</Computer><TimeCreated SystemTime=\"2026-11-10T09:20:00.000Z\"/><EventRecordID>2001</EventRecordID></System><EventData><Data Name=\"SourceImage\">C:\\Users\\alice\\loader.exe</Data><Data Name=\"TargetImage\">C:\\Windows\\System32\\lsass.exe</Data></EventData></Event>"
+    },
+    {
+      "id": "win-08-sysmon-10-lsass",
+      "source": "win_evtx",
+      "expected_type": "malware",
+      "expected_mitre": "T1055",
+      "notes": "Sysmon 10 ProcessAccess targeting lsass.exe.",
+      "raw": "<Event xmlns=\"http://schemas.microsoft.com/win/2004/08/events/event\"><System><Provider Name=\"Microsoft-Windows-Sysmon\"/><EventID>10</EventID><Channel>Microsoft-Windows-Sysmon/Operational</Channel><Computer>ws01.corp.local</Computer><TimeCreated SystemTime=\"2026-11-10T09:20:30.000Z\"/><EventRecordID>2002</EventRecordID></System><EventData><Data Name=\"SourceImage\">C:\\Temp\\dump.exe</Data><Data Name=\"TargetImage\">C:\\Windows\\System32\\lsass.exe</Data></EventData></Event>"
+    },
+    {
+      "id": "win-09-sysmon-25-tamper",
+      "source": "win_evtx",
+      "expected_type": "malware",
+      "expected_mitre": "T1055",
+      "notes": "Sysmon 25 ProcessTampering hollowed process.",
+      "raw": "<Event xmlns=\"http://schemas.microsoft.com/win/2004/08/events/event\"><System><Provider Name=\"Microsoft-Windows-Sysmon\"/><EventID>25</EventID><Channel>Microsoft-Windows-Sysmon/Operational</Channel><Computer>ws01.corp.local</Computer><TimeCreated SystemTime=\"2026-11-10T09:21:00.000Z\"/><EventRecordID>2003</EventRecordID></System><EventData><Data Name=\"Image\">C:\\Windows\\System32\\svchost.exe</Data><Data Name=\"User\">CORP\\alice</Data></EventData></Event>"
+    },
+    {
+      "id": "win-10-missed-powershell-enc",
+      "source": "win_evtx",
+      "expected_type": "malware",
+      "expected_mitre": "T1059",
+      "notes": "Known limitation: Sysmon 1 encoded PowerShell execution is treated as other/info because the adapter classifies by Event ID without command-line heuristics.",
+      "raw": "<Event xmlns=\"http://schemas.microsoft.com/win/2004/08/events/event\"><System><Provider Name=\"Microsoft-Windows-Sysmon\"/><EventID>1</EventID><Channel>Microsoft-Windows-Sysmon/Operational</Channel><Computer>ws01.corp.local</Computer><TimeCreated SystemTime=\"2026-11-10T09:22:00.000Z\"/><EventRecordID>2004</EventRecordID></System><EventData><Data Name=\"Image\">C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe</Data><Data Name=\"CommandLine\">powershell.exe -nop -w hidden -enc SQBFAFgA</Data><Data Name=\"User\">CORP\\alice</Data></EventData></Event>"
+    },
+    {
+      "id": "win-11-fp-admin-group-add",
+      "source": "win_evtx",
+      "expected_type": null,
+      "expected_mitre": null,
+      "notes": "Known limitation: authorised IT helpdesk adding a new employee to a local group triggers Security 4732 (credential_attack/high).",
+      "raw": "<Event xmlns=\"http://schemas.microsoft.com/win/2004/08/events/event\"><System><Provider Name=\"Microsoft-Windows-Security-Auditing\"/><EventID>4732</EventID><Channel>Security</Channel><Computer>ws02.corp.local</Computer><TimeCreated SystemTime=\"2026-11-10T09:23:00.000Z\"/><EventRecordID>1010</EventRecordID></System><EventData><Data Name=\"TargetUserName\">Remote Desktop Users</Data><Data Name=\"SubjectUserName\">it-helpdesk</Data></EventData></Event>"
+    },
+    {
+      "id": "win-12-benign-4624-logon",
+      "source": "win_evtx",
+      "expected_type": null,
+      "expected_mitre": null,
+      "notes": "Normal Security 4624 logon emits other/info context (not flagged).",
+      "raw": "<Event xmlns=\"http://schemas.microsoft.com/win/2004/08/events/event\"><System><Provider Name=\"Microsoft-Windows-Security-Auditing\"/><EventID>4624</EventID><Channel>Security</Channel><Computer>egov-portal</Computer><TimeCreated SystemTime=\"2026-11-10T09:24:00.000Z\"/><EventRecordID>1011</EventRecordID></System><EventData><Data Name=\"TargetUserName\">bob</Data><Data Name=\"IpAddress\">10.10.4.21</Data><Data Name=\"LogonType\">3</Data></EventData></Event>"
+    },
+    {
+      "id": "win-13-benign-4688-proc",
+      "source": "win_evtx",
+      "expected_type": null,
+      "expected_mitre": null,
+      "notes": "Routine Security 4688 process creation emits other/info context (not flagged).",
+      "raw": "<Event xmlns=\"http://schemas.microsoft.com/win/2004/08/events/event\"><System><Provider Name=\"Microsoft-Windows-Security-Auditing\"/><EventID>4688</EventID><Channel>Security</Channel><Computer>ws01.corp.local</Computer><TimeCreated SystemTime=\"2026-11-10T09:25:00.000Z\"/><EventRecordID>1012</EventRecordID></System><EventData><Data Name=\"SubjectUserName\">bob</Data><Data Name=\"NewProcessName\">C:\\Windows\\System32\\notepad.exe</Data></EventData></Event>"
+    },
+    {
+      "id": "win-14-benign-sysmon-dns",
+      "source": "win_evtx",
+      "expected_type": null,
+      "expected_mitre": null,
+      "notes": "Routine Sysmon 22 DNS query emits other/info context (not flagged).",
+      "raw": "<Event xmlns=\"http://schemas.microsoft.com/win/2004/08/events/event\"><System><Provider Name=\"Microsoft-Windows-Sysmon\"/><EventID>22</EventID><Channel>Microsoft-Windows-Sysmon/Operational</Channel><Computer>ws01.corp.local</Computer><TimeCreated SystemTime=\"2026-11-10T09:26:00.000Z\"/><EventRecordID>2005</EventRecordID></System><EventData><Data Name=\"QueryName\">updates.microsoft.com</Data><Data Name=\"Image\">C:\\Windows\\System32\\svchost.exe</Data></EventData></Event>"
+    }
+  ]
+}
