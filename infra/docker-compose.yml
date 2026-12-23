@@ -3,13 +3,19 @@ services:
     build:
       context: ..
       dockerfile: infra/docker/backend.Dockerfile
+    env_file:
+      - path: ../.env
+        required: false
     environment:
       DATABASE_URL: sqlite+pysqlite:////app/data/threatscope.db
+      INGEST_TOKEN: ${INGEST_TOKEN:?Set INGEST_TOKEN in repo-root .env (copy .env.example to .env)}
     ports:
       - "8000:8000"
     volumes:
       - ../backend:/app
       - ../backend/data:/app/data
+      - ../data:/data
+      - ../contract:/contract
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 
   frontend:

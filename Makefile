@@ -13,13 +13,13 @@ help:
 	@echo "reset-db  - delete the SQLite database (next start recreates it)"
 
 up:
-	cd infra && docker compose up --build
+	cd infra && docker compose --env-file ../.env up --build
 
 down:
-	cd infra && docker compose down
+	cd infra && docker compose --env-file ../.env down
 
 logs:
-	cd infra && docker compose logs -f --tail=100
+	cd infra && docker compose --env-file ../.env logs -f --tail=100
 
 backend:
 	cd backend && uvicorn app.main:app --reload --port 8000
