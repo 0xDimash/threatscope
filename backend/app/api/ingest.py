@@ -15,7 +15,7 @@ the database work runs in the threadpool, the fan-out stays on the event loop.
 from __future__ import annotations
 
 import hmac
-from typing import Annotated, Any, Callable
+from typing import Annotated, Any, Callable, Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException
 from starlette.concurrency import run_in_threadpool
@@ -30,7 +30,7 @@ from app.services import repository
 
 
 def require_ingest_auth(
-    authorization: Annotated[str | None, Header()] = None,
+    authorization: Annotated[Optional[str], Header()] = None,
 ) -> None:
     token = settings.ingest_token
     if not token:
