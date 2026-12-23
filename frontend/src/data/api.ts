@@ -95,7 +95,7 @@ export interface SpaceRiskResponse {
   components: SpaceRiskComponent[];
 }
 
-/** `exact`: NVD answered for this version. `name`: a text search, so a hit is only "possible". */
+/** `exact`: NVD answered for this version. `name`: version not compared, so a hit is only "possible". */
 export type CveMatch = 'exact' | 'name';
 export type CveStatus = 'vulnerable' | 'patched' | 'possible' | 'not_listed' | 'unknown';
 

@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 
+from app.core.cpe import valid_cpe
 from app.ingest import suricata
 from app.ingest.cve import extract_cves, with_cves
 from app.services import cves
@@ -130,3 +131,40 @@ def test_changing_the_firmware_moves_the_cpe_with_it() -> None:
     assert cves.reconcile_cpe(before, dict(before)) == FORTI
     new = "cpe:2.3:o:fortinet:fortios:7.2.0:*:*:*:*:*:*:*"
     assert cves.reconcile_cpe(before, {**before, "model": "60F", "cpe": new}) == new
+
+
+@pytest.mark.parametrize(
+    ("product", "accepted"),
+    [
+        ("apache:http_server:2.4.49", True),
+        ("apache:http_server:*", False),
+        ("apache:http_server:", False),
+        ("apache:*:2.4.49", False),
+        ("-:http_server:2.4.49", False),
+        # NVD's own spelling of "no version recorded"; accepted, but never an exact match.
+        ("hikvision:ds-2cd2143g2-iu_firmware:-", True),
+    ],
+)
+def test_a_cpe_must_name_a_product_and_no_wildcard_version(product: str, accepted: bool) -> None:
+    assert valid_cpe(f"cpe:2.3:a:{product}:*:*:*:*:*:*:*") is accepted
+
+
+@pytest.mark.parametrize("version", ["-", "*", ""])
+def test_a_cpe_without_a_version_is_not_an_exact_match(version: str) -> None:
+    cpe = f"cpe:2.3:o:hikvision:camera_firmware:{version}:*:*:*:*:*:*:*"
+
+    assert cves.product_key({"cpe": cpe}) == (cpe, "name")
+    assert cves.product_key({"cpe": FORTI}) == (FORTI, "exact")
+
+
+def test_moving_the_cpe_ignores_the_case_of_the_old_firmware() -> None:
+    before = {"vendor": "V", "model": "M", "firmware": "7.0.11B", "cpe": FORTI.replace("11", "11b")}
+
+    assert cves.reconcile_cpe(before, {**before, "firmware": "7.0.14"}) == FORTI.replace("11", "14")
+
+
+def test_a_suffixed_firmware_clears_the_cpe() -> None:
+    """NVD drops CVE-2021-41773 for ``2.4.49-ubuntu1``: an exact match is a false all-clear."""
+    before = {"vendor": "Fortinet", "model": "100F", "firmware": "7.0.11", "cpe": FORTI}
+
+    assert cves.reconcile_cpe(before, {**before, "firmware": "7.0.14-rc1"}) is None

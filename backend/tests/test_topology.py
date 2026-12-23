@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
-from app.services.topology import attack_path
+import pytest
+
+from app.services.topology import attack_path, is_outside
 
 
 def asset(asset_id: str, kind: str = "server", group: Optional[str] = None) -> dict[str, Any]:
@@ -110,3 +112,19 @@ def test_routes_do_not_pass_through_areas_or_attackers() -> None:
     result = attack_path(assets, links, {"asset_id": "a"}, {"asset_id": "b"}, "logical")
 
     assert result["status"] == "no_route"
+
+
+@pytest.mark.parametrize(
+    ("address", "outside"),
+    [
+        ("0.0.0.0", False),
+        ("::", False),
+        ("100.64.0.1", False),
+        ("100.127.255.254", False),
+        ("100.128.0.1", True),
+        ("203.0.113.7", True),
+        ("2001:db8::1", True),
+    ],
+)
+def test_placeholder_and_carrier_addresses_are_not_outside(address: str, outside: bool) -> None:
+    assert is_outside(address) is outside

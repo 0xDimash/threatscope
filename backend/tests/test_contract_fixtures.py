@@ -16,6 +16,7 @@ from typing import Any
 
 from app.core.config import REPO_ROOT
 from app.ingest.base import CONTRACT_KEYS
+from app.ingest.cve import extract_cves
 from app.ingest.zeek import parse_notice_log
 from app.schemas.contract import Asset, Link, SecurityEvent
 
@@ -75,3 +76,11 @@ def test_pydantic_contract_fields_match_the_events_fixture() -> None:
     fixture_events = load_json(EVENTS_FIXTURE)
 
     assert set(SecurityEvent.model_fields) == set(fixture_events[0]) == set(CONTRACT_KEYS)
+
+
+def test_events_fixture_shows_canonical_cve_ids() -> None:
+    tagged = [e["meta"]["cves"] for e in load_json(EVENTS_FIXTURE) if "cves" in e["meta"]]
+
+    assert tagged
+    for ids in tagged:
+        assert ids == extract_cves(ids)

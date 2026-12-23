@@ -7,8 +7,8 @@ Two kinds of match, and the difference matters:
 
 - ``exact``: the asset has a CPE (NVD's product id, including the version). NVD answers for
   that version, so "vulnerable" is a fair claim.
-- ``name``: only vendor and model are known. NVD's text search ignores the version, so a hit is
-  reported as "possible", never "vulnerable".
+- ``name``: only the product is known, from vendor and model or from a CPE without a version. The
+  version was not compared, so a hit is reported as "possible", never "vulnerable".
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ from typing import Any, Callable, Optional
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.cpe import split_cpe
+from app.core.cpe import names_version, split_cpe
 from app.core.types import format_iso
 from app.models import Asset, CveRecord
 
@@ -47,6 +47,9 @@ def reconcile_cpe(before: dict[str, Any], after: dict[str, Any]) -> Optional[str
 
     A new CPE always wins. When only the firmware changed and the CPE carried the old one, its
     version moves along; any other change of product clears it, and the match becomes ``name``.
+
+    A suffixed version such as ``2.4.49-ubuntu1`` clears it too. NVD does not list
+    CVE-2021-41773 for that spelling, so an exact match would wrongly say "not affected".
     """
     cpe = after.get("cpe")
     changed = {key for key in ("vendor", "model", "firmware") if before.get(key) != after.get(key)}
@@ -56,7 +59,7 @@ def reconcile_cpe(before: dict[str, Any], after: dict[str, Any]) -> Optional[str
     firmware = str(after.get("firmware") or "")
     if (
         changed == {"firmware"}
-        and parts[5] == before.get("firmware")
+        and parts[5].lower() == str(before.get("firmware") or "").lower()
         and re.fullmatch(r"[A-Za-z0-9._]+", firmware)
     ):
         parts[5] = firmware.lower()
@@ -67,7 +70,7 @@ def reconcile_cpe(before: dict[str, Any], after: dict[str, Any]) -> Optional[str
 def product_key(asset: dict[str, Any]) -> tuple[Optional[str], Optional[str]]:
     """``(key, match)`` under which results are stored; ``(None, None)`` without a product."""
     if asset.get("cpe"):
-        return asset["cpe"], "exact"
+        return asset["cpe"], "exact" if names_version(asset["cpe"]) else "name"
     if asset.get("vendor") and asset.get("model"):
         return f"name:{asset['vendor']} {asset['model']}".lower(), "name"
     return None, None

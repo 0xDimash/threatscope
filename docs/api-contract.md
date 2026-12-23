@@ -93,19 +93,23 @@ network map and the attack path.
 ## CVEs
 
 A CVE id found in an event's text or sensor metadata is stored in canonical form in
-`event.meta.cves` (`["CVE-2021-41773"]`). **Consumers:** event labels, investigation, export.
+`event.meta.cves` (`["CVE-2021-41773"]`). The key is optional: it is left out when no CVE was
+found, never `null` or `[]`. **Consumers:** event labels, investigation, export.
 
 What is known about a device comes from NVD and is stored, so reading it never uses the network:
 
-- `match: "exact"`: the asset has a `cpe`, and NVD answered for that version.
-- `match: "name"`: only vendor and model are known. The search ignores the version, so a hit is
-  never called vulnerable.
+- `match: "exact"`: the asset has a `cpe` with a version, and NVD answered for that version.
+- `match: "name"`: only the product is known, from vendor and model or from a `cpe` whose version
+  is `-` (not recorded). The version was not compared, so a hit is never called vulnerable.
+
+A `cpe` with a wildcard (`*`) or empty version is rejected with 422. Changing `vendor`, `model`,
+`firmware` or `cpe` removes the device's patch marks, because they belonged to the old version.
 
 | Status of a CVE on a device | Meaning |
 |---|---|
 | `vulnerable` | listed for this exact version and not marked as patched |
-| `patched` | someone marked it as patched on this device |
-| `possible` | found by name; the version is not confirmed |
+| `patched` | someone marked it as patched on this device; not verified, so it never lowers danger |
+| `possible` | listed for the product; the version is not confirmed |
 | `not_listed` | exact match, and NVD does not list it for this version |
 | `unknown` | the device was not checked, or a name search did not find it |
 
@@ -120,7 +124,15 @@ because replayed demo events are not stored.
 ```jsonc
 {
   "event_id": "demo-0005",
-  "logical": {                    // "physical" has the same shape
+  "physical": {                   // always present, same shape as "logical"
+    "layer": "physical",
+    "status": "routed",
+    "from_outside": true,
+    "hops": ["asset-city-perimeter-fw", "asset-core-switch", "asset-open-data-portal"],
+    "alternates": ["asset-city-perimeter-fw-b"],
+    "exposed": [{ "asset_id": "asset-municipal-dc", "via": "asset-core-switch" }]
+  },
+  "logical": {
     "layer": "logical",
     "status": "routed",           // routed | no_route | source_unknown | target_unknown
     "from_outside": true,
@@ -239,10 +251,10 @@ through `repository.get_risk()`. Cyber A's scoring does not write spaces.
 | GET | `/api/events` | query: `from,to,severity,type,asset_id,limit,cursor` → `{ events, next_cursor }` |
 | GET | `/api/assets/{id}/risk` | `RiskState` |
 | PATCH | `/api/assets/{id}` | change device details (`vendor` to `redundancy_group` above) → `Asset`; only sent keys change |
-| GET | `/api/assets/{id}/cves` | stored CVE result: `status, match, checked_at, total, open, items` (top 50 by score) |
-| POST | `/api/assets/{id}/cves/check` | ask NVD now; 422 without vendor and model, 502 when NVD fails (old result kept) |
+| GET | `/api/assets/{id}/cves` | stored CVE result: `asset_id, status, match, checked_at, total, open, items`; an item is `id, severity, score, summary, published, patched` (top 50 by score, plus every patched one) |
+| POST | `/api/assets/{id}/cves/check` | ask NVD now; 422 without a `cpe` or both vendor and model, 502 when NVD fails (old result kept) |
 | PUT | `/api/assets/{id}/cves/{cve}` | `{ "patched": true }` marks or unmarks a CVE as fixed here |
-| GET | `/api/vulnerabilities` | `{ assets: [{ asset_id, match, known, patched }] }` for every checked device |
+| GET | `/api/vulnerabilities` | `{ assets: [{ asset_id, match, known, patched }] }` for every checked device, and for unchecked ones with patch marks (`match: null`, empty `known`) |
 | POST | `/api/investigations` | `SecurityEvent` → likely path, devices at risk, CVE status |
 | POST | `/api/analyses` | `SecurityEvent` → danger, explanation, first actions |
 | GET | `/api/state` | aggregate state |
@@ -274,7 +286,8 @@ Client → server (optional, phase 4+): `{ "kind": "filter", "data": { "severity
 
 1. Additive changes only within a phase; breaking changes bump `v0.x` in this doc and require
    all three owners to approve.
-2. Missing/unknown values are `null`, never absent keys, never `""`.
+2. Missing/unknown values are `null`, never absent keys, never `""`. Keys inside the free-form
+   `event.meta` are the exception: they are optional, `meta.cves` included.
 3. Timestamps are ISO-8601 UTC strings.
 4. IDs are stable strings; never reuse an `id`.
 5. Any new field must say who consumes it (frontend / scoring / logging).

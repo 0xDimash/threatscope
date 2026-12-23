@@ -26,20 +26,23 @@ _NOT_HOSTS = {"external", "district"}
 _INTERNAL = [
     ipaddress.ip_network(block)
     for block in (
+        "0.0.0.0/8",  # placeholder for "no address"
         "10.0.0.0/8",
+        "100.64.0.0/10",  # carrier-grade NAT
         "172.16.0.0/12",
         "192.168.0.0/16",
         "127.0.0.0/8",
         "169.254.0.0/16",
         "fc00::/7",
         "fe80::/10",
+        "::/128",
         "::1/128",
     )
 ]
 
 
 def is_outside(value: Optional[str]) -> bool:
-    """True for a valid address that is not on an internal range."""
+    """True for a valid address that is not internal, shared or a placeholder."""
     try:
         address = ipaddress.ip_address((value or "").strip())
     except ValueError:

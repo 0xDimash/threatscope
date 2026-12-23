@@ -25,6 +25,7 @@ def list_assets(session: SessionDep) -> AssetsResponse:
 def update_asset(asset_id: str, request: AssetUpdateRequest, session: SessionDep) -> Asset:
     """Change device details; keys that are not sent keep their value.
 
+    Patch marks belong to one product and version, so changing either drops them.
     ``make seed`` replaces the inventory, so edits last until the next seed.
     """
     asset = session.get(AssetRow, asset_id)
@@ -35,6 +36,8 @@ def update_asset(asset_id: str, request: AssetUpdateRequest, session: SessionDep
     after["cpe"] = reconcile_cpe(before, after)
     for key in (*request.model_fields_set, "cpe"):
         setattr(asset, key, after[key])
+    if any(before[key] != after[key] for key in ("vendor", "model", "firmware", "cpe")):
+        asset.patched_cves = []
     session.commit()
     return Asset.model_validate(asset.as_contract())
 

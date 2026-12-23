@@ -55,7 +55,8 @@ def test_demo_events_show_vulnerable_and_patched(city) -> None:
 
     assert status("demo-0005") == [("CVE-2021-41773", "vulnerable")]
     assert status("demo-0017") == [("CVE-2021-21972", "patched")]
-    assert status("demo-0021") == [("CVE-2021-36260", "vulnerable")]
+    # The camera's firmware is not recorded, so nobody can claim it is vulnerable.
+    assert status("demo-0021") == [("CVE-2021-36260", "possible")]
 
 
 def test_interface_addresses_map_to_their_device(city) -> None:
@@ -94,6 +95,33 @@ def test_updating_firmware_requires_a_new_check(city) -> None:
     assert city.get(f"{url}/cves").json()["status"] == "not_checked"
 
 
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"vendor": "Other"},
+        {"model": "Other"},
+        {"firmware": "8.0"},
+        {"cpe": "cpe:2.3:a:vmware:vcenter_server:8.0:-:*:*:*:*:*:*"},
+    ],
+)
+def test_changing_the_product_drops_its_patch_marks(city, change) -> None:
+    url = "/api/assets/asset-municipal-dc"
+    assert city.patch(url, json=change).status_code == 200
+
+    assert not any(item["patched"] for item in city.get(f"{url}/cves").json()["items"])
+    assert investigate(city, DEMO["demo-0017"])["cves"][0]["status"] != "patched"
+
+
+def test_other_edits_keep_the_patch_marks(city) -> None:
+    url = "/api/assets/asset-municipal-dc"
+    # The form sends every field, changed or not.
+    asset = next(a for a in city.get("/api/assets").json()["assets"] if a["id"] == url[12:])
+    same = {key: asset[key] for key in ("vendor", "model", "firmware", "cpe")}
+    assert city.patch(url, json={**same, "redundancy_group": "dc"}).status_code == 200
+
+    assert investigate(city, DEMO["demo-0017"])["cves"][0]["status"] == "patched"
+
+
 def test_update_validates_interfaces_and_keeps_unsent_fields(city) -> None:
     url = "/api/assets/asset-municipal-dc"
     interface = {"name": "eth0", "ip": "10.1.0.5", "subnet": "10.1.0.0/24", "vlan": 7}
@@ -103,6 +131,8 @@ def test_update_validates_interfaces_and_keeps_unsent_fields(city) -> None:
         body = {"interfaces": [{**interface, **bad}]}
         assert city.patch(url, json=body).status_code == 422, bad
     assert city.patch(url, json={"cpe": "fortios 7"}).status_code == 422
+    wildcard = "cpe:2.3:a:apache:http_server:*:*:*:*:*:*:*:*"
+    assert city.patch(url, json={"cpe": wildcard}).status_code == 422
     assert city.patch(url, json={"name": "x"}).status_code == 422
     assert city.patch("/api/assets/nope", json={}).status_code == 404
     assert city.get("/api/assets").json()["assets"]
@@ -133,13 +163,31 @@ def analyse(client: Any, event: dict[str, Any]) -> dict[str, Any]:
     return response.json()
 
 
-def test_rules_raise_danger_for_an_open_cve_and_lower_it_for_a_patched_one(city) -> None:
-    opened, patched = analyse(city, DEMO["demo-0005"]), analyse(city, DEMO["demo-0017"])
+def test_rules_raise_danger_for_an_open_cve(city) -> None:
+    opened = analyse(city, DEMO["demo-0005"])
 
-    assert opened["source"] == patched["source"] == "rules"
+    assert opened["source"] == "rules"
     assert opened["danger"] == "high"  # medium event, still vulnerable
     assert opened["actions"][0] == "Patch CVE-2021-41773 on Open Data Portal"
-    assert "already patched" in patched["summary"]
+
+
+def test_a_patch_mark_never_lowers_danger(city) -> None:
+    """The mark is a checkbox someone ticked, not proof that the attack failed."""
+    event = {**DEMO["demo-0005"], "type": "lateral_movement", "severity": "high"}
+    city.put("/api/assets/asset-open-data-portal/cves/CVE-2021-41773", json={"patched": True})
+
+    result = analyse(city, event)
+
+    assert result["danger"] == "high"
+    assert "recorded as patched" in result["summary"]
+    assert "Confirm that the patch for CVE-2021-41773 is active" in result["actions"][0]
+    # A high event on the most critical device stays critical.
+    assert analyse(city, DEMO["demo-0017"])["danger"] == "critical"
+
+
+@pytest.mark.parametrize("kind", ["defacement", "policy_violation", "anomaly"])
+def test_event_types_have_their_own_playbook(kind: str) -> None:
+    assert analysis.PLAYBOOK[kind] != analysis.DEFAULT_PLAY
 
 
 def test_ai_answer_is_used_cached_and_labelled(city, monkeypatch) -> None:
