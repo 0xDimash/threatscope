@@ -1,6 +1,7 @@
 /** Connects the page to the model: scroll to story position, captions, clock strip, explore controls. */
-import { DURATION, EVENTS, assetName, clock as clockText } from '../data';
-import skies from '../stills/skies.json';
+import { DURATION, EVENTS, clock as clockText } from '../data';
+import { FACE, buildingName, lang, ui } from '../i18n/ui';
+import frames from '../stills/frames.json';
 import { layoutLog, paintLog } from './log';
 import type { StoryScene } from './scene';
 import { BEFORE, clockAt, nightAt, openAt, poseAt, restAt, scrollAt, smooth, storyAt, type ChapterBox } from './track';
@@ -8,7 +9,19 @@ import { BEFORE, clockAt, nightAt, openAt, poseAt, restAt, scrollAt, smooth, sto
 const EXPLORE = 9;
 /** One picture of the scene per chapter, for browsers that cannot draw it. Made by scripts/stills.mjs. */
 const STILLS = import.meta.glob<string>('../stills/*.webp', { eager: true, query: '?url', import: 'default' });
-const still = (chapter: number, phone: boolean): string => STILLS[`../stills/${phone ? 'phone' : 'wide'}-${chapter}.webp`];
+/** The chapter with writing inside the scene has a picture in each language. */
+const still = (chapter: number, phone: boolean): string => {
+  const name = `../stills/${phone ? 'phone' : 'wide'}-${chapter}`;
+  return STILLS[`${name}.${lang}.webp`] ?? STILLS[`${name}.webp`];
+};
+/** Where a building's name goes on a still picture, which fills the stage like `object-fit: cover` at 70% 50%. */
+function locateOnStill(chapter: number, id: string, phone: boolean, width: number, height: number): { x: number; y: number } | null {
+  const [w, h] = phone ? [390, 844] : [1440, 900];
+  const names: Record<string, number[]> = frames[chapter - 1][phone ? 'phone' : 'wide'];
+  const spot = names[id];
+  const scale = Math.max(width / w, height / h);
+  return spot ? { x: spot[0] * scale + (width - w * scale) * 0.7, y: spot[1] * scale + (height - h * scale) * 0.5 } : null;
+}
 /** Buildings named in each chapter. The explore chapter names the rest while pointed at. */
 const NAMED: Record<number, string[]> = {
   2: ['asset-akimat-portal'],
@@ -110,7 +123,7 @@ export function initStory(): void {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'tag';
-      b.textContent = assetName(id);
+      b.textContent = buildingName(id);
       b.addEventListener('click', () => pick(id));
       $('.tags').append(b);
       tags.set(id, b);
@@ -120,9 +133,7 @@ export function initStory(): void {
     chosenId = id;
     const hits = EVENTS.filter((e) => e.dstAsset === id);
     picked.hidden = false;
-    picked.textContent = hits.length
-      ? `${assetName(id)} is hit ${hits.length === 1 ? 'once' : `${hits.length} times`}, first at ${clockText(hits[0].t).slice(1)}.`
-      : `${assetName(id)} is never hit.`;
+    picked.textContent = ui.picked(buildingName(id), hits.length, hits.length ? clockText(hits[0].t).slice(1) : '');
     dirty = true;
   }
 
@@ -145,7 +156,7 @@ export function initStory(): void {
       if (on) {
         const src = still(chapter, portrait.matches);
         if (picture.getAttribute('src') !== src) picture.src = src;
-        story.style.setProperty('--sky', skies[chapter - 1]);
+        story.style.setProperty('--sky', frames[chapter - 1].sky);
       }
     }
     document.documentElement.classList.toggle('night', (!!scene || pictures) && nightAt(clock) > 0.5 && inView);
@@ -163,21 +174,22 @@ export function initStory(): void {
     if (range.disabled === exploring) range.disabled = !exploring;
     story.classList.toggle('exploring', exploring);
     if (exploring && Number(range.value) !== chosen) range.value = String(chosen);
-    if (exploring) range.setAttribute('aria-valuetext', `${Math.floor(chosen)} seconds`);
+    if (exploring) range.setAttribute('aria-valuetext', ui.seconds(Math.floor(chosen)));
 
     const open = openAt(s);
     steps.forEach((li, i) => li.classList.toggle('on', s > 7.9 && open >= [0, 0.06, 0.34, 0.66][i]));
 
-    if (scene) {
+    if (scene || pictures) {
       // Small screens name only what the visitor picked, so the city stays visible.
-      const names = exploring && portrait.matches ? [] : NAMED[chapter] ?? [];
+      const names = ending && portrait.matches ? [] : NAMED[chapter] ?? [];
       for (const [id, tag] of tags) {
         const on = names.includes(id) || (exploring && (id === hot || id === chosenId));
         tag.classList.toggle('on', on);
         tag.classList.toggle('chosen', exploring && id === chosenId);
         tag.tabIndex = exploring && on ? 0 : -1;
         if (!on) continue;
-        const at = scene.locate(id);
+        const at = scene ? scene.locate(id) : locateOnStill(chapter, id, portrait.matches, width, height);
+        if (!at) { tag.classList.remove('on'); continue; }
         const half = tag.offsetWidth / 2 + 8;
         tag.style.transform = `translate(${Math.min(width - half, Math.max(half, at.x)).toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, -100%)`;
       }
@@ -238,7 +250,7 @@ export function initStory(): void {
   // ---- Explore ----------------------------------------------------------------------------------------
   function setPlaying(on: boolean): void {
     playing = on;
-    play.textContent = on ? 'Pause' : 'Play the attack';
+    play.textContent = on ? ui.pause : ui.play;
   }
   play.addEventListener('click', () => {
     if (!playing && chosen >= DURATION - 0.5) chosen = 0;
@@ -307,8 +319,8 @@ export function initStory(): void {
     pictures = true;
     story.dataset.mode = 'flat';
     setPlaying(false);
-    for (const tag of tags.values()) tag.classList.remove('on');
-    $('.hint').textContent = 'This browser cannot draw the 3D city, so you are seeing still pictures of it. Where WebGL works, you can turn the city and move to any second.';
+    if (!tags.size) buildTags([...new Set(Object.values(NAMED).flat())]);
+    $('.hint').textContent = ui.pictures;
     for (let i = 1; i <= EXPLORE; i++) new Image().src = still(i, portrait.matches);
     paintFlat();
     s = wanted();
@@ -326,7 +338,7 @@ export function initStory(): void {
   }
 
   void (async () => {
-    await Promise.all(['500 20px "Geist Mono"', '700 20px Archivo'].map((f) => document.fonts.load(f)));
+    await Promise.all(['500 20px "Geist Mono"', `700 20px ${FACE}`].map((f) => document.fonts.load(f)));
     paintFlat();
     const context = model.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
     if (!context) return stayFlat('WebGL 2 is not available.');

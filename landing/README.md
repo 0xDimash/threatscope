@@ -6,7 +6,7 @@ platform in `frontend/`. It makes no API calls.
 ```bash
 npm install
 npm run dev        # http://localhost:5180
-npm test           # story track and log layout
+npm test           # story track, log layout and translations
 npm run build      # typecheck, then dist/
 ```
 
@@ -19,7 +19,13 @@ npm run build      # typecheck, then dist/
   scrolling back plays it backwards.
 - With reduced motion the camera jumps from chapter to chapter instead of travelling. Without WebGL
   the page shows `src/stills/`. After changing the scene, run `npm run dev` and then
-  `node scripts/stills.mjs` to take those pictures and `public/og.jpg` again.
+  `node scripts/stills.mjs` to take those pictures and the share images (`public/og*.jpg`) again.
+  Building names are not in the pictures; their positions are saved in `src/stills/frames.json`.
+- The page is in English (`/`), Russian (`/ru/`) and Kazakh (`/kk/`). `index.html` is the only page to
+  edit: `vite.config.mjs` makes the other two from it with the text in `src/i18n/ru.ts` and `kk.ts`,
+  which is keyed by the English sentence. After changing a sentence, change its key and translation in
+  both files, or the build stops. Names on the buildings and text written by scripts are in
+  `src/i18n/ui.ts`. Log lines stay in English in every language, as in a real log.
 - On the dev server, `/?s=4.5` opens the page at that point of the story.
 - `src/captures/` holds real captures of the public app (`?replay=demo&at=<seconds>`), named by the
   replay second they show. The page uses `room-40` and its `-crop` for small screens.
@@ -29,4 +35,5 @@ npm run build      # typecheck, then dist/
   `index.html`.
 - Fixed-name files go in `public/`. `/assets/` is cached for a year, so only hashed files belong there.
 
-Fonts: Archivo and Geist Mono (SIL OFL, see `src/fonts/`).
+Fonts: Archivo and Geist Mono, and Inter for Russian and Kazakh, because Archivo has no Cyrillic (all
+SIL OFL, see `src/fonts/`).
