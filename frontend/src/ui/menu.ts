@@ -1,6 +1,7 @@
 import { allSpaces, deleteSpace, type SpaceDef } from './spaces';
 import { showNotice } from './notice';
 import { connection } from './connection';
+import { appVersion } from './whatsNew';
 
 export interface MenuCallbacks {
   onOpen(spaceId: string): void;
@@ -73,6 +74,11 @@ export function renderMenu(root: HTMLElement, callbacks: MenuCallbacks): void {
   status.innerHTML = '<span class="menu-status-dot" aria-hidden="true"></span><span class="menu-status-text">Checking backend…</span>';
   brand.append(status);
   startConnectionStatus(status);
+
+  const version = document.createElement('div');
+  version.className = 'menu-version';
+  version.textContent = appVersion();
+  brand.append(version);
 
   const side = document.createElement('aside');
   side.className = 'menu-side';

@@ -31,7 +31,7 @@ const esbuild = join(root, 'node_modules', '.bin', 'esbuild');
 const failed = [];
 
 for (const file of files) {
-  const bundle = spawnSync(esbuild, [file, '--bundle', '--platform=node', '--format=esm', '--log-level=error'], {
+  const bundle = spawnSync(esbuild, [file, '--bundle', '--loader:.md=text', '--platform=node', '--format=esm', '--log-level=error'], {
     cwd: root,
     encoding: 'utf8',
   });
