@@ -1,12 +1,22 @@
 import { initMenu, initReveal, initInView } from './page';
-import { initArt } from './art';
+import { initRoom } from './room';
+import { initRisk } from './risk';
+import { initMitre } from './mitre';
+import { initFlow } from './flow';
+import { initTech } from './tech';
+import { initChallenge } from './challenge';
 import { initPreview } from './preview';
 import { initLanes } from './lanes';
 import { initAnalysis } from './analysis';
 
 document.querySelector('[data-year]')!.textContent = String(new Date().getFullYear());
 initMenu();
-initArt();
+initRoom();
+initRisk();
+initMitre();
+initFlow();
+initTech();
+initChallenge();
 initPreview();
 initLanes();
 initAnalysis();

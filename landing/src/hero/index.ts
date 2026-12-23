@@ -18,9 +18,32 @@ export function initHero(): void {
   for (const event of EVENTS) {
     const tick = document.createElement('i');
     tick.dataset.severity = event.severity;
+    tick.dataset.asset = event.dstAsset;
     tick.style.left = `${(event.t / DURATION) * 100}%`;
     ticks.append(tick);
   }
+
+  // ---- Picked building: its hits stay bright on the strip, and a button jumps between them ----
+  const info = hero.querySelector<HTMLElement>('.hud-pick')!;
+  let position = 0;
+  const pick = (id: string): void => {
+    const hits = EVENTS.filter((e) => e.dstAsset === id);
+    hero.querySelectorAll('.tag').forEach((el) => el.classList.toggle('picked', (el as HTMLElement).dataset.asset === id));
+    ticks.classList.toggle('some', hits.length > 0);
+    ticks.querySelectorAll('i').forEach((el) => el.classList.toggle('mine', el.dataset.asset === id));
+    const text = document.createElement('span');
+    text.textContent = hits.length ? `${assetName(id)}: ${hits.length} ${hits.length === 1 ? 'hit' : 'hits'}` : `${assetName(id)}: never hit`;
+    info.replaceChildren(text);
+    if (!hits.length) return;
+    const next = document.createElement('button');
+    next.type = 'button';
+    next.textContent = 'Next hit';
+    next.addEventListener('click', () => {
+      const to = (hits.find((e) => e.t > position + 0.3) ?? hits[0]).t;
+      city?.seek(isPlaying() ? to : to + 1.3); // when paused, show the moment just after it lands
+    });
+    info.append(next);
+  };
 
   const keepPoster = (reason: string): void => {
     hero.dataset.mode = 'poster';
@@ -65,8 +88,11 @@ export function initHero(): void {
         onReady: () => {
           hero.dataset.mode = 'live';
           strip.disabled = false;
+          info.firstElementChild!.textContent = 'Drag to turn. Click a building.';
         },
+        onPick: pick,
         onTick: (seconds, latest) => {
+          position = seconds;
           const text = clock(seconds);
           if (time.textContent !== text) {
             time.textContent = text;

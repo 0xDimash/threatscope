@@ -15,6 +15,11 @@ npm run build      # typecheck, then dist/
   stays when WebGL is missing or reduced motion is on.
 - `src/captures/` holds real captures of the public app (`?replay=demo&at=<seconds>`), named by the
   replay second they show. The `-crop` files are crops of the same captures for small screens.
+- The parts visitors can use: `src/room.ts` (attack or move a device), `src/risk.ts` (the platform's
+  own risk formula), `src/mitre.ts`, `src/analysis.ts`, `src/flow.ts` (a log through the pipeline),
+  `src/lanes.ts` (timeline) and `src/challenge.ts` (log or map). The constants in `risk.ts` copy
+  `backend/app/services/risk.py` and `backend/app/ingest/base.py`; the samples in `flow.ts` are real
+  parser output for `backend/tests/fixtures`. Change them together.
 - Old app links (`#/space…` or `?replay=`) are forwarded to the app by the script at the top of
   `index.html`.
 - Fixed-name files go in `public/`. `/assets/` is cached for a year, so only hashed files belong there.

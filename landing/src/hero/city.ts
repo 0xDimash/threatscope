@@ -49,6 +49,8 @@ export interface CityOptions {
   startAt: number;
   onTick(seconds: number, latest: Incident | null): void;
   onReady(): void;
+  /** A building was clicked. */
+  onPick(id: string): void;
 }
 
 const SEVERITY_COLOR: Record<Severity, number> = {
@@ -382,11 +384,20 @@ export async function createCity(options: CityOptions): Promise<City> {
 
   // ---- Labels ----------------------------------------------------------------------------------
   const tags = [
-    ...LABELLED.map((id) => ({ id, name: ASSETS[assetIndex.get(id)!].name, at: anchor(id) })),
+    ...inner.filter((a) => a.kind !== 'district').map((a) => ({ id: a.id, name: a.name, at: anchor(a.id) })),
     { id: 'external', name: 'Outside sources', at: sources[1].position },
   ].map((tag) => {
-    const el = document.createElement('span');
+    const el = document.createElement(tag.id === 'external' ? 'span' : 'button');
     el.className = 'tag';
+    if (el instanceof HTMLButtonElement) {
+      el.type = 'button';
+      el.addEventListener('click', () => options.onPick(tag.id));
+      // The rest get a label only while pointed at or picked, so the scene stays readable.
+      if (!LABELLED.includes(tag.id)) {
+        el.classList.add('quiet');
+        el.tabIndex = -1;
+      }
+    }
     el.dataset.asset = tag.id;
     el.textContent = tag.name;
     labels.append(el);
@@ -419,6 +430,7 @@ export async function createCity(options: CityOptions): Promise<City> {
   let height = 0;
   const pointer = { x: 0, y: 0, sx: 0, sy: 0 };
   const target = new Vector3(0, 0, -3);
+  let turn = 0; // how far the visitor has turned the city
 
   function resize(): void {
     const rect = stage.getBoundingClientRect();
@@ -433,7 +445,7 @@ export async function createCity(options: CityOptions): Promise<City> {
 
   const project = new Vector3();
   function place(): void {
-    const angle = 0.62 + Math.sin(now * 0.07) * 0.09 + pointer.sx * 0.1;
+    const angle = 0.62 + Math.sin(now * 0.07) * 0.09 + pointer.sx * 0.1 + turn;
     const lift = 0.62 + Math.cos(now * 0.055) * 0.025 - pointer.sy * 0.05;
     // Keep the city's width on screen on narrow stages.
     const distance = small.matches ? 112 * Math.max(1, 0.92 / camera.aspect) : 136 * Math.max(1, 1.5 / camera.aspect);
@@ -543,6 +555,54 @@ export async function createCity(options: CityOptions): Promise<City> {
     pointer.y = (event.clientY / innerHeight) * 2 - 1;
   };
   addEventListener('pointermove', onPointer, { passive: true });
+
+  // ---- Turning and picking ---------------------------------------------------------------------
+  const foot = new Vector3();
+  const onScreen = (v: Vector3): [number, number] => [(v.x * 0.5 + 0.5) * width, (-v.y * 0.5 + 0.5) * height];
+  function buildingAt(event: PointerEvent): (typeof tags)[number] | null {
+    const rect = canvas.getBoundingClientRect();
+    const px = event.clientX - rect.left;
+    const py = event.clientY - rect.top;
+    let best = null;
+    let reach = 30;
+    for (const tag of tags) {
+      if (tag.id === 'external') continue;
+      const [ax, ay] = onScreen(project.copy(tag.at).project(camera));
+      const [bx, by] = onScreen(foot.set(tag.at.x, 0, tag.at.z).project(camera));
+      const t = Math.max(0, Math.min(1, ((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2 || 1)));
+      const gap = Math.hypot(px - ax - t * (bx - ax), py - ay - t * (by - ay));
+      if (gap < reach) { reach = gap; best = tag; }
+    }
+    return best;
+  }
+  let grab: { x: number; turn: number; moved: boolean } | null = null;
+  canvas.addEventListener('pointerdown', (event) => {
+    if (event.button) return;
+    grab = { x: event.clientX, turn, moved: false };
+    canvas.setPointerCapture(event.pointerId);
+  });
+  canvas.addEventListener('pointermove', (event) => {
+    if (grab) {
+      const dx = event.clientX - grab.x;
+      if (Math.abs(dx) > 6) grab.moved = true;
+      if (!grab.moved) return;
+      turn = grab.turn - dx * 0.006;
+      canvas.style.cursor = 'grabbing';
+      if (!running) step(0);
+      return;
+    }
+    const over = buildingAt(event);
+    canvas.style.cursor = over ? 'pointer' : 'grab';
+    tags.forEach((tag) => tag.el.classList.toggle('hot', tag === over));
+  });
+  canvas.addEventListener('pointerup', (event) => {
+    const over = grab && !grab.moved ? buildingAt(event) : null;
+    grab = null;
+    canvas.style.cursor = 'grab';
+    if (over) options.onPick(over.id);
+  });
+  canvas.addEventListener('pointercancel', () => (grab = null));
+  canvas.addEventListener('pointerleave', () => tags.forEach((tag) => tag.el.classList.remove('hot')));
   const observer = new ResizeObserver(() => { resize(); step(0); });
   resize();
   place();

@@ -46,7 +46,7 @@ export function initAnalysis(): void {
       bar.style.transform = `scaleX(${on ? g.count / max : 0})`;
       value.textContent = String(on ? g.count : 0);
     }
-    sum.textContent = `${shown} of ${EVENTS.length} recorded events`;
+    sum.textContent = `${shown} of ${EVENTS.length} events`;
   }
 
   for (const level of LEVELS) {

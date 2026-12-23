@@ -6,14 +6,14 @@ const files = import.meta.glob<string>('./captures/*.webp', { eager: true, query
 const file = (name: string): string => files[`./captures/${name}.webp`];
 
 const STOPS = [
-  { t: 3, seen: 3, title: 'Someone is looking around.', text: 'Low-severity scans reach the public portals. Thin dashed arcs mean low severity.' },
-  { t: 11, seen: 8, title: 'Phishing begins.', text: 'Messages target the Akimat and Egov portals, shown as the two PCs. The threat level rises to elevated.' },
-  { t: 16, seen: 11, title: 'Passwords under attack.', text: 'Three credential attacks hit the Akimat Portal. The arcs turn solid because severity is now high.' },
-  { t: 21, seen: 14, title: 'A foothold calls home.', text: 'Command-and-control traffic links the Akimat Portal to outside addresses.' },
-  { t: 35, seen: 22, title: 'The attacker moves inside.', text: 'From the server rack, new arcs reach the camera and an outside address.' },
-  { t: 40, seen: 26, title: 'Data leaves the network.', text: 'Four exfiltration events hit the Citizen Registry DB and the Municipal DC.' },
-  { t: 48, seen: 33, title: 'Ransomware spreads.', text: 'The Municipal DC becomes the source. Both portals, the gateway and the registry are hit.' },
-  { t: 51, seen: 35, title: 'The last devices fall.', text: 'Ransomware reaches the camera network and the transit system, shown as the IoT hub.' },
+  { t: 3, seen: 3, title: 'Someone is looking around.' },
+  { t: 11, seen: 8, title: 'Phishing begins.' },
+  { t: 16, seen: 11, title: 'Passwords under attack.' },
+  { t: 21, seen: 14, title: 'A foothold calls home.' },
+  { t: 35, seen: 22, title: 'The attacker moves inside.' },
+  { t: 40, seen: 26, title: 'Data leaves the network.' },
+  { t: 48, seen: 33, title: 'Ransomware spreads.' },
+  { t: 51, seen: 35, title: 'The last devices fall.' },
 ];
 
 export function initPreview(): void {
@@ -21,6 +21,7 @@ export function initPreview(): void {
   const screen = root.querySelector<HTMLElement>('.preview-screen')!;
   const stops = root.querySelector<HTMLElement>('.stops')!;
   const caption = root.querySelector<HTMLElement>('.preview-caption')!;
+  const open = root.querySelector<HTMLAnchorElement>('[data-open]')!;
   const button = root.querySelector<HTMLButtonElement>('.round')!;
   const first = screen.querySelector('picture')!;
   let current = 5;
@@ -81,7 +82,8 @@ export function initPreview(): void {
     input.setAttribute('aria-valuetext', `${stop.t} seconds. ${stop.title}`);
     const strong = document.createElement('strong');
     strong.textContent = stop.title;
-    caption.replaceChildren(strong, ` ${stop.text}`);
+    caption.replaceChildren(strong);
+    open.href = `https://app.threatscope.dpdns.org/?replay=demo&at=${stop.t}#/space/room`;
   }
 
   const nearest = (t: number): number =>

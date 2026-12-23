@@ -46,7 +46,7 @@ export function initMenu(): void {
 }
 
 export function initReveal(): void {
-  const items = document.querySelectorAll<HTMLElement>('.head, .preview-screen, .demo-head, .about-lead, .final h2');
+  const items = document.querySelectorAll<HTMLElement>('.preview-screen');
   const observer = new IntersectionObserver(
     (entries) => {
       for (const e of entries) {
@@ -69,7 +69,7 @@ export function initInView(): void {
   const observer = new IntersectionObserver((entries) => {
     for (const e of entries) e.target.classList.toggle('inview', e.isIntersecting);
   });
-  document.querySelectorAll('[data-art], [data-inview]').forEach((el) => observer.observe(el));
+  document.querySelectorAll('[data-inview]').forEach((el) => observer.observe(el));
   const mark = (): void => void document.documentElement.classList.toggle('moving', isPlaying());
   onMotion(mark);
   mark();

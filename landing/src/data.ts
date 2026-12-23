@@ -16,6 +16,7 @@ export interface Incident {
   srcAsset: string | null;
   dstAsset: string;
   technique: string | null;
+  techniqueName: string | null;
 }
 
 export interface CityAsset {
@@ -23,6 +24,7 @@ export interface CityAsset {
   name: string;
   kind: string;
   criticality: number;
+  ip: string | null;
   x: number;
   z: number;
 }
@@ -37,6 +39,7 @@ export const EVENTS: Incident[] = scenario.events.map((e) => ({
   srcAsset: e.src.asset_id,
   dstAsset: e.dst.asset_id,
   technique: e.mitre?.technique_id ?? null,
+  techniqueName: e.mitre?.technique ?? null,
 }));
 
 /** Length of the recording in seconds. */
@@ -47,6 +50,7 @@ export const ASSETS: CityAsset[] = inventory.assets.map((a) => ({
   name: a.name,
   kind: a.kind,
   criticality: a.criticality,
+  ip: a.ip ?? null,
   x: a.position.x,
   z: a.position.z,
 }));
