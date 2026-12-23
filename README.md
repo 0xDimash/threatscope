@@ -86,6 +86,7 @@ Current backlog: [`docs/backlog.md`](docs/backlog.md)
 threatscope/
 ├── frontend/        # Vite + TypeScript + Three.js 3D UI
 ├── backend/         # FastAPI: API, ingestion, risk engine, SQLite file
+├── mcp-server/      # MCP server and skills, so AI tools can use ThreatScope
 ├── simulator/       # synthetic attack feed for demos & tests
 ├── infra/           # docker-compose, Dockerfiles
 ├── contract/        # executable fixtures shared by backend and frontend
