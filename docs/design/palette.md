@@ -1,10 +1,11 @@
 # Palette
 
-The product has **no design tokens**. There is no `:root` block and no CSS custom property in
-either stylesheet; every colour is a literal repeated at the rule that uses it. The “tokens”
-below are therefore named roles, with the literal value and its actual consumers. Values were
-read from `frontend/src/styles/scene.css`, `frontend/src/styles/menu.css` and
-`frontend/src/scene/palette.ts`.
+The product has **no global design tokens**. There is no `:root` block or CSS custom property in
+`scene.css` or `menu.css`; every colour is a literal repeated at the rule that uses it. (The phone
+layout in `mobile.css` adds scoped variables inside its compact media query: `--tap`, `--gap`,
+`--ink`, `--ink-soft`, `--line`, `--panel`, `--mono`.) The “tokens” below are therefore named roles,
+with the literal value and its actual consumers. Values were read from
+`frontend/src/styles/scene.css`, `frontend/src/styles/menu.css` and `frontend/src/scene/palette.ts`.
 
 The UI is grayscale. Red is used only for errors and destructive actions; the legacy city
 textures (not mounted, see the end) are the only other hue in the repository.

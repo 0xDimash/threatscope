@@ -7,6 +7,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 COPY backend /app
+COPY data /data
+COPY contract /contract
 RUN pip install --upgrade pip && pip install -e ".[dev]"
 
 RUN mkdir -p /app/data

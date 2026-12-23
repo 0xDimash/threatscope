@@ -6,20 +6,20 @@ help:
 	@echo "backend   - run FastAPI locally (no docker)"
 	@echo "frontend  - run Vite locally (no docker)"
 	@echo "simulate  - stream synthetic attacks into the backend"
-	@echo "test      - run backend tests"
+	@echo "test      - run backend and frontend tests"
 	@echo "lint      - ruff + tsc"
 	@echo "seed      - load data/assets.json into the database"
 	@echo "migrate   - apply alembic migrations"
 	@echo "reset-db  - delete the SQLite database (next start recreates it)"
 
 up:
-	cd infra && docker compose up --build
+	cd infra && docker compose --env-file ../.env up --build
 
 down:
-	cd infra && docker compose down
+	cd infra && docker compose --env-file ../.env down
 
 logs:
-	cd infra && docker compose logs -f --tail=100
+	cd infra && docker compose --env-file ../.env logs -f --tail=100
 
 backend:
 	cd backend && uvicorn app.main:app --reload --port 8000
@@ -32,6 +32,7 @@ simulate:
 
 test:
 	cd backend && python3 -m pytest -q
+	cd frontend && npm test
 
 lint:
 	cd backend && ruff check .

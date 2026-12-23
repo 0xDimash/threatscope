@@ -28,6 +28,9 @@ import { describeStatus } from './ui/apiMessages';
 import { findSpace, loadSpaces, type SpaceDef, type SpaceTemplate } from './ui/spaces';
 import { openSettings, readSetting } from './ui/settings';
 import { createFigureTools } from './ui/figures';
+import { mountUiMode, applyUiMode } from './ui/uiMode';
+import { mountDockSync } from './ui/dock';
+import './styles/mobile.css'; // last on purpose: phone overrides must win over every other stylesheet
 
 function requireElement<T extends HTMLElement>(selector: string, name: string): T {
   const element = document.querySelector<T>(selector);
@@ -108,7 +111,11 @@ function settingsOptions(): { bloom: boolean; labels: boolean } {
   return { bloom, labels: readSetting('labels', true) };
 }
 
+let stopDockSync: (() => void) | null = null;
+
 function disposeActive(): void {
+  stopDockSync?.();
+  stopDockSync = null;
   if (active && (active as any).__hudTimer) window.clearInterval((active as any).__hudTimer);
   if (active && (active as any).__stopFeed) (active as any).__stopFeed();
   stopConnectionView?.();
@@ -121,6 +128,7 @@ function disposeActive(): void {
   active = null;
   activeHud?.dispose();
   activeHud = null;
+  document.querySelector('#hud .dock-bar')?.remove();
   activeSpaceId = null;
   activeSpace = null;
   activeRisk = new Map();
@@ -186,6 +194,7 @@ function openSpace(spaceId: string): void {
     if (hudHost) {
       const hud = createHud(hudHost);
       activeHud = hud;
+      stopDockSync = mountDockSync(hudHost);
       mountFeedControl(hudHost);
       const deviceCounts = new Map<string, number>();
       // The replay is created below; the timeline's callbacks reach it through this holder.
@@ -303,6 +312,7 @@ function openSettingsModal(): void {
     modalRoot,
     {
       onChange(): void {
+        applyUiMode();
         // Rebuild the live space so the new look applies immediately.
         if (activeSpaceId) {
           openSpace(activeSpaceId);
@@ -355,6 +365,7 @@ canvas.addEventListener('click', (event: MouseEvent) => {
   show();
   void refreshActiveRisk().then(show);
 });
+mountUiMode();
 settingsBtn.addEventListener('click', openSettingsModal);
 window.addEventListener('hashchange', () => void route());
 void route();

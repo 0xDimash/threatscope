@@ -1,9 +1,10 @@
 # Design system — ThreatScope 3D
 
 This directory is the citable description of the product's visual system. Every value here was
-read from the code on **2026-11-28**; nothing is reconstructed from memory or from a design file.
-Where the code contradicts an older document, the page records the contradiction instead of
-smoothing it over.
+read from the code on **2026-11-28**, with the phone grid dock and Easy mode added on
+**2026-12-15** from the `feat/timeline-attack-filter` branch (PR #62); nothing is reconstructed from
+memory or from a design file. Where the code contradicts an older document, the page records the
+contradiction instead of smoothing it over.
 
 ## Pages
 
@@ -21,6 +22,8 @@ smoothing it over.
 |---|---|
 | `frontend/src/styles/scene.css` (552 lines) | HUD, figure mode, phone sheet, severity dots. |
 | `frontend/src/styles/menu.css` (816 lines) | Landing, top bar, settings, spaces, builder. |
+| `frontend/src/styles/mobile.css` | Phone grid layout, dock bar, panels, landscape rail. |
+| `frontend/src/styles/easy.css`, `ui/uiMode.ts`, `ui/dock.ts`, `ui/compact.ts` | Easy mode and the dock panel rules. |
 | `frontend/src/scene/palette.ts` | Per-kind scene style record. |
 | `frontend/src/scene/room.ts` | Room materials, live/print swap, camera, capture. |
 | `frontend/src/viz/roomArcs.ts`, `frontend/src/viz/arcEndpoints.ts` | Attack-arc constants, endpoint rules, unknown-target marker. |
@@ -37,6 +40,10 @@ state (the local merge of both branches) rather than against `main` at `3a659a3`
 contain them yet. The pages say where a statement depends on an open PR. Once #47 and #48 merge,
 the links in this directory resolve on `main` without changes.
 
+The phone dock and Easy mode sections were read from PR **#62** (`feat/timeline-attack-filter`) on
+2026-12-15; the two `phone-390-grid-*.png` captures and the `mobile.css`/`easy.css` rules exist on
+that branch.
+
 The frontend was **not rebuilt or run** for this documentation. Values come from reading the
 source, and screenshots come from the repository. This is noted again in [figures.md](figures.md).
 
@@ -52,9 +59,10 @@ source, and screenshots come from the repository. This is noted again in [figure
 
 These are checked facts, detailed on the linked pages:
 
-1. **No design tokens exist.** Both stylesheets use literal hex and rgba values; there are no CSS
-   custom properties and no `:root` block. The “tokens” in [palette.md](palette.md) are named roles
-   assigned to repeated literals.
+1. **No global design tokens exist.** The desktop stylesheets use literal hex and rgba values, with
+   no global `:root` block. The phone layout adds a scoped `:root` block inside its compact media
+   query (`--tap`, `--gap`, `--ink`, `--ink-soft`, `--line`, `--panel`, `--mono` in `mobile.css`).
+   The “tokens” in [palette.md](palette.md) are named roles assigned to repeated literals.
 2. **`docs/scene.md` kind colours are stale.** Its table says `scada` is amber, `server` blue, and
    so on, but `frontend/src/scene/palette.ts` sets `color: 0xffffff` and `label: '#ffffff'` for
    all eight kinds. The room scene does not use `palette.ts` at all; it draws white boxes.

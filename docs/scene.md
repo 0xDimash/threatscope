@@ -175,6 +175,29 @@ events justified. Before and after, same harness:
 ![Room at 50 events per second, arcs capped](images/ui/desktop-1440-room-arcs-capped.png)
 ![Phone, same load](images/ui/phone-390-room-arcs-capped.png)
 
+### Phone grid layout (re-measured 2026-12-14)
+
+Re-run on the final build of the phone grid layout (dock bar, one panel in its own grid cell, Easy
+mode) with the per-attack timeline filter. Same method as above: Chrome 158 (headed) driven over the
+DevTools protocol, production build served with `vite preview`, 390×844 at device pixel ratio 3, main
+thread slowed 4×, `scene.getStats()` every 0.5 s for 12 s plus a page-side `requestAnimationFrame`
+counter. Load was `simulate.py --rate N`. The backend ran with `DEMO_FEED=1`, so the "idle" row
+includes the demo feed's occasional arcs (56–67 draw calls instead of a flat 56).
+
+| scenario (phone emulation) | fps (min) | ms/frame | CPU ms/frame | draw calls | triangles |
+|---|---|---|---|---|---|
+| idle (demo feed on) | 60 (59.9) | 16.7 | 1.1 | 56–67 | 974–1 878 |
+| `--rate 10` | 60 (59.9) | 16.6 | 1.7 | 108–111 | 5 802–6 150 |
+| `--rate 50` (stress) | 60 (60) | 16.7 | 2.8 | 164–166 | 11 310–11 646 |
+| replay + timeline open (dock panel) | 60 (59.9) | 16.6 | 1.5 | 58–61 | 1 154–1 502 |
+
+The phone-emulation rows hold 60 fps under load and the timeline panel adds no draw calls. They are
+still **not a real phone**: same laptop GPU, only the viewport, pixel ratio and CPU speed differ.
+
+**Laptop rows were not re-measured.** A re-run on this machine gave frame counts that disagreed with
+the scene's own fps (the window was throttled by the OS while another app was in front), so those
+numbers are not reported. The laptop table above stands.
+
 ## Room arcs: unmapped destinations
 
 An event whose `dst.asset_id` is not a device in the room used to be hashed onto an arbitrary
@@ -202,20 +225,20 @@ room. A HUD counter can be added later without changing this.
 
 ## Room timeline
 
-A panel docked at the bottom of the room (a bottom sheet on phones, opened from the **Timeline**
-button left of **Events**) shows how an attack unfolded. It appears while a replay is loaded (Demo
+A panel docked at the bottom of the room (on phones, opened from **Timeline** in the bottom dock
+bar or landscape rail) shows how an attack unfolded. It appears while a replay is loaded (Demo
 or History) and is hidden in Live, because the axis is the replay window.
 
 | Module | Responsibility |
 |---|---|
 | `ui/timeline.ts` | the panel: SVG plot, playhead, drill-down, detail row, keyboard |
-| `ui/timeline.css` | layout, phone sheet, mark styles |
+| `ui/timeline.css` | layout, phone dock panel, mark styles |
 | `viz/timelineMath.ts` | rows, offsets, count-badge aggregation, stepping (pure, `timelineMath.test.ts`) |
 | `viz/killChain.ts` | event type → stage row; **mirror of `backend/app/services/kill_chain.py`**, keep in sync |
 
 ![Timeline, desktop: one c2 event selected](images/ui/desktop-1440-timeline.png)
 ![Timeline filtered to Municipal DC](images/ui/desktop-1440-timeline-asset.png)
-![Timeline sheet on a phone](images/ui/phone-390-timeline.png)
+![Phone, dock bar with replay controls and timeline panel](../images/ui/phone-390-grid-replay-detail.png)
 
 - **Rows:** reconnaissance, initial access, c2, exploitation, lateral movement, impact, plus `other`
   for a type the table does not map (shown only when used).
@@ -322,8 +345,22 @@ it) with a short slide. The width and the hidden state are saved in `localStorag
 (`threatscope.hud.events`); a saved width is clamped again when the window shrinks. Event filters now
 sit on their own row under the title, so the head no longer crowds at narrow widths.
 
-On phones the Events panel stays a bottom sheet with its own **Events** button; the desktop
-collapse button and resize edge are not shown there.
+On phones the panels are opened from one **dock bar** in fixed order **Replay**, **Timeline**,
+**Events** (bottom row in portrait, 116 px left rail in landscape). Only one panel is open at a
+time; opening another closes the first, and `Esc` closes the open panel. Each panel takes its own
+grid cell, so the 3D view is resized instead of covered: Events and Replay are capped at `34dvh`,
+Timeline at `42dvh`, and with an asset card open the panels drop to `28dvh`. The desktop collapse
+button and resize edge are not shown there.
+
+The dock and the finger-sized layout (`ui/dock.ts`, `ui/compact.ts`, `styles/mobile.css`) are on
+by default whenever `(max-width: 768px), (max-height: 500px) and (max-width: 950px)` matches.
+**Easy mode** is also on by default there (and off on desktop): it hides the secondary controls —
+History and the replay window/speed/scrub rows, Events severity filters, the timeline attack
+filter, and the asset card's minimise button. Toggle it in Settings → Easy mode; the choice is
+saved as `ts.settings.easy` and applies without a reload.
+
+![Phone grid layout, one dock bar](images/ui/phone-390-grid-dock.png)
+![Phone, replay controls and asset card in dock panels](images/ui/phone-390-grid-replay-detail.png)
 
 Motion: the banner and asset card fade in from above/below, the Events panel slides in from the
 right, the timeline and replay bar rise in, new event rows ease in, and panels slide away rather
@@ -334,7 +371,7 @@ transition here is off, and the panels still work the same. Nothing animates dur
 ![Events panel hidden, tab under the banner](images/ui/desktop-1440-panels-events-hidden.png)
 ![Events panel dragged wider, banner and timeline follow](images/ui/desktop-1440-panels-events-wider.png)
 ![All panels hidden with H](images/ui/desktop-1440-panels-all-hidden.png)
-![Phone: events sheet](images/ui/phone-390-panels-events.png)
+![Phone: events sheet, earlier overlay layout](images/ui/phone-390-panels-events.png)
 
 Code: `ui/panelLayout.ts` (pure limits, tested in `panelLayout.test.ts`), `ui/panels.ts` (controls),
 `ui/panels.css` (layout variables and motion).

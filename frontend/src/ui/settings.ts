@@ -3,9 +3,10 @@
  * is (re)created — changing one rebuilds the current space, which is cheap.
  */
 import type { FigureTools } from './figures';
+import { defaultEasy } from './uiMode';
 import { appVersion, renderWhatsNew } from './whatsNew';
 
-export type SettingsKey = 'bloom' | 'labels';
+export type SettingsKey = 'bloom' | 'labels' | 'easy';
 
 const PREFIX = 'ts.settings';
 
@@ -29,6 +30,11 @@ export interface SettingsCallbacks {
 const ROWS: Array<{ key: SettingsKey; title: string; description: string }> = [
   { key: 'bloom', title: 'Bloom glow', description: 'Neon glow on emissive devices. Turn off for a flatter, quieter look.' },
   { key: 'labels', title: 'Device labels', description: 'Show the name above every device in the scene.' },
+  {
+    key: 'easy',
+    title: 'Easy mode',
+    description: 'Fewer buttons: Live and Demo only, no filters or speed controls. Turn off for the full set.',
+  },
 ];
 
 function renderFigureSection(modal: HTMLElement, figures: FigureTools): void {
@@ -109,7 +115,7 @@ export function openSettings(root: HTMLElement, callbacks: SettingsCallbacks, fi
   const rows = modal.querySelector<HTMLElement>('.modal-rows');
   if (rows) {
     for (const row of ROWS) {
-      const enabled = readSetting(row.key, true);
+      const enabled = readSetting(row.key, row.key === 'easy' ? defaultEasy() : true);
       const label = document.createElement('label');
       label.className = 'modal-row';
       label.innerHTML = `

@@ -63,6 +63,39 @@
   white-space: nowrap;
 }
 
+.tl-attack {
+  min-width: 0;
+  max-width: 220px;
+  min-height: 24px;
+  padding: 2px 6px;
+  border: 1px solid #2a2a2a;
+  border-radius: 4px;
+  background: #000000;
+  color: #b0b3b8;
+  font: inherit;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.tl-attack[hidden] {
+  display: none;
+}
+
+.tl-attack:hover {
+  border-color: #555555;
+  color: #ffffff;
+}
+
+.tl-attack.is-filtered {
+  border-color: #ffffff;
+  color: #ffffff;
+}
+
+.tl-attack:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
 .tl-count {
   margin-left: auto;
   color: #6b6f76;
@@ -268,7 +301,7 @@
 }
 
 /* desktop: the replay controls and the detail card ride above the timeline */
-@media (min-width: 769px) {
+@media (min-width: 769px) and (not ((max-height: 500px) and (max-width: 950px))) {
   body.has-timeline .replay,
   body.has-timeline .hud-detail {
     bottom: calc(var(--timeline-h, 0px) + 26px);
@@ -283,7 +316,7 @@
 }
 
 /* phones: a bottom sheet opened from its own button, left of Events */
-@media (max-width: 768px) {
+@media (max-width: 768px), (max-height: 500px) and (max-width: 950px) {
   .timeline {
     left: 12px;
     right: 12px;
@@ -333,6 +366,13 @@
   }
   .tl-head {
     flex-wrap: wrap;
+  }
+  /* 16px keeps iOS from zooming in on focus; the select takes its own line in the sheet */
+  .tl-attack {
+    flex: 1 1 100%;
+    max-width: none;
+    min-height: 32px;
+    font-size: 16px;
   }
   .tl-count {
     margin-left: 0;
