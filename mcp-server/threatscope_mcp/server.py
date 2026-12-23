@@ -6,6 +6,8 @@ from mcp.server import MCPServer
 
 from threatscope_mcp import __version__
 from threatscope_mcp.api import ThreatScopeApi
+from threatscope_mcp.change_tools import register_change_tools
+from threatscope_mcp.changelog import ChangeLog
 from threatscope_mcp.config import Settings
 from threatscope_mcp.read_tools import register_read_tools
 
@@ -22,4 +24,6 @@ def build_server(settings: Settings, api: ThreatScopeApi) -> MCPServer:
         "ThreatScope", instructions=INSTRUCTIONS, version=__version__, log_level="WARNING"
     )
     register_read_tools(server, api)
+    if settings.allow_changes:
+        register_change_tools(server, api, ChangeLog(settings.change_log))
     return server
