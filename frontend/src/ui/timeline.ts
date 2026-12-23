@@ -17,7 +17,7 @@ import { addToDock, announceOpen, closeWhenOtherOpens } from './dock';
 import './timeline.css';
 import type { Asset, SecurityEvent, Severity } from '../types/contract';
 import { fetchEvents } from '../data/api';
-import { dstLabel, indexAssets, textOrDash, type AssetIndex } from './assetInfo';
+import { dstLabel, indexAssets, sensorLabel, textOrDash, type AssetIndex } from './assetInfo';
 import { collectPages, formatClock } from './replayMath';
 import { ROWS, STAGE_LABEL, STAGE_SHORT, type Row } from '../viz/killChain';
 import {
@@ -357,6 +357,7 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
       pair('severity', typeof ev.severity === 'string' ? ev.severity : '—'),
       pair('path', `${dstLabel(ev.src, inventory)} → ${dstLabel(ev.dst, inventory)}`),
       pair('mitre', mitre),
+      pair('sensor', sensorLabel(ev.raw_source)),
     );
     if (ev.description) fields.append(pair('note', ev.description));
     const position = el('span', 'tl-position', `${(selected as number) + 1} / ${view.length}`);

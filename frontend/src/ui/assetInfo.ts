@@ -30,12 +30,40 @@ export function dstLabel(dst: Endpoint, index: AssetIndex): string {
   return MISSING;
 }
 
+/** Contract `raw_source` ids that read badly as they are. Others are shown unchanged. */
+const SENSOR_NAMES = new Map([
+  ['zeek', 'Zeek'], ['suricata', 'Suricata'], ['syslog', 'Syslog'], ['win_evtx', 'Windows Event Log'],
+]);
+
+/** Which sensor or log an event came from, e.g. "Windows Event Log"; `—` when missing. */
+export function sensorLabel(rawSource: string | null | undefined): string {
+  const id = rawSource?.trim() ?? '';
+  return SENSOR_NAMES.get(id) ?? (id || MISSING);
+}
+
 export interface DetailField {
   label: string;
   /** Plain text, already `—` when missing. Unused for `tags`. */
   value: string;
   /** Present only for the tags field; empty means "render —". */
   tags?: string[];
+}
+
+/** "Fortinet FortiGate 100F"; a vendor repeated in the model ("PostgreSQL PostgreSQL") is said once. */
+export function modelLabel(asset: Asset | null | undefined): string {
+  const vendor = asset?.vendor?.trim() ?? '';
+  const model = asset?.model?.trim() ?? '';
+  return model.toLowerCase().startsWith(vendor.toLowerCase()) ? model || vendor : `${vendor} ${model}`.trim();
+}
+
+/** Shown only when recorded: most devices start without them and a wall of dashes helps nobody. */
+function deviceFields(asset: Asset | null | undefined): DetailField[] {
+  const model = modelLabel(asset);
+  const firmware = asset?.firmware?.trim();
+  return [
+    ...(model ? [{ label: 'model', value: model }] : []),
+    ...(firmware ? [{ label: 'version', value: firmware }] : []),
+  ];
 }
 
 /** Inventory fields for the detail card, in display order. Asset may be unknown. */
@@ -51,6 +79,7 @@ export function assetFields(asset: Asset | null | undefined): DetailField[] {
     },
     { label: 'district', value: textOrDash(asset?.district) },
     { label: 'ip', value: textOrDash(asset?.ip) },
+    ...deviceFields(asset),
     { label: 'tags', value: tags.length ? tags.join(', ') : MISSING, tags },
   ];
 }

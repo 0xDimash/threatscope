@@ -14,18 +14,47 @@ the database work runs in the threadpool, the fan-out stays on the event loop.
 
 from __future__ import annotations
 
-from typing import Any, Callable
+import hmac
+from typing import Annotated, Any, Callable
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 from starlette.concurrency import run_in_threadpool
 
 from app.api.deps import SessionDep
 from app.api.ws import current_state, manager
+from app.core.config import settings
 from app.ingest import suricata, syslog, win_evtx, zeek
+from app.ingest.cve import with_cves
 from app.schemas.api import IngestBatchRequest, IngestRequest, IngestResponse
 from app.services import repository
 
-router = APIRouter()
+
+def require_ingest_auth(
+    authorization: Annotated[str | None, Header()] = None,
+) -> None:
+    token = settings.ingest_token
+    if not token:
+        # Startup guard refuses this unless demo/explicit unauthenticated mode is enabled.
+        return
+
+    if authorization is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Missing Authorization header; expected 'Bearer <INGEST_TOKEN>'.",
+        )
+
+    scheme, _, credential = authorization.partition(" ")
+    if scheme.lower() != "bearer" or not credential:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid Authorization header; expected 'Bearer <INGEST_TOKEN>'.",
+        )
+
+    if not hmac.compare_digest(credential, token):
+        raise HTTPException(status_code=401, detail="Invalid ingest token.")
+
+
+router = APIRouter(dependencies=[Depends(require_ingest_auth)])
 
 #: ``source`` -> adapter. Adapters are pure ``raw_text -> list[SecurityEvent]`` functions.
 ADAPTERS: dict[str, Callable[[str], list[dict[str, Any]]]] = {
@@ -57,7 +86,7 @@ async def ingest(request: IngestRequest, session: SessionDep) -> IngestResponse:
         )
 
     try:
-        events = adapter(request.raw)
+        events = [with_cves(event) for event in adapter(request.raw)]
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -70,7 +99,7 @@ async def ingest(request: IngestRequest, session: SessionDep) -> IngestResponse:
 @router.post("/ingest/batch", response_model=IngestResponse)
 async def ingest_batch(batch: IngestBatchRequest, session: SessionDep) -> IngestResponse:
     """Accept already-normalised events; duplicates are silently skipped."""
-    events = [event.model_dump() for event in batch.events]
+    events = [with_cves(event.model_dump()) for event in batch.events]
     fresh = await run_in_threadpool(repository.ingest_events, session, events)
     stored = await run_in_threadpool(repository.count, session)
     await _publish(events, fresh)

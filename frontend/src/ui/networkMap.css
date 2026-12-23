@@ -1,0 +1,472 @@
+/* Network map, attack path and device form. Meaning is carried by fill, line style and words, never
+   by colour alone, to match the rest of the monochrome interface. */
+
+.netmap {
+  width: calc(100vw - 32px);
+  height: calc(100vh - 32px);
+  height: calc(100dvh - 32px);
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  border: 1px solid #2a2a2a;
+  border-radius: 10px;
+  background: #050505;
+  color: #e8eaed;
+  font: 12px/1.5 'SF Mono', Consolas, Menlo, monospace;
+}
+.netmap[open] {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 330px;
+}
+.netmap::backdrop,
+.device-modal::backdrop {
+  background: rgba(0, 0, 0, 0.82);
+}
+.netmap :focus-visible,
+.device-modal :focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+.netmap-head {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 16px;
+  border-bottom: 1px solid #1a1a1a;
+}
+.netmap-head h2 {
+  margin: 0;
+  white-space: nowrap;
+  color: #ffffff;
+  font-size: 14px;
+}
+.netmap-tabs {
+  display: flex;
+  margin-right: auto;
+}
+.netmap-tab,
+.netmap-close,
+.netmap-zoom button {
+  padding: 7px 13px;
+  border: 1px solid #2a2a2a;
+  background: #0a0a0a;
+  color: #b0b3b8;
+  font: inherit;
+  cursor: pointer;
+}
+.netmap-tab:first-child {
+  border-radius: 6px 0 0 6px;
+}
+.netmap-tab:last-child {
+  border-left: 0;
+  border-radius: 0 6px 6px 0;
+}
+.netmap-tab.active {
+  background: #ffffff;
+  color: #000000;
+}
+.netmap-close,
+.netmap-zoom button {
+  border-radius: 6px;
+}
+.netmap-close:hover,
+.netmap-zoom button:hover {
+  border-color: #ffffff;
+  color: #ffffff;
+}
+
+.netmap-stage {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.netmap-stage:active {
+  cursor: grabbing;
+}
+.netmap-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.netmap-zoom {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  gap: 6px;
+}
+
+.netmap-group {
+  fill: #0b0b0b;
+  stroke: #242424;
+}
+.netmap-group-label {
+  fill: #8a8e95;
+  font-size: 11px;
+}
+.netmap-edge {
+  fill: none;
+  stroke: #4a4d53;
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+.netmap-edge.is-near {
+  stroke: #b0b3b8;
+  stroke-width: 2;
+}
+.netmap-edge.on-route {
+  stroke: #ffffff;
+  stroke-width: 3.5;
+}
+.netmap-node {
+  cursor: pointer;
+}
+.netmap-node:focus {
+  outline: none;
+}
+.netmap-node.is-internet {
+  cursor: inherit;
+}
+.netmap-box,
+.netmap-shadow {
+  fill: #141414;
+  stroke: #4a4d53;
+}
+.netmap-node:hover .netmap-box,
+.netmap-node:focus-visible .netmap-box,
+.netmap-node.is-chosen .netmap-box {
+  stroke: #ffffff;
+  stroke-width: 2;
+}
+.netmap-name {
+  fill: #ffffff;
+  font-size: 12px;
+}
+.netmap-sub {
+  fill: #9a9ea6;
+  font-size: 10px;
+}
+.netmap-cves {
+  fill: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+}
+/* With a path on screen, everything that is not part of the story steps back. */
+.has-route .netmap-edge:not(.on-route) {
+  opacity: 0.45;
+}
+.has-route .netmap-node:not(.on-route, .is-exposed, .is-chosen) {
+  /* not opacity on the whole device: the lines behind it would show through */
+  .netmap-box {
+    stroke: #2a2a2a;
+  }
+  text {
+    opacity: 0.55;
+  }
+}
+.netmap-node.on-route .netmap-box {
+  stroke: #ffffff;
+  stroke-width: 2.5;
+}
+.netmap-node.is-exposed .netmap-box {
+  stroke: #ffffff;
+  stroke-dasharray: 5 4;
+}
+.netmap-node.is-target .netmap-box {
+  fill: #ffffff;
+}
+.netmap-node.is-target :is(.netmap-name, .netmap-sub, .netmap-cves) {
+  fill: #000000;
+}
+.netmap-step {
+  fill: #000000;
+  stroke: #ffffff;
+  stroke-width: 1.5;
+}
+.netmap-step-text {
+  fill: #ffffff;
+  font-size: 10px;
+}
+
+.netmap-side {
+  min-height: 0;
+  padding: 16px;
+  overflow-y: auto;
+  border-left: 1px solid #1a1a1a;
+}
+.netmap-side p {
+  margin: 0 0 8px;
+}
+.netmap-side h3 {
+  margin: 0 0 8px;
+  color: #ffffff;
+  font-size: 14px;
+}
+.netmap-side h4 {
+  margin: 18px 0 6px;
+  color: #ffffff;
+  font-size: 12px;
+}
+.netmap-side .export-btn {
+  width: 100%;
+  margin-top: 8px;
+}
+.netmap-device {
+  margin-bottom: 18px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid #1a1a1a;
+}
+.netmap-note {
+  color: #9a9ea6;
+}
+.is-warning {
+  color: #ffffff;
+  padding-left: 9px;
+  border-left: 2px solid #ffffff;
+}
+.netmap-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 14px;
+  margin: 0;
+}
+.netmap-facts dt {
+  color: #9a9ea6;
+}
+.netmap-facts dd {
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.netmap-list {
+  margin: 0 0 8px;
+  padding-left: 22px;
+}
+.netmap-list li {
+  margin-bottom: 4px;
+}
+.netmap-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #ffffff;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.netmap-cve {
+  padding: 8px 10px;
+  border: 1px solid #4a4d53;
+  border-radius: 6px;
+}
+.netmap-cve.is-vulnerable {
+  background: #ffffff;
+  color: #000000;
+}
+.netmap-danger {
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* ----- events panel and asset card ----- */
+.hud-event-badge {
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 0 6px;
+  border: 1px solid #4a4d53;
+  border-radius: 4px;
+  color: #c8cbd0;
+  font-size: 10px;
+  line-height: 16px;
+}
+.hud-event-badge.is-vulnerable {
+  border-color: #ffffff;
+  background: #ffffff;
+  color: #000000;
+}
+.hud-export {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-top: 1px solid #1a1a1a;
+  color: #8a8e95;
+  font-size: 11px;
+}
+.hud-export .export-btn,
+.hud-detail-actions .export-btn {
+  padding: 5px 10px;
+  font-size: 11px;
+}
+.hud-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+body.figure-mode :is(.hud-export, .hud-detail-actions) {
+  display: none;
+}
+
+/* ----- device form ----- */
+.device-modal {
+  box-sizing: border-box;
+  margin: auto;
+  font: 13px/1.5 'SF Mono', Consolas, Menlo, monospace;
+}
+.device-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.device-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.device-field .field-label {
+  letter-spacing: 0;
+  text-transform: none;
+  color: #b0b3b8;
+}
+.device-field small {
+  color: #8a8e95;
+  font-size: 11px;
+}
+.device-modal .field-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 9px 11px;
+  font-size: 13px;
+}
+.is-wide {
+  grid-column: 1 / -1;
+}
+.device-interfaces {
+  display: grid;
+  gap: 6px;
+}
+.device-interface {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr 1.4fr 72px auto;
+  gap: 6px;
+}
+.device-field .export-btn {
+  align-self: flex-start;
+}
+.device-modal .modal-actions {
+  align-items: center;
+  margin-top: 0;
+}
+.device-modal .export-status {
+  margin-right: auto;
+  color: #b0b3b8;
+}
+.device-modal .export-status.error {
+  color: #ff8a8a;
+}
+.device-cves > .export-btn {
+  margin-bottom: 8px;
+}
+.device-cves .modal-note {
+  color: #b0b3b8;
+}
+.device-cve-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.device-cve {
+  padding: 10px 0;
+  border-top: 1px solid #1a1a1a;
+}
+.device-cve-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.device-cve-head label {
+  margin-left: auto;
+  cursor: pointer;
+}
+.device-cve input {
+  accent-color: #ffffff;
+}
+.device-cve a {
+  color: #ffffff;
+}
+.device-cve p {
+  margin: 4px 0 0;
+  color: #9a9ea6;
+  font-size: 12px;
+}
+.device-cve.is-patched a {
+  text-decoration: line-through;
+}
+
+@media (max-width: 768px), (max-height: 500px) and (max-width: 950px) {
+  .netmap {
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+    font-size: 13px;
+  }
+  .netmap[open] {
+    grid-template: auto minmax(0, 45fr) minmax(0, 55fr) / minmax(0, 1fr);
+  }
+  .netmap-head {
+    gap: 10px;
+    padding: 8px 12px;
+  }
+  .netmap-tab,
+  .netmap-close {
+    padding: 0 9px;
+  }
+  .netmap-side {
+    border-top: 1px solid #2a2a2a;
+    border-left: 0;
+  }
+  .netmap button:not(.netmap-link),
+  .hud-export .export-btn,
+  .hud-detail-actions .export-btn {
+    min-height: 44px;
+    font-size: 13px;
+  }
+  .netmap-link {
+    padding: 6px 0;
+  }
+  .device-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .netmap-zoom {
+    top: 8px;
+    right: 8px;
+    bottom: auto; /* the bottom of the map is where targets usually are */
+  }
+  .device-interface .modal-close {
+    grid-area: 1 / 3 / 3 / 4;
+  }
+  .device-interface {
+    grid-template-columns: 1fr 1fr 44px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #1a1a1a;
+  }
+  .device-modal .field-input {
+    font-size: 16px; /* iOS zooms the page into smaller inputs */
+  }
+}

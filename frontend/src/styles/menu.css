@@ -262,6 +262,10 @@
   background: rgba(20, 20, 20, 0.9);
 }
 
+.topbar-map {
+  margin-left: auto; /* sits next to Settings */
+}
+
 .topbar-title {
   font-size: 12px;
   letter-spacing: 0.16em;

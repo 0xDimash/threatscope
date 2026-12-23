@@ -47,6 +47,10 @@ class AssetLookup:
                         self._by_network.append((network, asset.id))
                 else:
                     self._by_ip.setdefault(address, asset.id)
+            # Exact addresses only: a host does not own the subnet it sits in.
+            for interface in asset.interfaces or []:
+                if interface.get("ip"):
+                    self._by_ip.setdefault(interface["ip"], asset.id)
             for key in _host_keys(asset):
                 self._by_host.setdefault(key, asset.id)
 

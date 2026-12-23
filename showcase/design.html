@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Design case study: ThreatScope</title>
+    <meta name="description" content="How ThreatScope's interface was designed: from a city to a room, severity without colour, arcs that never guess, and who on the team built what." />
+    <!-- @head -->
+    <script type="module" src="./src/lab.js"></script>
+  </head>
+  <body>
+    <!-- @header -->
+    <main id="main" tabindex="-1">
+      <section class="page-head wrap">
+        <h1>Designing an instrument that doesn’t exaggerate</h1>
+        <p class="lead">Security visuals can look alarming before they say anything. In ThreatScope every arc stands for a recorded event, and its shape tells you how serious that event is, even in print or on a poor projector.</p>
+        <dl class="facts">
+          <div><dt>My role</dt><dd>Design and product lead</dd></div>
+          <div><dt>Team</dt><dd>One designer, two cybersecurity students</dd></div>
+          <div><dt>Time</dt><dd>November 2026 to now</dd></div>
+          <div><dt>My area</dt><dd>Interface, 3D scene, design system, backlog</dd></div>
+        </dl>
+      </section>
+
+      <section class="band wrap">
+        <h2>From a city to a room</h2>
+        <div class="split even">
+          <figure class="shot"><img src="./media/city-1600.webp" srcset="./media/city-800.webp 800w, ./media/city-1600.webp 1600w" sizes="(min-width: 900px) 600px, 94vw" width="1600" height="813" loading="lazy" alt="The earlier city scene: a dark map with coloured glowing assets, rivers, districts and mountains." /><figcaption>First version: a model of a city, with a colour for each kind of asset. No longer in the product.</figcaption></figure>
+          <figure class="shot"><img src="./media/pair-dark-1600.webp" srcset="./media/pair-dark-800.webp 800w, ./media/pair-dark-1600.webp 1600w" sizes="(min-width: 900px) 600px, 94vw" width="1600" height="900" loading="lazy" alt="The current room: eight white boxes on a dark grid, with two white arcs ending at a storage box and a server rack." /><figcaption>Now: eight devices, one floor, and only the attack is moving.</figcaption></figure>
+        </div>
+        <div class="measure">
+          <p>The city spent most of its detail on terrain, districts and glow. In the second sprint I replaced it with a black room and white boxes, and removed the glow so labels stay readable.</p>
+          <p>The cost is scope. A room holds a handful of devices, while the model network has 26 assets. That limit is why the “never guess” rule below was needed.</p>
+        </div>
+      </section>
+
+      <section class="band wrap" id="severity">
+        <h2>Severity without colour</h2>
+        <div class="measure">
+          <p>The usual answer is a ramp from green to red. It breaks on a greyscale printer and for many people with colour-vision deficiency, and our thesis has to be printed. So an arc gets more serious by getting wider, more opaque, less broken, and by carrying a larger packet.</p>
+          <p>Try both under poor conditions. Can you still order the five arcs?</p>
+        </div>
+        <div class="lab" id="lab">
+          <fieldset class="seg">
+            <legend>View as</legend>
+            <label><input type="radio" name="cond" value="none" checked /><span>Normal</span></label>
+            <label><input type="radio" name="cond" value="gray" /><span>Greyscale print</span></label>
+            <label><input type="radio" name="cond" value="deutan" /><span>Red-green deficiency</span></label>
+            <label><input type="radio" name="cond" value="blur" /><span>Out of focus</span></label>
+          </fieldset>
+          <div class="lab-panels">
+            <figure><div class="lab-view" id="lab-ramp"></div><figcaption>A typical colour ramp, drawn for comparison. ThreatScope never shipped this.</figcaption></figure>
+            <figure><div class="lab-view" id="lab-mono"></div><figcaption>ThreatScope’s code. Proportions come from the app’s source, scaled up here.</figcaption></figure>
+          </div>
+          <label class="check"><input type="checkbox" id="lab-names" /> Show the severity names</label>
+          <noscript><p>This comparison needs JavaScript.</p></noscript>
+        </div>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Severity encoding values">
+          <table>
+            <caption>Values used by the arcs</caption>
+            <thead><tr><th scope="col">Severity</th><th scope="col">Line width</th><th scope="col">Opacity</th><th scope="col">Line</th><th scope="col">Packet size</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Critical</th><td>2.6</td><td>95%</td><td>Solid</td><td>0.22</td></tr>
+              <tr><th scope="row">High</th><td>2.0</td><td>82%</td><td>Solid</td><td>0.18</td></tr>
+              <tr><th scope="row">Medium</th><td>1.6</td><td>68%</td><td>Long dash</td><td>0.16</td></tr>
+              <tr><th scope="row">Low</th><td>1.2</td><td>50%</td><td>Short dash</td><td>0.14</td></tr>
+              <tr><th scope="row">Info</th><td>1.0</td><td>32%</td><td>Dots</td><td>0.12</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="band wrap">
+        <h2>Never guess a target</h2>
+        <div class="split wide-right">
+          <div>
+            <p>An early build had a quiet flaw. When an event hit an asset that wasn’t in the room, the code still picked a device for the arc to land on. The scene looked busy and was wrong.</p>
+            <p>Hiding those events would have been honest, but the room would look calm during an attack. I chose a third way: the arc ends at an empty marker on the floor. It says that something was hit, and that it isn’t in this room.</p>
+            <p>The same rule removed two other shortcuts. Decorative attack animations are gone, and a device with no data says “score pending” where it used to show 0.0.</p>
+          </div>
+          <figure class="shot"><a href="./media/unknown-1600.webp"><img src="./media/unknown-1600.webp" srcset="./media/unknown-800.webp 800w, ./media/unknown-1600.webp 1600w" sizes="(min-width: 1000px) 720px, 94vw" width="1600" height="900" loading="lazy" alt="A thick white arc travels from the uplink ring past the devices and ends at a hollow diamond on the left edge of the floor." /></a><figcaption>A critical event on a water control system that this room does not contain.</figcaption></figure>
+        </div>
+      </section>
+
+      <section class="band wrap">
+        <h2>A frozen screen must not look like a quiet network</h2>
+        <div class="split wide-right">
+          <div>
+            <p>If the connection drops, a security view that simply stops updating is dangerous. ThreatScope names its state in words, a symbol and an outline style: live, reconnecting or offline.</p>
+            <p>While it reconnects, old numbers are dimmed. When the server returns, the view catches up on its own.</p>
+          </div>
+          <figure class="shot"><a href="./media/offline-1600.webp"><img src="./media/offline-crop.webp" width="900" height="158" loading="lazy" alt="Status chip reading offline, mock, with a banner: The API is unreachable. Showing the offline mock. A retry button sits beside it." /></a><figcaption>The offline state, captured by cutting the app off from its server.</figcaption></figure>
+        </div>
+      </section>
+
+      <section class="band wrap" id="print">
+        <h2>One scene for the screen and the page</h2>
+        <p class="measure">A thesis needs figures. Figure mode turns the room white and its arcs near-black, and because severity never used colour, nothing has to be re-coded. Drag to compare the same moment in both looks.</p>
+        <figure class="compare" id="compare">
+          <div class="compare-stack">
+            <img src="./media/pair-dark-1600.webp" srcset="./media/pair-dark-800.webp 800w, ./media/pair-dark-1600.webp 1600w" sizes="(min-width: 1280px) 1216px, 94vw" width="1600" height="900" loading="lazy" alt="Second 40 of the replay in the live look: white devices and arcs on black." />
+            <img class="compare-top" src="./media/pair-print-1600.webp" srcset="./media/pair-print-800.webp 800w, ./media/pair-print-1600.webp 1600w" sizes="(min-width: 1280px) 1216px, 94vw" width="1600" height="900" loading="lazy" alt="The same moment in figure mode: pale devices and dark arcs on white." />
+          </div>
+          <label class="compare-range"><span>Print look</span><input type="range" min="0" max="100" value="50" id="compare-range" aria-valuetext="50% print look" /></label>
+        </figure>
+      </section>
+
+      <section class="band wrap split">
+        <h2>What I don’t know yet</h2>
+        <div>
+          <p>Whether people outside the team understand the room quickly. The plan is to ask someone who has never seen it to describe what is happening within 30 seconds. That test has been on the backlog since the second sprint and has not been run.</p>
+          <p>There is no legend in the scene, so the severity code has to be learned from the event list. The app’s keyboard support is also partial. Both should be settled by testing, and neither has been.</p>
+        </div>
+      </section>
+
+      <section class="band wrap" id="contributions">
+        <h2>Who built what</h2>
+        <p class="measure">We split the work by subject. Each area has one owner, and shared data formats let everyone build without waiting. This list follows the merged pull requests.</p>
+        <div class="who">
+          <section aria-labelledby="w1" class="who-me">
+            <h3 id="w1">My work</h3>
+            <p>Design and product</p>
+            <ul>
+              <li>Product direction, sprint plans and backlog</li>
+              <li>The city scene, then the room that replaced it</li>
+              <li>Attack arcs and the severity code</li>
+              <li>Event list, threat banner and asset card</li>
+              <li>Room builder and saved spaces in the interface</li>
+              <li>Replay controls and drill-down timeline</li>
+              <li>Connection and offline states</li>
+              <li>Phone layouts and Easy mode</li>
+              <li>Figure mode, export and the design documentation</li>
+              <li>Frame-rate measurements and the fix for arcs being drawn twice</li>
+              <li>The model inventory of 26 assets</li>
+            </ul>
+          </section>
+          <section aria-labelledby="w2">
+            <h3 id="w2">Threat intelligence lead</h3>
+            <p>Cybersecurity</p>
+            <ul>
+              <li>Zeek, Suricata and Windows Event parsers</li>
+              <li>Matching events to assets</li>
+              <li>Risk score and attack-stage logic</li>
+              <li>ATT&amp;CK mapping and threat model</li>
+              <li>Mixed-source timeline scenario</li>
+            </ul>
+          </section>
+          <section aria-labelledby="w3">
+            <h3 id="w3">Platform lead</h3>
+            <p>Cybersecurity</p>
+            <ul>
+              <li>Database, REST API and live feed</li>
+              <li>Typed client that connects the interface to the API</li>
+              <li>Storage for custom rooms</li>
+              <li>Syslog parser</li>
+              <li>Recorded ransomware scenario</li>
+              <li>Checks that keep data formats in step</li>
+            </ul>
+          </section>
+        </div>
+      </section>
+    </main>
+    <!-- @footer -->
+  </body>
+</html>
