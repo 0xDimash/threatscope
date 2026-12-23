@@ -1,6 +1,6 @@
 # Threat model & classification
 
-**Status:** draft v0.1 — owned by Cyber A. Describes the *security meaning* of the data that
+**Status:** draft v0.3 — owned by Cyber A. Describes the *security meaning* of the data that
 `docs/api-contract.md` only describes *structurally*. If the two disagree, the contract wins
 and this file is wrong.
 
@@ -9,8 +9,12 @@ and this file is wrong.
 Implemented: mapping a raw source event to a contract `type`, a `severity`, an optional MITRE
 ATT&CK technique, and a `risk_delta` — for Zeek `notice.log`, Suricata `eve.json` alerts,
 RFC 3164 / RFC 5424 syslog, and Windows Event XML. Also implemented: resolving event endpoints
-to inventory assets (`backend/app/services/mapping.py`) and accumulating those events into a
-per-asset `RiskState` (`backend/app/services/risk.py`, `risk_snapshots`).
+to inventory assets including secondary interface addresses (`backend/app/services/mapping.py`),
+accumulating events into a per-asset `RiskState` (`backend/app/services/risk.py`,
+`risk_snapshots`), calculating likely attack paths across physical and logical topology layers
+(`backend/app/services/topology.py`), tracking per-device CVE exposure from NVD
+(`backend/app/ingest/cve.py`, `backend/app/services/cves.py`), and generating advisory event
+assessments (`backend/app/services/analysis.py`).
 
 Not implemented yet: correlation into incidents. Kill-chain progress is derived directly from
 event types (below), but it does not yet group events into a single narrative incident.
@@ -385,6 +389,184 @@ python3 simulator/simulate.py --scenario ransomware-municipal --speed 4
 Event ids are `scn-<scenario>-<run epoch>-<step index>`, so replaying the scenario creates
 fresh rows instead of being deduplicated by the repository.
 
+## Likely attack path
+
+Implemented in `backend/app/services/topology.py` (`attack_path`, pure graph calculation with no
+database access) and exposed via `POST /api/investigations`.
+
+### Calculated, not observed
+
+Sensors (Zeek, Suricata, syslog, Windows Event Log) report who acted (`src`) and who was hit
+(`dst`), not which intermediate switches, firewalls, or routers forwarded the traffic. ThreatScope
+therefore **calculates** the path as the unweighted shortest route (breadth-first search) over the
+recorded inventory links, breaking ties deterministically by asset id so the same event always
+yields the same route. Every UI view and report must label this path as **likely**, never
+observed.
+
+### Physical and logical layers
+
+Inventory links carry a `layer` field (`physical` or `logical`, defaulting to `logical`) because
+cabling and IP reachability rarely match one-to-one:
+
+- **`physical`:** cable connections between ports/interfaces as patched.
+- **`logical`:** host-to-host reachability / communication links.
+
+`POST /api/investigations` computes both layers independently and returns both `physical` and
+`logical` results. Nodes with `kind` in `{"external", "district"}` are never used as
+intermediate hops between internal hosts.
+
+### Redundant pairs
+
+Assets that form an HA pair share a `redundancy_group` string (for example, `perimeter-ha` on
+the active and standby firewalls).
+
+- On the **`logical`** layer, all members of a `redundancy_group` collapse into a single canonical
+  graph node (lowest asset id) so the pair counts as one logical hop. When an event names a
+  specific member as `src` or `dst`, that endpoint keeps its own asset id in `hops`.
+- On the **`physical`** layer, members are not collapsed because each unit has its own cables.
+- On both layers, other members of any `redundancy_group` touched by `hops` are listed in
+  `alternates`, signalling that traffic may have crossed the standby/peer unit instead.
+
+### Source, target, perimeter and exposed neighbours
+
+| Case | Result `status` | Behaviour |
+|---|---|---|
+| Missing or unknown `dst.asset_id` | `target_unknown` | Stops immediately; never guesses a destination. |
+| Unmapped internal IP, missing IP, or unparseable IP in `src` | `source_unknown` | Stops immediately; unmapped internal hosts are never guessed. |
+| External `src` (`kind == "external"` or unmapped non-internal IP) | `routed` / `no_route` | Sets `from_outside: true` and starts BFS from the **perimeter** — all non-external/non-district assets linked to an `external` asset (collected across both layers). |
+| Known internal `src` and `dst` with a connecting path | `routed` | Shortest path from `src` to `dst` on the requested layer. |
+| Known endpoints with no path on the requested layer | `no_route` | Empty `hops`, `alternates`, and `exposed`. |
+
+For a `routed` path, `exposed` lists every direct graph neighbour of each hop on that layer
+(excluding nodes already in `hops` or `alternates`), recording `{"asset_id", "via"}` to show
+adjacent devices reachable from the traversed path.
+
+### Limits (plain words for the thesis)
+
+- **Calculated heuristic, not packet telemetry:** a shortest path over inventory links cannot
+  prove which device or active/standby firewall packets actually crossed.
+- **No routing, ACL, or VLAN enforcement:** links are treated as undirected edges regardless of
+  `link.kind` (`network`, `dependency`, `dataflow`), firewall policies, NAT, or VLAN isolation.
+- **Inventory-dependent:** missing or outdated links produce wrong routes or `no_route`.
+- **Outbound external targets:** events aimed at an unmapped public IP (such as outbound C2 or
+  exfiltration with `dst.asset_id = null`) return `target_unknown` rather than tracing an
+  egress path to the perimeter.
+
+## CVE exposure
+
+Implemented in `backend/app/ingest/cve.py` (extraction) and `backend/app/services/cves.py`
+(NVD lookup, caching, and exposure evaluation), exposed via `/api/assets/{id}/cves*`,
+`/api/vulnerabilities`, and `POST /api/investigations`.
+
+### Extraction and matching
+
+`with_cves()` scans an event's `description` and `meta` values (and Suricata's
+`alert.metadata.cve`) for CVE identifiers (`CVE-YYYY-NNNN...`, normalizing `_` or spaces to `-`)
+and stores the sorted unique list in `event.meta.cves` when at least one id is found.
+
+Device vulnerability lookups use the public NVD 2.0 API only when explicitly triggered by
+`POST /api/assets/{id}/cves/check`; all reads, investigations, and demos run offline against
+stored `cve_records`. Two match modes exist and are never conflated:
+
+- **`exact`:** the asset has a CPE 2.3 string (`asset.cpe`) identifying vendor, product, and
+  version. NVD is queried with `cpeName=<cpe>&isVulnerable`, so a hit is tied to that version.
+- **`name`:** the asset has `vendor` and `model` without a `cpe`. NVD is queried via
+  `keywordSearch`, which ignores version numbers; hits are therefore labelled `possible`, never
+  `vulnerable`.
+
+Editing `firmware` moves the version component of a matching CPE automatically (marking the
+device `not_checked` until NVD is queried again); changing `vendor` or `model` clears `cpe` so
+an old product id is not reused.
+
+### Status semantics
+
+| Status | Meaning |
+|---|---|
+| `vulnerable` | Listed by NVD for this device's `exact` CPE and not marked patched. |
+| `patched` | Marked as patched on this device (`PUT /api/assets/{id}/cves/{cve}`). |
+| `possible` | Found by a `name` (keyword) search; device version is not confirmed. |
+| `not_listed` | Checked with an `exact` CPE and NVD does not list this CVE for that version. |
+| `unknown` | Device has never been checked, has no product details, or a `name` search did not return this CVE (absence in a text search proves nothing). |
+
+### Limits (plain words for the thesis)
+
+- **Freshness depends on the last check:** NVD is never queried during event reads or demos;
+  results are only as current as `checked_at` (and if an NVD request fails with HTTP 502, the
+  previous cached snapshot remains in place).
+- **Manual patch tracking:** `patched` reflects what an operator recorded in ThreatScope, not
+  live verification on the host.
+- **NVD/CPE blind spots:** NVD does not know about zero-day vulnerabilities, vendor-backported
+  security fixes that keep an older version string (common on enterprise Linux packages), or
+  compensating controls such as WAF rules and network segmentation.
+- **Imprecise name searches:** without a CPE, keyword search matches across versions and can
+  either over-report (`possible`) or miss CVEs whose text does not contain the exact vendor +
+  model string (`unknown`).
+
+## Event analysis
+
+Implemented in `backend/app/services/analysis.py` and exposed via `POST /api/analyses`.
+
+### Danger level and built-in rules
+
+The default analyser (`by_rules`) runs locally and offline, producing a `danger` level on a
+four-step scale (`low`, `medium`, `high`, `critical`), a short plain-language `summary`, and a
+list of first `actions`:
+
+1. Start from the event's sensor `severity` (`info` maps to `low`, index 0).
+2. If any CVE named by the event has status `vulnerable` on the target asset: **`+1` level**,
+   explain why, and prepend a patch action.
+3. Else if the event names at least one CVE and **all** of them have status `patched` on the
+   target asset: **`-1` level**, noting that the referenced CVE is recorded as patched.
+4. Else if the event names CVEs with unconfirmed statuses (`possible`, `unknown`, `not_listed`):
+   keep the level unchanged and prepend a version-verification action.
+5. If the target asset has `criticality >= 5`: **`+1` level**.
+6. Clamp the final index to `low..critical`.
+
+The explanation and base actions come from a built-in per-event-type `PLAYBOOK` table (falling
+back to `DEFAULT_PLAY` for types not in the table), plus a reminder to inspect up to three
+`exposed` neighbouring devices from the logical attack path.
+
+### Advisory only, and optional AI mode
+
+- **Advisory only:** ThreatScope never executes containment actions, blocks IPs, or disables
+  accounts. Every recommendation is guidance for a human analyst.
+- **Optional AI mode (`AI_ANALYSIS=true`):** **off by default.** When enabled (with the optional
+  `anthropic` dependency and API credentials configured), ThreatScope sends a JSON summary of the
+  event (`ts`, `type`, `severity`, `src`, `dst`, `description`, `mitre`), target device metadata
+  (`name`, `kind`, `criticality`, `tags`, `vendor`, `model`, `firmware`), CVE statuses, and the
+  calculated logical route to an external Anthropic Claude service (raw log files are not sent).
+  Calls are rate-limited (10/minute) and cached in memory (256 entries); any AI error falls back
+  to `by_rules` with a `note` explaining why. Every response labels `source` as `"rules"` or
+  `"ai"`.
+
+### Limits (plain words for the thesis)
+
+- **Static heuristics, not exploit confirmation:** rules adjust danger from inventory metadata
+  and CVE status without verifying whether an attack actually succeeded on the target host.
+- **Manual patch downgrade risk:** lowering danger by one step when a CVE is marked `patched`
+  relies on accurate manual bookkeeping and can under-score an incident if the patch was not
+  effective or another attack vector succeeded.
+- **Generic playbooks:** fixed first-step advice cannot replace organisation-specific incident
+  response runbooks or safety procedures (especially for OT/SCADA and public-safety systems).
+- **External AI trade-offs:** enabling AI mode shares internal network topology, device
+  versions, and incident details with an outside cloud provider and introduces external
+  availability, rate-limit, and wording-consistency risks; therefore it is disabled by default.
+
 ## Open questions
 
-- ATT&CK mapping for Suricata signatures: by `signature` prefix, `category`, or both?
+Resolved in earlier phases:
+
+- *Suricata ATT&CK mapping (signature prefix vs category):* **Resolved** in
+  `backend/app/ingest/suricata.py` — rule `alert.metadata.mitre_*` takes precedence when present
+  (dropping partial records that lack a tactic rather than inventing one), falling back to
+  `DEFAULT_MITRE` by `alert.category`.
+- *Critical events latching asset state to `compromised`:* **Resolved** in
+  `backend/app/services/risk.py` — critical events accumulate and decay with the 6-hour
+  half-life rather than latching permanently.
+
+Remaining open questions for future work:
+
+- Multi-event incident correlation across sources (grouping related alerts into one narrative
+  incident rather than independent events + 24 h kill-chain counts).
+- Replacing manual `patched` checkboxes with verified host/package inventory or vulnerability
+  scanner imports.
