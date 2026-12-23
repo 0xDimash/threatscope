@@ -69,6 +69,16 @@ def test_exposed_lists_neighbours_of_each_hop_but_not_areas_or_attackers() -> No
     assert {item["asset_id"] for item in physical["exposed"]} == {"dc", "db"}
 
 
+def test_exposed_lists_every_member_of_a_redundant_neighbour() -> None:
+    result = path({"asset_id": "web"}, "web")
+
+    assert result["exposed"] == [
+        {"asset_id": "dc", "via": "web"},
+        {"asset_id": "fw-a", "via": "web"},
+        {"asset_id": "fw-b", "via": "web"},
+    ]
+
+
 def test_internal_source_uses_its_own_asset() -> None:
     result = path({"ip": "10.0.0.5", "asset_id": "web"}, "db")
 

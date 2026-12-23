@@ -53,6 +53,14 @@ PLAYBOOK: dict[str, tuple[str, list[str]]] = {
             "Save the logs and a copy of the server before updating it",
         ],
     ),
+    "exploitation": (
+        "Someone is using a vulnerability to run code or gain access.",
+        [
+            "Isolate the device if its logs show the attempt worked",
+            "Look for new accounts, processes and outgoing connections on it",
+            "Save the logs before patching or restarting",
+        ],
+    ),
     "c2_beacon": (
         "The device may be taking orders from an attacker.",
         ["Isolate the device from the network", "Block the outside address"],
@@ -195,7 +203,8 @@ def by_rules(
     elif status:
         reasons.append(f"Whether {', '.join(status)} works on this device is not confirmed.")
         first.append(f"Compare the version of {_name(assets, target_id)} with the CVE entry")
-    if target and target["criticality"] >= 5:
+    # ``info`` is context only, so an important target alone does not make it dangerous.
+    if target and target["criticality"] >= 5 and event["severity"] != "info":
         level += 1
         reasons.append(f"{target['name']} is one of the most critical devices.")
 

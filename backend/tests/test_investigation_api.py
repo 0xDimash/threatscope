@@ -185,7 +185,15 @@ def test_a_patch_mark_never_lowers_danger(city) -> None:
     assert analyse(city, DEMO["demo-0017"])["danger"] == "critical"
 
 
-@pytest.mark.parametrize("kind", ["defacement", "policy_violation", "anomaly"])
+def test_a_critical_device_does_not_raise_an_info_event(city) -> None:
+    """``info`` is context only, however important the device is."""
+    event = {**DEMO["demo-0017"], "type": "other", "description": "x", "meta": {}}
+
+    assert analyse(city, {**event, "severity": "info"})["danger"] == "low"
+    assert analyse(city, {**event, "severity": "low"})["danger"] == "medium"
+
+
+@pytest.mark.parametrize("kind", ["defacement", "exploitation", "policy_violation", "anomaly"])
 def test_event_types_have_their_own_playbook(kind: str) -> None:
     assert analysis.PLAYBOOK[kind] != analysis.DEFAULT_PLAY
 

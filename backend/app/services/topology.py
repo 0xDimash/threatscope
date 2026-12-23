@@ -75,6 +75,11 @@ def attack_path(
         group = by_id[asset_id].get("redundancy_group")
         return groups[group][0] if group and layer == "logical" else asset_id
 
+    def members(key: str) -> list[str]:
+        """Devices a node stands for: the whole redundant group on the logical layer."""
+        group = by_id[key].get("redundancy_group")
+        return groups[group] if group and layer == "logical" else [key]
+
     neighbours: dict[str, set[str]] = {}
     entries: set[str] = set()
     for item in links:
@@ -135,9 +140,10 @@ def attack_path(
     seen = set(route) | set(hops) | alternates
     for hop, key in zip(hops, route):
         for other in sorted(neighbours.get(key, ())):
-            if other not in seen:
-                seen.add(other)
-                found["exposed"].append({"asset_id": other, "via": hop})
+            for member in members(other):
+                if member not in seen:
+                    seen.add(member)
+                    found["exposed"].append({"asset_id": member, "via": hop})
     return found
 
 
