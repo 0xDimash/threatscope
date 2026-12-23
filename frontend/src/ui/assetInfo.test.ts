@@ -4,7 +4,7 @@
  *   node_modules/.bin/esbuild src/ui/assetInfo.test.ts --bundle --platform=node --format=esm | node --input-type=module
  */
 import type { Asset, Endpoint } from '../types/contract';
-import { MISSING, assetFields, dstLabel, indexAssets, modelLabel, textOrDash } from './assetInfo';
+import { MISSING, assetFields, dstLabel, indexAssets, modelLabel, sensorLabel, textOrDash } from './assetInfo';
 
 let failures = 0;
 function check(name: string, actual: unknown, expected: unknown): void {
@@ -51,6 +51,10 @@ check('fields with a model', assetFields(firewall).slice(5, 7), [
 check('vendor repeated in the model', modelLabel({ ...scada, vendor: 'PostgreSQL', model: 'PostgreSQL' }), 'PostgreSQL');
 check('model without a vendor', modelLabel({ ...scada, model: 'X1' }), 'X1');
 check('fields unknown asset', assetFields(undefined).map((f) => f.value), [MISSING, MISSING, MISSING, MISSING, MISSING, MISSING]);
+
+check('known sensor', sensorLabel('win_evtx'), 'Windows Event Log');
+check('unknown sensor is shown unchanged', sensorLabel('demo-feed'), 'demo-feed');
+check('missing sensor', sensorLabel(''), MISSING);
 
 if (failures > 0) throw new Error(`${failures} check(s) failed`);
 console.log('all checks passed');

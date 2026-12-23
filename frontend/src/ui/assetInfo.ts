@@ -30,6 +30,17 @@ export function dstLabel(dst: Endpoint, index: AssetIndex): string {
   return MISSING;
 }
 
+/** Contract `raw_source` ids that read badly as they are. Others are shown unchanged. */
+const SENSOR_NAMES = new Map([
+  ['zeek', 'Zeek'], ['suricata', 'Suricata'], ['syslog', 'Syslog'], ['win_evtx', 'Windows Event Log'],
+]);
+
+/** Which sensor or log an event came from, e.g. "Windows Event Log"; `—` when missing. */
+export function sensorLabel(rawSource: string | null | undefined): string {
+  const id = rawSource?.trim() ?? '';
+  return SENSOR_NAMES.get(id) ?? (id || MISSING);
+}
+
 export interface DetailField {
   label: string;
   /** Plain text, already `—` when missing. Unused for `tags`. */

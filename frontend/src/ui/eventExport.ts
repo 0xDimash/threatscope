@@ -1,7 +1,7 @@
 /** Event list as CSV or JSON, and one investigated event as a Markdown report. Pure. */
 import type { Analysis, AttackPath, Investigation } from '../data/api';
 import type { SecurityEvent } from '../types/contract';
-import type { AssetIndex } from './assetInfo';
+import { sensorLabel, type AssetIndex } from './assetInfo';
 import { STATUS_TEXT, cveStatus, cvesOf, type ExposureIndex } from './exposure';
 
 const COLUMNS = [
@@ -69,6 +69,7 @@ export function investigationReport(
     `- Target: ${plain(nameOf(event.dst.asset_id, assets) ?? event.dst.host ?? event.dst.ip)} (${plain(event.dst.ip)})`,
     `- Description: ${plain(event.description)}`,
     `- MITRE ATT&CK: ${event.mitre ? plain(`${event.mitre.technique_id} ${event.mitre.technique}`) : '—'}`,
+    `- Reported by: ${plain(sensorLabel(event.raw_source))}`,
     `- Event id: ${plain(event.id)}`, '',
     '## Likely path', '',
     'Calculated from the recorded network links, not observed.', '',

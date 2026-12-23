@@ -104,6 +104,7 @@ const found: Investigation = {
 const report = investigationReport({ ...event, description: '# x\n[a](http://x)' }, found, null, index);
 check('report route', report.includes('- Logical: Internet (203.0.113.4) → Портал'), true);
 check('report escapes outside text', report.includes('\\# x \\[a\\](http://x)'), true);
+check('report names the sensor', report.includes('- Reported by: test'), true);
 
 if (failures > 0) throw new Error(`${failures} check(s) failed`);
 console.log('all checks passed');

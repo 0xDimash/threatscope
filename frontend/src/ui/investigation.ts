@@ -2,7 +2,7 @@
 import type { Analysis, Investigation } from '../data/api';
 import type { LinkLayer, SecurityEvent } from '../types/contract';
 import { describeFailure } from './apiMessages';
-import { MISSING, dstLabel, type AssetIndex } from './assetInfo';
+import { dstLabel, sensorLabel, type AssetIndex } from './assetInfo';
 import { button, el } from './dom';
 import { PATH_PROBLEM } from './eventExport';
 import { STATUS_TEXT } from './exposure';
@@ -29,10 +29,15 @@ export function renderInvestigation(host: HTMLElement, view: InvestigationView):
     button('netmap-link', assets.get(id)?.name ?? id, () => view.selectDevice(id));
 
   const source = event.src.asset_id ? assets.get(event.src.asset_id)?.name : null;
+  const from = source ?? event.src.host ?? event.src.ip;
+  const target = dstLabel(event.dst, assets);
   const parts: HTMLElement[] = [
     el('h3', '', event.type.replace(/_/g, ' ')),
     el('p', 'netmap-note', `${event.severity} · ${new Date(event.ts).toLocaleString()}`),
-    el('p', 'netmap-note', `From ${source ?? event.src.host ?? event.src.ip ?? MISSING} to ${dstLabel(event.dst, assets)}`),
+    // Host logs often name no source, so the description is what says what happened.
+    ...(event.description ? [el('p', '', event.description)] : []),
+    el('p', 'netmap-note', from ? `From ${from} to ${target}` : `On ${target}`),
+    el('p', 'netmap-note', `Reported by ${sensorLabel(event.raw_source)}`),
     el('h4', '', 'Likely path'),
   ];
   if (path.status === 'routed') {
