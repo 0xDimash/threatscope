@@ -11,6 +11,27 @@ ingestion (Zeek / Suricata / syslog) is next.
 
 ---
 
+## Project showcase
+
+[![The ThreatScope 3D room: white arcs run from an uplink ring to a server rack and a storage box](showcase/public/media/og.jpg)](showcase/)
+
+[`showcase/`](showcase/) is a small static website that presents the project: what it does, the
+design case study, how it is built, and which features work today, are in review or are planned.
+Its captures come from the app running locally on synthetic data.
+
+[Open the live demo](https://app.threatscope.dpdns.org/?replay=demo#/space/room) ·
+[Preview and build instructions](showcase/README.md)
+
+To run the showcase locally (Node 20+), then open <http://localhost:5190>:
+
+```bash
+cd showcase
+npm install
+npm run dev
+```
+
+---
+
 ## Team
 
 | Person | Background | Role | Owns |
@@ -64,6 +85,7 @@ threatscope/
 ├── simulator/       # synthetic attack feed for demos & tests
 ├── infra/           # docker-compose, Dockerfiles
 ├── contract/        # executable fixtures shared by backend and frontend
+├── showcase/        # static website that presents the project
 ├── docs/            # architecture, threat model, API contract, ADRs, backlog
 ├── .github/         # PR template, CI
 └── Makefile         # one-liners for the whole team
