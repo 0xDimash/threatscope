@@ -33,7 +33,7 @@
       "technique_id": "T1595",
       "technique": "Active Scanning"
     },
-    "description": "TCP SYN sweep across 1-1024 on egov portal"
+    "description": "External TLS certificate and HTTP service discovery on egov portal"
   },
   {
     "at": 8,
@@ -105,7 +105,7 @@
       "technique_id": "T1595",
       "technique": "Active Scanning"
     },
-    "description": "Modbus/TCP discovery on transit ONAY controller"
+    "description": "API endpoint and TLS fingerprinting on transit ONAY service"
   },
   {
     "at": 20,
@@ -339,7 +339,7 @@
       "technique_id": "T1190",
       "technique": "Exploit Public-Facing Application"
     },
-    "description": "Exploit attempt against egov portal upload endpoint"
+    "description": "Exploit attempt (CVE-2021-23017) against egov portal nginx service"
   },
   {
     "at": 78,
@@ -453,7 +453,7 @@
     "at": 112,
     "type": "ransomware",
     "severity": "critical",
-    "source": "win_evtx",
+    "source": "syslog",
     "src": {
       "ip": "10.10.4.21",
       "host": "egov-portal",
@@ -465,7 +465,7 @@
       "technique_id": "T1486",
       "technique": "Data Encrypted for Impact"
     },
-    "description": "Ransomware encrypts egov gateway configuration store"
+    "description": "Suspicious configuration overwrite and encryption activity on egov gateway"
   },
   {
     "at": 116,
@@ -573,7 +573,7 @@
       "technique_id": "T1021",
       "technique": "Remote Services"
     },
-    "description": "Service account pivot to municipal DC"
+    "description": "Service account and vCenter upload pivot attempt (CVE-2021-21972) to municipal DC"
   },
   {
     "at": 142,
@@ -609,7 +609,7 @@
       "technique_id": "T1021",
       "technique": "Remote Services"
     },
-    "description": "Lateral movement attempt from municipal DC to CCTV network segment"
+    "description": "Command-injection lateral pivot (CVE-2021-36260) from municipal DC to CCTV network"
   },
   {
     "at": 150,
@@ -657,13 +657,13 @@
       "host": "citizen-registry-db",
       "asset_id": "asset-citizen-registry-db"
     },
-    "dst_asset_id": "asset-citizen-registry-db",
+    "dst_asset_id": "asset-municipal-dc",
     "mitre": {
       "tactic": "exfiltration",
       "technique_id": "T1041",
       "technique": "Exfiltration Over C2 Channel"
     },
-    "description": "Compressed archive exfiltrated from citizen registry DB"
+    "description": "Compressed archive staged from citizen registry DB to municipal DC"
   },
   {
     "at": 168,
@@ -675,13 +675,13 @@
       "host": "citizen-registry-db",
       "asset_id": "asset-citizen-registry-db"
     },
-    "dst_asset_id": "asset-citizen-registry-db",
+    "dst_asset_id": "asset-egov-gateway",
     "mitre": {
       "tactic": "exfiltration",
       "technique_id": "T1041",
       "technique": "Exfiltration Over C2 Channel"
     },
-    "description": "Second exfiltration tranche from citizen registry DB"
+    "description": "Second exfiltration tranche forwarded from citizen registry DB toward egov gateway"
   },
   {
     "at": 174,
