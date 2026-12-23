@@ -45,23 +45,25 @@ function along(keys: readonly Key[], s: number): number {
   return keys[keys.length - 1][1];
 }
 
-/** Seconds into the recorded incident; -1 before it starts. */
+/** Clock value while no incident is running: early enough that no wire has left yet. */
+export const BEFORE = -2;
+/** Seconds into the recorded incident. */
 const CLOCK: Key[] = [
-  [1.75, -1], [2, 2], [2.6, 11.8], [3, 12.6], [3.6, 22], [4, 22.6], [4.6, 33.4],
-  [5, 35.4], [5.6, 40], [6, 42], [6.6, 52.4], [7, 52.4], [7.6, 8.6], [7.75, 8.6], [8, -1],
+  [1.75, BEFORE], [2, 2], [2.6, 11.8], [3, 12.6], [3.6, 22], [4, 22.6], [4.6, 33.4],
+  [5, 35.4], [5.6, 40], [6, 42], [6.6, 52.4], [7, 52.4], [7.6, 8.1], [7.75, 8.1], [8, BEFORE],
 ];
 export const clockAt = (s: number): number => along(CLOCK, s);
 
 /** 0 is morning, 1 is night. The incident lasts one day on this page, so light tells the time. */
-export const nightAt = (clock: number): number => smooth(34, 44, clock);
-/** 0..1 through the day before dusk; drives the sun. */
-export const dayAt = (clock: number): number => clamp(clock / 44);
+export const nightAt = (clock: number): number => smooth(40.4, 43, clock);
+/** 0..1 from morning to sunset; drives the sun. */
+export const dayAt = (clock: number): number => clamp(clock / 41);
 /** How far the lights have gone out, 0..1. */
 export const lockAt = (clock: number): number => clamp((clock - 43.5) / 8.5);
 
 export const riseAt = (s: number): number =>
   s < 4 ? smooth(0.66, 1.12, s) : s < 8.3 ? 1 - smooth(7.7, 8, s) : smooth(8.68, 9.02, s);
-export const revealAt = (s: number): number => smooth(0.12, 0.5, s) * (1 - smooth(1.15, 1.7, s));
+export const revealAt = (s: number): number => smooth(0.12, 0.5, s) * (1 - smooth(1, 1.42, s));
 /** The single line lifting off the page and coming apart. */
 export const liftAt = (s: number): number => smooth(7.82, 8.04, s) * (1 - smooth(8.62, 8.84, s));
 export const openAt = (s: number): number => smooth(8.06, 8.52, s);
@@ -75,18 +77,18 @@ const WIDE: PoseKey[] = [
   k(1, 0, 0, -2, -34, 30, 205), k(1.6, 0, 0, -2, -20, 27, 190),
   k(2, -2, 5, -14, 22, 21, 84), k(2.6, -2, 5, -12, 34, 19, 74),
   k(3, -2, 5, -8, 44, 15, 50), k(3.6, -2, 5, -8, 62, 17, 46),
-  k(4, 6, 3, -14, 26, 36, 98), k(4.6, 0, 2, -4, -8, 38, 96),
+  k(4, 6, 3, -14, 26, 34, 98), k(4.6, -1, 2, -7, -12, 33, 104),
   k(5, -13, 4, 4, -30, 20, 62), k(5.6, -12, 6, 0, -48, 17, 76),
   k(6, 0, 0, 0, -18, 34, 150), k(6.6, 0, 0, -2, 8, 40, 168),
   k(7, 0, 0, -4, 30, 36, 150), k(7.6, -2, 6, -9, -26, 16, 52),
-  k(8, 0, 9, 0, -30, 40, 62), k(8.6, 0, 11, 0, -38, 26, 74),
+  k(8, 0, 4, 0, -10, 52, 62), k(8.6, 0, 20, 0, -24, 28, 122),
   k(9, 0, 0, -2, -30, 34, 176), k(9.6, 0, 0, -2, -24, 32, 172),
 ];
 
 /** Portrait screens see a third of the width, so wide views move back and close views stay put. */
 const PHONE_DIST: Record<string, number> = {
   0: 92, 0.6: 84, 1: 330, 1.6: 310, 2: 118, 2.6: 108, 3: 78, 3.6: 74, 4: 165, 4.6: 165, 5: 100, 5.6: 118,
-  6: 270, 6.6: 290, 7: 250, 7.6: 84, 8: 104, 8.6: 118, 9: 300, 9.6: 290,
+  6: 270, 6.6: 290, 7: 250, 7.6: 84, 8: 104, 8.6: 178, 9: 300, 9.6: 290,
 };
 const TALL: PoseKey[] = WIDE.map((p) => ({ ...p, dist: PHONE_DIST[p.s] }));
 

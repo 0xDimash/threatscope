@@ -1,4 +1,4 @@
-import { clockAt, END, nightAt, openAt, poseAt, restAt, revealAt, riseAt, storyAt } from './track';
+import { BEFORE, clockAt, END, nightAt, openAt, poseAt, restAt, revealAt, riseAt, storyAt } from './track';
 
 const check = (ok: boolean, what: string): void => {
   if (!ok) throw new Error(what);
@@ -20,11 +20,11 @@ for (let y = 0, last = -1; y < 24000; y += 50) {
 // A chapter no taller than the window has no hold, and must not divide by zero.
 check(Number.isFinite(storyAt(500, 1000, [{ top: 0, height: 1000 }, { top: 1000, height: 900 }])), 'short chapters are finite');
 
-near(clockAt(0), -1, 'no incident over the log');
-near(clockAt(1.5), -1, 'no incident while the city is introduced');
+near(clockAt(0), BEFORE, 'no incident over the log');
+near(clockAt(1.5), BEFORE, 'no incident while the city is introduced');
 near(clockAt(6), 42, 'ransomware is about to start');
-near(clockAt(7.6), 8.6, 'the rewind ends just after the first email');
-near(clockAt(8.4), -1, 'no incident while the line is explained');
+near(clockAt(7.6), 8.1, 'the rewind ends just after the first email');
+near(clockAt(8.4), BEFORE, 'no incident while the line is explained');
 check(clockAt(7.3) < clockAt(7.1), 'the rewind runs backwards');
 
 near(nightAt(20), 0, 'day while the attacker gets in');
