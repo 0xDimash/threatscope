@@ -52,6 +52,25 @@ def test_ingest_accepts_correct_token(client: TestClient, monkeypatch: pytest.Mo
     assert response.json() == {"accepted": 0, "stored": 0}
 
 
+@pytest.mark.parametrize(
+    ("configured", "sent", "status"),
+    [("secret-token", "пароль", 401), ("пароль", "secret-token", 401), ("пароль", "пароль", 200)],
+)
+def test_ingest_compares_non_ascii_tokens(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, configured: str, sent: str, status: int
+) -> None:
+    """``hmac.compare_digest`` raises on non-ASCII text, which used to answer 500."""
+    monkeypatch.setattr(settings, "ingest_token", configured)
+
+    response = client.post(
+        "/api/ingest/batch",
+        json={"events": []},
+        headers={"Authorization": f"Bearer {sent}".encode()},
+    )
+
+    assert response.status_code == status
+
+
 def test_raw_ingest_requires_token(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "ingest_token", "secret-token")
     monkeypatch.setattr(settings, "allow_unauthenticated_ingest", False)
