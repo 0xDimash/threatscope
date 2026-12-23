@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Technology: ThreatScope</title>
+    <meta name="description" content="How ThreatScope turns a raw log line into a 3D arc: parsers, one event format, an explainable risk score, a live feed and a Three.js room." />
+    <!-- @head -->
+    <script type="module" src="./src/risk.js"></script>
+  </head>
+  <body>
+    <!-- @header -->
+    <main id="main" tabindex="-1">
+      <section class="page-head wrap">
+        <h1>From a log line to an arc</h1>
+        <p class="lead">One backend, one database, one browser app. The stack is small on purpose, so three students can run it, test it and explain every part of it.</p>
+      </section>
+
+      <section class="band wrap">
+        <h2>One alert, start to finish</h2>
+        <p class="measure">This synthetic Suricata alert was sent through a local copy of the system. Below is what came out at each step.</p>
+        <ol class="flow">
+          <li><h3>Read</h3><p>A sensor alert arrives as text. Each source has its own parser.</p><pre tabindex="0" aria-label="Input"><code>ET SCAN NMAP -sS
+category  Detection of
+          a Network Scan
+from  203.0.113.44
+to    10.10.4.21</code></pre></li>
+          <li><h3>Normalise</h3><p>Every source becomes the same event shape, with a severity and an ATT&amp;CK technique.</p><pre tabindex="0" aria-label="Normalised event"><code>type       port_scan
+severity   medium
+technique  T1046</code></pre></li>
+          <li><h3>Match</h3><p>The address is looked up in the inventory. An unknown address stays unknown.</p><pre tabindex="0" aria-label="Matched asset"><code>asset        Egov Portal
+criticality  4 of 5</code></pre></li>
+          <li><h3>Score</h3><p>The event adds to the risk of the asset it hit.</p><pre tabindex="0" aria-label="Risk contribution"><code>4.0 points
+× 1.3 for criticality
+= 5.2 of 100</code></pre></li>
+          <li><h3>Show</h3><p>The event is stored and pushed to every open browser, which draws it.</p><pre tabindex="0" aria-label="Drawn arc"><code>long-dash arc
+from the ring
+to PC-1</code></pre></li>
+        </ol>
+      </section>
+
+      <section class="band wrap">
+        <h2>How the parts fit</h2>
+        <div class="arch" role="group" aria-label="Architecture diagram: log sources and the simulator feed the backend, which stores events and serves the browser">
+          <div class="arch-col">
+            <h3>Sources</h3>
+            <ul><li>Zeek</li><li>Suricata</li><li>Syslog</li><li>Windows Event XML</li><li class="alt">Simulator (synthetic)</li></ul>
+          </div>
+          <p class="arch-link"><span>raw text</span></p>
+          <div class="arch-col arch-main">
+            <h3>Backend</h3>
+            <ul><li>Parsers</li><li>Asset matching</li><li>Risk and attack stages</li><li>SQLite event store</li></ul>
+          </div>
+          <p class="arch-link"><span>REST for history</span><span>WebSocket for live events</span></p>
+          <div class="arch-col">
+            <h3>Browser</h3>
+            <ul><li>3D room and arcs</li><li>Events and asset card</li><li>Replay and timeline</li></ul>
+          </div>
+        </div>
+        <p class="measure">Parsers take text and return events. They never touch the database or the network, so each one can be tested on sample files. In the browser, the 3D scene never fetches data itself. It draws what it is given, which is why live events and replays share one path.</p>
+      </section>
+
+      <section class="band wrap" id="risk">
+        <h2>A risk score you can check by hand</h2>
+        <div class="measure">
+          <p>The team chose a fixed rule over machine learning, because a thesis has to defend its numbers. Each event adds points for its severity. Important assets gain points faster, and points halve every six hours. After a day they no longer count.</p>
+        </div>
+        <form class="calc" id="calc">
+          <div class="calc-in">
+            <label>Event severity
+              <select name="sev"><option value="0">Info, 0 points</option><option value="1">Low, 1 point</option><option value="4">Medium, 4 points</option><option value="10" selected>High, 10 points</option><option value="25">Critical, 25 points</option></select>
+            </label>
+            <label>Number of events <output name="nOut">3</output><input type="range" name="n" min="1" max="10" value="3" /></label>
+            <label>Asset criticality <output name="cOut">5 of 5</output><input type="range" name="c" min="1" max="5" value="5" /></label>
+            <label>Hours since they happened <output name="hOut">0</output><input type="range" name="h" min="0" max="25" value="0" /></label>
+          </div>
+          <div class="calc-out">
+            <p class="calc-score"><output name="score">45.0</output> <span>of 100</span></p>
+            <div class="meter" aria-hidden="true"><i id="meter-fill"></i><b class="m20"></b><b class="m50"></b><b class="m80"></b></div>
+            <p class="calc-state" aria-live="polite">State: <strong id="calc-state">elevated</strong></p>
+            <p class="calc-sum" id="calc-sum">3 × 10 × 1.5 × 1.00 = 45.0</p>
+          </div>
+        </form>
+        <p class="note">Points shown are the ones the parsers assign. The recorded demo carries its own, smaller values. Below 20 is ok, from 20 elevated, from 50 critical, from 80 compromised.</p>
+      </section>
+
+      <section class="band wrap">
+        <h2>Stack</h2>
+        <dl class="stack">
+          <div><dt>Interface</dt><dd>TypeScript and Three.js, built with Vite. No interface framework.</dd></div>
+          <div><dt>Backend</dt><dd>Python with FastAPI, SQLAlchemy and Alembic migrations.</dd></div>
+          <div><dt>Storage</dt><dd>SQLite in a single file. We dropped PostgreSQL early, because one demo with one writer didn’t need a database server.</dd></div>
+          <div><dt>Running it</dt><dd>Docker Compose, or both halves directly on a laptop.</dd></div>
+        </dl>
+      </section>
+
+      <section class="band wrap split">
+        <div>
+          <h2>What has been tested</h2>
+          <p>The main branch’s checks were run locally on 23 December 2026. All 230 backend tests passed, along with the seven interface test files and the type check.</p>
+          <p>The parsers are tested on sample logs only. No live sensor has been connected yet.</p>
+        </div>
+        <div>
+          <h2>How fast it runs</h2>
+          <p>The room held 60 frames per second at 10 and at 50 events per second. This was measured in Chrome on a MacBook Air with an M4 chip.</p>
+          <p>Measuring paid off: every arc was being drawn twice. Fixing that cut draw calls from 138 to 99 at 10 events per second. Phones have only been emulated, so we make no claim about real ones.</p>
+        </div>
+      </section>
+
+      <section class="band wrap split">
+        <h2>Look inside</h2>
+        <div>
+          <p>The code is public. The live demo opens straight into the recorded scenario.</p>
+          <p class="actions"><a class="btn" href="https://github.com/0xDimash/threatscope" rel="noopener">View the source on GitHub</a> <a class="link" href="https://app.threatscope.dpdns.org/?replay=demo#/space/room" rel="noopener">Open the live demo</a></p>
+        </div>
+      </section>
+    </main>
+    <!-- @footer -->
+  </body>
+</html>

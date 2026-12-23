@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Features: ThreatScope</title>
+    <meta name="description" content="What ThreatScope does today, how defenders can use it, and which parts are still in review or planned." />
+    <!-- @head -->
+    <script type="module" src="./src/explorer.js"></script>
+  </head>
+  <body>
+    <!-- @header -->
+    <main id="main" tabindex="-1">
+      <section class="page-head wrap">
+        <h1>What ThreatScope does today</h1>
+        <p class="lead">Everything on this page is on the project’s main branch unless it is marked otherwise. All captures come from the app running locally on synthetic data.</p>
+      </section>
+
+      <section class="band wrap" id="follow">
+        <h2>Follow the recorded attack</h2>
+        <p class="measure">This is the scenario the live demo replays: a modelled city network is scanned, phished, entered and encrypted in 59 seconds. Move through it with the slider, or pick a mark.</p>
+        <div class="explorer" id="explorer">
+          <noscript><p>The interactive version needs JavaScript. You can also open the live demo from the footer.</p></noscript>
+        </div>
+        <p class="note">Marks use the app’s own code for severity: larger and solid is more serious, hollow and dashed is less.</p>
+      </section>
+
+      <section class="band wrap">
+        <h2>A room where each device stands for an asset</h2>
+        <div class="split wide-right">
+          <div>
+            <p>Orbit, zoom and select. When an event arrives, an arc travels from its source to the device it hit. Events from outside the network start at the ring above the floor.</p>
+            <p>Select a device and the camera moves to it. The card shows what the asset is, how critical it is, and a risk score from 0 to 100 that comes from the backend.</p>
+            <p>In this capture the citizen registry has a score of 84 after six synthetic events, which puts it in the “compromised” state.</p>
+          </div>
+          <figure class="shot">
+            <a href="./media/risk-1600.webp"><picture>
+              <source media="(max-width: 640px)" srcset="./media/risk-phone.webp" width="900" height="637" />
+              <img src="./media/risk-crop.webp" width="1200" height="720" loading="lazy" alt="The camera close to a white box labelled NAS. A card at the lower left reads Citizen Registry DB, criticality 5 of 5, risk 84.0 of 100, state compromised, 6 events in 24 hours." />
+            </picture></a>
+          </figure>
+        </div>
+      </section>
+
+      <section class="band wrap">
+        <h2>Time you can move through</h2>
+        <div class="split wide-right">
+          <div>
+            <p>Switch from Live to the recorded demo, or to stored history from the last 5 minutes up to 24 hours. Play at half, normal, double or four times speed.</p>
+            <p>The timeline has a row for each attack stage. Drag the playhead to scrub, select a device to see only its events, or step event by event with the arrow keys.</p>
+          </div>
+          <figure class="shot">
+            <a href="./media/timeline-1600.webp"><picture>
+              <source media="(max-width: 640px)" srcset="./media/timeline-phone.webp" width="900" height="870" />
+              <img src="./media/timeline-crop.webp" width="1200" height="283" loading="lazy" alt="Timeline panel with one row for each attack stage, starting with reconnaissance and initial access. Marks fill from left to right as the attack progresses." />
+            </picture></a>
+          </figure>
+        </div>
+      </section>
+
+      <section class="band wrap">
+        <h2>Rooms you can lay out yourself</h2>
+        <div class="split wide-right">
+          <div>
+            <p>Place seven kinds of device on a grid and bind each one to an asset in the inventory. The layout is saved on the backend, so it opens in another browser.</p>
+            <p>A device with no asset behind it says so. It never shows an invented score.</p>
+          </div>
+          <figure class="shot">
+            <a href="./media/builder-1600.webp"><img src="./media/builder-crop.webp" width="900" height="900" loading="lazy" alt="New space dialog with a list of components on the left, a grid with four placed devices on the right, and an asset binding menu below." /></a>
+          </figure>
+        </div>
+      </section>
+
+      <section class="band wrap">
+        <h2>On a phone, one panel at a time</h2>
+        <p class="measure">Replay, Timeline and Events share one bar at the bottom. Opening a panel resizes the 3D view, so nothing covers it. An Easy mode, on by default on phones, hides the secondary controls.</p>
+        <div class="phones" tabindex="0" role="region" aria-label="Phone captures">
+          <figure><img src="./media/phone-a-585.webp" width="585" height="1266" loading="lazy" alt="Phone layout with the room above and replay controls below." /><figcaption>Replay</figcaption></figure>
+          <figure><img src="./media/phone-timeline-585.webp" width="585" height="1266" loading="lazy" alt="Phone layout with a smaller room above and the attack timeline below." /><figcaption>Timeline</figcaption></figure>
+          <figure><img src="./media/phone-events-585.webp" width="585" height="1266" loading="lazy" alt="Phone layout with the room above and a list of recent events below." /><figcaption>Events</figcaption></figure>
+        </div>
+      </section>
+
+      <section class="band wrap">
+        <h2>Defensive uses</h2>
+        <p class="measure">ThreatScope reads logs that other tools have written. It does not scan, attack or block anything.</p>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Defensive uses">
+          <table>
+            <thead><tr><th scope="col">Task</th><th scope="col">Question it helps answer</th><th scope="col">What you use</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Monitoring</th><td>Which device is being hit, and is it getting worse?</td><td>Live room, risk score, severity filter</td></tr>
+              <tr><th scope="row">Incident review</th><td>What happened first, and which machine was the bridge?</td><td>History replay, timeline, asset filter</td></tr>
+              <tr><th scope="row">Briefing</th><td>How do I show this to someone who doesn’t read logs?</td><td>Replay, figure mode, image export</td></tr>
+              <tr><th scope="row">Teaching</th><td>What does each stage of an attack look like?</td><td>Recorded scenario, stage rows, ATT&amp;CK labels</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="band wrap" id="status">
+        <h2>Status</h2>
+        <p class="measure">Checked against the main branch and open pull requests on 23 December 2026.</p>
+        <div class="status-cols">
+          <section aria-labelledby="s1">
+            <h3 id="s1" class="st st-done">Working</h3>
+            <p>On the main branch, and seen running for this site or covered by the project’s tests.</p>
+            <ul>
+              <li>Parsers for Zeek notices, Suricata alerts, syslog and Windows Event XML</li>
+              <li>Matching addresses and hosts to 26 modelled assets</li>
+              <li>Risk score, threat level and attack-stage progress</li>
+              <li>Live updates over WebSocket</li>
+              <li>3D room, arcs, asset card, severity filter</li>
+              <li>Replay, history and drill-down timeline</li>
+              <li>Custom rooms saved on the backend</li>
+              <li>Connection and offline states</li>
+              <li>Phone layouts and Easy mode</li>
+              <li>Figure mode and image export</li>
+            </ul>
+          </section>
+          <section aria-labelledby="s2">
+            <h3 id="s2" class="st st-review">In review</h3>
+            <p>Written, in an open pull request, and not part of the main branch yet.</p>
+            <ul>
+              <li>Access control</li>
+              <li>Interface tests on every change</li>
+              <li>Version number and release notes in Settings</li>
+            </ul>
+          </section>
+          <section aria-labelledby="s3">
+            <h3 id="s3" class="st st-plan">Planned</h3>
+            <p>In the backlog. None of this works today.</p>
+            <ul>
+              <li>Grouping related events into one incident</li>
+              <li>Trials with live sensors</li>
+              <li>Testing with people outside the team</li>
+              <li>Measuring detection quality for the thesis</li>
+              <li>PostgreSQL as a second database option</li>
+              <li>Data retention, backup and production hardening</li>
+              <li>Frame-rate measurements on a real phone</li>
+            </ul>
+          </section>
+        </div>
+      </section>
+    </main>
+    <!-- @footer -->
+  </body>
+</html>

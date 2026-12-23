@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>ThreatScope: security events in a 3D room</title>
+    <meta name="description" content="ThreatScope is a university diploma project that turns security logs into a live 3D scene, so defenders can see which device was hit, from where, and how serious it is." />
+    <meta property="og:title" content="ThreatScope: security events in a 3D room" />
+    <meta property="og:description" content="A diploma project that turns security logs into a live 3D scene for defenders." />
+    <meta property="og:image" content="./media/og.jpg" />
+    <!-- @head -->
+    <script type="module" src="./src/home.js"></script>
+  </head>
+  <body class="home">
+    <div class="stage">
+      <!-- @header -->
+      <section class="hero wrap" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <h1 id="hero-title">Watch an intrusion move through a room</h1>
+          <p class="lead">ThreatScope turns security logs into a live 3D scene. People who defend a network can see which device was hit, where the attack came from and how serious it is.</p>
+          <p class="actions">
+            <a class="btn" href="https://app.threatscope.dpdns.org/?replay=demo#/space/room" rel="noopener">Open the live demo</a>
+            <a class="link" href="./design.html">Read the design case study</a>
+          </p>
+        </div>
+        <figure class="hero-film">
+          <video id="film" muted loop playsinline preload="none" poster="./media/replay-poster.webp" width="1600" height="900" aria-label="Recording of the ThreatScope room. White arcs travel from an uplink ring to devices such as a server rack and a storage box."><source src="./media/replay.mp4" type="video/mp4" /></video>
+          <figcaption>
+            <button id="film-toggle" class="quiet" type="button" hidden>Pause recording</button>
+            <span>Recorded from the running app, side panels hidden, synthetic attack.</span>
+          </figcaption>
+        </figure>
+      </section>
+    </div>
+
+    <main id="main" tabindex="-1">
+      <section class="band wrap split">
+        <div>
+          <h2>Logs list events. They don’t show how the events connect.</h2>
+          <p>A security sensor writes one line for each thing it notices. To understand an attack, someone has to read those lines, remember which address belongs to which machine, and hold the order in their head.</p>
+          <p>ThreatScope does that matching first. Each event becomes an arc that ends on the device it hit, and the order is kept on a timeline.</p>
+        </div>
+        <figure>
+          <pre class="log" tabindex="0" aria-label="Six events from the recorded scenario as text"><code>09:00:27  lateral_movement    10.10.0.2      10.10.1.10
+09:00:32  lateral_movement    10.10.1.10     10.10.2.5
+09:00:35  c2_beacon           203.0.113.6    10.10.1.10
+09:00:37  data_exfiltration   203.0.113.218  10.10.2.5
+09:00:38  data_exfiltration   203.0.113.218  10.10.2.5
+09:00:44  ransomware          10.10.1.10     10.10.2.5</code></pre>
+          <figcaption>Six of the 39 events in the recorded scenario, written as a log. The attacker reaches the data centre, then the citizen registry, then copies it out and encrypts it.</figcaption>
+        </figure>
+      </section>
+
+      <section class="band wrap">
+        <h2>The same attack in ThreatScope</h2>
+        <figure class="shot">
+          <a href="./media/timeline-1600.webp"><picture>
+            <source media="(max-width: 640px)" srcset="./media/phone-timeline-585.webp" width="585" height="1266" />
+            <img src="./media/timeline-1600.webp" srcset="./media/timeline-800.webp 800w, ./media/timeline-1600.webp 1600w" sizes="(min-width: 1280px) 1216px, 94vw" width="1600" height="1000" loading="lazy" alt="ThreatScope at second 41 of the replay. The 3D room is above, and a timeline below it shows events in rows, one for each attack stage, starting with reconnaissance." />
+          </picture></a>
+          <figcaption>Second 41 of 59. The timeline groups events by attack stage, and selecting a mark names its source, target and MITRE ATT&amp;CK technique.</figcaption>
+        </figure>
+        <p class="after"><a class="link" href="./features.html#follow">Step through all 39 events yourself</a></p>
+      </section>
+
+      <section class="band wrap">
+        <h2>Who it is for</h2>
+        <dl class="people">
+          <div><dt>Analysts on watch</dt><dd>See which device is taking hits now, and how its risk score is changing, without cross-checking addresses by hand.</dd></div>
+          <div><dt>People who have to explain an incident</dt><dd>Replay what happened at half speed or four times speed, stop at any event and export the view as a figure.</dd></div>
+          <div><dt>Students and teachers</dt><dd>Watch a full attack chain, from first scan to ransomware, on a model network where nothing can break.</dd></div>
+        </dl>
+        <p class="note">These are the users we designed for. The project has not been tested with them yet.</p>
+      </section>
+
+      <section class="band wrap split">
+        <div>
+          <h2>Where the project stands</h2>
+          <p>The full path from raw log to 3D arc runs today. Correlating events into incidents, trials on live sensors and user testing are still ahead.</p>
+          <p><a class="link" href="./features.html#status">See the full status list</a></p>
+        </div>
+        <ul class="status-list">
+          <li class="st st-done">Four log sources, one event format</li>
+          <li class="st st-done">Live 3D room with attack arcs</li>
+          <li class="st st-done">Explainable risk score for each device</li>
+          <li class="st st-done">Replay and drill-down timeline</li>
+          <li class="st st-review">Access control</li>
+          <li class="st st-plan">Grouping events into incidents</li>
+          <li class="st st-plan">Trials with live sensors and real users</li>
+        </ul>
+      </section>
+
+      <section class="band wrap split">
+        <h2>Three people, three areas</h2>
+        <div>
+          <p>I’m Pazun, the design and product lead. I own the interface, the 3D scene and the design system. My two teammates study cybersecurity: one leads threat intelligence, the other leads the platform.</p>
+          <p><a class="link" href="./design.html#contributions">See who built what</a></p>
+        </div>
+      </section>
+    </main>
+    <!-- @footer -->
+  </body>
+</html>
