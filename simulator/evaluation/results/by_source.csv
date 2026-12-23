@@ -1,0 +1,6 @@
+source,samples,correct,missed,wrong_type,wrongly_flagged,benign_ok,precision,recall,f1,fpr,severity_hits,severity_expected,severity_accuracy,mitre_hits,mitre_expected,mitre_accuracy
+zeek,18,9,2,0,1,6,0.9000,0.8182,0.8571,0.1429,9,9,1.0000,8,8,1.0000
+suricata,18,8,1,1,1,7,0.8000,0.8000,0.8000,0.2222,8,8,1.0000,8,8,1.0000
+syslog,19,7,3,0,1,8,0.8750,0.7000,0.7778,0.1111,5,7,0.7143,7,7,1.0000
+win_evtx,18,9,1,0,1,7,0.9000,0.9000,0.9000,0.1250,9,9,1.0000,9,9,1.0000
+overall,73,33,7,1,4,28,0.8684,0.8049,0.8354,0.1515,31,33,0.9394,32,32,1.0000

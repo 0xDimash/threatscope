@@ -387,51 +387,59 @@ fresh rows instead of being deduplicated by the repository.
 
 ## Detection evaluation
 
+ThreatScope does not inspect network traffic: Zeek, Suricata, syslog and Windows Event Log
+produce raw records, and our adapters classify them into `SecurityEvent` objects.
 `backend/app/services/evaluation.py` runs all four ingestion adapters (`zeek`, `suricata`,
-`syslog`, `win_evtx`) against a labelled raw-log corpus (`simulator/evaluation/corpus.json`,
-56 cases: 14 per source) to measure what the adapters detect, miss and wrongly flag.
+`syslog`, `win_evtx`) against an independent labelled raw-log corpus
+(`simulator/evaluation/corpus.json`, v2.0, 73 cases: 41 attacks, 20 harmless records, and
+12 malformed inputs) to measure parser classification accuracy — not upstream sensor detection.
+Full method, provenance/licences, real parser bugs found, and limits are documented in
+`simulator/evaluation/README.md`.
 
 ### Verdict rule
 
-Consistent with the severity scale above, an emitted `SecurityEvent` counts as a **detection**
-only when `type != "other"` and `severity != "info"` (`risk_delta > 0`). Skipped lines and
-`other` / `info` context records count as not flagged.
+Consistent with the severity scale above, an emitted `SecurityEvent` counts as a flagged event
+only when `type != "other"` and `severity != "info"` (`risk_delta > 0`). Skipped lines,
+`ValueError` rejections on malformed XML, and `other` / `info` context records count as "no
+event".
 
-- **Detected (TP):** an attack case produces a flagged event matching `expected_type`.
-- **Missed (FN):** an attack case produces no flagged event (skipped or degraded to
-  `other`/`info`), or produces a different type (`misclassified`).
-- **Wrongly flagged (FP):** a benign case produces a flagged event, or an attack is
-  misclassified into another attack type.
-- **Benign OK (TN):** a benign case produces no flagged event.
+- **Correct (TP):** an attack record produces a flagged event matching `expected_type`.
+- **Missed (FN):** an attack record produces no flagged event.
+- **Wrong type:** an attack record produces a flagged event with a different `type` (counts as
+  FN for the expected type and FP for the predicted type).
+- **Wrongly flagged (FP):** a harmless or malformed record produces a flagged event.
+- **Benign/malformed OK (TN):** a harmless or malformed record produces no flagged event.
+- **Severity & MITRE accuracy:** measured over correctly typed detections against labels taken
+  from upstream source documentation and the severity scale above.
 
 ### Running the benchmark
 
-One command prints the Markdown tables and writes chart-ready CSVs (`by_source.csv`,
-`by_attack_type.csv`, `cases.csv`), `summary.md` and `summary.json`:
+One command prints the Markdown tables and writes deterministic chart-ready CSVs
+(`by_source.csv`, `by_event_type.csv`, `cases.csv`), `summary.md` and `summary.json`:
 
 ```bash
-cd backend && python3 -m app.services.evaluation --out-dir /tmp/threatscope-eval
+cd backend && python3 -m app.services.evaluation --out-dir ../simulator/evaluation/results
 ```
 
-### Baseline results (corpus v1.0)
+### Baseline results (corpus v2.0)
 
-| Source | Cases | Detected (TP) | Missed (FN) | Wrongly flagged (FP) | Benign OK (TN) | Precision | Recall | F1 | FPR | ATT&CK match |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `zeek` | 14 | 9 | 1 | 1 | 3 | 90.0% | 90.0% | 90.0% | 25.0% | 8/8 |
-| `suricata` | 14 | 8 | 1 | 1 | 4 | 88.9% | 88.9% | 88.9% | 20.0% | 8/8 |
-| `syslog` | 14 | 7 | 2 | 1 | 4 | 87.5% | 77.8% | 82.3% | 20.0% | 7/7 |
-| `win_evtx` | 14 | 9 | 1 | 1 | 3 | 90.0% | 90.0% | 90.0% | 25.0% | 9/9 |
-| **`overall`** | **56** | **33** | **5** | **4** | **14** | **89.2%** | **86.8%** | **88.0%** | **22.2%** | **32/32** |
+| Source | Samples | Correct | Missed | Wrong type | Wrongly flagged | Benign/malformed OK | Precision | Recall | F1 | Severity acc. | MITRE acc. |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `zeek` | 18 | 9 | 2 | 0 | 1 | 6 | 90.0% | 81.8% | 85.7% | 9/9 (100.0%) | 8/8 (100.0%) |
+| `suricata` | 18 | 8 | 1 | 1 | 1 | 7 | 80.0% | 80.0% | 80.0% | 8/8 (100.0%) | 8/8 (100.0%) |
+| `syslog` | 19 | 7 | 3 | 0 | 1 | 8 | 87.5% | 70.0% | 77.8% | 5/7 (71.4%) | 7/7 (100.0%) |
+| `win_evtx` | 18 | 9 | 1 | 0 | 1 | 7 | 90.0% | 90.0% | 90.0% | 9/9 (100.0%) | 9/9 (100.0%) |
+| **`overall`** | **73** | **33** | **7** | **1** | **4** | **28** | **86.8%** | **80.5%** | **83.5%** | **31/33 (93.9%)** | **32/32 (100.0%)** |
 
-The corpus deliberately includes real rule-based limitations rather than tuning to 100%:
-
-- **Missed (FN):** unmapped Zeek prefixes (`Exfil::`), unmapped Suricata categories
-  (`Lateral Movement Detected`), firewall port scans below the 5-port threshold in syslog,
-  web-server syslog lines without an adapter rule, and encoded PowerShell in Sysmon 1
-  (classified by Event ID only, without command-line inspection).
-- **Wrongly flagged (FP):** noisy blanket rules (`Weird::`, Suricata `Misc activity`), a
-  single legitimate operator `sudo` typo, and authorised IT group membership changes
-  (Security 4732) where host logs alone lack administrative intent.
+The corpus deliberately reports unmodified parser behaviour rather than tuning to 100%,
+exposing real bugs (RFC 5424 `'su root' failed for` missed by `syslog.py`, single `sshd` failed
+logins over-scored as `high` instead of `low`, Suricata `Attempted Administrator Privilege
+Gain` mapping Log4j RCE to `credential_attack` instead of `web_attack`) alongside known
+rule-based limits (unmapped Zeek `Intel::Notice` / `Exfil::`, unmapped Suricata custom lateral
+category, 4-port stealth scans below the 5-port syslog threshold, Sysmon 1 encoded PowerShell
+without command-line inspection, and context-free false positives on `Weird::`, `Misc
+activity`, single `sudo` typos, and authorised Security 4732 changes). All 12 malformed records
+produced no threat event.
 
 ## Open questions
 
