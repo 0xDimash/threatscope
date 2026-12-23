@@ -8,14 +8,18 @@ Targets are inventory assets that exist as devices in the room (see
     python3 simulator/demo_scenario.py --out simulator/demo/defence-demo.json \
         --out frontend/src/ui/demoScenario.json   # write the same bytes to both copies
     python3 simulator/demo_scenario.py --check simulator/demo/defence-demo.json
+    python3 simulator/demo_scenario.py --post     # send the same events to the backend
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import random
 import sys
+import urllib.error
+import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -23,6 +27,8 @@ from typing import Any
 SEED = 20260312
 BASE = datetime(2026, 3, 12, 9, 0, 0, tzinfo=timezone.utc)
 DATA_FILE = Path(__file__).resolve().parent.parent / "data" / "assets.json"
+TOKEN_ENV = "INGEST_TOKEN"
+AUTH_HINT = f"set {TOKEN_ENV} to the backend's value"
 
 ATTACKS: dict[str, dict[str, str]] = {
     "recon": {"severity": "low", "tactic": "reconnaissance", "id": "T1595", "name": "Active Scanning"},
@@ -137,10 +143,46 @@ def render(seed: int = SEED) -> str:
     return json.dumps(build(seed), indent=2, ensure_ascii=False) + "\n"
 
 
+def auth_headers() -> dict[str, str]:
+    """Bearer header for ``/api/ingest*`` when ``INGEST_TOKEN`` is set.
+
+    Mirrors ``simulate.py``; the token comes from the environment and is never written
+    to a file or a log line.
+    """
+    token = os.environ.get(TOKEN_ENV, "").strip()
+    return {"Authorization": f"Bearer {token}"} if token else {}
+
+
+def post_events(url: str, events: list[dict[str, Any]]) -> None:
+    payload = json.dumps({"events": events}).encode()
+    headers = {"Content-Type": "application/json", **auth_headers()}
+    request = urllib.request.Request(url, data=payload, headers=headers, method="POST")
+    try:
+        with urllib.request.urlopen(request, timeout=5) as response:
+            response.read()
+    except urllib.error.HTTPError as exc:
+        if exc.code == 401:
+            print(
+                f"[simulator] 401 Unauthorized; {AUTH_HINT} "
+                f"(the backend reads the same {TOKEN_ENV} variable).",
+                flush=True,
+            )
+            raise SystemExit(2) from None
+        print(f"[simulator] backend returned HTTP {exc.code}: {exc.reason}", flush=True)
+    except urllib.error.URLError as exc:
+        print(f"[simulator] backend unreachable: {exc}", flush=True)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Deterministic defence demo scenario")
     parser.add_argument("--out", action="append", default=[], help="write here (repeatable)")
     parser.add_argument("--check", action="append", default=[], help="fail if this file differs")
+    parser.add_argument(
+        "--post",
+        action="store_true",
+        help="POST the generated events to the backend instead of only printing/writing",
+    )
+    parser.add_argument("--url", default="http://localhost:8000/api/ingest/batch")
     args = parser.parse_args()
     text = render()
     status = 0
@@ -150,7 +192,9 @@ def main() -> int:
             status = 1
     for path in args.out:
         Path(path).write_text(text, encoding="utf-8")
-    if not args.out and not args.check:
+    if args.post:
+        post_events(args.url, build()["events"])
+    if not args.out and not args.check and not args.post:
         sys.stdout.write(text)
     return status
 
