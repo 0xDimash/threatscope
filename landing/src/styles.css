@@ -71,11 +71,12 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 /* The story: one stage that stays, captions that pass */
 .story { position: relative; --sky: var(--paper); }
 .stage { position: sticky; top: 0; height: 100vh; height: 100lvh; overflow: hidden; background: var(--sky); }
-.stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.stage > canvas, .still { position: absolute; inset: 0; width: 100%; height: 100%; }
+.still { object-fit: cover; object-position: 70% 50%; }
 .flat { background: var(--page); }
 .model { opacity: 0; transition: opacity 0.5s; touch-action: pan-y; }
 [data-mode='live'] .model { opacity: 1; }
-[data-mode='flat'] .flat { opacity: calc(1 - 0.86 * var(--scrim)); }
+[data-mode='flat'] .play { display: none; }
 .exploring .model { cursor: grab; }
 .exploring .model:active { cursor: grabbing; }
 .scrim { position: absolute; inset: 0; pointer-events: none; opacity: var(--scrim, 0); background: linear-gradient(90deg, var(--sky) 14%, color-mix(in srgb, var(--sky) 86%, transparent) 28%, color-mix(in srgb, var(--sky) 40%, transparent) 40%, transparent 56%); }

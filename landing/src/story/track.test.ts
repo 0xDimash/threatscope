@@ -1,4 +1,4 @@
-import { BEFORE, clockAt, END, nightAt, openAt, poseAt, restAt, revealAt, riseAt, storyAt } from './track';
+import { BEFORE, clockAt, END, nightAt, openAt, poseAt, restAt, revealAt, riseAt, scrollAt, storyAt } from './track';
 
 const check = (ok: boolean, what: string): void => {
   if (!ok) throw new Error(what);
@@ -18,6 +18,9 @@ for (let y = 0, last = -1; y < 24000; y += 50) {
   last = s;
 }
 // A chapter no taller than the window has no hold, and must not divide by zero.
+for (const s of [0, 0.3, 0.6, 0.85, 1, 4.6, 5.5, 8.99, END]) {
+  near(storyAt(scrollAt(s, 700, chapters), 700, chapters), s, `scrollAt finds ${s} again`);
+}
 check(Number.isFinite(storyAt(500, 1000, [{ top: 0, height: 1000 }, { top: 1000, height: 900 }])), 'short chapters are finite');
 
 near(clockAt(0), BEFORE, 'no incident over the log');

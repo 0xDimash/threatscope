@@ -1,10 +1,14 @@
 /** Connects the page to the model: scroll to story position, captions, clock strip, explore controls. */
 import { DURATION, EVENTS, assetName, clock as clockText } from '../data';
+import skies from '../stills/skies.json';
 import { layoutLog, paintLog } from './log';
 import type { StoryScene } from './scene';
-import { BEFORE, clockAt, nightAt, openAt, poseAt, restAt, smooth, storyAt, type ChapterBox } from './track';
+import { BEFORE, clockAt, nightAt, openAt, poseAt, restAt, scrollAt, smooth, storyAt, type ChapterBox } from './track';
 
 const EXPLORE = 9;
+/** One picture of the scene per chapter, for browsers that cannot draw it. Made by scripts/stills.mjs. */
+const STILLS = import.meta.glob<string>('../stills/*.webp', { eager: true, query: '?url', import: 'default' });
+const still = (chapter: number, phone: boolean): string => STILLS[`../stills/${phone ? 'phone' : 'wide'}-${chapter}.webp`];
 /** Buildings named in each chapter. The explore chapter names the rest while pointed at. */
 const NAMED: Record<number, string[]> = {
   2: ['asset-akimat-portal'],
@@ -22,6 +26,7 @@ export function initStory(): void {
   const stage = $('.stage');
   const flat = $<HTMLCanvasElement>('.flat');
   const model = $<HTMLCanvasElement>('.model');
+  const picture = $<HTMLImageElement>('.still');
   const nav = $('.nav');
   const strip = $('.strip');
   const time = $('.strip-time');
@@ -36,7 +41,10 @@ export function initStory(): void {
   const { tokens } = layoutLog();
 
   let scene: StoryScene | null = null;
+  let pictures = false; // still pictures instead of the scene
   let boxes: ChapterBox[] = [];
+  let place = 0; // where the scrollbar is in the story
+  let inView = true;
   let width = 1;
   let height = 1;
   let ratio = Math.min(devicePixelRatio, portrait.matches ? 2 : 1.75);
@@ -57,10 +65,13 @@ export function initStory(): void {
 
   function measure(): void {
     const rect = stage.getBoundingClientRect();
+    const turned = boxes.length > 0 && Math.round(rect.width) !== width;
     width = Math.round(rect.width);
     height = Math.round(rect.height);
     const top = scrollY + story.getBoundingClientRect().top;
     boxes = chapters.map((c) => ({ top: c.offsetTop + top, height: c.offsetHeight }));
+    // Turning a phone changes every height, so put the reader back at the same moment.
+    if (turned && inView) scrollTo({ top: scrollAt(place, innerHeight, boxes), behavior: 'instant' });
     if (story.dataset.mode !== 'live') paintFlat();
     scene?.resize(width, height, ratio);
     dirty = true;
@@ -68,8 +79,8 @@ export function initStory(): void {
 
   // ---- State --------------------------------------------------------------------------------------
   const wanted = (): number => {
-    const s = storyAt(scrollY, innerHeight, boxes);
-    return calm.matches ? restAt(s) : s;
+    place = storyAt(scrollY, innerHeight, boxes);
+    return calm.matches || pictures ? restAt(place) : place;
   };
   let s = 0;
   let dirty = true;
@@ -120,18 +131,28 @@ export function initStory(): void {
   function show(): void {
     const clock = now();
     const chapter = Math.min(EXPLORE, Math.floor(s + 0.12));
-    const exploring = s > 8.95;
+    const ending = s > 8.95;
+    const exploring = ending && !pictures;
     scene?.draw({ s, clock, turn: (exploring ? turn : 0) + pointer.sx * 2.2, tilt: s > 0.9 ? -pointer.sy * 1.2 : 0 });
 
     if (scene && scene.sky !== shownSky) {
       shownSky = scene.sky;
       story.style.setProperty('--sky', shownSky);
     }
-    document.documentElement.classList.toggle('night', !!scene && nightAt(clock) > 0.5 && inView);
+    if (pictures) {
+      const on = chapter > 0;
+      picture.hidden = !on;
+      if (on) {
+        const src = still(chapter, portrait.matches);
+        if (picture.getAttribute('src') !== src) picture.src = src;
+        story.style.setProperty('--sky', skies[chapter - 1]);
+      }
+    }
+    document.documentElement.classList.toggle('night', (!!scene || pictures) && nightAt(clock) > 0.5 && inView);
     nav.classList.toggle('solid', s < 0.74);
     stage.style.setProperty('--scrim', String(poseAt(s, portrait.matches).shift));
 
-    const timed = clock > 0 && (s < 8 || exploring);
+    const timed = clock > 0 && (s < 8 || ending);
     strip.hidden = !timed;
     if (timed) {
       const text = `0:${String(Math.floor(clock)).padStart(2, '0')}`;
@@ -166,7 +187,6 @@ export function initStory(): void {
   let frame = 0;
   let last = 0;
   let slow = 0;
-  let inView = true;
   function loop(stamp: number): void {
     frame = requestAnimationFrame(loop);
     const delta = Math.min(0.1, (stamp - last) / 1000);
@@ -284,10 +304,14 @@ export function initStory(): void {
   const stayFlat = (reason: unknown): void => {
     console.info('Showing the story without 3D.', reason);
     scene = null;
+    pictures = true;
     story.dataset.mode = 'flat';
-    story.style.removeProperty('--sky');
-    document.documentElement.classList.remove('night');
+    setPlaying(false);
+    for (const tag of tags.values()) tag.classList.remove('on');
+    $('.hint').textContent = 'This browser cannot draw the 3D city, so you are seeing still pictures of it. Where WebGL works, you can turn the city and move to any second.';
+    for (let i = 1; i <= EXPLORE; i++) new Image().src = still(i, portrait.matches);
     paintFlat();
+    s = wanted();
     dirty = true;
   };
   model.addEventListener('webglcontextlost', () => stayFlat('The graphics context was lost.'));
@@ -296,10 +320,7 @@ export function initStory(): void {
     // ?s=4.5 opens the page at that point of the story, for captures.
     const at = Number(new URLSearchParams(location.search).get('s'));
     if (at) {
-      const { top, height: tall } = boxes[Math.floor(at)];
-      const hold = tall - innerHeight;
-      const u = at % 1;
-      scrollTo(0, Math.ceil(top + (u <= 0.6 ? (u / 0.6) * hold : hold + ((u - 0.6) / 0.4) * innerHeight)));
+      scrollTo(0, Math.ceil(scrollAt(at, innerHeight, boxes)));
       s = wanted();
     }
   }

@@ -30,6 +30,15 @@ export function storyAt(scrollY: number, viewport: number, chapters: ChapterBox[
   return clamp(i + HOLD + (1 - HOLD) * clamp((y - hold) / Math.max(1, height - hold)), 0, END);
 }
 
+/** The scroll position that shows `s`: the way back from `storyAt`. */
+export function scrollAt(s: number, viewport: number, chapters: ChapterBox[]): number {
+  const i = Math.min(chapters.length - 1, Math.floor(s));
+  const { top, height } = chapters[i];
+  const hold = Math.max(1, height - viewport);
+  const u = s - i;
+  return top + (u <= HOLD ? (u / HOLD) * hold : hold + ((u - HOLD) / (1 - HOLD)) * (height - hold));
+}
+
 /** Where reduced motion parks the scene: the end of the chapter whose caption fills the window. */
 export const restAt = (s: number): number => Math.min(END, Math.round(s - 0.3 + 0.001) + HOLD);
 
