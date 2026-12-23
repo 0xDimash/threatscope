@@ -193,6 +193,7 @@ export async function createCity(options: CityOptions): Promise<City> {
       }),
     );
 
+  const coreCount = blocks.length;
   const rnd = random(20260312);
   const cell = 3.1;
   for (let gx = -18; gx <= 18; gx++) {
@@ -438,17 +439,28 @@ export async function createCity(options: CityOptions): Promise<City> {
     height = Math.max(1, Math.round(rect.height));
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
-    if (small.matches) camera.setViewOffset(width, height, 0, -height * 0.05, width, height);
-    else camera.setViewOffset(width, height, -width * 0.232, -height * 0.035, width, height);
+    lastOrbit = -1;
     camera.updateProjectionMatrix();
   }
 
   const project = new Vector3();
+  const hero = stage.parentElement!;
+  let lastOrbit = -1;
   function place(): void {
-    const angle = 0.62 + Math.sin(now * 0.07) * 0.09 + pointer.sx * 0.1 + turn;
-    const lift = 0.62 + Math.cos(now * 0.055) * 0.025 - pointer.sy * 0.05;
+    const progress = Math.min(1, Number(hero.style.getPropertyValue('--orbit')) / 0.78);
+    const orbit = progress * progress * (3 - 2 * progress);
+    if (orbit !== lastOrbit) {
+      buildings.count = coreCount + Math.round((blocks.length - coreCount) * orbit);
+      const offset = small.matches ? -0.05 : 0.025;
+      camera.setViewOffset(width, height, 0, height * (offset - (1 - orbit) * (small.matches ? 0.005 : 0.12)), width, height);
+      lastOrbit = orbit;
+    }
+    sources.forEach(source => { source.visible = progress > 0.8; });
+    arcs.forEach(arc => { if (arc.group.visible) arc.group.scale.setScalar(progress > 0.8 ? 1 : 0); });
+    const angle = 0.62 - (1 - orbit) * 2.45 + Math.sin(now * 0.07) * 0.09 + pointer.sx * 0.1 + turn;
+    const lift = 0.62 - (1 - orbit) * (small.matches ? 0.02 : 0.19) + Math.cos(now * 0.055) * 0.025 - pointer.sy * 0.05;
     // Keep the city's width on screen on narrow stages.
-    const distance = small.matches ? 112 * Math.max(1, 0.92 / camera.aspect) : 136 * Math.max(1, 1.5 / camera.aspect);
+    const distance = (1 + (1 - orbit) * (small.matches ? 0.27 : 0.39)) * (small.matches ? 118 * Math.max(1, 0.94 / camera.aspect) : 121 * Math.max(1, 1.55 / camera.aspect));
     camera.position.set(
       target.x + Math.sin(angle) * Math.cos(lift) * distance,
       target.y + Math.sin(lift) * distance,
@@ -460,17 +472,20 @@ export async function createCity(options: CityOptions): Promise<City> {
       project.copy(tag.at);
       project.y += tag.id === 'external' ? 2.6 : 1;
       project.project(camera);
+      const x = (project.x * 0.5 + 0.5) * width;
+      const margin = small.matches ? tag.el.offsetWidth / 2 + 4 : 0;
+      const labelX = small.matches ? Math.max(margin, Math.min(width - margin, x)) : x;
       tag.el.style.transform =
-        `translate(${((project.x * 0.5 + 0.5) * width).toFixed(1)}px, ${((-project.y * 0.5 + 0.5) * height).toFixed(1)}px) translate(-50%, -100%)`;
+        `translate(${labelX.toFixed(1)}px, ${((-project.y * 0.5 + 0.5) * height).toFixed(1)}px) translate(-50%, -100%)`;
     }
   }
 
   function step(delta: number): void {
     now += delta;
-    played += delta;
+    if (hero.classList.contains('exploring')) played += delta;
     time.value = now;
     if (played > DURATION + REST) rewind(0);
-    while (cursor < EVENTS.length && EVENTS[cursor].t <= played) {
+    while (hero.classList.contains('exploring') && cursor < EVENTS.length && EVENTS[cursor].t <= played) {
       latest = EVENTS[cursor];
       launch(latest, now);
       cursor++;
@@ -603,6 +618,11 @@ export async function createCity(options: CityOptions): Promise<City> {
   });
   canvas.addEventListener('pointercancel', () => (grab = null));
   canvas.addEventListener('pointerleave', () => tags.forEach((tag) => tag.el.classList.remove('hot')));
+  // A paused replay freezes event time, but the camera still follows scroll.
+  const cameraObserver = new MutationObserver(() => {
+    if (!running && !document.hidden && hero.getBoundingClientRect().bottom > 0) step(0);
+  });
+  cameraObserver.observe(hero, { attributes: true, attributeFilter: ['style'] });
   const observer = new ResizeObserver(() => { resize(); step(0); });
   resize();
   place();
@@ -630,6 +650,7 @@ export async function createCity(options: CityOptions): Promise<City> {
     dispose() {
       cancelAnimationFrame(frame);
       observer.disconnect();
+      cameraObserver.disconnect();
       removeEventListener('pointermove', onPointer);
       renderer.dispose();
     },

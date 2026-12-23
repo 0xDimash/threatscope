@@ -27,7 +27,17 @@ export function initMenu(): void {
   });
   matchMedia('(min-width: 901px)').addEventListener('change', () => set(false));
 
-  const stick = (): void => void nav.classList.toggle('stuck', scrollY > 24);
+  const journey = document.querySelector<HTMLElement>('.journey')!;
+  const hero = document.querySelector<HTMLElement>('.hero')!;
+  const stick = (): void => {
+    const travel = journey.offsetHeight - hero.offsetHeight;
+    const progress = travel > 0 ? Math.min(1, Math.max(0, scrollY / travel)) : 1;
+    if (hero.style.getPropertyValue('--orbit') !== String(progress)) hero.style.setProperty('--orbit', String(progress));
+    hero.classList.toggle('exploring', progress >= 0.68);
+    nav.classList.toggle('stuck', scrollY > 24 || !travel);
+  };
+  addEventListener('resize', stick);
+  new ResizeObserver(stick).observe(journey);
   addEventListener('scroll', stick, { passive: true });
   stick();
 
@@ -46,7 +56,9 @@ export function initMenu(): void {
 }
 
 export function initReveal(): void {
-  const items = document.querySelectorAll<HTMLElement>('.preview-screen');
+  const items = document.querySelectorAll<HTMLElement>(
+    '.section > .wrap > *, .demo > .wrap > *, .appendix, .final > .wrap, .foot-row',
+  );
   const observer = new IntersectionObserver(
     (entries) => {
       for (const e of entries) {
@@ -74,3 +86,15 @@ export function initInView(): void {
   onMotion(mark);
   mark();
 }
+
+// Keep direct links to the expandable sections usable.
+function revealSection(): void {
+  const section = document.getElementById(location.hash.slice(1));
+  const panel = section?.closest('details');
+  if (panel && !panel.open) {
+    panel.open = true;
+    section?.scrollIntoView();
+  }
+}
+window.addEventListener('hashchange', revealSection);
+revealSection();

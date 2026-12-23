@@ -15,6 +15,63 @@ export function initHero(): void {
   const time = hero.querySelector<HTMLElement>('.hud-time')!;
   const line = hero.querySelector<HTMLElement>('.hud-event')!;
 
+  const log = hero.querySelector<HTMLElement>('.incident-log')!;
+  let currentTag: HTMLElement | null = null;
+  const toggle = hero.querySelector<HTMLButtonElement>('.log-toggle')!;
+  function showLog(open: boolean): void {
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.textContent = open ? 'Close log' : 'Event log';
+    if (open) log.scrollTop = (rows[active]?.offsetTop ?? 0) - log.clientHeight / 3;
+  }
+  toggle.onclick = () => showLog(toggle.getAttribute('aria-expanded') !== 'true');
+  hero.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') {
+      showLog(false);
+      toggle.focus();
+    }
+  });
+  document.addEventListener('pointerdown', (event) => {
+    if (toggle.getAttribute('aria-expanded') === 'true' && !(event.target as Element).closest('.incident')) showLog(false);
+  });
+  const rows = EVENTS.map((event) => {
+    const row = document.createElement('button');
+    row.disabled = true;
+    row.dataset.severity = event.severity;
+    const stamp = document.createElement('span');
+    stamp.textContent = clock(event.t);
+    const kind = document.createElement('strong');
+    kind.textContent = typeLabel(event.type);
+    const destination = document.createElement('small');
+    destination.textContent = assetName(event.dstAsset);
+    row.append(stamp, kind, destination);
+    row.title = [event.severity, event.srcIp, event.technique].filter(Boolean).join(' · ');
+    row.onclick = () => {
+      setPlaying(false);
+      city?.seek(event.t + 0.05);
+      if (toggle.offsetWidth) {
+        showLog(false);
+        toggle.focus({ preventScroll: true });
+      }
+    };
+    log.append(row);
+    return row;
+  });
+  let active = -2;
+  function highlight(index: number): void {
+    if (index === active) return;
+    rows[active]?.removeAttribute('aria-current');
+    active = index;
+    currentTag?.classList.remove('current');
+    const id = EVENTS[index]?.dstAsset;
+    currentTag = id ? hero.querySelector<HTMLElement>(`.tag[data-asset="${CSS.escape(id)}"]`) : null;
+    currentTag?.classList.add('current');
+    const row = rows[index];
+    row?.setAttribute('aria-current', 'true');
+    if (!log.matches(':hover, :focus-within')) {
+      log.scrollTop = row ? row.offsetTop - (log.clientHeight - row.offsetHeight) / 2 : 0;
+    }
+  }
+
   for (const event of EVENTS) {
     const tick = document.createElement('i');
     tick.dataset.severity = event.severity;
@@ -88,11 +145,14 @@ export function initHero(): void {
         onReady: () => {
           hero.dataset.mode = 'live';
           strip.disabled = false;
-          info.firstElementChild!.textContent = 'Drag to turn. Click a building.';
+          toggle.hidden = false;
+          rows.forEach(row => row.disabled = false);
+          info.replaceChildren();
         },
         onPick: pick,
         onTick: (seconds, latest) => {
           position = seconds;
+          highlight(latest ? EVENTS.indexOf(latest) : -1);
           const text = clock(seconds);
           if (time.textContent !== text) {
             time.textContent = text;

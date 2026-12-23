@@ -6,14 +6,14 @@ const files = import.meta.glob<string>('./captures/*.webp', { eager: true, query
 const file = (name: string): string => files[`./captures/${name}.webp`];
 
 const STOPS = [
-  { t: 3, seen: 3, title: 'Someone is looking around.' },
-  { t: 11, seen: 8, title: 'Phishing begins.' },
-  { t: 16, seen: 11, title: 'Passwords under attack.' },
-  { t: 21, seen: 14, title: 'A foothold calls home.' },
-  { t: 35, seen: 22, title: 'The attacker moves inside.' },
-  { t: 40, seen: 26, title: 'Data leaves the network.' },
-  { t: 48, seen: 33, title: 'Ransomware spreads.' },
-  { t: 51, seen: 35, title: 'The last devices fall.' },
+  { t: 3, seen: 3, title: 'Network reconnaissance' },
+  { t: 11, seen: 8, title: 'Phishing attempts' },
+  { t: 16, seen: 11, title: 'Credential attacks' },
+  { t: 21, seen: 14, title: 'Command and control traffic' },
+  { t: 35, seen: 22, title: 'Lateral movement' },
+  { t: 40, seen: 26, title: 'Data exfiltration' },
+  { t: 48, seen: 33, title: 'Ransomware spreads' },
+  { t: 51, seen: 35, title: 'Ransomware reaches additional devices' },
 ];
 
 export function initPreview(): void {
