@@ -45,3 +45,8 @@ The speaker button loads `src/audio/city.mp3` on first use. This file combines a
 30.30 seconds with a two-second crossfade baked into the recording. The sound effects start at
 31 seconds. Keep the offsets in `src/story/sound.ts` in sync with edits to this file.
 `src/story/cues.ts` maps the scroll position and replay events to the sounds.
+The soundtrack fades with the visible height of the city. Even an instant jump to the footer
+leaves about two seconds of decay. Returning mid-fade keeps the loop in place. Muting or
+hiding the tab silences it promptly. To check sync, scroll through the story and run the replay.
+Listen for the first phishing and access events, four new destinations, data leaving and lockdown.
+Each of the four explanation steps should click as its text lights up.

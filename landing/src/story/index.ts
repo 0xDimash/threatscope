@@ -5,7 +5,7 @@ import { FACE, buildingName, lang, ui } from '../i18n/ui';
 import frames from '../stills/frames.json';
 import { layoutLog, paintLog } from './log';
 import type { StoryScene } from './scene';
-import { BEFORE, clockAt, nightAt, openAt, poseAt, restAt, scrollAt, smooth, storyAt, type ChapterBox } from './track';
+import { BEFORE, clockAt, nightAt, layerCount, poseAt, restAt, scrollAt, smooth, storyAt, storyVolume, type ChapterBox } from './track';
 
 const EXPLORE = 9;
 /** One picture of the scene per chapter, for browsers that cannot draw it. Made by scripts/stills.mjs. */
@@ -98,13 +98,14 @@ export function initStory(): void {
     return calm.matches || pictures ? restAt(place) : place;
   };
   let s = 0;
+  let jumping = false;
   let dirty = true;
   let chosen = 30; // the visitor's second in the last chapter
   let playing = false;
   let turn = 0;
   const pointer = { x: 0, y: 0, sx: 0, sy: 0 };
   const now = (): number => {
-    const own = smooth(8.72, 9, s);
+    const own = smooth(8.72, 8.95, s);
     return own ? BEFORE + (chosen - BEFORE) * own : clockAt(s);
   };
 
@@ -144,7 +145,7 @@ export function initStory(): void {
   let shownSky = '';
   function show(): void {
     const clock = now();
-    sound.update(s, clock);
+    sound.update(s, clock, jumping);
     const chapter = Math.min(EXPLORE, Math.floor(s + 0.12));
     const ending = s > 8.95;
     const exploring = ending && !pictures;
@@ -183,8 +184,8 @@ export function initStory(): void {
     if (exploring && Number(range.value) !== chosen) range.value = String(chosen);
     if (exploring) range.setAttribute('aria-valuetext', ui.seconds(Math.floor(chosen)));
 
-    const open = openAt(s);
-    steps.forEach((li, i) => li.classList.toggle('on', s > 7.9 && open >= [0, 0.06, 0.34, 0.66][i]));
+    const count = layerCount(s);
+    steps.forEach((li, i) => li.classList.toggle('on', i < count));
 
     if (scene || pictures) {
       // Small screens name only what the visitor picked, so the city stays visible.
@@ -216,9 +217,14 @@ export function initStory(): void {
     if (calm.matches || Math.abs(gap) < 0.0004) {
       if (gap) dirty = true;
       s = target;
+      jumping = false;
     } else {
       // A long jump (an anchor link) starts close to its goal instead of racing through every chapter.
-      if (Math.abs(gap) > 2) s = target - Math.sign(gap) * 0.7;
+      if (Math.abs(gap) > 2) {
+        jumping = true;
+        s = target - Math.sign(gap) * 0.7;
+      }
+      if (Math.abs(gap) < 0.025) jumping = false;
       s += (target - s) * ease;
       dirty = true;
     }
@@ -248,7 +254,7 @@ export function initStory(): void {
   function run(): void {
     cancelAnimationFrame(frame);
     if (!inView) document.documentElement.classList.remove('night');
-    sound.setVisible(inView && !document.hidden);
+    sound.setVisible(!document.hidden);
     if (!inView || document.hidden) return;
     last = performance.now();
     dirty = true;
@@ -310,7 +316,13 @@ export function initStory(): void {
   new ResizeObserver(measure).observe(document.body);
   addEventListener('resize', measure);
   const ground = $('.ground');
-  const settle = (): void => void nav.classList.toggle('grounded', ground.getBoundingClientRect().top < nav.offsetHeight);
+  const settle = (): void => {
+    const bottom = ground.getBoundingClientRect().top;
+    nav.classList.toggle('grounded', bottom < nav.offsetHeight);
+    sound.setVolume(storyVolume(bottom, innerHeight));
+  };
+  addEventListener('resize', settle);
+  document.addEventListener('visibilitychange', settle);
   addEventListener('scroll', settle, { passive: true });
   settle();
   portrait.addEventListener('change', measure);

@@ -1,4 +1,4 @@
-import { BEFORE, clockAt, END, nightAt, openAt, poseAt, restAt, revealAt, riseAt, scrollAt, storyAt } from './track';
+import { BEFORE, clockAt, END, nightAt, openAt, poseAt, restAt, revealAt, riseAt, scrollAt, storyAt, storyVolume, layerCount } from './track';
 
 const check = (ok: boolean, what: string): void => {
   if (!ok) throw new Error(what);
@@ -56,4 +56,16 @@ for (const phone of [false, true]) {
     check(pose.el > 5 && pose.el < 90, `the camera stays above ground at ${s}`);
     last = pose;
   }
+}
+
+for (const height of [390, 844, 900]) {
+  near(storyVolume(2 * height, height), 1, 'full volume in the city');
+  near(storyVolume(height * 0.5, height), 0.5, 'half volume target halfway out');
+  near(storyVolume(-10, height), 0, 'silent below the story');
+  for (let bottom = 0; bottom < height; bottom++) {
+    check(storyVolume(bottom, height) <= storyVolume(bottom + 1, height), 'continuous exit');
+  }
+}
+for (const [s, count] of [[7.88, 0], [8, 1], [8.16, 2], [8.27, 3], [8.4, 4]]) {
+  near(layerCount(s), count, 'visible explanation steps at ' + s);
 }

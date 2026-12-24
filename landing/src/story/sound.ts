@@ -69,10 +69,17 @@ function score(ctx: AudioContext, buffer: AudioBuffer) {
   let previousTension = -1;
   let lastPick = -1;
   return {
-    fade(on: boolean) {
+    scrollToVolume(volume: number) {
+      // Web Audio starts each new target at the current gain. A quick reversal
+      // continues the fade from exactly where it was, even between frames.
+      master.gain.setTargetAtTime(0.8 * volume, ctx.currentTime, 0.38);
+    },
+    mute() {
+      for (const sample of active) sample.stop(ctx.currentTime + 0.075);
+      master.gain.setTargetAtTime(0, ctx.currentTime, 0.012);
+    },
+    reset() {
       track = cueTracker();
-      if (!on) for (const sample of active) sample.stop(ctx.currentTime + 0.075);
-      master.gain.setTargetAtTime(on ? 0.8 : 0, ctx.currentTime, on ? 0.09 : 0.012);
     },
     select() {
       if (ctx.currentTime - lastPick < 0.12) return;
@@ -113,7 +120,8 @@ export function initSound(button: HTMLButtonElement) {
   let context: AudioContext | undefined;
   let music: ReturnType<typeof score> | undefined;
   let enabled = false;
-  let visible = true;
+  let visible = !document.hidden;
+  let volume = 1;
   let position = 0;
   let time = -2;
   let stop: number | undefined;
@@ -140,12 +148,21 @@ export function initSound(button: HTMLButtonElement) {
     button.removeAttribute('aria-busy');
   }
 
+  // Seven time constants leave the tail more than 60 dB below its starting level.
+  // Leave the context running until then so re-entering the story is seamless.
+  function suspendAfter(ms: number) {
+    window.clearTimeout(stop);
+    stop = window.setTimeout(() => {
+      if (!enabled || !visible || volume === 0) void context?.suspend();
+    }, ms);
+  }
+
   function sync() {
     button.setAttribute('aria-pressed', String(enabled));
     window.clearTimeout(stop);
     if (!enabled || !visible) {
-      music?.fade(false);
-      stop = window.setTimeout(() => void context?.suspend(), 100);
+      music?.mute();
+      suspendAfter(100);
       return;
     }
     try {
@@ -156,7 +173,9 @@ export function initSound(button: HTMLButtonElement) {
       loading ??= load(ctx);
       void Promise.all([resumed, loading]).then(() => {
         if (context !== ctx || !enabled || !visible) return;
-        music?.fade(true);
+        music?.reset();
+        music?.scrollToVolume(volume);
+        if (!volume) suspendAfter(2800);
         music?.update(position, time);
       }).catch(() => { if (context === ctx) disable(); });
     } catch { disable(); }
@@ -167,10 +186,23 @@ export function initSound(button: HTMLButtonElement) {
     sync();
   });
   return {
-    update(s: number, clock: number) {
+    setVolume(value: number) {
+      if (value === volume) return;
+      const returning = volume === 0;
+      volume = value;
+      if (!enabled || !visible || !context) return;
+      if (returning) sync();
+      else {
+        music?.scrollToVolume(volume);
+        if (!volume) suspendAfter(2800);
+      }
+    },
+    update(s: number, clock: number, jumping: boolean) {
       position = s;
       time = clock;
-      if (enabled && visible) music?.update(s, clock);
+      if (!enabled || !visible || !volume) return;
+      if (jumping) music?.reset();
+      music?.update(s, clock);
     },
     select() {
       if (enabled && visible) music?.select();
