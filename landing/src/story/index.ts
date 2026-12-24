@@ -161,6 +161,9 @@ export function initStory(): void {
     }
     document.documentElement.classList.toggle('night', (!!scene || pictures) && nightAt(clock) > 0.5 && inView);
     nav.classList.toggle('solid', s < 0.74);
+    const focus = smooth(0.6, 0.94, s);
+    stage.style.setProperty('--log-filter', focus === 1 ? 'none' :
+      `blur(${5 * (1 - focus)}px) contrast(${0.72 + 0.28 * focus}) brightness(${1.14 - 0.14 * focus})`);
     stage.style.setProperty('--scrim', String(poseAt(s, portrait.matches).shift));
 
     const timed = clock > 0 && (s < 8 || ending);
