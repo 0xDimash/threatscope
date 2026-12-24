@@ -37,3 +37,11 @@ npm run build      # typecheck, then dist/
 
 Fonts: Archivo and Geist Mono, and Inter for Russian and Kazakh, because Archivo has no Cyrillic (all
 SIL OFL, see `src/fonts/`).
+
+## Optional sound
+
+The speaker button loads `src/audio/city.mp3` on first use. This file combines an original Sound
+(AudioGen) ambient recording, tactile effects and a glass chime. The music loops from 0.30 to
+30.30 seconds with a two-second crossfade baked into the recording. The sound effects start at
+31 seconds. Keep the offsets in `src/story/sound.ts` in sync with edits to this file.
+`src/story/cues.ts` maps the scroll position and replay events to the sounds.
