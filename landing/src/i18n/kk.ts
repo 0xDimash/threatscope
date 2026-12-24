@@ -7,6 +7,7 @@ export const kk: Record<string, string> = {
   'Skip the animated story': 'Анимациялық оқиғаны өткізіп жіберу',
   'ThreatScope, back to top': 'ThreatScope, беттің басына',
   Main: 'Негізгі мәзір',
+  Sound: 'Дыбыс',
   Language: 'Тіл',
   'How it works': 'Бұл қалай жұмыс істейді',
   'Try it here': 'Байқап көру',

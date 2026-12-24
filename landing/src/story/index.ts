@@ -1,4 +1,5 @@
 /** Connects the page to the model: scroll to story position, captions, clock strip, explore controls. */
+import { initSound } from './sound';
 import { DURATION, EVENTS, clock as clockText } from '../data';
 import { FACE, buildingName, lang, ui } from '../i18n/ui';
 import frames from '../stills/frames.json';
@@ -35,6 +36,7 @@ const NAMED: Record<number, string[]> = {
 
 export function initStory(): void {
   const $ = <T extends Element = HTMLElement>(q: string): T => document.querySelector<T>(q)!;
+  const sound = initSound($<HTMLButtonElement>('.sound'));
   const story = $('.story');
   const stage = $('.stage');
   const flat = $<HTMLCanvasElement>('.flat');
@@ -141,6 +143,7 @@ export function initStory(): void {
   let shownSky = '';
   function show(): void {
     const clock = now();
+    sound.update(s, clock);
     const chapter = Math.min(EXPLORE, Math.floor(s + 0.12));
     const ending = s > 8.95;
     const exploring = ending && !pictures;
@@ -244,6 +247,7 @@ export function initStory(): void {
   function run(): void {
     cancelAnimationFrame(frame);
     if (!inView) document.documentElement.classList.remove('night');
+    sound.setVisible(inView && !document.hidden);
     if (!inView || document.hidden) return;
     last = performance.now();
     dirty = true;

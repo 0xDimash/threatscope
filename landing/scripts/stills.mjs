@@ -82,7 +82,7 @@ async function share(port) {
   const page = await open(port);
   for (const [lang, title] of Object.entries(TITLES)) {
     await page.load(5.5, 1200, 630, 1, lang && `${lang}/`);
-    await page.run(hide('.nav nav, .nav .btn, .lang, .strip, .tags { display: none !important } .chapters * { visibility: hidden !important } .card .caption { gap: 0; padding-bottom: 40px } .card h2 { font-size: 66px; max-width: 520px } :root:is(:lang(ru), :lang(kk)) .card h2 { font-size: 56px }'));
+    await page.run(hide('.nav nav, .nav .btn, .sound, .lang, .strip, .tags { display: none !important } .chapters * { visibility: hidden !important } .card .caption { gap: 0; padding-bottom: 40px } .card h2 { font-size: 66px; max-width: 520px } :root:is(:lang(ru), :lang(kk)) .card h2 { font-size: 56px }'));
     await page.run(`(() => {
       const h2 = document.createElement('h2');
       h2.textContent = ${JSON.stringify(title)};

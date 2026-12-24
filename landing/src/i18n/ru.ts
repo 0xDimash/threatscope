@@ -7,6 +7,7 @@ export const ru: Record<string, string> = {
   'Skip the animated story': 'Пропустить анимированную историю',
   'ThreatScope, back to top': 'ThreatScope, в начало страницы',
   Main: 'Основное меню',
+  Sound: 'Звук',
   Language: 'Язык',
   'How it works': 'Как это работает',
   'Try it here': 'Попробовать',

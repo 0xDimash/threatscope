@@ -74,6 +74,9 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .nav > * { pointer-events: auto; }
 .brand { display: inline-flex; align-items: center; gap: 10px; margin-right: auto; font-weight: 720; font-stretch: 112%; font-size: 1.1875rem; letter-spacing: -0.02em; text-decoration: none; }
 .logo { width: 28px; height: 28px; }
+.sound { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 50%; }
+.sound:hover { background: var(--rule); }
+.sound[aria-pressed="false"] .audible, .sound[aria-pressed="true"] .silent { display: none; }
 .lang { position: relative; font-size: 1rem; }
 .lang summary { padding: 9px 4px; font-weight: 560; cursor: pointer; list-style: none; text-decoration: underline; text-underline-offset: 0.3em; text-decoration-thickness: 2px; }
 .lang summary::-webkit-details-marker { display: none; }
@@ -220,12 +223,13 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 }
 
 /* Short, wide screens such as a phone on its side */
-@media (max-width: 480px) {
-  .nav { gap: 14px; }
+@media (max-width: 560px) {
+  .nav { gap: 6px; }
+  .nav .btn-small { padding-inline: 10px; }
   .nav .long { display: none; }
   .nav .short { display: inline; }
 }
-@media (max-width: 370px) {
+@media (max-width: 425px) {
   .nav .brand span { display: none; }
 }
 @media (max-height: 560px) and (orientation: landscape) {
