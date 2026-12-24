@@ -132,6 +132,7 @@ export function initStory(): void {
     }
   }
   function pick(id: string): void {
+    sound.select();
     chosenId = id;
     const hits = EVENTS.filter((e) => e.dstAsset === id);
     picked.hidden = false;
