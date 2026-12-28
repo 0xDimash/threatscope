@@ -132,7 +132,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 
 /* How one line becomes a picture */
 .steps { display: grid; gap: 18px; }
-.steps li { opacity: 0.45; transition: opacity 0.4s; }
+.steps li { opacity: 0.68; transition: opacity 0.4s; }
 .steps li.on { opacity: 1; }
 .steps p { margin-top: 3px; font-size: 1.0625rem; line-height: 1.45; }
 .taller .caption { padding-bottom: 40px; gap: 30px; }

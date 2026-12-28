@@ -80,6 +80,11 @@ export function renderMenu(root: HTMLElement, callbacks: MenuCallbacks): void {
   version.textContent = appVersion();
   brand.append(version);
 
+  const provenance = document.createElement('p');
+  provenance.className = 'menu-provenance';
+  provenance.textContent = 'Demo inventory and scenarios are simulated. CVE records come from NVD.';
+  brand.append(provenance);
+
   const side = document.createElement('aside');
   side.className = 'menu-side';
 

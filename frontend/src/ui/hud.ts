@@ -1,5 +1,5 @@
 import type { Asset, RiskState, SecurityEvent, Severity } from '../types/contract';
-import { MISSING, assetFields, dstLabel, indexAssets, type AssetIndex } from './assetInfo';
+import { MISSING, assetFields, assetTitle, dstLabel, eventRowLabel, indexAssets, type AssetIndex } from './assetInfo';
 import { chipFor, emptyEventsText, type Link } from './connectionState';
 import { attachCardMinimise, attachEventsPanel, mountHideAll } from './panels';
 import { button } from './dom';
@@ -34,6 +34,8 @@ export interface HudApi {
   setClock(clock: (() => number) | null): void;
   /** Feed state for the status chip and the empty-list text. */
   setConnection(link: Link, connectedBefore: boolean): void;
+  /** Override the empty-list text while a replay is selected; null restores the feed text. */
+  setEmptyHint(hint: string | null): void;
   dispose(): void;
 }
 
@@ -173,6 +175,7 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
   let lastRisk: RiskState | null = null;
   let lastBound: boolean | null = null;
   let link: Link = 'reconnecting';
+  let emptyHint: string | null = null;
 
   // Empty list: say why it is empty. A frozen feed must never read as "no attacks".
   const emptyEl = document.createElement('div');
@@ -183,7 +186,7 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
       emptyEl.remove();
       return;
     }
-    emptyEl.textContent = emptyEventsText(link);
+    emptyEl.textContent = emptyHint ?? emptyEventsText(link);
     if (!emptyEl.isConnected) eventsEl.appendChild(emptyEl);
   }
   function renderEvent(ev: SecurityEvent): HTMLElement {
@@ -204,6 +207,7 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
     typeEl.textContent = ev.type;
     assetEl.textContent = dstLabel(ev.dst, inventory);
     timeEl.textContent = timeLabel(ev.ts, clock ? clock() : Date.now());
+    row.setAttribute('aria-label', eventRowLabel(ev, inventory));
     paintBadge(row, ev);
     row.addEventListener('click', () => {
       openedEvent = ev;
@@ -248,12 +252,18 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
   function renderDetail(id: string, risk: RiskState | null, bound: boolean | null): void {
     const head = document.createElement('div');
     head.className = 'hud-detail-head';
+    const asset = inventory.get(id);
+    const heading = assetTitle(asset, id);
+    detail.setAttribute('role', 'region');
+    detail.setAttribute('aria-label', `Asset details: ${heading}`);
     const title = document.createElement('strong');
-    title.textContent = id;
+    title.textContent = heading;
     const close = document.createElement('button');
     close.type = 'button';
     close.className = 'hud-detail-close';
     close.textContent = '×';
+    close.setAttribute('aria-label', 'Close asset card');
+    close.title = 'Close asset card';
     close.addEventListener('click', () => {
       detail.hidden = true;
       currentId = null;
@@ -269,7 +279,8 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
 
     const body = document.createElement('div');
     body.className = 'hud-detail-body';
-    for (const field of assetFields(inventory.get(id))) {
+    for (const field of assetFields(asset)) {
+      if (asset && field.label === 'name') continue; // already the card heading
       if (field.tags && field.tags.length) {
         const chips = document.createElement('span');
         chips.className = 'hud-tags';
@@ -375,6 +386,7 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
         const ev = events[i];
         const label = row.querySelector<HTMLElement>('.hud-event-asset');
         if (ev && label) label.textContent = dstLabel(ev.dst, inventory);
+        if (ev) row.setAttribute('aria-label', eventRowLabel(ev, inventory));
       });
       if (currentId && !detail.hidden) renderDetail(currentId, lastRisk, lastBound);
     },
@@ -413,6 +425,10 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
     },
     setClock(next): void {
       clock = next;
+    },
+    setEmptyHint(next): void {
+      emptyHint = next;
+      paintEmpty();
     },
     dispose(): void {
       banner.remove();

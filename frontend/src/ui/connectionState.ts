@@ -62,3 +62,10 @@ export function emptyEventsText(link: Link): string {
   if (link === 'reconnecting') return 'No events shown. The feed is reconnecting.';
   return 'No events shown. The API is offline.';
 }
+
+/** Empty-list text while a replay is selected, where "as they arrive" would be wrong. */
+export function replayEmptyText(mode: 'demo' | 'history'): string {
+  return mode === 'demo'
+    ? 'No events in the recorded demo scenario.'
+    : 'No events in this history window. Try a longer one, or Demo.';
+}

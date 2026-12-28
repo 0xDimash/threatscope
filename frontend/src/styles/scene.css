@@ -52,7 +52,7 @@ body {
 }
 
 .hud-banner-counts {
-  color: #6b6f76;
+  color: #9aa0a6;
 }
 
 .hud-banner-kill {
@@ -195,7 +195,7 @@ body {
 }
 
 .hud-event-asset {
-  color: #6b6f76;
+  color: #9aa0a6;
   font-size: 10.5px;
   white-space: nowrap;
   overflow: hidden;
@@ -204,7 +204,7 @@ body {
 
 .hud-event-time {
   flex: none;
-  color: #555555;
+  color: #8a9098;
   font-size: 10px;
 }
 
@@ -244,7 +244,7 @@ body {
 .hud-detail-close {
   border: none;
   background: transparent;
-  color: #555555;
+  color: #8a9098;
   font-size: 18px;
   cursor: pointer;
   padding: 0 4px;
@@ -268,7 +268,7 @@ body {
 }
 
 .hud-detail-row span:first-child {
-  color: #6b6f76;
+  color: #9aa0a6;
 }
 
 .hud-detail-row span:last-child {

@@ -1,4 +1,4 @@
-import type { Asset, Endpoint } from '../types/contract';
+import type { Asset, Endpoint, SecurityEvent } from '../types/contract';
 
 /** What the HUD shows for a missing or empty value. */
 export const MISSING = '—';
@@ -19,6 +19,21 @@ export function indexAssets(assets: readonly Asset[] | null | undefined): AssetI
     if (asset && typeof asset.id === 'string') index.set(asset.id, asset);
   }
   return index;
+}
+
+/** Human-readable asset heading: the inventory name when present, else the raw id. */
+export function assetTitle(asset: Asset | null | undefined, fallbackId: string): string {
+  const name = asset?.name?.trim();
+  return name ? name : fallbackId;
+}
+
+/** Accessible name for an event row, including severity and target (the dot is shape-only). */
+export function eventRowLabel(
+  event: Pick<SecurityEvent, 'type' | 'severity' | 'dst'>,
+  index: AssetIndex,
+): string {
+  const severity = typeof event.severity === 'string' && event.severity.trim() ? event.severity.trim() : 'unknown severity';
+  return `${textOrDash(event.type)} · ${severity} · ${dstLabel(event.dst, index)}`;
 }
 
 /** Event-row target label: mapped asset name, else host, else ip, else `—`. */

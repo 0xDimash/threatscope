@@ -184,7 +184,12 @@ export function openDeviceDetails(root: HTMLElement, initial: Asset, onChanged: 
   dialog.append(
     el('div', 'modal-head', el('h2', '', asset.name), close),
     form,
-    el('section', 'modal-section', el('h3', '', 'Known vulnerabilities'), cveHost),
+    el(
+      'section', 'modal-section',
+      el('h3', '', 'Known vulnerabilities'),
+      el('p', 'modal-note', 'CVE records come from NVD. The device inventory is demo data.'),
+      cveHost,
+    ),
   );
   void loadCves();
 }

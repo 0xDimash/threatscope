@@ -38,7 +38,7 @@
   gap: 8px;
   font-size: 12px;
   letter-spacing: 0.06em;
-  color: #555555;
+  color: #8a9098;
 }
 
 .menu-status-dot {
@@ -63,7 +63,7 @@
 }
 
 .menu-status-bad .menu-status-text {
-  color: #666666;
+  color: #9aa0a6;
 }
 
 .menu-wordmark {
@@ -73,6 +73,14 @@
   letter-spacing: -0.02em;
   color: #ffffff;
   line-height: 1;
+}
+
+.menu-provenance {
+  margin: -12px 0 0;
+  max-width: 36ch;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #9aa0a6;
 }
 
 .menu-side {
@@ -270,7 +278,7 @@
   font-size: 12px;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: #6b6f76;
+  color: #9aa0a6;
 }
 
 /* ---------- settings modal ---------- */
@@ -330,7 +338,7 @@
   margin: 0 0 16px;
   font-size: 12px;
   line-height: 1.55;
-  color: #6b6f76;
+  color: #9aa0a6;
 }
 
 .modal-rows {

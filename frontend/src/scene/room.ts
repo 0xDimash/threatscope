@@ -14,6 +14,7 @@ import {
   PerspectiveCamera,
   Raycaster,
   Scene,
+  Sprite,
   SRGBColorSpace,
   TorusGeometry,
   Vector2,
@@ -22,7 +23,7 @@ import {
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { createRenderContext, createRenderer, type RenderContext } from './renderer';
 import { createRoomArcsLayer } from '../viz/roomArcs';
-import { LabelFactory } from './labels';
+import { LabelFactory, labelSpriteHeight } from './labels';
 import type { CameraPose, CityScene, SceneStats } from './types';
 import type { SecurityEvent } from '../types/contract';
 import { roomBindings } from './roomMap';
@@ -288,6 +289,8 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
   scene.add(roomGroup);
 
   const labels = new LabelFactory(options.labels ?? true);
+  const labelSprites: Array<{ sprite: Sprite; text: string }> = [];
+  const labelPos = new Vector3();
 
   const devicesGroup = new Group();
   devicesGroup.name = 'devices';
@@ -323,9 +326,10 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
 
     positions.set(dev.id, box.position.clone());
 
-    const label = labels.create(dev.name, '#000000', 3.2, 0.6);
+    const label = labels.create(dev.name, '#ffffff', 3.2, 0.6, true);
     if (label) {
-      label.position.set(dev.pos.x, dev.pos.y + dev.size.y + 0.6, dev.pos.z);
+      label.position.set(dev.pos.x, dev.pos.y + dev.size.y + 0.45, dev.pos.z);
+      labelSprites.push({ sprite: label, text: dev.name });
       devicesGroup.add(label);
     }
   }
@@ -383,6 +387,8 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
   let eventTimer = 0;
   let figureMode = false;
   let bufferSize = { width: 0, height: 0 };
+  let viewWidth = Math.max(1, window.innerWidth);
+  let viewHeight = Math.max(1, window.innerHeight);
 
   // smooth focus animation
   let focusAnim: {
@@ -415,6 +421,8 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
       camera.position.copy(INITIAL_TARGET).add(BASE_OFFSET.clone().multiplyScalar(back));
     }
     camera.updateProjectionMatrix();
+    viewWidth = Math.max(1, width);
+    viewHeight = Math.max(1, height);
     renderContext.setSize(bufW, bufH);
     arcs.resize(bufW, bufH);
     bufferSize = { width: bufW, height: bufH };
@@ -441,6 +449,24 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
     if (hoveredId) {
       const m = materialById.get(hoveredId);
       if (m) m.opacity = 0.4 + 0.2 * Math.sin(elapsed * 4);
+    }
+    // Keep device labels a steady screen size so focusing a device never turns its name into a banner,
+    // and skip labels that would overlap a label already placed (stacked devices otherwise collide).
+    const placed: Array<{ x: number; y: number; w: number; h: number }> = [];
+    for (const label of labelSprites) {
+      label.sprite.getWorldPosition(labelPos);
+      const distance = camera.position.distanceTo(labelPos);
+      const height = labelSpriteHeight(distance, camera.fov, viewHeight, 30);
+      label.sprite.scale.set(height * (1024 / 192), height, 1);
+      labelPos.project(camera);
+      const x = ((labelPos.x + 1) / 2) * viewWidth;
+      const y = ((1 - labelPos.y) / 2) * viewHeight;
+      const w = 24 + label.text.length * 6.2;
+      const h = 22;
+      const onScreen = labelPos.z > -1 && labelPos.z < 1 && x > -w / 2 && x < viewWidth + w / 2 && y > 0 && y < viewHeight;
+      const clash = placed.some((box) => Math.abs(x - box.x) < (w + box.w) / 2 && Math.abs(y - box.y) < (h + box.h) / 2);
+      label.sprite.visible = onScreen && !clash;
+      if (label.sprite.visible) placed.push({ x, y, w, h });
     }
     worldMap.update(elapsed, delta);
     arcs.update(elapsed, delta);
