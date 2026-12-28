@@ -54,12 +54,22 @@ import {
   BUILDING_CAMERA_LIMITS,
   BUILDING_FOV,
   advanceTransitionProgress,
+  buildingCameraDirection,
+  buildingCameraMaxDistance,
+  buildingFootprintBounds,
+  buildingMargins,
+  buildingOrbitBounds,
   buildingOverviewFitPoints,
   evidenceCameraDirection,
   fitPose,
   fitPoseToPoints,
   stepBuildingCameraKey,
+  towerCameraDirection,
+  towerOverviewFitPoints,
+  towerStoreyHeight,
+  towerTopElevation,
   type BuildingBox,
+  type BuildingCameraLimitSet,
   type BuildingCameraPose,
 } from './buildingCamera';
 import { buildingBufferSize } from './buildingSizing';
@@ -418,31 +428,40 @@ function buildWalls(
   }
 }
 
-function boxFromRoom(floor: BuildingFloor, room: BuildingRoom): BuildingBox {
-  const { minX, maxX, minZ, maxZ } = roomWorldBounds(room);
-  return { minX: minX - 0.15, maxX: maxX + 0.15, minY: floor.elevation - 0.1, maxY: floor.elevation + 2.35, minZ: minZ - 0.15, maxZ: maxZ + 0.15 };
+function floorViewTop(model: BuildingModel): number {
+  return Math.max(2.35, model.bounds.wallHeight + 1.5);
 }
 
-function boxFromFloor(floor: BuildingFloor): BuildingBox {
+function boxFromRoom(floor: BuildingFloor, room: BuildingRoom, model: BuildingModel): BuildingBox {
+  const { minX, maxX, minZ, maxZ } = roomWorldBounds(room);
+  return { minX: minX - 0.15, maxX: maxX + 0.15, minY: floor.elevation - 0.1, maxY: floor.elevation + floorViewTop(model), minZ: minZ - 0.15, maxZ: maxZ + 0.15 };
+}
+
+function boxFromFloor(floor: BuildingFloor, model: BuildingModel): BuildingBox {
   const b = floor.bounds;
   return {
     minX: b.x - b.width / 2 - 0.15,
     maxX: b.x + b.width / 2 + 0.15,
-    minY: floor.elevation - 0.35,
-    maxY: floor.elevation + 2.35,
+    minY: floor.elevation - Math.max(0.35, model.bounds.slabThickness + 0.05),
+    maxY: floor.elevation + floorViewTop(model),
     minZ: b.z - b.depth / 2 - 0.15,
     maxZ: b.z + b.depth / 2 + 0.15,
   };
 }
 
 function boxFromBuilding(model: BuildingModel): BuildingBox {
+  const fp = buildingFootprintBounds(model);
+  const minElev = model.floors.reduce((min, floor) => Math.min(min, floor.elevation), 0);
+  const maxElev = model.floors.reduce((max, floor) => Math.max(max, floor.elevation), 0);
+  const slab = Math.max(0.35, model.bounds.slabThickness + 0.05);
+  const top = Math.max(2.6, model.bounds.wallHeight + 1.75);
   return {
-    minX: -model.bounds.width / 2 - 0.15,
-    maxX: model.bounds.width / 2 + 1.5,
-    minY: -0.35,
-    maxY: (model.floors[model.floors.length - 1]?.elevation ?? 0) + 2.6,
-    minZ: -model.bounds.depth / 2 - 0.15,
-    maxZ: model.bounds.depth / 2 + 0.15,
+    minX: fp.minX - 0.15,
+    maxX: fp.maxX + 0.15,
+    minY: minElev - slab,
+    maxY: maxElev + top,
+    minZ: fp.minZ - 0.15,
+    maxZ: fp.maxZ + 0.15,
   };
 }
 
@@ -488,7 +507,13 @@ export function createBuildingSceneWithProfile(
 ): BuildingScene {
   const model = profile.model;
   const demoEvents = profile.demoEvents;
+  const overviewStyle: BuildingOverviewStyle = profile.overviewStyle ?? 'cutaway';
   const initialView = resolveInitialView(model, profile.initialView);
+  const cameraLimits: BuildingCameraLimitSet = {
+    ...BUILDING_CAMERA_LIMITS,
+    maxDistance: buildingCameraMaxDistance(model),
+  };
+  const orbitBounds = buildingOrbitBounds(model, overviewStyle);
   const scene = new Scene();
   scene.background = new Color(BG_DARK);
   const renderer = createRenderer(canvas, { pixelRatio: 1.5 });
@@ -702,6 +727,110 @@ export function createBuildingSceneWithProfile(
 
   routes.setStaticLinks(model.links.map((link) => ({ id: link.id, points: link.path })));
 
+  interface TowerVisual {
+    group: Group;
+    bodyMat: MeshStandardMaterial;
+    trimMat: MeshStandardMaterial;
+    glassMat: MeshStandardMaterial;
+    markers: Map<string, LineSegments>;
+    picks: Mesh[];
+  }
+  let tower: TowerVisual | null = null;
+  if (overviewStyle === 'tower') {
+    const group = new Group();
+    group.name = 'tower-massing';
+    const bodyMat = themedMaterial(
+      new MeshStandardMaterial({ color: 0x2b3440, roughness: 0.92, metalness: 0.06, transparent: true }),
+      0xe7e3db,
+    );
+    const trimMat = themedMaterial(
+      new MeshStandardMaterial({ color: 0x536272, roughness: 0.82, metalness: 0.14, transparent: true }),
+      0xb3ada2,
+    );
+    const glassMat = themedMaterial(
+      new MeshStandardMaterial({ color: 0x1b2733, roughness: 0.42, metalness: 0.22, transparent: true }),
+      0x9aa8b5,
+    );
+    const markerMat = themedMaterial(
+      new LineBasicMaterial({ color: ACCENT_DARK, transparent: true, opacity: 0.95, depthTest: false }),
+      ACCENT_LIGHT,
+    );
+    const bodyBatch = new GeometryBatch();
+    const trimBatch = new GeometryBatch();
+    const glassBatch = new GeometryBatch();
+    const markers = new Map<string, LineSegments>();
+    const picks: Mesh[] = [];
+    const slab = Math.max(0.1, model.bounds.slabThickness);
+    model.floors.forEach((floor, index) => {
+      const b = floor.bounds;
+      const storeyH = Math.max(0.5, towerStoreyHeight(model, index));
+      const bw = Math.max(0.2, b.width - 0.2);
+      const bd = Math.max(0.2, b.depth - 0.2);
+      bodyBatch.addBox(bw, storeyH, bd, b.x, floor.elevation + storeyH / 2, b.z);
+      // Floor band and corner ribs: one merged trim mesh keeps the tall silhouette cheap.
+      trimBatch.addBox(b.width + 0.18, Math.max(0.18, slab + 0.08), b.depth + 0.18, b.x, floor.elevation - slab / 2, b.z);
+      const ribW = 0.16;
+      const ribH = storeyH + 0.04;
+      const ribY = floor.elevation + storeyH / 2;
+      for (const sx of [-1, 1]) {
+        for (const sz of [-1, 1]) {
+          trimBatch.addBox(ribW, ribH, ribW, b.x + sx * (bw / 2), ribY, b.z + sz * (bd / 2));
+        }
+      }
+      if (index === model.floors.length - 1) {
+        trimBatch.addBox(b.width + 0.24, Math.max(0.26, slab), b.depth + 0.24, b.x, floor.elevation + storeyH, b.z);
+      }
+      // Subtle window strips: merged glass mesh, inset from the facade edges.
+      const winH = Math.min(1.5, storeyH * 0.42);
+      const winY = floor.elevation + storeyH * 0.56;
+      const paneCountX = bw > 16 ? 4 : 3;
+      const paneCountZ = bd > 12 ? 3 : 2;
+      const gap = 0.18;
+      const edgeInset = 0.42;
+      const addRow = (count: number, span: number, place: (centre: number, width: number) => void): void => {
+        const usable = span - edgeInset * 2 - gap * (count - 1);
+        if (usable <= 0.3) return;
+        const paneW = usable / count;
+        for (let i = 0; i < count; i += 1) {
+          place(-span / 2 + edgeInset + i * (paneW + gap) + paneW / 2, paneW);
+        }
+      };
+      addRow(paneCountX, bw, (cx, w) => {
+        glassBatch.addBox(w, winH, 0.065, b.x + cx, winY, b.z + bd / 2 + 0.03);
+        glassBatch.addBox(w, winH, 0.065, b.x + cx, winY, b.z - bd / 2 - 0.03);
+      });
+      addRow(paneCountZ, bd, (cz, w) => {
+        glassBatch.addBox(0.065, winH, w, b.x + bw / 2 + 0.03, winY, b.z + cz);
+        glassBatch.addBox(0.065, winH, w, b.x - bw / 2 - 0.03, winY, b.z + cz);
+      });
+
+      const marker = new LineSegments(unitEdges, markerMat);
+      marker.scale.set(b.width + 0.5, 0.16, b.depth + 0.5);
+      marker.position.set(b.x, floor.elevation + 0.12, b.z);
+      marker.renderOrder = 12;
+      marker.visible = false;
+      group.add(marker);
+      markers.set(floor.id, marker);
+
+      const pick = new Mesh(unitBox, pickMaterial);
+      pick.visible = false;
+      pick.scale.set(b.width + 0.2, storeyH, b.depth + 0.2);
+      pick.position.set(b.x, floor.elevation + storeyH / 2, b.z);
+      pick.userData.floorId = floor.id;
+      group.add(pick);
+      picks.push(pick);
+    });
+    const bodyGeometry = bodyBatch.build();
+    if (bodyGeometry) group.add(new Mesh(bodyGeometry, bodyMat));
+    const trimGeometry = trimBatch.build();
+    if (trimGeometry) group.add(new Mesh(trimGeometry, trimMat));
+    const glassGeometry = glassBatch.build();
+    if (glassGeometry) group.add(new Mesh(glassGeometry, glassMat));
+    group.visible = false;
+    scene.add(group);
+    tower = { group, bodyMat, trimMat, glassMat, markers, picks };
+  }
+
   // Lights.
   scene.add(new AmbientLight(0xd5e2f0, 0.55));
   scene.add(new HemisphereLight(0xe2edf8, 0x2b3744, 1.35));
@@ -712,7 +841,7 @@ export function createBuildingSceneWithProfile(
   fillLight.position.set(-18, 14, -12);
   scene.add(fillLight);
 
-  const camera = new PerspectiveCamera(BUILDING_FOV, 1, 0.1, 400);
+  const camera = new PerspectiveCamera(BUILDING_FOV, 1, 0.1, Math.max(400, cameraLimits.maxDistance * 2));
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
@@ -720,10 +849,10 @@ export function createBuildingSceneWithProfile(
   controls.zoomSpeed = 0.8;
   controls.rotateSpeed = 0.55;
   controls.panSpeed = 0.6;
-  controls.minDistance = BUILDING_CAMERA_LIMITS.minDistance;
-  controls.maxDistance = BUILDING_CAMERA_LIMITS.maxDistance;
-  controls.minPolarAngle = BUILDING_CAMERA_LIMITS.minPolar;
-  controls.maxPolarAngle = BUILDING_CAMERA_LIMITS.maxPolar;
+  controls.minDistance = cameraLimits.minDistance;
+  controls.maxDistance = cameraLimits.maxDistance;
+  controls.minPolarAngle = cameraLimits.minPolar;
+  controls.maxPolarAngle = cameraLimits.maxPolar;
 
   const renderContext: RenderContext = createRenderContext(renderer, scene, camera, { bloom: false });
   const composerRatio = renderer.getPixelRatio();
@@ -829,7 +958,11 @@ export function createBuildingSceneWithProfile(
         id: `floorTag:${floor.id}`,
         kind: 'floorTag',
         floorId: floor.id,
-        anchor: new Vector3(floor.bounds.x + floor.bounds.width / 2 + 0.55, floor.elevation + 0.42, floor.bounds.z + 1.2),
+        anchor: new Vector3(
+          floor.bounds.x + floor.bounds.width / 2 + (overviewStyle === 'tower' ? 0.72 : 0.55),
+          floor.elevation + 0.42,
+          floor.bounds.z + 1.2,
+        ),
         px: 19,
       },
       floorTagName(floor),
@@ -968,7 +1101,8 @@ export function createBuildingSceneWithProfile(
     if (view.kind === 'building') {
       routes.showEvidence({ routeId: ev.routeId, severity: ev.severity, pieces: [ev.points], source: first, target: last });
       const top = model.floors[model.floors.length - 1];
-      captionEntry.anchor.set(0, (top?.elevation ?? 0) + 3.25, -8.4);
+      const captionY = overviewStyle === 'tower' ? towerTopElevation(model) + 1.6 : (top?.elevation ?? 0) + 3.25;
+      captionEntry.anchor.set(0, captionY, buildingFootprintBounds(model).minZ - 0.4);
       visibleRoute = {
         mode: 'full',
         hopLabelIds: new Set(ev.hopDeviceIds),
@@ -1035,8 +1169,35 @@ export function createBuildingSceneWithProfile(
   /** True when the building overview ghosts at least one floor above the route's source floor. */
   function showsGhostedUpperFloor(): boolean {
     if (!evidence) return false;
+    if (overviewStyle === 'tower') return true;
     const sourceFloor = deviceVisuals.get(evidence.hopDeviceIds[0])?.floor;
     return Boolean(sourceFloor && hasFloorAbove(model, sourceFloor.level));
+  }
+
+  /** Floors worth marking/labelling in the whole-tower overview (evidence hops + active device). */
+  function towerRelevantFloorIds(): Set<string> {
+    const floors = new Set<string>();
+    if (currentView.kind !== 'building') return floors;
+    if (evidence) {
+      for (const id of evidence.hopDeviceIds) {
+        const visual = deviceVisuals.get(id);
+        if (visual) floors.add(visual.floor.id);
+      }
+    }
+    for (const id of [figureMode ? highlightedId : activeDeviceId(), highlightedId, focusedDeviceId]) {
+      if (!id) continue;
+      const visual = deviceVisuals.get(id);
+      if (visual) floors.add(visual.floor.id);
+    }
+    return floors;
+  }
+
+  function updateTowerMarkers(): void {
+    if (!tower) return;
+    const relevant = towerRelevantFloorIds();
+    for (const [floorId, marker] of tower.markers) {
+      marker.visible = overviewStyle === 'tower' && currentView.kind === 'building' && relevant.has(floorId);
+    }
   }
 
   function evidenceHopFloors(): Map<string, BuildingFloor> {
@@ -1051,6 +1212,22 @@ export function createBuildingSceneWithProfile(
 
   function applyViewState(): void {
     const view = currentView;
+    const towerOverview = overviewStyle === 'tower' && view.kind === 'building';
+    if (tower) tower.group.visible = towerOverview;
+    if (towerOverview && tower) {
+      // Tower overview draws one merged facade massing; detailed floor groups are hidden so
+      // offices/devices cost no draw calls until a floor or room is focused.
+      const ghost = Boolean(evidence);
+      setOpacity(tower.bodyMat, ghost ? 0.26 : 1);
+      setOpacity(tower.trimMat, ghost ? 0.38 : 1);
+      setOpacity(tower.glassMat, ghost ? 0.16 : 1);
+      for (const fv of floorVisuals.values()) fv.group.visible = false;
+      riserMat.opacity = 0.55;
+      riserMat.transparent = true;
+      routes.setStaticVisible(new Set());
+      updateFocusFrame();
+      return;
+    }
     const hopFloorIds = new Set(evidenceHopFloors().keys());
     const sourceFloorLevel = evidence
       ? deviceVisuals.get(evidence.hopDeviceIds[0])?.floor.level ?? null
@@ -1110,6 +1287,7 @@ export function createBuildingSceneWithProfile(
   }
 
   function updateFocusFrame(): void {
+    updateTowerMarkers();
     const active = figureMode ? highlightedId : activeDeviceId();
     const visual = active ? deviceVisuals.get(active) : undefined;
     if (!visual) {
@@ -1148,23 +1326,49 @@ export function createBuildingSceneWithProfile(
     }
     if (currentView.kind === 'floor') {
       const floor = findFloor(model, currentView.floorId);
-      if (floor) return boxFromFloor(floor);
+      if (floor) return boxFromFloor(floor, model);
     }
     if (currentView.kind === 'room') {
       const floor = findFloor(model, currentView.floorId);
       const room = findRoom(model, currentView.floorId, currentView.roomId);
-      if (floor && room) return boxFromRoom(floor, room);
+      if (floor && room) return boxFromRoom(floor, room, model);
     }
     return boxFromBuilding(model);
+  }
+
+  function fitBox(box: BuildingBox): BuildingCameraPose {
+    const aspect = camera.aspect || 1;
+    return fitPose(box, aspect, BUILDING_FOV, buildingCameraDirectionFor(aspect), buildingMargins(aspect), cameraLimits);
+  }
+
+  function buildingCameraDirectionFor(aspect: number): Vector3 {
+    return overviewStyle === 'tower' ? towerCameraDirection(aspect) : buildingCameraDirection(aspect);
   }
 
   function poseForCurrentBox(): BuildingCameraPose {
     const aspect = camera.aspect || 1;
     if (!focusedDeviceId && currentView.kind === 'building') {
+      if (overviewStyle === 'tower') {
+        return fitPoseToPoints(
+          towerOverviewFitPoints(model),
+          aspect,
+          BUILDING_FOV,
+          towerCameraDirection(aspect),
+          buildingMargins(aspect),
+          cameraLimits,
+        );
+      }
       const direction = evidence ? evidenceCameraDirection(aspect) : undefined;
-      return fitPoseToPoints(buildingOverviewFitPoints(model), aspect, BUILDING_FOV, direction);
+      return fitPoseToPoints(
+        buildingOverviewFitPoints(model),
+        aspect,
+        BUILDING_FOV,
+        direction,
+        buildingMargins(aspect),
+        cameraLimits,
+      );
     }
-    return fitPose(currentBox(), aspect, BUILDING_FOV);
+    return fitBox(currentBox());
   }
 
   function applyPose(pose: BuildingCameraPose): void {
@@ -1312,6 +1516,12 @@ export function createBuildingSceneWithProfile(
     const device = pickDeviceAt(clientX, clientY);
     if (device) return device;
     const view = currentView;
+    if (view.kind === 'building' && overviewStyle === 'tower' && tower) {
+      raycaster.setFromCamera(ndc, camera);
+      const hit = raycaster.intersectObjects(tower.picks, false)[0];
+      const floorId = hit?.object.userData.floorId;
+      return typeof floorId === 'string' ? { kind: 'floor', floorId } : null;
+    }
     let plates: Mesh[] = [];
     if (view.kind === 'building') {
       plates = roomPlates;
@@ -1371,7 +1581,7 @@ export function createBuildingSceneWithProfile(
       if (currentView.kind === 'floor') {
         const floor = findFloor(model, currentView.floorId);
         if (!floor) return null;
-        return new Vector3(floor.bounds.x, floor.elevation + 2.55, floor.bounds.z);
+        return new Vector3(floor.bounds.x, floor.elevation + model.bounds.wallHeight + 1.7, floor.bounds.z);
       }
       if (currentView.kind === 'room') {
         const rv = roomVisuals.get(currentView.roomId);
@@ -1411,6 +1621,7 @@ export function createBuildingSceneWithProfile(
     }
     const items: Array<{ key: string; pill: BuildingPill; anchor: Vector3; px: number; priority: number }> = [];
     const roomFront = view.kind === 'room' ? roomVisuals.get(view.roomId)?.frontLabelAnchor : undefined;
+    const towerRelevant = overviewStyle === 'tower' && view.kind === 'building' ? towerRelevantFloorIds() : null;
 
     for (const entry of labelEntries) {
       if (entry.kind === 'caption' || entry.kind === 'note') continue;
@@ -1428,7 +1639,7 @@ export function createBuildingSceneWithProfile(
           px = 19;
         }
       } else if (entry.kind === 'floorTag') {
-        if (view.kind === 'building' && entry.floorId) {
+        if (view.kind === 'building' && entry.floorId && (!towerRelevant || towerRelevant.has(entry.floorId))) {
           visible = true;
           useActive = Boolean(evidence && hopFloorIds.has(entry.floorId));
           priority = useActive ? 1.02 : 2;
@@ -1633,7 +1844,7 @@ export function createBuildingSceneWithProfile(
     const next = stepBuildingCameraKey(event.key, {
       position: camera.position.toArray() as [number, number, number],
       target: controls.target.toArray() as [number, number, number],
-    });
+    }, cameraLimits);
     if (!next) return;
     event.preventDefault();
     focusAnim = null;
@@ -1740,9 +1951,9 @@ export function createBuildingSceneWithProfile(
   const frameTimes: number[] = [];
   function clampOrbitTarget(): void {
     const t = controls.target;
-    const x = Math.max(-15, Math.min(17, t.x));
-    const y = Math.max(-0.6, Math.min(14, t.y));
-    const z = Math.max(-10.5, Math.min(10.5, t.z));
+    const x = Math.max(orbitBounds.minX, Math.min(orbitBounds.maxX, t.x));
+    const y = Math.max(orbitBounds.minY, Math.min(orbitBounds.maxY, t.y));
+    const z = Math.max(orbitBounds.minZ, Math.min(orbitBounds.maxZ, t.z));
     if (x === t.x && y === t.y && z === t.z) return;
     camera.position.x += x - t.x;
     camera.position.y += y - t.y;
@@ -1842,6 +2053,12 @@ export function createBuildingSceneWithProfile(
       roomVisuals.clear();
       floorVisuals.clear();
       roomLinks.clear();
+      if (tower) {
+        tower.group.clear();
+        tower.markers.clear();
+        tower.picks.length = 0;
+        tower = null;
+      }
       renderContext.dispose();
       canvas.style.cursor = '';
     },
@@ -1890,7 +2107,7 @@ export function createBuildingSceneWithProfile(
         minZ: visual.center.z - Math.max(0.95, visual.size.z * 0.5 + 0.8),
         maxZ: visual.center.z + Math.max(0.95, visual.size.z * 0.5 + 0.8),
       };
-      moveToPose(fitPose(box, camera.aspect || 1, BUILDING_FOV));
+      moveToPose(fitBox(box));
     },
     spawnArc: (): void => {
       // Deliberately no-op: generic/live events never draw inferred physical routes on the building.

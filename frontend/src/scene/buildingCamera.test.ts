@@ -8,16 +8,23 @@ import {
   MAX_TRANSITION_STEP_SECONDS,
   advanceTransitionProgress,
   buildingCameraDirection,
+  buildingCameraMaxDistance,
   buildingMargins,
+  buildingOrbitBounds,
   buildingOverviewFitPoints,
+  clampOrbitTargetPoint,
   evidenceCameraDirection,
   fitPose,
   fitPoseToPoints,
   stepBuildingCameraKey,
+  towerCameraDirection,
+  towerOverviewFitPoints,
+  towerStoreyHeight,
+  towerTopElevation,
   type BuildingBox,
   type BuildingCameraPose,
 } from './buildingCamera';
-import { BUILDING_MODEL } from './buildingModel';
+import { BUILDING_MODEL, type BuildingFloor, type BuildingModel } from './buildingModel';
 
 let failures = 0;
 function check(name: string, ok: boolean, detail = ''): void {
@@ -189,6 +196,78 @@ const poseInMargins = (pose: BuildingCameraPose, box: BuildingBox, aspect: numbe
     const pose = fitPose(floorBox, aspect);
     check(`floor fit at aspect ${aspect} stays within orbit zoom limit`, radiusOf(pose) <= BUILDING_CAMERA_LIMITS.maxDistance + 1e-6, `${radiusOf(pose).toFixed(1)}`);
   }
+}
+
+// Synthetic test-only tall model (not a production tower fixture): scaled Meridian bounds/levels.
+function syntheticTowerModel(floors = 10, width = 18, depth = 14, floorSpacing = 3.8): BuildingModel {
+  const template = BUILDING_MODEL.floors[0];
+  const levels: BuildingFloor[] = Array.from({ length: floors }, (_, level) => ({
+    ...template,
+    id: `demo-tower-test-floor-${level}`,
+    name: `L${level} · Synthetic Test`,
+    shortName: `L${level}`,
+    level,
+    elevation: level * floorSpacing,
+    bounds: { x: 0, z: 0, width, depth },
+    rooms: [],
+  }));
+  return {
+    ...BUILDING_MODEL,
+    id: 'demo-tower-test',
+    name: 'Synthetic Test Tower',
+    floors: levels,
+    links: [],
+    bounds: { ...BUILDING_MODEL.bounds, width, depth, floorSpacing },
+  };
+}
+
+{
+  const tower = syntheticTowerModel(10);
+  const points = towerOverviewFitPoints(tower);
+  const limits = { ...BUILDING_CAMERA_LIMITS, maxDistance: buildingCameraMaxDistance(tower) };
+  check('10-floor storey heights follow 3.8m spacing including the roof', Math.abs(towerStoreyHeight(tower, 0) - 3.8) < 1e-9 && Math.abs(towerStoreyHeight(tower, 9) - 3.8) < 1e-9 && Math.abs(towerTopElevation(tower) - 38) < 1e-9);
+  check('tower fit points span the full model height above the old 14m cap', points.some((pt) => pt.y > 37.9) && points.some((pt) => pt.y < 0));
+  check('orbit bounds scale with all floors instead of a hardcoded y<=14', buildingOrbitBounds(tower, 'tower').maxY >= 39.9 && buildingOrbitBounds(BUILDING_MODEL, 'cutaway').maxY <= 14.001);
+  check('orbit target clamp allows the 10-floor height and clamps extreme pan', clampOrbitTargetPoint(tower, [0, 30, 0], 'tower')[1] === 30 && clampOrbitTargetPoint(tower, [0, 1000, 0], 'tower')[1] <= buildingOrbitBounds(tower, 'tower').maxY && clampOrbitTargetPoint(tower, [-1000, 30, 1000], 'tower')[0] >= buildingOrbitBounds(tower, 'tower').minX);
+  check('tower overview direction is unit length and more frontal than the slab overview', [0.32, 0.36, 0.46, 16 / 9].every((aspect) => {
+    const dir = towerCameraDirection(aspect);
+    return Math.abs(dir.length() - 1) < 1e-9 && dir.y > 0 && dir.y < buildingCameraDirection(aspect).y && dir.z > buildingCameraDirection(aspect).z;
+  }));
+  check('tower orbit zoom limit scales for a much taller 30-floor model', buildingCameraMaxDistance(syntheticTowerModel(30)) > BUILDING_CAMERA_LIMITS.maxDistance && buildingCameraMaxDistance(tower) >= BUILDING_CAMERA_LIMITS.maxDistance);
+
+  for (const aspect of [0.32, 0.36, 0.46, 0.75, 16 / 9]) {
+    const pose = fitPoseToPoints(points, aspect, BUILDING_FOV, towerCameraDirection(aspect), buildingMargins(aspect), limits);
+    const radius = (p: BuildingCameraPose): number => Math.hypot(p.position[0] - p.target[0], p.position[1] - p.target[1], p.position[2] - p.target[2]);
+    const camera = new PerspectiveCamera(BUILDING_FOV, aspect, 0.1, 1000);
+    camera.position.set(...pose.position);
+    camera.lookAt(new Vector3(...pose.target));
+    camera.updateMatrixWorld();
+    camera.updateProjectionMatrix();
+    const margins = buildingMargins(aspect);
+    const allInside = points.every((pt) => {
+      const q = pt.clone().project(camera);
+      return Math.abs(q.x) <= margins.x + 1e-6 && Math.abs(q.y) <= margins.y + 1e-6 && q.z > -1 && q.z < 1;
+    });
+    check(`10-floor tower fit frames the whole silhouette at aspect ${aspect.toFixed(2)}`, allInside && radius(pose) <= limits.maxDistance + 1e-6, `${radius(pose).toFixed(1)}`);
+    check(`10-floor tower fit is deterministic at aspect ${aspect.toFixed(2)}`, JSON.stringify(pose) === JSON.stringify(fitPoseToPoints(points, aspect, BUILDING_FOV, towerCameraDirection(aspect), buildingMargins(aspect), limits)));
+  }
+
+  // Taller 14-floor fixture still fits inside its scaled orbit limit on phone/tablet aspects.
+  const tall14 = syntheticTowerModel(14);
+  const tallPoints = towerOverviewFitPoints(tall14);
+  const tallLimits = { ...BUILDING_CAMERA_LIMITS, maxDistance: buildingCameraMaxDistance(tall14) };
+  for (const aspect of [0.32, 0.46, 16 / 9]) {
+    const pose = fitPoseToPoints(tallPoints, aspect, BUILDING_FOV, towerCameraDirection(aspect), buildingMargins(aspect), tallLimits);
+    const radius = Math.hypot(pose.position[0] - pose.target[0], pose.position[1] - pose.target[1], pose.position[2] - pose.target[2]);
+    check(`14-floor tower fit stays inside the scaled orbit limit at aspect ${aspect.toFixed(2)}`, radius <= tallLimits.maxDistance + 1e-6, `${radius.toFixed(1)} <= ${tallLimits.maxDistance.toFixed(1)}`);
+  }
+
+  // Custom limits are honoured by keyboard zoom as well.
+  const pose = { position: [30, 30, 40] as [number, number, number], target: [0, 10, 0] as [number, number, number] };
+  let zoomed = pose;
+  for (let i = 0; i < 120; i += 1) zoomed = stepBuildingCameraKey('-', zoomed, tallLimits) ?? zoomed;
+  const zoomRadius = Math.hypot(zoomed.position[0] - zoomed.target[0], zoomed.position[1] - zoomed.target[1], zoomed.position[2] - zoomed.target[2]);
+  check('keyboard zoom-out clamps at the model-scaled orbit limit', zoomRadius <= tallLimits.maxDistance + 1e-6);
 }
 
 if (failures > 0) throw new Error(`${failures} building camera test(s) failed`);
