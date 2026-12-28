@@ -35,6 +35,7 @@ export interface BuildingSceneLike {
   setView?: (view: BuildingView) => boolean;
   getModel?: () => unknown;
   pickTarget?: (clientX: number, clientY: number) => unknown;
+  focusAsset?: (deviceId: string) => void;
   getDemoEvents?: () => unknown;
   showEvidence?: (event: unknown | null) => unknown;
   resize?: () => void;
