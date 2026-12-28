@@ -248,6 +248,14 @@ Limits and privacy:
   written to localStorage.
 - The page footer states the boundary: local review only, not production ingest, no confirmed
   detection, no automatic intrusion/risk scoring.
+- Since 0.6.0, **Download redacted summary (JSON)** prepares a local file only on an explicit
+  click. It contains fixed-format aggregate counts, severity/source/matching categories and
+  synthetic/imported provenance, never raw records, endpoints, asset names, file names,
+  descriptions or absolute timestamps. The fixed file name is `threatscope-log-summary.json`.
+  Counts may still be sensitive; decide manually whether to share the downloaded file.
+- The local import module itself does not make network requests, upload files or write to the
+  API. The hosted site can separately load static assets and emit hosting-platform page
+  performance metrics; those are not log processing or an import destination.
 - Synthetic sample check: 5 records → 4 unique, 1 duplicate, 0 skipped, 0 invalid; rows show
   type/severity/time and, when the cached inventory contains those assets, match Egov Portal /
   Municipal DC; without a cached inventory they show as unmapped. **Discard results** clears

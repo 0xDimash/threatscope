@@ -179,3 +179,22 @@ configuration only.
 - Remaining product work (outside this task): wire timeline/replay figure exports, clean the
   synthetic building row metadata, and test/decide WebGL context-loss behaviour before
   documenting recovery.
+
+
+## Hosted verification follow-up — 0.6.0
+
+The final 0.6.0 app was exercised at desktop, phone, tablet and landscape sizes using only
+synthetic records. Repeated explicit redacted-summary downloads were inspected for the fixed
+schema, counts and provenance, and synthetic sentinels in record text, host/IP, file name
+and timestamp were absent. Local import/discard/route cleanup and both delayed Room chunk
+races passed. No import-originated HTTP request, app API write, storage change, browser
+exception or server 5xx occurred in the strict repeat.
+
+The hosting layer may independently emit Cloudflare `/cdn-cgi/rum` page performance reports
+when navigating the hosted app. All non-GET requests were blocked during the strict test;
+only that infrastructure endpoint attempted POSTs and the synthetic log sentinels were
+absent. The observed top-level categories were page navigation/referrer, timing/paint/Web
+Vitals, memory and instrument identifiers, not imported-record data. No raw metric values
+were collected for publication. Thus "no network calls" in this document refers to the
+local feature's own processing, not a blanket assertion about every browser or hosting
+request. No hosting settings or production data were changed.
