@@ -380,10 +380,12 @@ textarea:focus-visible,
 .topbar-title {
   flex: 0 1 auto;
   min-width: 0;
+  margin: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 12px;
+  font-weight: 400;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: #b0b3b8;
