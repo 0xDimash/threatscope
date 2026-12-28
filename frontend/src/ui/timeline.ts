@@ -17,7 +17,7 @@ import { addToDock, announceOpen, closeWhenOtherOpens } from './dock';
 import './timeline.css';
 import type { Asset, SecurityEvent, Severity } from '../types/contract';
 import { fetchEvents } from '../data/api';
-import { dstLabel, indexAssets, sensorLabel, textOrDash, type AssetIndex } from './assetInfo';
+import { dstLabel, eventTypeLabel, indexAssets, sensorLabel, textOrDash, type AssetIndex } from './assetInfo';
 import { collectPages, formatClock } from './replayMath';
 import { ROWS, STAGE_LABEL, STAGE_SHORT, type Row } from '../viz/killChain';
 import {
@@ -216,7 +216,7 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
     });
     if (mark.count === 1) {
       const known = typeof lead.event.severity === 'string' && lead.event.severity === severity;
-      const label = `${clockText(lead.event.ts)} · ${textOrDash(lead.event.type)} · ${known ? severity : 'unknown severity'} · ${dstLabel(lead.event.dst, inventory)}`;
+      const label = `${clockText(lead.event.ts)} · ${eventTypeLabel(lead.event.type)} · ${known ? severity : 'unknown severity'} · ${dstLabel(lead.event.dst, inventory)}`;
       group.setAttribute('aria-label', label);
       group.append(
         svg('circle', { class: 'tl-hit', cx: x, cy: y, r: rowH() / 2 }),
@@ -347,7 +347,10 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
   function paintDetail(): void {
     const item = selected === null ? null : view[selected];
     if (!item) {
-      detail.replaceChildren(el('span', 'tl-hint', 'Select a mark to inspect it. Tab to a mark, Enter opens it, ← → step, Esc clears.'));
+      const hint = phone()
+        ? 'Tap a mark to inspect it.'
+        : 'Select a mark to inspect it. Tab to a mark, Enter opens it, ← → step, Esc clears.';
+      detail.replaceChildren(el('span', 'tl-hint', hint));
       return;
     }
     const ev = item.event;
@@ -360,7 +363,7 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
     const fields = el('div', 'tl-fields');
     fields.append(
       pair('time', `${clockText(ev.ts)} (+${formatClock(item.offset)})`),
-      pair('type', textOrDash(ev.type)),
+      pair('type', eventTypeLabel(ev.type)),
       pair('severity', typeof ev.severity === 'string' ? ev.severity : '—'),
       pair('path', `${dstLabel(ev.src, inventory)} → ${dstLabel(ev.dst, inventory)}`),
       pair('mitre', mitre),

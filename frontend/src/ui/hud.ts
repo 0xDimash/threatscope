@@ -1,5 +1,5 @@
 import type { Asset, RiskState, SecurityEvent, Severity } from '../types/contract';
-import { MISSING, assetFields, assetTitle, dstLabel, eventRowLabel, indexAssets, type AssetIndex } from './assetInfo';
+import { MISSING, assetFields, assetTitle, dstLabel, eventRowLabel, eventTypeLabel, indexAssets, severityLabel, type AssetIndex } from './assetInfo';
 import { chipFor, emptyEventsText, type Link } from './connectionState';
 import { attachCardMinimise, attachEventsPanel, mountHideAll } from './panels';
 import { button } from './dom';
@@ -152,6 +152,7 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
     btn.textContent = sev;
     btn.dataset.sev = sev;
     btn.classList.add('active');
+    btn.setAttribute('aria-pressed', 'true');
     btn.addEventListener('click', () => {
       if (activeFilters.has(sev)) {
         activeFilters.delete(sev);
@@ -160,6 +161,7 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
         activeFilters.add(sev);
         btn.classList.add('active');
       }
+      btn.setAttribute('aria-pressed', String(activeFilters.has(sev)));
       applyFilter();
     });
     filterButtons.push(btn);
@@ -181,36 +183,60 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
   const emptyEl = document.createElement('div');
   emptyEl.className = 'hud-empty';
   function paintEmpty(): void {
-    const hasRows = eventsEl.querySelector('.hud-event') !== null;
-    if (hasRows) {
+    const rows = eventsEl.querySelectorAll<HTMLElement>('.hud-event');
+    const hasVisibleRows = [...rows].some((row) => !row.hidden);
+    if (hasVisibleRows) {
       emptyEl.remove();
       return;
     }
-    emptyEl.textContent = emptyHint ?? emptyEventsText(link);
+    emptyEl.textContent = rows.length > 0
+      ? 'No events match these severity filters. Turn a severity back on to see the rest.'
+      : emptyHint ?? emptyEventsText(link);
     if (!emptyEl.isConnected) eventsEl.appendChild(emptyEl);
   }
+
+  let selectedRow: HTMLElement | null = null;
+  function markSelected(row: HTMLElement | null): void {
+    if (selectedRow && selectedRow !== row) {
+      selectedRow.classList.remove('is-selected');
+      selectedRow.removeAttribute('aria-current');
+    }
+    selectedRow = row;
+    if (row) {
+      row.classList.add('is-selected');
+      row.setAttribute('aria-current', 'true');
+    }
+  }
+
   function renderEvent(ev: SecurityEvent): HTMLElement {
     const row = document.createElement('button');
     row.className = `hud-event hud-sev-${ev.severity}`;
     row.type = 'button';
     row.innerHTML = `
-      <span class="hud-event-dot"></span>
+      <span class="hud-event-dot" aria-hidden="true"></span>
       <span class="hud-event-body">
         <span class="hud-event-type"></span>
-        <span class="hud-event-asset"></span>
+        <span class="hud-event-meta">
+          <span class="hud-event-asset"></span>
+          <span class="hud-event-sep" aria-hidden="true">·</span>
+          <span class="hud-event-sev"></span>
+        </span>
       </span>
       <span class="hud-event-time"></span>
     `;
     const typeEl = row.querySelector<HTMLElement>('.hud-event-type')!;
     const assetEl = row.querySelector<HTMLElement>('.hud-event-asset')!;
+    const sevEl = row.querySelector<HTMLElement>('.hud-event-sev')!;
     const timeEl = row.querySelector<HTMLElement>('.hud-event-time')!;
-    typeEl.textContent = ev.type;
+    typeEl.textContent = eventTypeLabel(ev.type);
     assetEl.textContent = dstLabel(ev.dst, inventory);
+    sevEl.textContent = severityLabel(ev.severity);
     timeEl.textContent = timeLabel(ev.ts, clock ? clock() : Date.now());
     row.setAttribute('aria-label', eventRowLabel(ev, inventory));
     paintBadge(row, ev);
     row.addEventListener('click', () => {
       openedEvent = ev;
+      markSelected(row);
       if (!ev.dst.asset_id) {
         actions.investigate(ev); // no device card to open for this one
       } else {
@@ -268,6 +294,8 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
       detail.hidden = true;
       currentId = null;
       shownId = null;
+      openedEvent = null;
+      markSelected(null);
     });
     head.append(title, close);
     const minimise = attachCardMinimise(detail, head);
@@ -335,19 +363,24 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
       const ev = events[i];
       row.hidden = !activeFilters.has(ev.severity);
     });
+    paintEmpty();
   }
 
   const api: HudApi = {
     addEvent(event: SecurityEvent): void {
       events.unshift(event);
       if (events.length > MAX_ROWS) {
-        events.pop();
+        const dropped = events.pop();
+        if (dropped && openedEvent === dropped) {
+          openedEvent = null;
+          markSelected(null);
+        }
         eventsEl.querySelector('.hud-event:last-of-type')?.remove(); // rows and events stay paired
       }
       const row = renderEvent(event);
       if (!activeFilters.has(event.severity)) row.hidden = true;
-      emptyEl.remove();
       eventsEl.insertBefore(row, eventsEl.firstChild);
+      paintEmpty();
     },
     setState(state: AggregateState): void {
       const levelEl = banner.querySelector<HTMLElement>('.hud-banner-level')!;
@@ -371,11 +404,16 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
         shownId = null;
         detail.hidden = true;
         detail.replaceChildren();
+        openedEvent = null;
+        markSelected(null);
         return;
       }
       // a different asset opens expanded; refreshes of the same one keep the card as the user left it
       if (id !== shownId) detail.classList.remove('is-minimised');
-      if (openedEvent && openedEvent.dst.asset_id !== id) openedEvent = null;
+      if (openedEvent && openedEvent.dst.asset_id !== id) {
+        openedEvent = null;
+        markSelected(null);
+      }
       shownId = id;
       detail.hidden = false;
       renderDetail(id, risk, bound);
@@ -409,6 +447,8 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
       return detail.hidden ? null : currentId;
     },
     reset(): void {
+      openedEvent = null;
+      markSelected(null);
       events.length = 0;
       eventsEl.replaceChildren();
       paintEmpty();

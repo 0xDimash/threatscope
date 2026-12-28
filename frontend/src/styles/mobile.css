@@ -322,11 +322,15 @@
   .hud-event-type {
     font-size: 13px;
   }
+  .hud-event-meta,
   .hud-event-asset,
   .hud-event-time,
   .hud-empty {
     font-size: 12px;
     color: var(--ink-soft);
+  }
+  .hud-event-sev {
+    color: var(--ink);
   }
   .hud-empty {
     font-size: 13px;
