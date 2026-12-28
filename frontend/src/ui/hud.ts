@@ -1,5 +1,5 @@
 import type { Asset, RiskState, SecurityEvent, Severity } from '../types/contract';
-import { MISSING, assetFields, assetTitle, dstLabel, eventRowLabel, eventTypeLabel, indexAssets, severityLabel, type AssetIndex } from './assetInfo';
+import { MISSING, assetFields, assetTitle, dstLabel, eventRowLabel, eventTypeLabel, indexAssets, severityBucket, severityLabel, type AssetIndex } from './assetInfo';
 import { chipFor, emptyEventsText, type Link } from './connectionState';
 import { attachCardMinimise, attachEventsPanel, mountHideAll } from './panels';
 import { button } from './dom';
@@ -211,7 +211,7 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
 
   function renderEvent(ev: SecurityEvent): HTMLElement {
     const row = document.createElement('button');
-    row.className = `hud-event hud-sev-${ev.severity}`;
+    row.className = `hud-event hud-sev-${severityBucket(ev.severity)}`;
     row.type = 'button';
     row.innerHTML = `
       <span class="hud-event-dot" aria-hidden="true"></span>
@@ -376,7 +376,7 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
     const rows = eventsEl.querySelectorAll<HTMLElement>('.hud-event');
     rows.forEach((row, i) => {
       const ev = events[i];
-      row.hidden = !activeFilters.has(ev.severity);
+      row.hidden = !activeFilters.has(severityBucket(ev.severity));
     });
     paintEmpty();
   }
@@ -393,7 +393,7 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
         eventsEl.querySelector('.hud-event:last-of-type')?.remove(); // rows and events stay paired
       }
       const row = renderEvent(event);
-      if (!activeFilters.has(event.severity)) row.hidden = true;
+      if (!activeFilters.has(severityBucket(event.severity))) row.hidden = true;
       eventsEl.insertBefore(row, eventsEl.firstChild);
       paintEmpty();
     },
@@ -450,7 +450,10 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
       });
     },
     shown() {
-      return { events: events.filter((ev) => activeFilters.has(ev.severity)), severities: activeFilters };
+      return {
+        events: events.filter((ev) => activeFilters.has(severityBucket(ev.severity))),
+        severities: activeFilters,
+      };
     },
     updateRisk(assetId: string, risk: RiskState): void {
       if (currentId !== assetId || detail.hidden) {

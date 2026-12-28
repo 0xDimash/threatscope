@@ -1,4 +1,4 @@
-import type { Asset, Endpoint, SecurityEvent } from '../types/contract';
+import type { Asset, Endpoint, SecurityEvent, Severity } from '../types/contract';
 
 /** What the HUD shows for a missing or empty value. */
 export const MISSING = '—';
@@ -58,6 +58,14 @@ export function eventTypeLabel(type: unknown): string {
 export function severityLabel(severity: unknown): string {
   const raw = typeof severity === 'string' ? severity.trim() : '';
   return raw || 'unknown';
+}
+
+const SEVERITY_BUCKETS: readonly Severity[] = ['critical', 'high', 'medium', 'low', 'info'];
+
+/** Unknown or missing severities keep their label but filter/style as `info`, never disappear. */
+export function severityBucket(severity: unknown): Severity {
+  const raw = typeof severity === 'string' ? severity.trim() : '';
+  return (SEVERITY_BUCKETS as readonly string[]).includes(raw) ? (raw as Severity) : 'info';
 }
 
 /** Accessible name for an event row, including severity and target (the dot is shape-only). */

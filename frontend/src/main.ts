@@ -31,7 +31,7 @@ import { describeStatus } from './ui/apiMessages';
 import { findSpace, loadSpaces, type SpaceDef, type SpaceTemplate } from './ui/spaces';
 import { openSettings, readSetting } from './ui/settings';
 import { createFigureTools, downloadBlob, figureFileName } from './ui/figures';
-import { indexAssets } from './ui/assetInfo';
+import { indexAssets, severityBucket } from './ui/assetInfo';
 import { openDeviceDetails } from './ui/deviceDetails';
 import { eventsToCsv } from './ui/eventExport';
 import type { ExposureIndex } from './ui/exposure';
@@ -158,7 +158,7 @@ async function exportEvents(format: 'csv' | 'json'): Promise<void> {
       note = ' The server could not be reached, so these are only the events on screen.';
     }
   }
-  const chosen = events.filter((event) => severities.has(event.severity));
+  const chosen = events.filter((event) => severities.has(severityBucket(event.severity)));
   if (chosen.length === 0) {
     showNotice(`No events to export.${note}`);
     return;

@@ -4,7 +4,7 @@
  *   node_modules/.bin/esbuild src/ui/assetInfo.test.ts --bundle --platform=node --format=esm | node --input-type=module
  */
 import type { Asset, Endpoint } from '../types/contract';
-import { MISSING, assetFields, assetTitle, dstLabel, eventRowLabel, eventTypeLabel, indexAssets, modelLabel, sensorLabel, severityLabel, textOrDash } from './assetInfo';
+import { MISSING, assetFields, assetTitle, dstLabel, eventRowLabel, eventTypeLabel, indexAssets, modelLabel, sensorLabel, severityBucket, severityLabel, textOrDash } from './assetInfo';
 
 let failures = 0;
 function check(name: string, actual: unknown, expected: unknown): void {
@@ -60,6 +60,8 @@ check('all contract event types have a label', ['recon', 'port_scan', 'phishing'
 check('unknown event type degrades to raw text', eventTypeLabel('zero_day_custom'), 'zero_day_custom');
 check('missing event type is a dash', eventTypeLabel(null), MISSING);
 check('severity label trims and falls back', [severityLabel(' high '), severityLabel(''), severityLabel(null)], ['high', 'unknown', 'unknown']);
+check('known severities keep their bucket', ['critical', 'high', 'medium', 'low', 'info'].every((s) => severityBucket(s) === s), true);
+check('unknown severity keeps its text but buckets as info', [severityBucket('custom'), severityLabel('custom'), severityBucket(null)], ['info', 'custom', 'info']);
 check(
   'event row label names type, severity and target',
   eventRowLabel({ type: 'phishing', severity: 'critical', dst: dst({ asset_id: scada.id }) }, index),
