@@ -56,43 +56,42 @@ body:not([data-route='room']) #hud {
   color: var(--text-3);
 }
 
+/* calm centred statement: no card box, one rule and a clear action */
 .page-state-card {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  width: min(580px, 100%);
-  padding: 28px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface-1);
+  gap: 8px;
+  width: min(560px, 100%);
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
 }
 
 .page-state-icon {
-  display: grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  margin-bottom: 2px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg-deep);
-  color: var(--accent);
+  display: block;
+  width: auto;
+  height: auto;
+  margin: 18px 0 2px;
+  color: var(--text-3);
 }
 
 .page-state-eyebrow {
   margin: 0;
   font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.1em;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--text-3);
 }
 
 .page-state-title {
   margin: 0;
-  font-size: 20px;
+  font-size: 21px;
   font-weight: 650;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
   line-height: 1.25;
   color: var(--text);
 }
@@ -105,12 +104,12 @@ body:not([data-route='room']) #hud {
 }
 
 .page-state-detail {
-  margin: 0;
+  margin: 4px 0 0;
   padding: 8px 10px;
-  border: 1px solid rgba(255, 154, 154, 0.35);
-  border-radius: var(--radius);
-  background: rgba(255, 154, 154, 0.06);
-  color: #ffb8b8;
+  border: 1px solid rgba(255, 143, 125, 0.4);
+  border-radius: var(--radius-sm);
+  background: var(--danger-wash);
+  color: var(--danger);
   font-family: var(--font-mono);
   font-size: 11.5px;
   line-height: 1.45;
@@ -124,12 +123,12 @@ body:not([data-route='room']) #hud {
 .page-state-note {
   margin: 0;
   font-size: 12.5px;
-  line-height: 1.5;
+  line-height: 1.55;
   color: var(--text-3);
 }
 
 .page-state-source {
-  margin: 4px 0 0;
+  margin: 6px 0 0;
   padding-top: 12px;
   border-top: 1px solid var(--border);
   font-family: var(--font-mono);
@@ -141,7 +140,7 @@ body:not([data-route='room']) #hud {
 .page-state-actions {
   display: flex;
   gap: 8px;
-  margin-top: 8px;
+  margin-top: 10px;
 }
 
 .page-state-actions .btn-solid {
@@ -150,23 +149,25 @@ body:not([data-route='room']) #hud {
 
 .page-state-links {
   display: grid;
-  gap: 6px;
-  margin-top: 4px;
+  gap: 0;
+  margin-top: 8px;
+  border-top: 1px solid var(--border);
 }
 
 .page-state-link {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--bg-deep);
+  padding: 12px 2px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
   color: var(--text);
   font-size: 13px;
   font-weight: 500;
   text-decoration: none;
-  transition: background 0.12s ease, border-color 0.12s ease;
+  transition: background 0.12s ease, color 0.12s ease;
 }
 
 .page-state-link .icon {
@@ -174,8 +175,7 @@ body:not([data-route='room']) #hud {
 }
 
 .page-state-link:hover {
-  background: var(--surface-2);
-  border-color: var(--border-strong);
+  background: rgba(243, 241, 233, 0.04);
 }
 
 .page-state-link:hover .icon {
@@ -202,9 +202,9 @@ body:not([data-route='room']) #hud {
 .bld-side {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 18px;
   min-height: 0;
-  padding: 16px 14px 20px;
+  padding: 20px 16px 22px;
   border-right: 1px solid var(--border);
   background: var(--bg-deep);
   overflow-y: auto;
@@ -216,27 +216,29 @@ body:not([data-route='room']) #hud {
   gap: 6px;
 }
 
+/* synthetic provenance gets its own amber family, never the jade selection accent */
 .bld-eyebrow {
   margin: 0;
   font-family: var(--font-mono);
   font-size: 10px;
-  letter-spacing: 0.1em;
+  font-weight: 600;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--synthetic);
 }
 
 .bld-heading {
   margin: 0;
-  font-size: 18px;
+  font-size: 19px;
   font-weight: 650;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
   color: var(--text);
 }
 
 .bld-note {
   margin: 0;
   font-size: 12.5px;
-  line-height: 1.5;
+  line-height: 1.55;
   color: var(--text-3);
 }
 
@@ -244,19 +246,20 @@ body:not([data-route='room']) #hud {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  margin: 4px 0 0;
-  padding: 8px 10px;
-  border: 1px solid #35506f;
-  border-radius: var(--radius);
-  background: #0f1a28;
-  color: #cfe3ff;
+  margin: 2px 0 0;
+  padding: 2px 0 2px 10px;
+  border: 0;
+  border-left: 2px solid var(--synthetic);
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-2);
   font-size: 12px;
-  line-height: 1.45;
+  line-height: 1.5;
 }
 
 .bld-callout .icon {
   margin-top: 2px;
-  color: var(--accent);
+  color: var(--synthetic);
 }
 
 .bld-status {
@@ -292,7 +295,7 @@ body:not([data-route='room']) #hud {
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--text-2);
+  color: var(--text-3);
 }
 
 .bld-current,
@@ -327,31 +330,33 @@ body:not([data-route='room']) #hud {
   gap: 10px;
   width: 100%;
   min-height: 34px;
-  padding: 6px 9px;
-  border: 1px solid transparent;
-  border-radius: var(--radius);
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-2);
   font: inherit;
   font-size: 13px;
   text-align: left;
   cursor: pointer;
-  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  transition: background 0.12s ease, color 0.12s ease;
 }
 
 .bld-view-btn:hover {
-  background: var(--surface-1);
+  background: rgba(243, 241, 233, 0.05);
   color: var(--text);
 }
 
 .bld-view-btn.is-root {
-  border-color: var(--border);
-  background: var(--surface-1);
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
   color: var(--text);
 }
 
 .bld-view-btn.is-floor {
-  font-weight: 550;
+  font-weight: 600;
   color: var(--text);
 }
 
@@ -360,8 +365,8 @@ body:not([data-route='room']) #hud {
 }
 
 .bld-view-btn.is-active {
-  border-color: rgba(140, 194, 255, 0.55);
-  background: rgba(140, 194, 255, 0.1);
+  border-color: transparent;
+  background: var(--surface-2);
   color: var(--text);
   box-shadow: inset 2px 0 0 var(--accent);
 }
@@ -381,27 +386,31 @@ body:not([data-route='room']) #hud {
   white-space: nowrap;
 }
 
+.bld-events {
+  border-top: 1px solid var(--border);
+}
+
 .bld-event {
   width: 100%;
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface-1);
+  padding: 10px 8px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
   color: var(--text);
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: background 0.12s ease, border-color 0.12s ease;
+  transition: background 0.12s ease;
 }
 
 .bld-event:hover {
-  background: var(--surface-2);
-  border-color: var(--border-strong);
+  background: rgba(243, 241, 233, 0.045);
 }
 
 .bld-event.is-active {
-  border-color: rgba(140, 194, 255, 0.55);
-  background: rgba(140, 194, 255, 0.09);
+  border-bottom-color: var(--border);
+  background: var(--surface-2);
   box-shadow: inset 2px 0 0 var(--accent);
 }
 
@@ -438,9 +447,9 @@ body:not([data-route='room']) #hud {
 .bld-clear {
   align-self: flex-start;
   min-height: 32px;
-  padding: 0 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-2);
   font: 500 12px/1 var(--font-ui);
@@ -450,8 +459,8 @@ body:not([data-route='room']) #hud {
 
 .bld-clear:hover {
   color: var(--text);
-  border-color: var(--border-strong);
-  background: var(--surface-1);
+  border-color: var(--text-3);
+  background: var(--surface-2);
 }
 
 .bld-clear[hidden] {
@@ -471,9 +480,10 @@ body:not([data-route='room']) #hud {
 .bld-pick-kind {
   font-family: var(--font-mono);
   font-size: 10px;
-  letter-spacing: 0.08em;
+  font-weight: 600;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--text-3);
 }
 
 .bld-pick-title {
@@ -499,7 +509,7 @@ body:not([data-route='room']) #hud {
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  background: #050608;
+  background: #0b0b0a;
 }
 
 .bld-canvas {
@@ -511,40 +521,43 @@ body:not([data-route='room']) #hud {
 
 .bld-stage-tag {
   position: absolute;
-  left: 12px;
-  bottom: 12px;
-  padding: 4px 9px;
-  border: 1px solid #35506f;
-  border-radius: 999px;
-  background: rgba(15, 26, 40, 0.88);
-  color: #cfe3ff;
+  left: 14px;
+  bottom: 14px;
+  padding: 5px 8px;
+  border: 1px solid rgba(233, 180, 92, 0.45);
+  border-radius: var(--radius-sm);
+  background: rgba(15, 15, 14, 0.86);
+  color: #f0c97e;
   font-family: var(--font-mono);
   font-size: 10px;
-  letter-spacing: 0.05em;
+  font-weight: 600;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   pointer-events: none;
-  backdrop-filter: blur(4px);
 }
 
-/* ---------- room workspace: shared surface language across header, HUD, panels, dialogs ---------- */
+/* ---------- room workspace: shared surface language across header, HUD, panels, dialogs ----------
+   Flat warm-charcoal overlays with hairline borders. Severity keeps shape + text label and adds a
+   measured colour; jade marks current/selected; cream marks primary action and simulated state. */
 
 .hud-conn {
   font-family: var(--font-ui);
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  padding: 4px 9px;
-  border-radius: 999px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
 }
 
 .hud-banner {
   border-color: var(--border);
-  border-radius: 8px;
-  background: rgba(13, 15, 19, 0.94);
+  border-radius: var(--radius);
+  background: var(--hud-strong);
   font-family: var(--font-ui);
 }
 
 .hud-banner-level {
   font-size: 11px;
+  font-weight: 650;
   letter-spacing: 0.08em;
   color: var(--text);
 }
@@ -553,28 +566,29 @@ body:not([data-route='room']) #hud {
   font-family: var(--font-mono);
   font-size: 10.5px;
   color: var(--text-2);
+  font-variant-numeric: tabular-nums;
 }
 
 .hud-kill {
-  padding: 2px 6px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: rgba(255, 255, 255, 0.03);
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
   font-family: var(--font-mono);
   font-size: 9.5px;
   letter-spacing: 0.04em;
   color: var(--text-2);
+  text-transform: uppercase;
 }
 
 .hud-panel {
   border-color: var(--border);
-  border-radius: 8px;
-  background: rgba(13, 15, 19, 0.96);
+  border-radius: var(--radius);
+  background: var(--hud-strong);
   font-family: var(--font-ui);
 }
 
 .hud-panel-head {
-  padding: 11px 12px 10px;
+  padding: 12px 12px 10px;
   border-bottom-color: var(--border);
   gap: 8px;
 }
@@ -600,112 +614,153 @@ body:not([data-route='room']) #hud {
 }
 
 .hud-filters {
-  gap: 3px;
+  gap: 2px;
 }
 
+/* filters are flat text controls with a shape+colour marker; active = filled, inactive = plain */
 .hud-filter {
   display: inline-flex;
   align-items: center;
-  min-height: 24px;
+  min-height: 26px;
   padding: 3px 6px;
-  border: 1px solid var(--border);
-  border-radius: 5px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--text-3);
+  color: var(--text-2);
   font-family: var(--font-mono);
-  font-size: 9px;
-  letter-spacing: 0.03em;
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
 }
 
 .hud-filter::before {
   content: '';
   display: inline-block;
   flex: none;
-  width: 5px;
-  height: 5px;
-  margin-right: 4px;
-  background: currentColor;
-  opacity: 0.75;
+  width: 6px;
+  height: 6px;
+  margin-right: 5px;
+  background: var(--sev-info);
 }
 
-.hud-filter[data-sev='medium']::before,
-.hud-filter[data-sev='low']::before {
+.hud-filter[data-sev='critical']::before {
+  background: var(--sev-critical);
+}
+
+.hud-filter[data-sev='high']::before {
+  background: var(--sev-high);
+}
+
+.hud-filter[data-sev='medium']::before {
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: transparent;
-  box-shadow: inset 0 0 0 1px currentColor;
+  box-shadow: inset 0 0 0 1.5px var(--sev-medium);
 }
 
 .hud-filter[data-sev='low']::before {
-  opacity: 0.55;
+  width: 5px;
+  height: 5px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--sev-low);
 }
 
 .hud-filter[data-sev='info']::before {
   width: 4px;
   height: 4px;
-  margin: 0 5px 0 1px;
+  margin: 0 6px 0 1px;
   border-radius: 50%;
+  background: var(--sev-info);
 }
 
 .hud-filter:hover {
-  border-color: var(--border-strong);
+  border-color: transparent;
+  background: rgba(243, 241, 233, 0.055);
   color: var(--text);
 }
 
 .hud-filter.active {
-  border-color: var(--border-strong);
-  background: var(--surface-3);
+  border-color: transparent;
+  background: var(--surface-2);
   color: var(--text);
+  font-weight: 700;
 }
 
-.hud-filter.active::before {
+.hud-filters .hud-filter.active::before {
   opacity: 1;
-  background: var(--accent);
-}
-
-.hud-filter.active[data-sev='medium']::before,
-.hud-filter.active[data-sev='low']::before {
-  background: transparent;
-  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 .hud-events {
-  padding: 4px 0;
+  padding: 2px 0;
 }
 
 .hud-event {
   gap: 10px;
-  padding: 9px 12px;
+  padding: 10px 12px;
   border-left: 2px solid transparent;
   font-family: var(--font-ui);
 }
 
-/* severity marker: solid square/dot for the top ranks, ring for medium/low, compact dot for info */
-.hud-event.hud-sev-medium .hud-event-dot,
-.hud-event.hud-sev-low .hud-event-dot {
+/* severity markers: solid square (critical/high), ring (medium/low), dot (info) + colour + label */
+.hud-event-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border: 0;
+  border-radius: 0;
+  background: var(--sev-info);
+  opacity: 1;
+}
+
+.hud-event.hud-sev-critical .hud-event-dot {
+  width: 8px;
+  height: 8px;
+  background: var(--sev-critical);
+  opacity: 1;
+}
+
+.hud-event.hud-sev-high .hud-event-dot {
+  width: 8px;
+  height: 8px;
+  background: var(--sev-high);
+  opacity: 1;
+}
+
+.hud-event.hud-sev-medium .hud-event-dot {
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--sev-medium);
   border-radius: 50%;
-  border-color: var(--text-2);
+  background: transparent;
+  opacity: 1;
 }
 
 .hud-event.hud-sev-low .hud-event-dot {
   width: 7px;
   height: 7px;
-  border-color: var(--text-3);
+  border: 1.5px solid var(--sev-low);
+  border-radius: 50%;
+  background: transparent;
+  opacity: 1;
 }
 
 .hud-event.hud-sev-info .hud-event-dot {
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: var(--text-3);
+  background: var(--sev-info);
   opacity: 1;
 }
 
 .hud-event:hover {
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(243, 241, 233, 0.045);
 }
 
 .hud-event.is-selected {
-  background: rgba(140, 194, 255, 0.1);
+  background: rgba(243, 241, 233, 0.075);
   box-shadow: inset 2px 0 0 var(--accent);
 }
 
@@ -725,27 +780,36 @@ body:not([data-route='room']) #hud {
 
 .hud-event-sev {
   color: var(--text-2);
+  text-transform: capitalize;
 }
 
 .hud-event-time {
   font-family: var(--font-mono);
   font-size: 10px;
   color: var(--text-3);
+  font-variant-numeric: tabular-nums;
 }
 
 .hud-event-badge {
+  align-self: flex-start;
   margin-top: 3px;
   padding: 0 5px;
-  border-color: var(--border-strong);
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  border-radius: 3px;
   color: var(--text-2);
   font-family: var(--font-mono);
   font-size: 9.5px;
   line-height: 16px;
 }
 
+.hud-event-badge.is-vulnerable,
+.hud-event-badge.is-open {
+  border-color: rgba(255, 143, 125, 0.5);
+  color: var(--danger);
+}
+
 .hud-empty {
-  padding: 18px 14px;
+  padding: 20px 14px;
   color: var(--text-3);
   font-size: 12px;
   line-height: 1.55;
@@ -753,25 +817,26 @@ body:not([data-route='room']) #hud {
 
 .hud-empty-reset {
   margin-top: 10px;
-  min-height: 28px;
-  padding: 0 10px;
+  min-height: 30px;
+  padding: 0 11px;
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-  background: var(--surface-2);
+  border-radius: var(--radius-sm);
+  background: transparent;
   color: var(--text);
   font: 500 11.5px/1 var(--font-ui);
   cursor: pointer;
 }
 
 .hud-empty-reset:hover {
-  background: var(--surface-3);
-  border-color: var(--accent);
+  background: var(--surface-2);
+  border-color: var(--text-3);
 }
 
 .hud-panel-collapse,
 .hud-detail-min {
-  border-color: var(--border);
-  border-radius: 5px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: transparent;
   color: var(--text-2);
 }
 
@@ -791,8 +856,8 @@ body:not([data-route='room']) #hud {
   right: 18px;
   padding: 8px 12px;
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-  background: rgba(13, 15, 19, 0.96);
+  border-radius: var(--radius-sm);
+  background: var(--hud-strong);
   color: var(--text);
   font-family: var(--font-ui);
   font-size: 11px;
@@ -802,12 +867,12 @@ body:not([data-route='room']) #hud {
 
 .hud-panel-tab:hover {
   background: var(--surface-2);
-  border-color: var(--accent);
+  border-color: var(--text-3);
   color: var(--text);
 }
 
 .hud-export {
-  padding: 9px 12px;
+  padding: 10px 12px;
   border-top-color: var(--border);
   color: var(--text-3);
   font-family: var(--font-ui);
@@ -815,12 +880,21 @@ body:not([data-route='room']) #hud {
 }
 
 .hud-export .export-btn {
+  min-height: 26px;
   padding: 3px 8px;
-  border-radius: 5px;
-  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-2);
   font-family: var(--font-mono);
   font-size: 10px;
   letter-spacing: 0.04em;
+}
+
+.hud-export .export-btn:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text);
 }
 
 .hud-export .export-btn:first-of-type {
@@ -830,10 +904,10 @@ body:not([data-route='room']) #hud {
 /* selected asset card */
 .hud-detail {
   border-color: var(--border);
-  border-radius: 8px;
-  background: rgba(13, 15, 19, 0.96);
+  border-radius: var(--radius);
+  background: var(--hud-strong);
   font-family: var(--font-ui);
-  padding: 12px 14px;
+  padding: 14px 14px 12px;
 }
 
 .hud-detail-head {
@@ -851,16 +925,16 @@ body:not([data-route='room']) #hud {
 
 .hud-detail-kicker {
   font-family: var(--font-mono);
-  font-size: 9px;
-  font-weight: 500;
+  font-size: 9.5px;
+  font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--text-3);
 }
 
 .hud-detail-head strong {
-  font-size: 13.5px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 650;
   color: var(--text);
 }
 
@@ -893,26 +967,37 @@ body:not([data-route='room']) #hud {
 }
 
 .hud-tag {
-  border-color: var(--border-strong);
-  border-radius: 999px;
+  padding: 0 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 3px;
   color: var(--text-2);
   font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 18px;
 }
 
 .hud-detail-actions .export-btn {
-  min-height: 28px;
-  padding: 4px 9px;
-  border-radius: 5px;
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
   background: var(--surface-2);
+  color: var(--text);
   font-family: var(--font-ui);
   font-size: 11.5px;
+}
+
+.hud-detail-actions .export-btn:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-3);
+  color: var(--text);
 }
 
 .hud-reveal {
   padding: 8px 14px;
   border: 1px solid var(--border-strong);
-  border-radius: 999px;
-  background: rgba(13, 15, 19, 0.94);
+  border-radius: var(--radius-sm);
+  background: var(--hud-strong);
   color: var(--text);
   font-family: var(--font-ui);
   font-size: 11px;
@@ -923,31 +1008,31 @@ body:not([data-route='room']) #hud {
 
 .hud-reveal:hover {
   background: var(--surface-2);
-  border-color: var(--accent);
+  border-color: var(--text-3);
   color: var(--text);
 }
 
 /* replay bar */
 .replay {
   gap: 7px;
-  padding: 9px 10px;
+  padding: 8px 10px;
   border-color: var(--border);
-  border-radius: 8px;
-  background: rgba(13, 15, 19, 0.96);
+  border-radius: var(--radius);
+  background: var(--hud-strong);
   font-family: var(--font-ui);
   font-size: 12px;
   letter-spacing: 0.01em;
 }
 
 .replay.is-replay {
-  border-color: rgba(236, 238, 242, 0.55);
+  border-color: var(--border-strong);
 }
 
 .replay button {
   min-height: 28px;
-  padding: 3px 9px;
-  border-color: var(--border);
-  border-radius: 5px;
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-2);
   font-family: var(--font-ui);
@@ -961,29 +1046,32 @@ body:not([data-route='room']) #hud {
   color: var(--text);
 }
 
+/* active mode: neutral fill + jade underline, not a saturated block */
 .replay button.active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-ink);
+  background: var(--surface-3);
+  border-color: var(--border-strong);
+  color: var(--text);
   font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--accent);
 }
 
 .replay-badge {
   padding: 4px 8px;
-  border-color: var(--border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: 3px;
+  background: transparent;
   color: var(--text-2);
   font-family: var(--font-mono);
   font-size: 9.5px;
   font-weight: 600;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.07em;
 }
 
+/* inverted cream badge = the screen is showing a simulation, never live data */
 .replay.is-replay .replay-badge {
-  background: var(--text);
-  border-color: var(--text);
-  color: #0a0b0d;
+  background: var(--action);
+  border-color: var(--action);
+  color: var(--action-ink);
   font-weight: 700;
 }
 
@@ -998,6 +1086,7 @@ body:not([data-route='room']) #hud {
   font-family: var(--font-mono);
   font-size: 11.5px;
   color: var(--text);
+  font-variant-numeric: tabular-nums;
 }
 
 .replay-scrub {
@@ -1013,8 +1102,8 @@ body:not([data-route='room']) #hud {
 /* timeline */
 .timeline {
   border-color: var(--border);
-  border-radius: 8px;
-  background: rgba(13, 15, 19, 0.96);
+  border-radius: var(--radius);
+  background: var(--hud-strong);
   font-family: var(--font-ui);
 }
 
@@ -1027,34 +1116,35 @@ body:not([data-route='room']) #hud {
 
 .tl-scope {
   border-color: var(--border);
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   color: var(--text-2);
   font-family: var(--font-mono);
   font-size: 10.5px;
 }
 
 .tl-scope.is-filtered {
-  border-color: rgba(140, 194, 255, 0.55);
-  background: rgba(140, 194, 255, 0.08);
+  border-color: var(--border-strong);
+  background: var(--surface-2);
   color: var(--text);
 }
 
 .tl-attack {
   min-height: 26px;
   border-color: var(--border);
-  border-radius: 5px;
-  background: var(--surface-2);
+  border-radius: var(--radius-sm);
+  background: transparent;
   color: var(--text-2);
   font-family: var(--font-ui);
 }
 
 .tl-attack:hover {
   border-color: var(--border-strong);
+  background: var(--surface-2);
   color: var(--text);
 }
 
 .tl-attack.is-filtered {
-  border-color: rgba(140, 194, 255, 0.55);
+  border-color: var(--accent);
   color: var(--text);
 }
 
@@ -1067,7 +1157,7 @@ body:not([data-route='room']) #hud {
 .timeline button {
   min-height: 26px;
   border-color: var(--border);
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-2);
   font-family: var(--font-ui);
@@ -1091,11 +1181,11 @@ body:not([data-route='room']) #hud {
 }
 
 .tl-rowline {
-  stroke: #1c2028;
+  stroke: #262623;
 }
 
 .tl-tick {
-  stroke: #2b313b;
+  stroke: #3b3a35;
 }
 
 .tl-field-label {
@@ -1104,6 +1194,47 @@ body:not([data-route='room']) #hud {
 
 .tl-field-value {
   color: var(--text);
+}
+
+/* timeline marks keep shape/opacity from timeline.css and take the shared severity colours */
+.tl-sev-critical .tl-glyph {
+  fill: var(--sev-critical);
+}
+
+.tl-sev-high .tl-glyph {
+  fill: var(--sev-high);
+}
+
+.tl-sev-medium .tl-glyph {
+  fill: none;
+  stroke: var(--sev-medium);
+}
+
+.tl-sev-low .tl-glyph {
+  fill: none;
+  stroke: var(--sev-low);
+}
+
+.tl-sev-info .tl-glyph {
+  fill: var(--sev-info);
+}
+
+.tl-badge {
+  fill: var(--surface-1);
+  stroke: var(--text-2);
+}
+
+.tl-badge-text {
+  fill: var(--text);
+}
+
+.tl-mark:focus-visible .tl-hit {
+  fill: rgba(243, 241, 233, 0.14);
+  stroke: var(--focus);
+}
+
+.tl-ring {
+  stroke: var(--accent);
 }
 
 .tl-playhead line {
@@ -1120,8 +1251,8 @@ body:not([data-route='room']) #hud {
   max-width: min(560px, calc(100vw - 400px));
   padding: 10px 12px;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
-  background: rgba(13, 15, 19, 0.96);
+  border-radius: var(--radius);
+  background: var(--hud-strong);
   color: var(--text);
   font-family: var(--font-ui);
   font-size: 12px;
@@ -1130,31 +1261,31 @@ body:not([data-route='room']) #hud {
 }
 
 .conn-banner-retry {
-  min-height: 28px;
+  min-height: 30px;
   padding: 0 12px;
-  border: 1px solid var(--accent);
-  border-radius: 5px;
-  background: var(--accent);
-  color: var(--accent-ink);
+  border: 1px solid var(--action);
+  border-radius: var(--radius-sm);
+  background: var(--action);
+  color: var(--action-ink);
   font: 600 12px/1 var(--font-ui);
   letter-spacing: 0;
   text-transform: none;
 }
 
 .conn-banner-retry:hover:not(:disabled) {
-  background: var(--accent-strong);
-  border-color: var(--accent-strong);
-  color: var(--accent-ink);
+  background: var(--action-hover);
+  border-color: var(--action-hover);
+  color: var(--action-ink);
 }
 
-/* synthetic demo feed control */
+/* synthetic demo feed control (dev only) */
 .feed-control {
   top: 108px;
   gap: 5px;
   padding: 5px 8px;
   border: 1px solid var(--border);
-  border-radius: 999px;
-  background: rgba(13, 15, 19, 0.94);
+  border-radius: var(--radius-sm);
+  background: var(--hud);
   color: var(--text-3);
   font-family: var(--font-ui);
   font-size: 10.5px;
@@ -1168,9 +1299,9 @@ body:not([data-route='room']) #hud {
 
 .feed-control button {
   min-height: 24px;
-  min-width: 26px;
-  border-radius: 999px;
-  border-color: var(--border);
+  min-width: 28px;
+  border: 1px solid transparent;
+  border-radius: 3px;
   background: transparent;
   color: var(--text-2);
   font-family: var(--font-mono);
@@ -1179,19 +1310,16 @@ body:not([data-route='room']) #hud {
 
 .feed-control button:hover {
   border-color: var(--border-strong);
+  background: var(--surface-2);
   color: var(--text);
 }
 
 .feed-control button.active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-ink);
-  font-weight: 700;
-}
-
-.hud-export .export-btn:hover,
-.hud-detail-actions .export-btn:hover {
   background: var(--surface-3);
+  border-color: var(--border-strong);
+  color: var(--text);
+  font-weight: 700;
+  box-shadow: inset 0 -2px 0 var(--accent);
 }
 
 /* desktop positions below the 52 px header; keep clear of the Events panel inset */
@@ -1208,7 +1336,7 @@ body:not([data-route='room']) #hud {
     top: 62px;
     right: 18px;
     bottom: 18px;
-    background: rgba(13, 15, 19, 0.96);
+    background: var(--hud-strong);
   }
 
   /* the workspace header carries the connection status; keep the banner for threat counters */
@@ -1224,13 +1352,16 @@ body:not([data-route='room']) #hud {
   }
 }
 
-/* figure mode (print): light surfaces for the new shell details */
+/* ---------- print / figure mode: keep the light, monochrome rendering ---------- */
+
 body.figure-mode .hud-filter::before {
   background: #55585e;
+  box-shadow: none;
 }
 
 body.figure-mode .hud-filter.active::before {
   background: #000000;
+  box-shadow: none;
 }
 
 body.figure-mode .hud-filter.active[data-sev='medium']::before,
@@ -1245,6 +1376,70 @@ body.figure-mode .hud-filter[data-sev='low']::before {
   box-shadow: inset 0 0 0 1px #55585e;
 }
 
+body.figure-mode .hud-event-dot,
+body.figure-mode .hud-event.hud-sev-critical .hud-event-dot,
+body.figure-mode .hud-event.hud-sev-high .hud-event-dot {
+  background: #000000;
+  border: 0;
+  opacity: 1;
+}
+
+body.figure-mode .hud-event.hud-sev-medium .hud-event-dot {
+  border: 1.5px solid #000000;
+  border-radius: 50%;
+  background: transparent;
+}
+
+body.figure-mode .hud-event.hud-sev-low .hud-event-dot {
+  border: 1.5px solid #8a8d93;
+  border-radius: 50%;
+  background: transparent;
+}
+
+body.figure-mode .hud-event.hud-sev-info .hud-event-dot {
+  border: 0;
+  border-radius: 50%;
+  background: #c4c4be;
+}
+
+body.figure-mode .tl-sev-critical .tl-glyph,
+body.figure-mode .tl-sev-high .tl-glyph {
+  fill: #000000;
+  stroke: none;
+}
+
+body.figure-mode .tl-sev-medium .tl-glyph {
+  fill: none;
+  stroke: #000000;
+}
+
+body.figure-mode .tl-sev-low .tl-glyph {
+  fill: none;
+  stroke: #8a8d93;
+}
+
+body.figure-mode .tl-sev-info .tl-glyph {
+  fill: #8a8d93;
+}
+
+body.figure-mode .tl-badge {
+  fill: #ffffff;
+  stroke: #000000;
+}
+
+body.figure-mode .tl-badge-text {
+  fill: #000000;
+}
+
+body.figure-mode .tl-ring,
+body.figure-mode .tl-playhead line {
+  stroke: #000000;
+}
+
+body.figure-mode .tl-playhead-handle {
+  fill: #000000;
+}
+
 body.figure-mode .hud-detail-kicker,
 body.figure-mode .hud-panel-count {
   color: #5d6168;
@@ -1252,4 +1447,181 @@ body.figure-mode .hud-panel-count {
 
 body.figure-mode :is(.hud-export, .hud-detail-actions) {
   display: none;
+}
+
+/* ---------- shell pages owned by worker modules: same shell tokens, no gradients or filled tabs ----------
+   The module stylesheets are loaded with their lazy chunks, so these selectors are prefixed with
+   body to win by specificity regardless of stylesheet order. */
+
+body .ts-import {
+  padding: clamp(20px, 3vw, 36px) clamp(16px, 3vw, 32px) calc(44px + env(safe-area-inset-bottom, 0px));
+  background: var(--bg);
+  color: var(--text);
+  color-scheme: dark;
+}
+
+body .ts-import .ts-import-head {
+  gap: 6px;
+  margin-bottom: 22px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+body .ts-import .ts-import-eyebrow {
+  color: var(--text-3);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+}
+
+body .ts-import .ts-import-title {
+  font-size: clamp(24px, 3vw, 30px);
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.12;
+}
+
+body .ts-import .ts-import-lede {
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+body .ts-import .ts-import-card,
+body .ts-import .ts-import-guide {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-1);
+}
+
+body .ts-import .ts-import-card {
+  padding: 18px;
+  background: var(--surface-1);
+}
+
+body .ts-import .ts-import-badge {
+  padding: 2px 7px;
+  border-radius: var(--radius-sm);
+  color: var(--text-2);
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+}
+
+body .ts-import .ts-import-fileinput,
+body .ts-import .ts-import-select,
+body .ts-import .ts-import-btn {
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+}
+
+body .ts-import .ts-import-fileinput::file-selector-button {
+  border-radius: var(--radius-sm);
+}
+
+body .ts-import .ts-import-status {
+  border-left: 2px solid var(--border-strong);
+  background: var(--bg-deep);
+}
+
+body .ts-import .ts-import-note,
+body .ts-import .ts-import-hint,
+body .ts-import .ts-import-foot {
+  color: var(--text-3);
+}
+
+body .ts-import .ts-import-table th {
+  color: var(--text-3);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+body .ts-import .ts-import-table td {
+  border-top-color: var(--border);
+}
+
+/* AI workspace: flat underline tabs instead of full-width filled blocks */
+body .ai-ws {
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+}
+
+body .ai-ws .ai-ws-header {
+  padding-bottom: 14px;
+  border-bottom-color: var(--border);
+}
+
+body .ai-ws .ai-ws-title {
+  font-size: clamp(24px, 4vw, 30px);
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+body .ai-ws .ai-ws-tabs {
+  gap: 2px;
+  margin-top: 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+body .ai-ws .ai-ws-tab {
+  top: 0;
+  flex: 0 1 auto;
+  min-width: 96px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-3);
+  font-size: 13.5px;
+  font-weight: 550;
+}
+
+body .ai-ws .ai-ws-tab:hover {
+  color: var(--text);
+  background: rgba(243, 241, 233, 0.045);
+}
+
+body .ai-ws .ai-ws-tab[aria-selected='true'] {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: inset 0 -2px 0 var(--accent);
+  color: var(--text);
+  font-weight: 650;
+}
+
+body .ai-ws .ai-ws-copy-block,
+body .ai-ws .ai-ws-safety-body {
+  border-color: var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-1);
+}
+
+body .ai-ws .ai-ws-copy-btn {
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+body .ai-ws .ai-ws-copy-btn:hover {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+body .ai-ws .ai-ws-warning {
+  border-radius: var(--radius-sm);
+  background: var(--surface-1);
+}
+
+body .ai-ws .ai-ws-tag {
+  border-radius: var(--radius-sm);
+}
+
+@media (max-width: 620px) {
+  body .ai-ws .ai-ws-tab {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0 8px;
+  }
 }
