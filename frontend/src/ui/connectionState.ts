@@ -70,3 +70,6 @@ export function replayEmptyText(mode: 'demo' | 'history'): string {
     ? 'No events in the recorded demo scenario.'
     : 'No events in this history window. Try a longer one, or Demo.';
 }
+
+/** Empty-list text when a replay has events loaded but the playhead is still before the first one. */
+export const REPLAY_PENDING_TEXT = 'No events played yet. Press play or scrub forward.';

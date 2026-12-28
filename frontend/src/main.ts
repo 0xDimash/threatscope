@@ -28,7 +28,6 @@ import { openSpaceEditor } from './ui/newSpace';
 import { showNotice, showNoticeOnce } from './ui/notice';
 import { connection, mountConnectionBanner } from './ui/connection';
 import { describeStatus } from './ui/apiMessages';
-import { replayEmptyText } from './ui/connectionState';
 import { findSpace, loadSpaces, type SpaceDef, type SpaceTemplate } from './ui/spaces';
 import { openSettings, readSetting } from './ui/settings';
 import { createFigureTools, downloadBlob, figureFileName } from './ui/figures';
@@ -337,7 +336,7 @@ function openSpace(spaceId: string): void {
           timeline.setEvents(loaded);
         },
         onProgress: (progress) => timeline.setProgress(progress),
-        onMode: (mode) => hud.setEmptyHint(mode === 'live' ? null : replayEmptyText(mode)),
+        onHint: (hint) => hud.setEmptyHint(hint),
       });
       activeReplay = replayUi;
       replayRef.current = replayUi;
