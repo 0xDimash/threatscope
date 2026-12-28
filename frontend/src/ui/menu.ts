@@ -10,6 +10,12 @@ export interface MenuCallbacks {
   onSettings(): void;
 }
 
+/** "Built-in · 8 devices" — one concise subline, without repeating "shared"/"local". */
+function spaceMeta(space: SpaceDef): string {
+  const meta = space.meta.replace(/\s*·\s*(shared|local)$/i, '');
+  return space.badge ? `${space.badge} · ${meta}` : meta;
+}
+
 function spaceRow(
   space: SpaceDef,
   onOpen: (id: string) => void,
@@ -23,11 +29,17 @@ function spaceRow(
   row.className = 'menu-row';
   row.type = 'button';
   row.innerHTML = `
-    <span class="menu-row-name"></span>
+    <span class="menu-row-main">
+      <span class="menu-row-name"></span>
+      <span class="menu-row-meta"></span>
+    </span>
     <span class="menu-row-arrow" aria-hidden="true">→</span>
   `;
   const name = row.querySelector<HTMLElement>('.menu-row-name');
+  const meta = row.querySelector<HTMLElement>('.menu-row-meta');
   if (name) name.textContent = space.title;
+  if (meta) meta.textContent = spaceMeta(space);
+  row.setAttribute('aria-label', `${space.title}, ${spaceMeta(space)}`);
   row.addEventListener('click', () => onOpen(space.id));
   item.append(row);
 
@@ -71,6 +83,7 @@ export function renderMenu(root: HTMLElement, callbacks: MenuCallbacks): void {
 
   const status = document.createElement('div');
   status.className = 'menu-status';
+  status.setAttribute('role', 'status');
   status.innerHTML = '<span class="menu-status-dot" aria-hidden="true"></span><span class="menu-status-text">Checking backend…</span>';
   brand.append(status);
   startConnectionStatus(status);
@@ -87,9 +100,20 @@ export function renderMenu(root: HTMLElement, callbacks: MenuCallbacks): void {
 
   const side = document.createElement('aside');
   side.className = 'menu-side';
+  const sideInner = document.createElement('div');
+  sideInner.className = 'menu-side-inner';
 
   const topbar = document.createElement('div');
   topbar.className = 'menu-side-top';
+
+  const heading = document.createElement('div');
+  heading.className = 'menu-side-heading';
+  const headingTitle = document.createElement('h2');
+  headingTitle.className = 'menu-side-title';
+  headingTitle.textContent = 'Spaces';
+  const headingCount = document.createElement('span');
+  headingCount.className = 'menu-side-count';
+  heading.append(headingTitle, headingCount);
 
   const newButton = document.createElement('button');
   newButton.className = 'menu-new';
@@ -97,7 +121,7 @@ export function renderMenu(root: HTMLElement, callbacks: MenuCallbacks): void {
   newButton.textContent = '+ New space';
   newButton.addEventListener('click', callbacks.onNewSpace);
 
-  topbar.append(newButton);
+  topbar.append(heading, newButton);
 
   const settingsButton = document.createElement('button');
   settingsButton.className = 'menu-settings-bottom';
@@ -117,8 +141,9 @@ export function renderMenu(root: HTMLElement, callbacks: MenuCallbacks): void {
 
   const list = document.createElement('div');
   list.className = 'menu-list';
-  for (const space of allSpaces()) {
-    if (!space.available) continue;
+  const spaces = allSpaces().filter((space) => space.available);
+  headingCount.textContent = `${spaces.length} ${spaces.length === 1 ? 'space' : 'spaces'}`;
+  for (const space of spaces) {
     list.append(
       spaceRow(
         space,
@@ -136,7 +161,8 @@ export function renderMenu(root: HTMLElement, callbacks: MenuCallbacks): void {
     );
   }
 
-  side.append(topbar, list);
+  sideInner.append(topbar, list);
+  side.append(sideInner);
   layout.append(brand, side);
   root.append(layout, settingsButton);
 }
@@ -247,6 +273,21 @@ function startPixelMap(canvas: HTMLCanvasElement): void {
   let last = performance.now();
   let elapsed = 0;
   let handle = 0;
+
+  // A still map for reduced-motion users: no pulses and no animation loop.
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(255,255,255,0.07)';
+    for (let r = 0; r < ROWS; r += 1) {
+      for (let c = 0; c < COLS; c += 1) {
+        if (land[r * COLS + c]) ctx.fillRect(c * CELL, r * CELL, SIZE, SIZE);
+      }
+    }
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    for (const city of CITIES) ctx.fillRect(city.c * CELL, city.r * CELL, SIZE, SIZE);
+    return;
+  }
 
   // Bresenham line between two cells.
   const lineCells = (c0: number, r0: number, c1: number, r1: number): Array<{ c: number; r: number }> => {

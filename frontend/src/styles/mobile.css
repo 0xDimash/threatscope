@@ -66,8 +66,8 @@
   #topbar {
     position: static;
     grid-area: top;
-    padding: 6px var(--gap);
-    gap: 8px;
+    padding: 6px 11px;
+    gap: 6px;
     background: #000000;
     border-bottom: 1px solid #1a1a1a;
   }
@@ -82,7 +82,8 @@
   }
   .topbar-title {
     font-size: 12px;
-    color: var(--ink-soft);
+    letter-spacing: 0.08em;
+    color: var(--ink);
   }
 
   .hud-banner {
@@ -547,6 +548,24 @@
   .menu-row-delete {
     color: #a4a8af;
     border-color: var(--line);
+  }
+}
+
+/* narrow phones: keep the top bar on one row, let the space name go before buttons shrink below 44px */
+@media (max-width: 360px) {
+  .topbar-btn {
+    padding: 0 10px;
+    font-size: 13px;
+  }
+  .topbar-title {
+    display: none;
+  }
+}
+
+@media (max-width: 768px), (max-height: 500px) and (max-width: 950px) {
+  .menu-row-meta,
+  .menu-side-count {
+    font-size: 12.5px;
   }
 }
 

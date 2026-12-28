@@ -49,8 +49,8 @@ textarea:focus-visible,
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 28px;
-  padding: 48px 56px;
+  gap: 20px;
+  padding: 40px 48px;
   border-right: 1px solid #1a1a1a;
   text-align: center;
 }
@@ -91,7 +91,7 @@ textarea:focus-visible,
 
 .menu-wordmark {
   margin: 0;
-  font-size: clamp(44px, 7vw, 88px);
+  font-size: clamp(36px, 4vw, 52px);
   font-weight: 700;
   letter-spacing: -0.02em;
   color: #ffffff;
@@ -99,26 +99,56 @@ textarea:focus-visible,
 }
 
 .menu-provenance {
-  margin: -12px 0 0;
-  max-width: 36ch;
+  margin: 0;
+  max-width: 44ch;
   font-size: 12px;
-  line-height: 1.5;
+  line-height: 1.55;
   color: #9aa0a6;
 }
 
 .menu-side {
   display: flex;
   flex-direction: column;
-  padding: 48px 56px;
+  padding: 40px 48px;
   gap: 24px;
   overflow-y: auto;
+}
+
+.menu-side-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  margin: auto 0;
 }
 
 .menu-side-top {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
   gap: 12px;
+}
+
+.menu-side-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+.menu-side-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #ffffff;
+}
+
+.menu-side-count {
+  font-size: 12px;
+  color: #9aa0a6;
+  white-space: nowrap;
 }
 
 .menu-new {
@@ -129,6 +159,7 @@ textarea:focus-visible,
   color: #ffffff;
   font: inherit;
   font-size: 13px;
+  white-space: nowrap;
   cursor: pointer;
   transition: background 0.12s ease, color 0.12s ease;
 }
@@ -169,7 +200,7 @@ textarea:focus-visible,
 .menu-list {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 8px;
 }
 
 .menu-row {
@@ -178,21 +209,29 @@ textarea:focus-visible,
   justify-content: space-between;
   gap: 12px;
   width: 100%;
-  padding: 16px 18px;
-  border: none;
-  border-radius: 0;
+  padding: 14px 16px;
+  border: 1px solid #1a1a1a;
+  border-radius: 6px;
   background: #000000;
   color: #ffffff;
   font: inherit;
   font-size: 15px;
   text-align: left;
   cursor: pointer;
-  transition: background 0.12s ease, color 0.12s ease;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
 }
 
 .menu-row:hover {
   background: #ffffff;
+  border-color: #ffffff;
   color: #000000;
+}
+
+.menu-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
 }
 
 .menu-row-name {
@@ -200,6 +239,19 @@ textarea:focus-visible,
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.menu-row-meta {
+  color: inherit;
+  opacity: 0.72;
+  font-size: 11.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.menu-row:hover .menu-row-meta {
+  opacity: 0.8;
 }
 
 .menu-row-arrow {
@@ -272,10 +324,12 @@ textarea:focus-visible,
 }
 
 .topbar-btn {
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 8px;
   padding: 9px 15px;
+  white-space: nowrap;
   border: 1px solid #2a2a2a;
   border-radius: 8px;
   background: rgba(10, 10, 10, 0.92);
@@ -298,10 +352,15 @@ textarea:focus-visible,
 }
 
 .topbar-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 12px;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: #9aa0a6;
+  color: #b0b3b8;
 }
 
 /* ---------- settings modal ---------- */
@@ -516,12 +575,12 @@ textarea:focus-visible,
 
 .menu-pixelmap {
   width: 100%;
-  max-width: 900px;
+  max-width: 520px;
   height: auto;
   aspect-ratio: 2 / 1;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
-  opacity: 0.9;
+  opacity: 0.85;
 }
 
 /* ---------- portrait / narrow screens ---------- */
@@ -536,26 +595,34 @@ textarea:focus-visible,
   .menu-brand {
     border-right: none;
     border-bottom: 1px solid #1a1a1a;
-    padding: 36px 24px 28px;
-    gap: 16px;
+    padding: 28px 20px 22px;
+    gap: 14px;
   }
 
   .menu-wordmark {
-    font-size: clamp(30px, 9.5vw, 56px);
-    letter-spacing: -0.03em;
+    font-size: clamp(28px, 8.5vw, 38px);
+    letter-spacing: -0.02em;
+  }
+
+  .menu-pixelmap {
+    max-width: 380px;
   }
 
   .menu-side {
-    padding: 20px 24px 108px;
+    padding: 20px 20px 104px;
     gap: 16px;
   }
 
+  .menu-side-inner {
+    margin: 0;
+  }
+
   .menu-side-top {
-    justify-content: flex-start;
+    justify-content: space-between;
   }
 
   .menu-row {
-    padding: 14px 12px;
+    padding: 12px 14px;
   }
 
   .menu-settings-bottom {
@@ -581,18 +648,16 @@ textarea:focus-visible,
   }
 }
 
-@media (max-width: 430px) {
-  .topbar-title {
-    display: none;
-  }
-}
-
 /* ---------- spaces list: custom rows ---------- */
 
 .menu-item {
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+.menu-item:focus-within .menu-row {
+  border-color: #555555;
 }
 
 .menu-item .menu-row {
