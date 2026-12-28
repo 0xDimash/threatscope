@@ -1,8 +1,10 @@
 /**
  * Persistent workspace header for every non-home route (room, building, logs, AI, not found).
  * Owns the static topbar chrome, the active section link and the provenance/status chip:
- *   connection  backend feed state (Connected / Reconnecting / Offline · mock)
+ *   connection  backend feed state (Connected / Reconnecting / Offline · mock); subscribes only
+ *               while a route that actually runs the live feed is on screen
  *   synthetic   fixed "Synthetic · not live telemetry" tag for the office demonstration
+ *   local       local-only tool page (logs, AI); never shows feed status or reconnecting
  *   none        no status (not-found page)
  */
 import { connection } from './connection';
@@ -99,11 +101,29 @@ export function mountShellHeader(topbar: HTMLElement, callbacks: ShellHeaderCall
     statusEl.append(chip);
   }
 
-  const stopConnection = connection.subscribe(({ link, connectedBefore: before }) => {
-    currentLink = link;
-    connectedBefore = before;
-    paintConnection();
-  });
+  function paintLocal(): void {
+    statusEl.replaceChildren();
+    const chip = document.createElement('span');
+    chip.className = 'ws-prov is-local';
+    chip.setAttribute('role', 'note');
+    chip.setAttribute('aria-label', 'Local tool page. No live feed connected.');
+    chip.innerHTML = `${icon('info', 14)}<span class="ws-prov-long">Local tool · no live feed</span><span class="ws-prov-short" aria-hidden="true">Local</span>`;
+    statusEl.append(chip);
+  }
+
+  let stopConnection: (() => void) | null = null;
+  function watchConnection(): void {
+    if (stopConnection) return;
+    stopConnection = connection.subscribe(({ link, connectedBefore: before }) => {
+      currentLink = link;
+      connectedBefore = before;
+      paintConnection();
+    });
+  }
+  function unwatchConnection(): void {
+    stopConnection?.();
+    stopConnection = null;
+  }
 
   return {
     backBtn,
@@ -125,12 +145,18 @@ export function mountShellHeader(topbar: HTMLElement, callbacks: ShellHeaderCall
         else link.removeAttribute('aria-current');
       }
       provenance = context.provenance;
-      if (provenance === 'connection') paintConnection();
-      else if (provenance === 'synthetic') paintSynthetic();
-      else statusEl.replaceChildren();
+      if (provenance === 'connection') {
+        watchConnection();
+        paintConnection();
+      } else {
+        unwatchConnection();
+        if (provenance === 'synthetic') paintSynthetic();
+        else if (provenance === 'local') paintLocal();
+        else statusEl.replaceChildren();
+      }
     },
     dispose(): void {
-      stopConnection();
+      unwatchConnection();
     },
   };
 }

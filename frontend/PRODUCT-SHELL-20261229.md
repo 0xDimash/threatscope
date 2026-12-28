@@ -21,7 +21,8 @@ modules/styles. No changes to data, backend, auth, CI, infra, landing, dependenc
 3. **Persistent workspace header** (`ui/shellHeader.ts`) on every non-home route: back to
    Workspace, context tag + title + meta, provenance/status chip, section links, Map (room only)
    and Settings. The chip shows backend state (`CONNECTED`, `RECONNECTING`, `OFFLINE · MOCK`),
-   the fixed `Synthetic · not live telemetry` tag on Building, or nothing on not-found. The
+   the fixed `Synthetic · not live telemetry` tag on Building, `Local tool · no live feed` on
+   Logs/AI (no feed subscription there), or nothing on not-found. The
    document title tracks each route; focus moves to the page heading on page entry from home.
 4. **Shell pages** (`ui/modulePages.ts`, `ui/buildingPage.ts`, `ui/buildingData.ts`,
    `ui/shellModules.ts`, `ui/shellLoader.ts`):
@@ -73,9 +74,9 @@ Fixtures: a throwaway Node HTTP + WebSocket fixture server under ignored `fronte
 read-only synthetic inventory/events/risk; no production backend, external uploads, PII or
 credentials. Offline checks ran with that fixture stopped.
 
-- `npm run test` — **17 of 17 test files passed** (added `shellRoutes.test.ts`,
-  `buildingData.test.ts`, `shellModules.test.ts`; 3 new files cover route parsing, model/pick/
-  evidence guards and optional-module guards).
+- `npm run test` — **18 of 18 test files passed** (added `shellRoutes.test.ts`,
+  `buildingData.test.ts`, `shellModules.test.ts`, `replayLink.test.ts`; cover route parsing,
+  deep-link query parsing/cleanup, model/pick/evidence guards and optional-module guards).
 - `npm run typecheck` — clean.
 - `npm run build` — clean; existing Vite chunk-size warning only (main JS 751.93 kB, gzip
   205.52 kB; +~2 kB from the shell modules). No dependency or config changes.
@@ -135,3 +136,46 @@ credentials. Offline checks ran with that fixture stopped.
 - On compact screens the global section links live on the Workspace home; the room header keeps
   Back to Workspace, title, Map and Settings so the 320 px header stays usable with 44 px targets.
 - Vite chunk-size warning and missing ESLint flat config are pre-existing and unchanged.
+
+## Reliability follow-up (reviewer pass)
+
+Branch `feat/threatscope-product-shell-20261229` on top of `6179912`; commits below.
+
+1. **Defence deep link is one-shot per intentional room URL.** `ui/replayLink.ts` parses
+   `?replay=demo&at=` and strips only those params (other query params kept). `replay.ts` reads
+   the link once when a room opens; `at` is consumed by that auto-start only, so later manual Demo
+   clicks start from 0. Switching to Live/History or a manual Demo clears the query via
+   `history.replaceState` (no extra history entry). Home and all non-room routes clean the query,
+   so Home → reopen room is a normal live room. `main.ts` now listens to `popstate` as well as
+   `hashchange` (with URL de-duplication), because a browser Back from clean Home to a
+   `?replay=demo&at=...` entry changes both query and hash and fires only `popstate`; history
+   still truthfully restores the deep-link demo when that URL is re-entered.
+2. **Room scene disposal is complete.** `disposeActive()` calls `stop()` then `dispose()` (RAF
+   cancelled), deletes `window.__threatscope`, and empties `#hud`; `shell.css` hides `#scene` and
+   `#hud` whenever `body[data-route]` is not `room` (Home, Building, Logs, AI, not-found,
+   boot). Room and figure-mode routes keep the active canvas and HUD visible; Building keeps its
+   own canvas inside `#page`.
+3. **Local tool routes make no live-feed or vulnerability requests.** The app-wide WebSocket and
+   offline banner now start only on Workspace and Room and are closed/removed on Building, Logs,
+   AI and not-found; the connection monitor gains `setSuspended()` so it stops all
+   `fetchState` probing while on those pages and restarts cleanly on re-entry. `shellHeader`
+   subscribes to the connection monitor only for routes that actually show feed status; Logs/AI
+   show the neutral `Local tool · no live feed` chip instead of `RECONNECTING`/`OFFLINE`. Logs
+   uses `refreshInventoryAssets()` (`GET /api/assets` only, no `/api/vulnerabilities`); AI and
+   Building make no shell API/WS calls.
+- Unit tests: `npm run test` **18/18**; `typecheck` and `build` clean.
+- Headless Chrome reliability e2e (`tmp/qa-reliability.mjs`, local fixture): **49/49** checks —
+  deep link auto-start/seek/pause, Home query cleanup + normal reopen, manual Demo from 0,
+  history truthfulness, query cleared on Live, popstate routing, RAF stop after leaving room,
+  stale `__threatscope` cleared, `#scene`/`#hud` hidden off-room, fresh scene on reopen, figure
+  mode keeps scene rendered, Building/Logs/AI have zero WebSocket + zero API calls except Logs
+  `GET /api/assets`, no `conn-banner`/probing on tools, Workspace and Room restore feed and
+  `CONNECTED`, Room → Logs closes both sockets, mobile home hides canvas.
+- Regression suites re-run: online **113/113**, offline **25/25** (updated for local Logs
+  provenance and no feed/banner/probes on offline tools), offline space flow **11/11**.
+- Screenshots added under ignored `frontend/tmp/shots/`: `after-deeplink-1440-demo-at12.png`,
+  `after-deeplink-1440-reopened-live.png`, `after-disposal-1440-home.png`,
+  `after-disposal-1440-figure.png`, `after-scope-1440-building.png`,
+  `after-scope-1440-logs.png`, `after-scope-1440-ai.png`.
+- Remaining limits: Building/Logs/AI worker modules still absent on this branch (fallback
+  verified); the local fixture server is a throwaway `tmp/` script; no backend contract change.

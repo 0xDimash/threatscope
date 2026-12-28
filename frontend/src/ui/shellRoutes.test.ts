@@ -47,8 +47,10 @@ eq(routeTitle({ name: 'unknown', path: '/x' }), 'Page not found · ThreatScope 3
 // Page context provenance
 eq(pageContext({ name: 'building' }).provenance, 'synthetic', 'building is synthetic');
 if (!/not live/i.test(pageContext({ name: 'building' }).meta ?? '')) throw new Error('building meta must say it is not live');
-eq(pageContext({ name: 'logs' }).provenance, 'connection', 'logs uses connection status');
-eq(pageContext({ name: 'ai' }).provenance, 'connection', 'ai uses connection status');
+// Local-only tool pages never advertise the backend feed status.
+eq(pageContext({ name: 'logs' }).provenance, 'local', 'logs is local, not feed status');
+eq(pageContext({ name: 'ai' }).provenance, 'local', 'ai is local, not feed status');
+eq(pageContext({ name: 'workspace' }).provenance, 'connection', 'workspace keeps connection provenance');
 eq(pageContext({ name: 'unknown', path: '/x' }).provenance, 'none', 'unknown has no provenance chip');
 
 // Nav items are complete and unique

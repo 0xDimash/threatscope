@@ -25,6 +25,14 @@ body {
   display: none;
 }
 
+/* Only the room route owns the shared WebGL canvas and HUD; keep them out of the tree on every
+   other page so a disposed room cannot sit behind Home or a tool page. Building has its own
+   canvas inside #page. */
+body:not([data-route='room']) #scene,
+body:not([data-route='room']) #hud {
+  display: none;
+}
+
 #page:has(.bld) {
   overflow: hidden;
 }
