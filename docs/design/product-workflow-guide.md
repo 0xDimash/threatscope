@@ -1,71 +1,48 @@
 # ThreatScope 3D 0.4.0 — product workflow guide
 
-User-facing walkthrough for the **diploma demo**, checked against commit `0915386`
-(`v0.4.0`) on 2026-12-29. This is a local synthetic demonstration, not a production
-deployment guide. It does not repeat deployment claims or change any shared contract.
+User-facing walkthrough for the **diploma demo**, revalidated on 2026-12-29 against the final
+0.4.0 baseline `8dd29a9` (including the optional inline Workspace guide). The original evidence
+pass was made against the earlier `0915386` checkpoint; [`local-product-verification.md`](local-product-verification.md)
+keeps that historical check separate from final deployed behaviour.
 
-Routes, page mounts and backend behaviour are taken from the current source; the source map
-is at the end of this page. Verification evidence and reproducible issues are in
-[`local-product-verification.md`](local-product-verification.md).
+This is a local **synthetic offline/demo** walkthrough, not a production deployment or
+live-ingest guide. It uses only bundled fixtures and synthetic local samples: no live simulator
+runs, no real logs, no arbitrary endpoints, no public API writes, and no external AI or NVD
+calls. Routes, page mounts and behaviour are taken from the current source; the source map is at
+the end of this page.
 
 ## Routes at a glance
 
 | Address | Page | What it is for |
 |---|---|---|
-| `#/` | Workspace | Backend status, saved spaces, Building / Logs / AI tools, Settings, version |
-| `#/space/:id` | Room workspace | Live feed, recorded Demo replay, HUD, timeline, asset card, network map, exports |
+| `#/` | Workspace | Backend status, saved spaces, inline optional Guide, Building / Logs / AI tools, Settings, version |
+| `#/space/:id` | Room workspace | Live feed when a backend is connected, bundled recorded Demo replay, HUD, timeline, asset card, network map, exports |
 | `#/building` | Office building | Synthetic three-floor office with fixture events and illustrative cable paths |
-| `#/logs` | Log import | Local, in-browser review of supported log files; never ingested |
-| `#/ai` | AI workspace | Local guide and copyable snippets for the external MCP server and skills |
+| `#/logs` | Log import | Local, in-browser review of supported log files or the synthetic sample; cached session inventory only; never uploaded or ingested |
+| `#/ai` | AI workspace | Local guide and copyable snippets for the external MCP server and skills; never connects to an AI or MCP service |
 | anything else | Page not found | Explicit 404 with links back to the four sections |
 
 Sources: `frontend/src/ui/shellRoutes.ts`, `frontend/src/main.ts`.
 
-## Local demo setup (no auth bypass)
+## Offline/demo scope
 
-Use a **separate local synthetic/demo database** and your **existing private local
-`INGEST_TOKEN` configuration**. Do not put token values in docs, commits or screenshots.
-Do not enable the unauthenticated ingest escape hatches (`DEMO_FEED=1`,
-`ALLOW_UNAUTHENTICATED_INGEST=1`) for this workflow. Optional AI analysis stays off.
-
-From the repository root, with the backend Python environment active and your existing
-private local `INGEST_TOKEN` configuration available (exported in the environment your
-commands inherit, or configured in `backend/.env` for the backend process):
-
-```bash
-# One time for a fresh synthetic database: seed the demo inventory and CVE records.
-# `make` recipes run inside backend/, so this relative path is backend/data/local-demo.db
-DATABASE_URL="sqlite+pysqlite:///./data/local-demo.db" make seed
-
-# Start the local backend with optional AI analysis off.
-DATABASE_URL="sqlite+pysqlite:///./data/local-demo.db" AI_ANALYSIS=false make backend
-```
-
-In a second terminal:
-
-```bash
-cd frontend
-npm install
-npm run dev          # http://localhost:5173
-```
-
-- Keep Vite on port `5173`: the backend's default CORS allow-list is
-  `http://localhost:5173` and `http://127.0.0.1:5173`. The frontend's default API base mirrors
-  the page host on port `8000` (`frontend/src/data/api.ts`, `backend/app/core/config.py`).
-- `make backend` changes into `backend/`, so pydantic-settings loads `backend/.env` there;
-  the repository-root `.env` is used by Docker Compose (`make up`), not by `make backend`.
-  The simulator reads `INGEST_TOKEN` from its own process environment, so use the same
-  private local configuration for both terminals without copying a token into a command.
-- Start with the recorded **Demo** replay if you do not want to write any events. For a live
-  synthetic feed (stored in the local database), set the same private environment and run
-  `make simulate`, or post the mixed-source scenario:
-  `python3 simulator/simulate.py --scenario ransomware-municipal --speed 2`
-  (`simulator/README.md`, `simulator/scenarios/ransomware-municipal.json`).
-- If there is no backend, the Workspace and Room fall back to an explicitly marked offline
-  mock. Risk scores are not invented; the card says `no risk data` / `score pending`.
-- Backend auth guard: startup refuses a missing token unless an explicit demo escape hatch is
-  enabled; `POST /api/ingest*` uses bearer auth (constant-time comparison). Do not work around
-  it. Sources: `backend/app/main.py`, `backend/app/api/ingest.py`,
+- **No backend is required** for Workspace, the bundled recorded Demo replay, the synthetic
+  office, the Logs synthetic sample/local files, or the AI guide page. Opening `#/logs` directly
+  makes **no backend request**; asset matching reads only inventory already cached in the
+  session by an opened Room.
+- Room **Live / History** and the network-map investigation actions need a local backend. They
+  are outside this offline walkthrough. If you use a local backend elsewhere, keep it on a
+  separate synthetic/demo database with your existing private local auth configuration, leave
+  optional AI analysis off, and never point it at real logs, production records or public
+  endpoints. Do not use the unauthenticated ingest escape hatches (`DEMO_FEED=1`,
+  `ALLOW_UNAUTHENTICATED_INGEST=1`) and do not work around the ingest auth guard. Never put token
+  values in docs, commits or screenshots.
+- Do not click write or external-network actions during this walkthrough: **New space**, edit or
+  delete custom spaces, device **Save**, **Mark as patched**, **Check NVD now**, **Analyse**, or
+  live ingest. The guide itself makes no network, storage, telemetry, timer or AI calls.
+- Backend auth guard, for reference only: startup refuses a missing token unless an explicit
+  demo escape hatch is enabled; ingest requires bearer auth with constant-time comparison.
+  Sources: `backend/app/main.py`, `backend/app/api/ingest.py`,
   `backend/tests/test_ingest_auth.py`.
 
 ## Suggested diploma walkthrough (about 8 minutes)
@@ -77,19 +54,31 @@ Open the app and point out:
 - **ThreatScope 3D v0.4.0**, release notes under **Settings → What's new**.
 - Backend status chip (`CONNECTED`, `RECONNECTING` or `OFFLINE · MOCK`) and the provenance
   note: inventory and scenarios are simulated, CVE records come from NVD.
+- **Guide**: an optional native button in the Workspace header beside **New space**. It is
+  closed by default and opens a non-modal inline panel in the page flow after the header — not
+  a fixed floating overlay. Opening moves focus into the panel; **Escape** or the close button
+  closes it and returns focus to the Guide button. The panel links only to the real routes
+  `#/building`, `?replay=demo#/space/room`, `#/logs` and `#/ai`. It makes no network, storage,
+  telemetry, timer or AI calls, and its listeners are torn down on pending/final re-render and
+  when leaving the Workspace route. On 320 px, 390 px and desktop widths the header actions wrap
+  and the panel stays in normal page flow without horizontal overflow.
+  Sources: `frontend/src/ui/productGuide.ts`, `frontend/src/styles/productGuide.css`,
+  `frontend/src/ui/menu.ts`, `frontend/src/main.ts`.
 - **Spaces**: the seeded built-in **Room** (8 devices) plus any custom/shared spaces. Space
   rows show built-in/shared/cached state and device count. **New space** creates a saved room
-  layout; custom rows support edit and delete with confirmation.
+  layout; custom rows support edit and delete with confirmation. Leave these write actions
+  untouched for the read-only demo.
 - **Tools**: Building is tagged **Synthetic**; Logs and AI are local tools with no live feed.
-- **Settings**: bloom, device labels, Easy mode, Figures (only while a room is open),
-  What's new. Settings and New space dialog focus is trapped; Escape closes and returns focus.
+- **Settings**: bloom, device labels, Easy mode, Figures (only while a room is open), What's
+  new. Settings and New space dialog focus is trapped; Escape closes and returns focus.
 
-Sources: `frontend/src/ui/menu.ts`, `frontend/src/ui/shellHeader.ts`,
-`frontend/src/ui/settings.ts`.
+Sources: `frontend/src/ui/menu.ts`, `frontend/src/ui/productGuide.ts`,
+`frontend/src/ui/shellHeader.ts`, `frontend/src/ui/settings.ts`, `frontend/src/ui/uiMode.ts`.
 
 ### 2. Room workspace (`#/space/room`)
 
-Open **Room** from Workspace, then show:
+Open **Room** from Workspace (or use the recorded Demo deep link in the next section), then
+show:
 
 - The header keeps Back to Workspace, room name/context, Map and Settings. On compact screens
   the section links live on Workspace home.
@@ -102,19 +91,21 @@ Open **Room** from Workspace, then show:
   kind, criticality, district, IP, tags and backend risk when available. From the card:
   **Investigate event**, **Details and CVEs**, **Show on map**.
 - Click a device in the 3D room to focus it and open its card. Unknown or missing values show
-  `—`; unbound devices say they are not bound to an asset.
-- In live mode, a synthetic feed is labelled `DEMO FEED` where the control is shown. The
-  backend has no per-event real/synthetic provenance field, so do not present a live-feed row
-  as proof of real telemetry. Source: `frontend/src/ui/hud.ts`,
-  `frontend/src/ui/feedControl.ts`, `frontend/src/ui/panels.ts`.
+  `—`; unbound devices say they are not bound to an asset. Pointer movement beyond 6 px between
+  press and release is treated as an orbit drag, not a selection
+  (`frontend/src/ui/pointerGesture.ts`).
+- In live mode, the synthetic demo feed control (when the backend exposes it) is labelled
+  `demo feed` and is clearly synthetic. The backend has no per-event real/synthetic provenance
+  field, so do not present a live-feed row as proof of real telemetry. Source:
+  `frontend/src/ui/hud.ts`, `frontend/src/ui/feedControl.ts`, `frontend/src/ui/panels.ts`.
 
 ### 3. Recorded Demo replay (the defence safety net)
 
-Click **Demo** in the replay controls, or open:
+Click **Demo** in the replay controls, or open one of these relative deep links:
 
 ```text
-http://localhost:5173/?replay=demo#/space/room
-http://localhost:5173/?replay=demo&at=32#/space/room   # paused at 32 s for rehearsal
+?replay=demo#/space/room
+?replay=demo&at=32#/space/room   # paused at 32 s for rehearsal
 ```
 
 What is actually bundled and deterministic (`frontend/src/ui/demoScenario.json`,
@@ -124,18 +115,18 @@ What is actually bundled and deterministic (`frontend/src/ui/demoScenario.json`,
   scripted offsets). Severity: 0 info, 6 low, 4 medium, 17 high, 12 critical.
 - Types cover recon/scan, web attack, phishing, credential attack, C2, lateral movement,
   data exfiltration and ransomware across all six kill-chain stages. Its sensor label is
-  `demo-scenario`; it is **not** the mixed Zeek/Suricata/syslog/Windows Event scenario.
-  That separate synthetic feed is `simulator/scenarios/ransomware-municipal.json` (40 steps,
-  180 s) and is posted through the authenticated ingest API when you want stored live data.
+  `demo-scenario`; it is **not** the mixed Zeek/Suricata/syslog/Windows Event scenario. A
+  separate synthetic simulator scenario (`ransomware-municipal`, 40 steps, 180 s) exists for
+  provenance comparison only; it is not part of the bundled Demo and is not executed in this
+  walkthrough.
 - Demo works without a backend, ignores the live feed, shows badge **SIMULATED · DEMO**, and
   never stores events in the backend. Therefore the MCP server cannot look up `demo-*`
-  events; use a stored live/simulated feed for MCP lookups.
+  events; MCP lookups need stored events from a local synthetic setup outside this walkthrough.
 - Replay controls: Live / Demo / History; play/pause; speeds 0.5×, 1×, 2×, 4×; scrub bar;
-  progress note (e.g. `Simulated scenario · no real traffic · 1 / 39 events`).
-  History offers 5 m / 15 m / 1 h / 24 h windows, reads at most 3,000 newest stored events,
-  and says when the window is capped. Empty-window, loading and unreachable-backend messages
-  are distinct.
-- The deep-link `?replay=demo` is consumed once for that room URL; switching modes or leaving
+  progress note (e.g. `Simulated scenario · no real traffic · 1 / 39 events`). History offers
+  5m / 15m / 1h / 24h windows, reads at most 3,000 newest stored events, and says when the
+  window is capped. Empty-window, loading and unreachable-backend messages are distinct.
+- The deep link `?replay=demo` is consumed once for that room URL; switching modes or leaving
   the room clears the replay query through history replacement. Re-entering the exact
   deep-link URL starts the demo again. Sources: `frontend/src/ui/replay.ts`,
   `frontend/src/ui/replayLink.ts`, `frontend/src/ui/replayMath.ts`.
@@ -157,31 +148,34 @@ While a replay (Demo or History) is loaded, the timeline appears under the room:
   Sources: `frontend/src/ui/timeline.ts`, `frontend/src/viz/timelineMath.ts`,
   `frontend/src/viz/killChain.ts`.
 
-### 5. Investigate on the network map
+### 5. Investigate on the network map (source-validated; backend actions outside this walkthrough)
 
-From an event row/card choose **Investigate event**, or use **Map** in the room header:
+The map and investigation panels are present in a Room, with the read-only panel content
+described below revalidated from source. Opening an event's investigation, **Analyse**,
+**Mark as patched**, device **Save** and **Check NVD now** require a local backend and some make
+write or external requests; they are **not** part of the offline read-only walkthrough.
 
-- **Physical** lines are recorded cables; **Logical** lines are recorded conversations;
-  a redundant pair with the same group name counts as one router. Hover cables (desktop)
-  for port labels; use + / − / Fit, drag to pan, wheel/pinch to zoom. Device nodes are
-  keyboard reachable (Tab, Enter/Space).
+- From an event row/card choose **Investigate event**, or use **Map** in the room header.
+  **Physical** lines are recorded cables; **Logical** lines are recorded conversations; a
+  redundant pair with the same group name counts as one router. Hover cables (desktop) for port
+  labels; use + / − / Fit, drag to pan, wheel/pinch to zoom. Device nodes are keyboard reachable
+  (Tab, Enter/Space).
 - With an event, the map draws the **calculated likely path** (shortest route over recorded
   links), source/target, alternates and reachable neighbours. It is **not observed** and
   "reachable" does not mean "attacked". If no route can be calculated, the reason is shown
   instead of a guessed path.
 - The side panel shows device model/version/interfaces/VLANs, open CVE count, CVE statuses
   (`vulnerable`, `patched`, `possible`, `not_listed`, `unknown`), and **Analyse**. With
-  `AI_ANALYSIS=false` (this guide) Analyse uses built-in rules; optional AI can be enabled
-  outside this setup. **Download report** saves a Markdown report; **Mark as patched** and
+  `AI_ANALYSIS=false`, Analyse answers with built-in rules; optional backend AI analysis is a
+  separate setting. **Download report** saves a local Markdown report. **Mark as patched** and
   device **Save** write to the local database over `PUT`/`PATCH`; **Check NVD now** sends the
-  product name/version to NVD. Demo edits last until reseeding (`make seed` replaces device
-  details and patch marks). Sources: `frontend/src/ui/networkMap.ts`,
-  `frontend/src/ui/investigation.ts`, `frontend/src/ui/deviceDetails.ts`,
-  `frontend/src/ui/eventExport.ts`.
+  product name/version to NVD. None of these actions are exercised in this walkthrough.
+  Sources: `frontend/src/ui/networkMap.ts`, `frontend/src/ui/investigation.ts`,
+  `frontend/src/ui/deviceDetails.ts`, `frontend/src/ui/eventExport.ts`.
 - **Export events** in the Events panel respects active severity filters. In replay it
-  exports the loaded replay events; in live mode it reads up to 10,000 newest stored events
-  and says if it truncated or fell back to on-screen rows. CSV cells are formula-escaped for
-  spreadsheet safety. Source: `frontend/src/main.ts`.
+  exports the loaded replay events (so Demo export is local and synthetic); in live mode it
+  reads up to 10,000 newest stored events and says if it truncated or fell back to on-screen
+  rows. CSV cells are formula-escaped for spreadsheet safety. Source: `frontend/src/main.ts`.
 
 ### 6. Synthetic office building (`#/building`)
 
@@ -190,15 +184,15 @@ or live-feed calls. It is the fictional **Meridian House** model, not a real sit
 inventory (`frontend/src/scene/buildingModel.ts`, `frontend/src/scene/building.ts`):
 
 - **Three floors, 62 devices**: `L0 · Reception & Meeting` (18 devices), `L1 · Studio &
-  Support` (22), `L2 · Operations & Equipment` (22). Rooms include Reception, Meeting Room A,
-  Collaboration Room, Print & Archive, Lobby & Circulation, Service Riser, Open Workspace,
+  Support` (22), `L2 · Operations & Equipment` (22), with 29 room/lobby/riser entries across
+  the floors (Reception, Meeting Room A, Collaboration Room, Print & Archive, Open Workspace,
   Support Office, Records Office; Design Studio, Project Room, Finance Office, Archive Room,
   Open Studio, Meeting Room B, Break Room, Support Desk; Network Operations, Operations
   Office, Equipment Room, Power & UPS, Training Room, Meeting Room C, Engineering Lab,
-  Facilities Office; and Service Riser / Lobby on each floor.
+  Facilities Office; plus Lobby & Circulation and Service Riser on each floor).
 - Use the **View** buttons to switch Whole building → floor → room. Click a floor, room or
-  device in the scene to populate **Selected target** (click is distinguished from drag by a
-  5 px threshold); the panel lists floor, room and device counts.
+  device in the scene to populate **Selected target** (a 6 px movement threshold distinguishes
+  click from drag); the panel lists floor, room and device counts.
 - **Synthetic events** are exactly four fixture records:
   1. *reception terminal link* (low): Reception Terminal → Floor 0 IDF Switch.
   2. *workspace session to archive NAS* (medium): Workspace WS-02 → Floor 0 IDF Switch →
@@ -213,14 +207,25 @@ inventory (`frontend/src/scene/buildingModel.ts`, `frontend/src/scene/building.t
   via riser/continuation notes or the building X-ray view. Source:
   `frontend/src/scene/buildingEvidence.ts`, `frontend/src/viz/buildingRoutes.ts`,
   `frontend/src/ui/buildingPage.ts`.
+- If the building scene module is missing, fails to load, has an unexpected interface or cannot
+  start WebGL, the page shows an explicit fallback instead of a blank page; the render-error
+  fallback links to Workspace, Logs and AI. Sources: `frontend/src/ui/buildingData.ts`,
+  `frontend/src/ui/buildingPage.ts`.
 
 ### 7. Local log evidence review (`#/logs`)
 
 This is a **browser-memory preview**, not ingest. Use **Load synthetic sample (demo)** for
 fictional RFC 5737 records, or choose a local file. File contents are not uploaded, stored or
-sent to the scene, risk scores or database; the page only loads the inventory with
-`GET /api/assets` for local asset-name/IP matching (if that is unavailable, endpoints show
-unmapped). Filenames are not shown or kept; the native input value is cleared immediately.
+sent to the scene, risk scores or database. Filenames are not shown or kept; the native input
+value is cleared immediately.
+
+**Final deployed behaviour (`8dd29a9`):** entering `#/logs` directly makes no backend request.
+Asset matching uses only the read-only inventory already cached in the current session by an
+opened Room (`mountLogsPage(pageRoot, () => inventory.assets)`). If no Room has loaded an
+inventory yet, the cache is empty and every endpoint is shown as unmapped until a Room is
+opened. The page does **not** fetch `/api/assets` itself. The earlier `0915386` checkpoint had
+called `GET /api/assets` on entering Logs; that historical behaviour is recorded only in the
+verification page and does not describe the final app.
 
 Supported input formats (auto-detect or select explicitly):
 
@@ -237,17 +242,17 @@ Limits and privacy:
   control characters are rejected. CSV is not supported.
 - Duplicates are counted and removed; invalid rows are listed (first 100 shown) with counts;
   skipped reasons are counted. Filters: source severity, source format, asset link
-  (matched / ambiguous / unmapped); 200 records per page with **Show more**.
+  (matched / ambiguous / unmapped); 200 records per page with **Show more records**.
 - **Discard results** cancels an in-progress read, clears all results and returns focus to
   the file input; leaving `#/logs` disposes the module and clears results. Records are never
   written to localStorage.
 - The page footer states the boundary: local review only, not production ingest, no confirmed
   detection, no automatic intrusion/risk scoring.
-- Browser test on the synthetic sample: 5 records → 4 unique, 1 duplicate, 0 skipped, 0
-  invalid; rows show type/severity/time and matched Egov Portal / Municipal DC; Discard
-  clears the table. Sources: `frontend/src/import/logImport.ts`,
-  `frontend/src/import/parse.ts`, `frontend/src/import/validate.ts`,
-  `frontend/src/import/fixtures.ts`.
+- Synthetic sample check: 5 records → 4 unique, 1 duplicate, 0 skipped, 0 invalid; rows show
+  type/severity/time and, when the cached inventory contains those assets, match Egov Portal /
+  Municipal DC; without a cached inventory they show as unmapped. **Discard results** clears
+  the table. Sources: `frontend/src/import/logImport.ts`, `frontend/src/import/parse.ts`,
+  `frontend/src/import/validate.ts`, `frontend/src/import/fixtures.ts`.
 
 ### 8. AI workspace, skills and read-only MCP setup (`#/ai`)
 
@@ -258,38 +263,40 @@ sockets, runs commands or connects to an AI service/MCP server; status says
 - **Skills** — expandable overview of the four shipped Agent Skills in
   `mcp-server/skills/`: `threatscope-triage`, `threatscope-investigate`,
   `threatscope-report` and `threatscope-record-fix`. Install outside the app by copying those
-  folders to your client's skills directory, then restarting the client:
-  `~/.claude/skills/` for Claude Code, `~/.agents/skills/` for Codex/Cursor/OpenCode
-  (copy snippets are on the page; replace `/path/to/threatscope`). The server also works
-  without skills. `record-fix` is documented only; write tools stay off.
+  folders to your external client's skills directory and restarting the client; copy snippets
+  are on the page (replace the placeholder repository path). The server also works without
+  skills. `record-fix` is documented only; write tools stay off.
 - **MCP** — local prerequisites and copy blocks for Claude Code, Codex, OpenCode and Cursor.
-  Every snippet pins the loopback API `http://127.0.0.1:8000` and sets
-  `THREATSCOPE_ALLOW_CHANGES=false`. Prerequisites include `uv` with Python 3.11+, existing
-  private local `INGEST_TOKEN` config, and a separate local synthetic/demo-only database via
-  `DATABASE_URL`. The local backend command is `AI_ANALYSIS=false make backend`; it disables
-  optional backend AI analysis and is not a live connection.
+  Every snippet pins the loopback API and sets `THREATSCOPE_ALLOW_CHANGES=false`. Prerequisites
+  include `uv` with Python 3.11+, existing private local `INGEST_TOKEN` configuration, and a
+  separate local synthetic/demo-only database configured via `DATABASE_URL`. The local backend
+  command is `AI_ANALYSIS=false make backend`; it disables optional backend AI analysis and is
+  not a live connection.
   - Five read tools are real server capabilities: `get_overview`, `search_events`,
     `get_device`, `investigate_event`, `assess_event`. `assess_event` answers with local
-    built-in rules unless optional backend AI is enabled; only then may it forward event data
-    to Claude and cost money. The safe sample prompts avoid it.
+    built-in rules unless optional backend AI analysis is enabled; enabling that optional
+    backend analysis may forward the event to the backend's AI provider.
+  - **External client cost and privacy are independent:** an external AI client may have its
+    own pricing and data policies regardless of optional backend analysis. Optional backend
+    analysis only controls whether the local backend calls its AI provider. Data read by an
+    external AI client (device names, addresses, CVEs, log text) can leave your network under
+    that client's policy. Use synthetic demo data and get permission before pointing it at a
+    real network. No token value or generation step is shown.
   - Three write tools (`update_device`, `set_cve_patched`, `check_device_cves`) are off by
     default; the page provides no way to enable them. If enabled separately outside the app,
-    they change ThreatScope records only, require a loopback API, and log every attempt to
-    `~/.threatscope/agent-changes.jsonl` before sending.
-  - Privacy: what an external AI model reads can leave your network (device names, addresses,
-    CVEs, log text). Use synthetic demo data and get permission before pointing it at a real
-    network. No token value or generation step is shown.
+    they change ThreatScope records only, require a loopback API, and log every attempt to a
+    local agent-changes log before sending. They are not used in this walkthrough.
 - **Example** — deterministic local preview computed from `demoScenario.json`: 39 synthetic
   events, 17 high + 12 critical (29 high/critical), selected event IDs `demo-0009`,
   `demo-0010`, `demo-0023`, `demo-0024`, plus 4 safe read-only prompts. It is not AI output,
   not live history and does not calculate a path. Recorded replay events are not stored for
   MCP lookup.
 
-Local test hygiene for the MCP integration: run the backend on loopback with a **separate**
-synthetic SQLite `DATABASE_URL`, `AI_ANALYSIS=false`, and your private local `INGEST_TOKEN`
-configuration; keep `THREATSCOPE_ALLOW_CHANGES=false`; never point an external model or MCP
-client at production/real data. Detailed commands are in `mcp-server/README.md` and the
-verification page. Sources: `frontend/src/ui/aiWorkspace.ts`,
+Local test hygiene for any future MCP integration check: loopback backend with a separate
+synthetic SQLite `DATABASE_URL`, `AI_ANALYSIS=false`, existing private local `INGEST_TOKEN`
+configuration and `THREATSCOPE_ALLOW_CHANGES=false`; never point an external model or MCP
+client at production/real data. Detailed commands are in `mcp-server/README.md`; they are not
+needed for this offline walkthrough. Sources: `frontend/src/ui/aiWorkspace.ts`,
 `frontend/src/ui/aiWorkspaceData.ts`, `mcp-server/threatscope_mcp/config.py`,
 `mcp-server/threatscope_mcp/read_tools.py`, `mcp-server/README.md`.
 
@@ -297,17 +304,27 @@ verification page. Sources: `frontend/src/ui/aiWorkspace.ts`,
 
 | Context | Tips |
 |---|---|
+| Workspace / Guide | **Tab** reaches the native Guide button in the header; **Enter/Space** opens the inline non-modal panel and moves focus into it. **Escape** or Close returns focus to Guide. The panel scrolls with the Workspace page and has no fixed overlay. |
 | Room / HUD | Press **H** to hide all panels for a clean scene; press **H** again or **Show panels · H** to reveal and restore focus. Ignored while typing in a field or when a dialog is open. |
 | Events panel | Collapse with the header control; drag the left separator or focus it and use ←/→ (16 px steps) / Home (default); double-click resets width. Turn severity filters on/off; all-off shows a reset button. |
 | Replay | Native buttons and range input are keyboard operable; play/pause, speed and scrub update the progress live region. Easy mode removes History and speed rows; Live/Demo remain. |
 | Timeline | Tab to marks; Enter/Space selects; ←/→ steps; Esc clears. On phones drag the playhead or scrub with Replay. |
 | Dialogs / map / AI | Dialogs trap Tab and close on Escape, returning focus to the opener. Map nodes accept Enter/Space. AI tabs support ←/→/↑/↓ and Home/End. |
-| Phone / compact | Below 900 px (or short landscape phone) the app uses one bottom dock: **Replay**, **Timeline**, **Events**, one panel open at a time; Escape closes an open compact panel. Easy mode is the default on compact screens. Log table stacks into cards; controls target 44 px; no horizontal overflow was observed at 390×844 in headless Chrome. |
+| Phone / compact | Below 900 px (or short landscape phone) the app uses one bottom dock: **Replay**, **Timeline**, **Events**, one panel open at a time; Escape closes an open compact panel. Easy mode is the default on compact screens. Log table stacks into cards; controls target 44 px. |
 
-**WebGL recovery guidance is in flight until tested.** This guide intentionally gives no
-recovery steps for a missing/lost WebGL context; do not claim that recovery was tested in the
-diploma demo. (The desktop headless Chrome run had a working WebGL canvas for the synthetic
-office, but that is not a context-loss recovery test.)
+## WebGL / render fallback
+
+- **Room startup/render failure is handled in the final baseline.** If the room scene cannot be
+  created or started, the room route and header stay real and `#page` shows an explicit
+  **3D rendering unavailable** view with WebGL/hardware-acceleration guidance and links to
+  Workspace, Logs and AI. Workspace, Logs and AI still work. Sources:
+  `frontend/src/main.ts` (`showRoomUnavailable`), `frontend/src/ui/modulePages.ts`
+  (`mountRenderUnavailable`).
+- **Building failure is handled too:** missing/load-error/invalid/render-error fallbacks are
+  explicit; the render-error fallback says WebGL could not start and offers the other sections.
+- **Context loss after a scene has started is not tested or documented as recovered.** No
+  context-loss recovery code was found; do not claim a recovery path for a lost WebGL context
+  in the diploma demo.
 
 ## Honest limitations
 
@@ -315,23 +332,28 @@ office, but that is not a context-loss recovery test.)
   real-telemetry claims. The browser UI is English-only; the landing site has other
   languages. Local CORS defaults are loopback/dev origins.
 - **Provenance:** the API has no per-event synthetic/real flag. Replay is explicitly
-  `SIMULATED · DEMO`; a live synthetic feed is labelled where the feed control is shown, but a
-  real ingested feed would otherwise look the same. Building and Logs/AI pages have fixed
-  provenance chips and no live feed.
+  `SIMULATED · DEMO`; a live synthetic demo feed is labelled where the feed control is shown,
+  but a real ingested feed would otherwise look the same. Building and Logs/AI pages have fixed
+  provenance chips and no live feed. Synthetic fixtures, recorded replay and local preview
+  records are never confirmed evidence or live telemetry.
 - **Demo vs stored data:** recorded Demo events are bundled in the frontend and not stored;
-  MCP cannot read them. Use the authenticated simulator feed for MCP lookups. The bundled
-  Demo uses `demo-scenario` as its sensor; the mixed-source scenario is the separate
-  `ransomware-municipal` simulator scenario.
+  MCP cannot read them. MCP lookups need stored events from a separate local synthetic setup.
+  The bundled Demo uses `demo-scenario` as its sensor; the mixed-source scenario is the
+  separate `ransomware-municipal` simulator scenario and is not executed in this walkthrough.
 - **Risk and analysis:** risk scores update when new events arrive and can be stale between
   events; missing risk is shown as pending/no data, never invented. Analysis uses built-in
-  rules by default; optional AI is off in this setup and falls back to rules on failure.
-- **Logs:** preview only; no CSV, no RFC 3164, no Zeek conn/dns/JSON, no Windows Event XML in
-  this local preview. Backend raw ingest supports `zeek`, `suricata`, `syslog`, `win_evtx`,
-  which is a different path.
+  rules by default; optional backend AI is off in this setup and falls back to rules on
+  failure. An external AI client may have independent pricing and data policies regardless of
+  optional backend analysis.
+- **Logs:** preview only; cached-session-inventory matching; no request to `/api/assets` on
+  the direct `#/logs` route. No CSV, no RFC 3164, no Zeek conn/dns/JSON, no Windows Event XML
+  in this local preview. Backend raw ingest supports `zeek`, `suricata`, `syslog`, `win_evtx`,
+  which is a different path and is not exercised here.
 - **AI/MCP:** the `#/ai` page is not connected to anything; MCP is a separate local stdio
   package. Write tools are off by default, `record-fix` is documented only, and an external
-  model may receive sensitive data. `assess_event` may forward data/cost money only if
-  optional backend AI is enabled elsewhere.
+  model may receive sensitive data under its own policies. `assess_event` uses local rules
+  unless optional backend AI analysis is enabled elsewhere; external client pricing and data
+  policies remain independent of that backend switch.
 - **Office building:** fictional Meridian House; four fixed fixture events only; routes are
   illustrative synthetic cable paths, not observations. It is not mapped from the room
   inventory.
@@ -342,8 +364,11 @@ office, but that is not a context-loss recovery test.)
   persisted, but the current room renderer hard-codes bloom off, so do not demo it as a
   visible room effect. See also `docs/design/figures.md` for the broader figure-export
   workflow and its older caveats.
-- **Testing limits:** this follow-up ran headless Chrome at 1440×900 and 390×844 only; no
-  physical phone, no landscape re-test, no WebGL recovery test, and no backend/MCP pytest run
+- **Known minor UI issue:** synthetic building event rows still include the provenance word
+  `demo` in the endpoint/source line because the raw fixture's `source: 'demo'` is read as an
+  endpoint by `describeEvidence`; not fixed in this docs/guide change.
+- **Testing limits:** this revalidation ran source checks plus headless Chrome at 1440×900,
+  390×844 and 320×844; no physical phone, no landscape re-test, and no backend/MCP pytest run
   in this workspace (dependencies absent). See the verification page.
 
 ## Source map
@@ -351,12 +376,12 @@ office, but that is not a context-loss recovery test.)
 | Topic | Existing files used |
 |---|---|
 | Routes, header, pages | `frontend/src/ui/shellRoutes.ts`, `frontend/src/main.ts`, `frontend/src/ui/shellHeader.ts`, `frontend/src/ui/modulePages.ts` |
-| Workspace, settings, modes | `frontend/src/ui/menu.ts`, `frontend/src/ui/settings.ts`, `frontend/src/ui/uiMode.ts`, `frontend/src/ui/compact.ts`, `frontend/src/ui/panels.ts`, `frontend/src/ui/figures.ts` |
+| Workspace, guide, settings, modes | `frontend/src/ui/menu.ts`, `frontend/src/ui/productGuide.ts`, `frontend/src/styles/productGuide.css`, `frontend/src/ui/settings.ts`, `frontend/src/ui/uiMode.ts`, `frontend/src/ui/compact.ts`, `frontend/src/ui/panels.ts`, `frontend/src/ui/figures.ts` |
 | Room HUD, replay, timeline | `frontend/src/ui/hud.ts`, `frontend/src/ui/replay.ts`, `frontend/src/ui/replayLink.ts`, `frontend/src/ui/replayMath.ts`, `frontend/src/ui/timeline.ts`, `frontend/src/viz/timelineMath.ts`, `frontend/src/viz/killChain.ts`, `frontend/src/ui/demoScenario.json` |
 | Network map, investigation, exports | `frontend/src/ui/networkMap.ts`, `frontend/src/ui/investigation.ts`, `frontend/src/ui/deviceDetails.ts`, `frontend/src/ui/eventExport.ts`, `frontend/src/main.ts` |
 | Synthetic office | `frontend/src/ui/buildingPage.ts`, `frontend/src/ui/buildingData.ts`, `frontend/src/scene/buildingModel.ts`, `frontend/src/scene/building.ts`, `frontend/src/scene/buildingEvidence.ts`, `frontend/src/scene/buildingLabels.ts`, `frontend/src/viz/buildingRoutes.ts` |
 | Local logs | `frontend/src/import/logImport.ts`, `frontend/src/import/parse.ts`, `frontend/src/import/validate.ts`, `frontend/src/import/fixtures.ts` |
 | AI/MCP guide, server, skills | `frontend/src/ui/aiWorkspace.ts`, `frontend/src/ui/aiWorkspaceData.ts`, `mcp-server/README.md`, `mcp-server/threatscope_mcp/config.py`, `mcp-server/threatscope_mcp/read_tools.py`, `mcp-server/skills/*/SKILL.md` |
 | Backend auth, config, ingest | `backend/app/main.py`, `backend/app/api/ingest.py`, `backend/app/core/config.py`, `backend/tests/test_ingest_auth.py` |
-| Simulator scenarios | `simulator/README.md`, `simulator/simulate.py`, `simulator/demo_scenario.py`, `simulator/scenarios/ransomware-municipal.json`, `simulator/demo/defence-demo.json` |
-| Existing supporting docs | `docs/design/ai-workspace.md`, `docs/design/figures.md`, `frontend/PRODUCT-SHELL-20261229.md`, `frontend/UX-AUDIT-20261229.md`, `CHANGELOG.md`, `README.md` |
+| Simulator fixtures | `simulator/README.md`, `simulator/simulate.py`, `simulator/demo_scenario.py`, `simulator/scenarios/ransomware-municipal.json`, `simulator/demo/defence-demo.json` |
+| Existing supporting docs | `docs/design/ai-workspace.md`, `docs/design/figures.md`, `CHANGELOG.md`, `README.md` |

@@ -1,159 +1,181 @@
-# Local product verification — ThreatScope 0.4.0 (0915386)
+# Local product verification — ThreatScope 0.4.0
 
-Follow-up evidence for [`product-workflow-guide.md`](product-workflow-guide.md). Scope was
-**new documentation only**; no app code, shared contracts, existing shell/scene/help modules,
-backend/AI API or environment configuration was changed. No push or deployment was performed.
-The current release `v0.4.0` does not wait for this follow-up.
+Evidence and revalidation notes for [`product-workflow-guide.md`](product-workflow-guide.md).
+Two checkpoints are kept deliberately distinct:
 
-## Method and boundaries
+- **Historical check — `0915386`:** the earlier v0.4.0 checkpoint where the original guide and
+  verification evidence were authored.
+- **Final baseline — `8dd29a9`:** the merged/deployed 0.4.0 baseline, with the optional inline
+  Workspace guide and these docs revalidated against current source.
 
-- Candidate: commit `0915386` (`v0.4.0`), branch `feat/threatscope-product-help-20261229`.
-- Local synthetic browser check against the current fixture API at
-  `http://127.0.0.1:18916` and the coordinator-controlled stage app at
-  `http://127.0.0.1:18917`. The stage app was not modified or restarted; no conflicting ports
-  were started.
-- One headless Chrome instance (CDP, fresh profile inside ignored `tmp/`, removed after the
-  check), desktop **1440×900** and compact **390×844**. No public writes, no real logs, no
-  credentials, no token values. No write action was clicked (no Analyse, patch mark, device
-  save, space create or ingest); the retained network capture had no non-GET request
-  (`writeRequests: []`).
-- Read-only fixture API checks: `/healthz` returned `{"status":"ok"}`; `/api/state` and
-  `/api/assets` returned local synthetic data; `/api/spaces` returned the seeded `room`.
-- Source was read directly for routes, component copy, parser limits and auth. Existing team
-  docs (`README.md`, `CHANGELOG.md`, `docs/design/*`, `docs/team.md`, `docs/backend`/MCP/
-  simulator READMEs) were read for context; where they differ from current code, the guide
-  follows code and notes the limitation below.
+Nothing here is a deployment record. No push or deployment was performed. All checks were
+local and synthetic/offline: no live simulator runs, no real logs, no arbitrary endpoints, no
+public API writes, no credentials or token values, and no external AI or NVD calls. The only
+local synthetic API use was read-only fixture data; the final browser pass ran against the
+bundled frontend and local read-only synthetic state.
 
-## Verified from source and runtime
+## Historical check (`0915386`)
 
-| Area | Verified behaviour | Source |
-|---|---|---|
-| Routes | `#/`, `#/space/:id`, `#/building`, `#/logs`, `#/ai`; unknown hash shows explicit 404 with section links. | `frontend/src/ui/shellRoutes.ts`, `frontend/src/ui/modulePages.ts` |
-| Workspace | Version `v0.4.0` from changelog; built-in Room shows 8 devices; Building tagged Synthetic; Logs/AI local tools; connection chip `CONNECTED` against local fixture. | `frontend/src/ui/menu.ts`, `frontend/src/ui/whatsNew.ts` (via browser) |
-| Synthetic office | Fictional Meridian House; 3 floors with 18 / 22 / 22 devices (62 total); floor names `L0 · Reception & Meeting`, `L1 · Studio & Support`, `L2 · Operations & Equipment`; 4 synthetic events low/medium/high/critical; click event shows `Illustrative synthetic cable path … Simulated demo only — not observed telemetry`; view switching works; canvas had WebGL in headless Chrome. Fixed labels include `ILLUSTRATIVE CABLE PATH · SYNTHETIC DEMO` and X-ray/narrow variants. | `frontend/src/scene/buildingModel.ts`, `frontend/src/scene/buildingEvidence.ts`, `frontend/src/scene/building.ts`, `frontend/src/ui/buildingPage.ts` |
-| Recorded Demo | 39 events, first `2026-03-12T09:00:01.000Z`, last `09:01:00.000Z` (59 s between timestamps; 1–60 s script), 0 info / 6 low / 4 medium / 17 high / 12 critical; `raw_source` is `demo-scenario` for all 39. Deep link `?replay=demo#/space/room` auto-starts; badge `SIMULATED · DEMO`; note `1 / 39 events`; timeline shows 6 kill-chain rows and 39 events; bundle fixture check current. Demo events are not stored. | `frontend/src/ui/demoScenario.json`, `frontend/src/ui/replay.ts`, `frontend/src/ui/timeline.ts`, `simulator/demo_scenario.py` |
-| Mixed-source scenario | Separate simulator scenario `ransomware-municipal` has 40 steps over 180 s across `suricata` (12), `syslog` (10), `zeek` (9), `win_evtx` (9). It is posted to `/api/ingest/batch`, not the bundled Demo button. | `simulator/scenarios/ransomware-municipal.json`, `simulator/simulate.py` |
-| Local logs | Formats: normalized contract JSON (array/object/JSONL), Suricata alerts only, Zeek notice TSV only, RFC 5424 syslog only. Limits 2 MiB / 5,000 records / 16,384 chars per line; UTF-8; CSV and RFC 3164 rejected; no upload/storage/ingest; discard/leave clears; synthetic sample 5 raw → 4 unique + 1 duplicate, 0 skipped/invalid; rows matched Egov Portal / Municipal DC; filename input cleared. Page loads `GET /api/assets` only for matching. | `frontend/src/import/parse.ts`, `frontend/src/import/logImport.ts`, `frontend/src/import/fixtures.ts`, `frontend/src/main.ts` |
-| AI/MCP workspace | Local guide only; status `Not connected in this browser · read-only`; tabs Skills/MCP/Example; 4 skills; 5 read tools; 3 disabled write tools; snippets pin `http://127.0.0.1:8000` and `THREATSCOPE_ALLOW_CHANGES=false`; local backend command `AI_ANALYSIS=false make backend`; prerequisites include private local `INGEST_TOKEN` config and separate local synthetic-only `DATABASE_URL`; no token value/generation/bypass; sample preview 39 events, 17 high + 12 critical, selected IDs `demo-0009`, `demo-0010`, `demo-0023`, `demo-0024`; no network calls by the module. | `frontend/src/ui/aiWorkspace.ts`, `frontend/src/ui/aiWorkspaceData.ts`, `mcp-server/README.md` |
-| Ingest auth | Startup `_require_ingest_auth_config()` refuses empty `INGEST_TOKEN` unless demo/unauth escape hatch is explicitly enabled; `/api/ingest*` requires bearer auth and compares with `hmac.compare_digest`; wrong/missing tokens return 401. Read-only verification from source and existing tests, not from a live write. | `backend/app/main.py`, `backend/app/api/ingest.py`, `backend/tests/test_ingest_auth.py` |
-| Local env loading | `Settings` uses `env_file=".env"`; pydantic-settings resolves that relative to the backend process CWD. `make backend` runs `cd backend && uvicorn …`, while Docker Compose passes repo-root `../.env`. The guide tells users to use exported private env or `backend/.env` for `make backend`, and repo-root `.env` for `make up`. | `backend/app/core/config.py`, `Makefile`, `infra/docker-compose.yml` |
+Recorded when the guide was first authored, against the earlier v0.4.0 checkpoint and a local
+read-only synthetic fixture API. One headless Chrome instance with a fresh temporary profile
+(removed after the check) covered desktop **1440×900** and compact **390×844**. No write action
+was clicked and the retained network capture contained no non-GET request. Source was read
+directly for routes, component copy, parser limits and auth.
 
-## Browser journey results (headless Chrome, local fixture)
+| Area | Historical finding (`0915386`) |
+|---|---|
+| Routes | `#/`, `#/space/:id`, `#/building`, `#/logs`, `#/ai`; unknown hash shows an explicit 404 with section links. |
+| Workspace | Version `v0.4.0`; built-in Room shows 8 devices; Building tagged Synthetic; Logs/AI local tools; connection chip `CONNECTED` against the local fixture. |
+| Synthetic office | Fictional Meridian House; 3 floors with 18 / 22 / 22 devices (62 total); four synthetic events low/medium/high/critical; illustrative cable path wording; canvas had WebGL in headless Chrome. |
+| Recorded Demo | 39 events, first `2026-03-12T09:00:01.000Z`, last `09:01:00.000Z`, 0 info / 6 low / 4 medium / 17 high / 12 critical; `raw_source` is `demo-scenario` for all 39; deep link `?replay=demo#/space/room` auto-starts; badge `SIMULATED · DEMO`; timeline shows 6 stages and 39 events; Demo events are not stored. |
+| Mixed-source scenario | Separate synthetic simulator scenario `ransomware-municipal` has 40 steps over 180 s across `suricata`/`syslog`/`zeek`/`win_evtx`; it was never part of the bundled Demo button and is not executed by this walkthrough. |
+| **Local logs (historical only)** | Formats: normalized contract JSON (array/object/JSONL), Suricata alerts only, Zeek notice TSV only, RFC 5424 syslog only; limits 2 MiB / 5,000 records / 16,384 chars per line; UTF-8; CSV and RFC 3164 rejected; no upload/storage/ingest; synthetic sample 5 raw → 4 unique + 1 duplicate. **At `0915386`, `main.ts` called `refreshInventoryAssets()` on entering `#/logs`, issuing `GET /api/assets` (no vulnerability fetch) for matching.** The original verification recorded “Page loads `GET /api/assets` only for matching.” **This is historical and does not describe final deployed behaviour.** |
+| AI/MCP workspace | Local guide only; status `Not connected in this browser · read-only`; tabs Skills/MCP/Example; 4 skills; 5 read tools; 3 disabled write tools; snippets pin a loopback API and `THREATSCOPE_ALLOW_CHANGES=false`; sample preview 39 events, 17 high + 12 critical, selected IDs `demo-0009`, `demo-0010`, `demo-0023`, `demo-0024`; no network calls by the module. |
+| Ingest auth | Startup refuses empty `INGEST_TOKEN` unless a demo/unauth escape hatch is explicitly enabled; ingest requires bearer auth and compares with `hmac.compare_digest`; read-only verification from source and existing tests. |
+| Browser journey | Workspace, Building, Logs sample, AI, unknown route, Room Demo deep link, timeline, settings focus/Escape, map open without write actions, route scope on Logs, compact 390×844 no overflow. |
 
-- Workspace: title `Workspace · ThreatScope 3D`, version `v0.4.0`, status `CONNECTED`,
-  room row `Room · Built-in · 8 devices`; no horizontal overflow at 390×844.
-- Building: 33 view buttons total (Whole building, 3 floors and 29 room/lobby/riser entries),
-  4 synthetic events; clicking the first event set `aria-pressed=true`, showed the
-  illustrative-path status and enabled **Clear evidence**; switching to
-  `L0 · Reception & Meeting` updated the status.
-- Logs: sample button produced 4 unique rows (1 duplicate), filters/provenance/scope/footer
-  visible; **Discard results** hid success and showed `Results discarded. Local evidence
-  cleared.`; input value remained empty.
-- AI: Skills tab listed all four skills; MCP tab showed read-only tools caveat and write-tools
-  off warning; Example tab showed `39 events`, `17 high + 12 critical`, `29 high or critical`
-  and the recorded-replay-not-stored note.
-- Unknown route `#/nope`: document title `Page not found · ThreatScope 3D`; card explains no
-  match and lists Workspace/Building/Logs/AI links; no status chip.
-- Room deep link: `?replay=demo#/space/room` loaded Demo immediately (`SIMULATED · DEMO`,
-  `1 / 39 events`); timeline showed 6 stages and `39 events`; selecting the first mark showed
-  time/type/severity/path/MITRE/sensor detail; selecting the event row opened the Egov Portal
-  card with `score pending`, `events 24h 0`, and Investigate/Details/Show on map actions;
-  `H` hid panels and moved focus to `.hud-reveal`, `H` restored; Settings opened with focus on
-  Close, Escape closed it and returned focus to `#settings-btn`; Map opened 18 nodes / 19
-  logical edges without clicking Analyse or any write action.
-- Route scope: leaving Room for Logs set `body[data-route="logs"]`, hid `#scene` (`display:
-  none`), showed `Local tool · no live feed`, and removed the Room HUD/replay context.
-- Compact 390×844: Room auto-enabled `ui-easy`, room title remained visible, dock showed
-  `Replay`, `Timeline`, `Events`, no overflow; Demo badge/note worked with no overflow;
-  Building/Logs/AI had no horizontal overflow and correct provenance chips.
-- Observed HTTP events: only expected fixture 404 for `/api/demo/feed` on non-demo-feed
-  fixture; no app exceptions or console errors collected.
+## Final baseline revalidation (`8dd29a9` + optional inline guide)
 
-## Commands run in this workspace
+### What changed in the final baseline
+
+- **Logs privacy gate:** `main.ts` no longer calls `refreshInventoryAssets()`. `showPage()` for
+  `#/logs` calls `mountLogsPage(pageRoot, () => inventory.assets)`: no backend request is made
+  on the direct route; asset matching reads only the read-only inventory already cached by an
+  opened Room, possibly empty until then (every endpoint shown as unmapped when empty).
+  Sources: `frontend/src/main.ts`, `frontend/src/ui/modulePages.ts`,
+  `frontend/src/import/logImport.ts`.
+- **Render-failure recovery:** a Room whose WebGL scene cannot be created or started now shows
+  an explicit `3D rendering unavailable` view with recovery links; Building has explicit
+  missing/load-error/invalid/render-error fallbacks. Context loss after start remains
+  unimplemented/untested. Sources: `frontend/src/main.ts`,
+  `frontend/src/ui/modulePages.ts`, `frontend/src/ui/buildingPage.ts`,
+  `frontend/src/ui/buildingData.ts`.
+- **Pointer gesture guard:** click-vs-drag selection uses a **6 px** movement threshold
+  (`GESTURE_SLOP_PX = 6`), not the earlier guide's 5 px wording. Source:
+  `frontend/src/ui/pointerGesture.ts`.
+- **Optional Workspace guide:** mounted inline as a native button in the Workspace header beside
+  New space, with its non-modal panel in normal page flow after the header. It is closed by
+  default, makes no network/storage/timer/AI calls, and cleans up listeners on pending/final
+  re-render, route disposal and guide teardown. Sources: `frontend/src/ui/productGuide.ts`,
+  `frontend/src/styles/productGuide.css`, `frontend/src/ui/menu.ts`,
+  `frontend/src/main.ts`.
+- **Guide and docs copy correction:** the external AI sentence now states that an external AI
+  client may have independent pricing and data policies regardless of optional backend
+  analysis; optional backend analysis only controls calls made by the local backend. Logs copy
+  states cached-session-inventory matching and no direct-route request.
+
+| Area | Final revalidation (`8dd29a9`) |
+|---|---|
+| Routes and links | Same route parser and titles; guide links `#/building`, `?replay=demo#/space/room`, `#/logs`, `#/ai` parse and navigate to the existing routes/deep link. |
+| Workspace | Same version/status/spaces/tools/settings plus the inline Guide control in the header; pending and final renders each mount a clean guide and tear down the previous one. |
+| Local logs | **Final behaviour:** direct `#/logs` makes no backend/API request; matching uses only cached session inventory; no `GET /api/assets` call. Browser check confirmed no `/api/` request when navigating to Logs. |
+| AI/MCP workspace | Unchanged local-only module; guide/docs now distinguish external client pricing/data policies from the optional backend AI switch. |
+| Synthetic office | Same model/fixtures; fallbacks now distinguish missing/load/invalid/render failure; movement threshold is 6 px. |
+| Recorded Demo | Same 39-event fixture; fixture check command below exits 0; deep link and provenance wording preserved. |
+| WebGL / rendering | Startup/render failure is handled by explicit recovery views; context-loss recovery is still not claimed or tested. |
+| Ingest/auth | Unchanged source-level guard; no ingest or token configuration was exercised in this pass. |
+
+### Browser verification (final guide pass)
+
+Method: isolated local Vite dev server on port **5199**, headless Chrome (fresh temporary
+profile removed after the check), no backend fixture attached, so only bundled frontend state
+and read-only local behaviour were exercised. Viewports: **1440×900**, **390×844** and
+**320×844**. Real CDP pointer events and keyboard events were used; no public API was called
+and no write action was clicked.
+
+Results: **44/44 browser checks passed**.
+
+- Guide is present in the Workspace header beside New space during the pending load, opens by
+  real pointer click, and is replaced cleanly (old trigger/panel disconnected) when the pending
+  view is replaced by the final Workspace render; final view has exactly one trigger and one
+  hidden panel.
+- Native `button` with `aria-expanded`, `aria-controls`, `aria-haspopup="dialog"`; panel has
+  `role="dialog"`, `aria-modal="false"`, `aria-labelledby`, `aria-describedby`; trigger label
+  updates on open. Computed `position` is `static` for trigger and panel (not fixed/floating),
+  and the panel is in flow after the Workspace header.
+- Real pointer open moves focus into the panel; close button returns focus to the trigger;
+  **Tab** reaches the Guide button; **Enter** and **Space** open the panel; **Escape** closes it
+  and returns focus to the trigger.
+- Guide copy contains the corrected external-AI pricing/privacy sentence and the cached-only
+  Logs sentence. Links match `#/building`, `?replay=demo#/space/room`, `#/logs`, `#/ai`.
+- Opening/closing the guide made **zero network requests** and left `localStorage` unchanged.
+- Settings interplay: opening Settings over an open guide moves focus to the modal; **Escape**
+  closes only Settings and returns focus to the Workspace Settings button while the guide stays
+  open; toggling a setting leaves exactly one guide with intact state; the guide then closes
+  cleanly and returns focus to its trigger.
+- Open panel and page fit without horizontal overflow at 1440×900, 390×844 and 320×844; header
+  controls stay in viewport; interactive targets (trigger, close, links, section summaries) are
+  at least 44 px tall (close is 44×44).
+- Guide links were clicked with real pointer events: `#/logs` navigated and disposed the guide
+  DOM; direct `#/logs` issued **no** `/api/` request; `#/building` and `#/ai` navigated, mounted
+  their views, and disposed the guide. No unexpected runtime exceptions were collected.
+- The replay deep-link anchor resolves to `?replay=demo#/space/room` (the room scene itself was
+  covered by the historical check and source revalidation, not re-run as a live fixture here).
+
+### Commands run in this workspace
 
 ```bash
-cd frontend
-npm test          # 28 of 28 test files passed
+# from frontend/
+npm test          # 30 of 30 test files passed (includes productGuide checks)
 npm run typecheck # clean
-npm run build     # clean; pre-existing Vite chunk-size warning (main JS 765.61 kB, gzip 210.26 kB)
+npm run build     # clean; existing Vite chunk-size warning (main JS ~776 kB, gzip ~214 kB)
 
-# from repository root
+# from repository root (read-only synthetic fixture check)
 python3 simulator/demo_scenario.py \
   --check simulator/demo/defence-demo.json \
   --check frontend/src/ui/demoScenario.json
-# printed no output and exited 0 ("demo scenario fixtures current")
+# printed no output and exited 0
 ```
 
-`frontend/node_modules` was already present (untracked); no dependencies were installed.
-Build output `frontend/dist/` and the temporary browser profile under `tmp/` are gitignored
-and were not committed. `tmp/` was removed after verification.
+`frontend/node_modules` was already present/untracked; no dependency was installed. Build
+output and the temporary browser profile were kept in an ignored local scratch directory, were
+not committed, and were removed after verification.
 
 ### Not run here (environment lacks Python deps)
 
-The system Python has `httpx` and `sqlalchemy` but not `fastapi`, `pydantic` or `pytest`.
-The backend and MCP suites were therefore **not executed** in this follow-up. Reproduce them
-in prepared environments with the repository's existing commands:
-
-```bash
-# backend, from backend/
-python3 -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
-ruff check . && pytest -q
-
-# MCP server, from mcp-server/
-uv venv -p 3.12 .venv && uv pip install -p .venv -e ".[dev]"
-.venv/bin/ruff check . && .venv/bin/pytest -q
-```
-
-Safe local AI/MCP setup check (not run here; requires existing private local `INGEST_TOKEN`
-config and a separate synthetic-only DB; never use token values in docs or enable an
-unauthenticated bypass):
-
-```bash
-# repository root; DATABASE_URL is relative to backend/ because make recipes cd there.
-# Seed once if this synthetic database is new (requires backend Python deps):
-DATABASE_URL="sqlite+pysqlite:///./data/local-ai-demo.db" make seed
-DATABASE_URL="sqlite+pysqlite:///./data/local-ai-demo.db" AI_ANALYSIS=false make backend
-# in the external AI client, use the read-only snippets on #/ai (or mcp-server/README.md):
-# THREATSCOPE_API_URL=http://127.0.0.1:8000, THREATSCOPE_ALLOW_CHANGES=false,
-# uv run --directory "/path/to/threatscope/mcp-server" threatscope-mcp
-```
+The backend and MCP test suites were **not executed** in this pass; the system Python lacks
+`fastapi`, `pydantic` and `pytest`. Reproduce them in prepared environments with the
+repository's existing commands (`backend/`: `ruff check . && pytest -q`; `mcp-server/`:
+`ruff check . && pytest -q`). Do not point any local backend/MCP check at real logs,
+production data or public endpoints, and keep tokens in the existing private local
+configuration only.
 
 ## Reproducible issues observed (not fixed)
 
-1. **Timeline SVG / replay state export not wired.** Steps: open a Room with `Demo`, wait for
-   the timeline to load, open Settings. The export grid has scene/HUD PNG and State JSON but
-   **no Timeline SVG button**. Reason in source: `settings.ts` adds the button only when
-   `figures.hasTimeline()` is true; `figures.ts` needs `deps.getTimelineSvg` and
-   `deps.getReplay`; `main.ts` calls `createFigureTools` with only `getScene`, `getSpaceId`,
-   `getHudHost`, `getSelectedAssetId`. As a result `hasTimeline()` is always false and
-   `exportState().replay` is always `null`. This is an app-code follow-up; docs only here.
-   (`docs/design/figures.md` already described Timeline SVG as pending.)
-2. **Synthetic building event rows show the provenance word `demo` as a source.** Steps:
-   open `#/building`; the first event button reads
+1. **Timeline SVG / replay state export not wired (still present at `8dd29a9`).** Steps: open a
+   Room with `Demo`, wait for the timeline to load, open Settings. The export grid has scene/HUD
+   PNG and State JSON but **no Timeline SVG button**. Reason in source: `settings.ts` adds the
+   button only when `figures.hasTimeline()` is true; `figures.ts` needs `deps.getTimelineSvg`
+   and `deps.getReplay`; `main.ts` calls `createFigureTools` with only `getScene`,
+   `getSpaceId`, `getHudHost`, `getSelectedAssetId`. As a result `hasTimeline()` is always false
+   and `exportState().replay` is always `null`. This is an app-code follow-up; docs/guide only
+   here. (`docs/design/figures.md` already described Timeline SVG as pending.)
+2. **Synthetic building event rows show the provenance word `demo` as a source (still present
+   at `8dd29a9`).** Steps: open `#/building`; the first event button reads
    `Synthetic demo · reception terminal link low demo`. Reason in source: the fixture event
    has `source: 'demo'` as provenance, but `buildingPage.ts` sends the raw event through
-   `describeEvidence`, which treats `raw.source` as an endpoint (`endpointText`) and falls
-   back to it when no target exists. Minor UI issue; no app edit made.
-3. **Local backend `.env` location differs from one README sentence.** `README.md` says
-   `backend/.env or repo .env must provide INGEST_TOKEN` for `make backend`; current
-   pydantic-settings loads `.env` relative to CWD, and `make backend` changes into `backend/`,
-   while Docker Compose is what reads repo-root `.env`. The guide documents the working
-   setup; shared README was not edited.
+   `describeEvidence`, which treats `raw.source` as an endpoint (`endpointText`) and falls back
+   to it when no target exists. Minor UI issue; no buildingPage/scene edit made per ownership.
+3. **Local backend environment-file location differs from one README sentence.** The shared
+   README still points at a different env-file location than the current local backend loader
+   uses; the guide now avoids operational setup commands and the shared README was not
+   edited.
 4. **Existing doc drift (not edited here).** `docs/design/figures.md` still says the room has
    two live-feed subscriptions (current `main.ts` avoids the second room spawn) and still
    lists Timeline SVG as pending; `CHANGELOG.md`'s phrase about a mixed-source recorded
    scenario matches the separate simulator scenario, not the bundled 39-event Demo file.
-   The new guide distinguishes these.
-5. **WebGL recovery is not supported/tested.** No context-loss recovery code or tested
-   browser guidance was found. The guide marks WebGL recovery as in flight and gives no
-   recovery steps. Physical-phone and landscape re-tests were also not run in this follow-up.
+5. **WebGL context-loss recovery is not supported/tested.** Final baseline handles startup and
+   render failures for Room and Building with explicit fallbacks, but no context-loss recovery
+   code or tested browser guidance was found. Physical-phone, landscape and backend/MCP test
+   re-runs were also not performed in this pass.
 
 ## Handoff
 
-- New docs committed on `feat/threatscope-product-help-20261229`; shared README/CHANGELOG,
-  contracts, app code, existing shell/scene/help modules and deployment configuration were
-  not changed; nothing was pushed or deployed.
-- Remaining product work (outside this docs task): wire timeline/replay figure exports, clean
-  the synthetic building row metadata, and test/decide WebGL context-loss behaviour before
+- Local commits only; nothing was pushed or deployed.
+- Touched only the optional guide implementation/styles/tests, Workspace menu mount, minimal
+  route-lifecycle cleanup hook in `main.ts`, and the two design docs. No edits to
+  `buildingPage`, scene files, import/log module, AI workspace, shared contracts, backend or
+  deployment configuration.
+- Remaining product work (outside this task): wire timeline/replay figure exports, clean the
+  synthetic building row metadata, and test/decide WebGL context-loss behaviour before
   documenting recovery.
