@@ -44,12 +44,13 @@ const SEVERITIES: Severity[] = ['critical', 'high', 'medium', 'low', 'info'];
 function timeLabel(ts: string, now: number): string {
   try {
     const d = new Date(ts);
+    if (Number.isNaN(d.getTime())) return ts || MISSING;
     const diff = Math.max(0, (now - d.getTime()) / 1000);
     if (diff < 60) return `${Math.floor(diff)}s ago`;
     if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
     return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   } catch {
-    return ts;
+    return ts || MISSING;
   }
 }
 
@@ -232,7 +233,9 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
     assetEl.textContent = dstLabel(ev.dst, inventory);
     sevEl.textContent = severityLabel(ev.severity);
     timeEl.textContent = timeLabel(ev.ts, clock ? clock() : Date.now());
-    row.setAttribute('aria-label', eventRowLabel(ev, inventory));
+    const date = new Date(ev.ts);
+    if (!Number.isNaN(date.getTime())) row.title = date.toLocaleString();
+    row.setAttribute('aria-label', `${eventRowLabel(ev, inventory)} · ${timeEl.textContent}`);
     paintBadge(row, ev);
     row.addEventListener('click', () => {
       openedEvent = ev;
@@ -357,6 +360,18 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
     detail.replaceChildren(head, body);
   }
 
+  function paintTimes(): void {
+    const now = clock ? clock() : Date.now();
+    eventsEl.querySelectorAll<HTMLElement>('.hud-event').forEach((row, i) => {
+      const ev = events[i];
+      const timeEl = row.querySelector<HTMLElement>('.hud-event-time');
+      if (!ev || !timeEl) return;
+      const label = timeLabel(ev.ts, now);
+      if (timeEl.textContent !== label) timeEl.textContent = label;
+      row.setAttribute('aria-label', `${eventRowLabel(ev, inventory)} · ${label}`);
+    });
+  }
+
   function applyFilter(): void {
     const rows = eventsEl.querySelectorAll<HTMLElement>('.hud-event');
     rows.forEach((row, i) => {
@@ -424,8 +439,8 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
         const ev = events[i];
         const label = row.querySelector<HTMLElement>('.hud-event-asset');
         if (ev && label) label.textContent = dstLabel(ev.dst, inventory);
-        if (ev) row.setAttribute('aria-label', eventRowLabel(ev, inventory));
       });
+      paintTimes();
       if (currentId && !detail.hidden) renderDetail(currentId, lastRisk, lastBound);
     },
     setExposure(next: ExposureIndex): void {
@@ -465,12 +480,14 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
     },
     setClock(next): void {
       clock = next;
+      paintTimes();
     },
     setEmptyHint(next): void {
       emptyHint = next;
       paintEmpty();
     },
     dispose(): void {
+      window.clearInterval(timeTimer);
       banner.remove();
       panel.remove();
       detail.remove();
@@ -481,6 +498,8 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
     },
   };
 
+  // Relative times must not stay frozen at "0s ago" as events age or the replay playhead moves.
+  const timeTimer = window.setInterval(paintTimes, 1000);
   paintEmpty();
   return api;
 }
