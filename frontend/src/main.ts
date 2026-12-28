@@ -189,8 +189,11 @@ function settingsOptions(): { bloom: boolean; labels: boolean } {
 }
 
 let stopDockSync: (() => void) | null = null;
+let hudEvents: AbortController | null = null;
 
 function disposeActive(): void {
+  hudEvents?.abort();
+  hudEvents = null;
   stopDockSync?.();
   stopDockSync = null;
   if (active && (active as any).__hudTimer) window.clearInterval((active as any).__hudTimer);
@@ -362,6 +365,9 @@ function openSpace(spaceId: string): void {
       });
       (active as any).__stopFeed = stopFeed;
 
+      // The #hud host survives space rebuilds, so its listeners are aborted in disposeActive().
+      hudEvents = new AbortController();
+      const signal = hudEvents.signal;
       // Bound devices read risk from `/api/spaces/{id}/risk`; unbound ones say so.
       hudHost.addEventListener('hud:select', (e: any) => {
         const assetId = e.detail as string;
@@ -383,10 +389,10 @@ function openSpace(spaceId: string): void {
             }
             hud.selectAsset(assetId, null, true);
           });
-      });
+      }, { signal });
       hudHost.addEventListener('hud:hover', (e: any) => {
         scene.highlight?.(deviceForAsset(e.detail) ?? e.detail);
-      });
+      }, { signal });
     }
   }
 }
