@@ -85,6 +85,7 @@ const focusNarrow = focusPose(target, 0.577, 6);
 const radius = (p: { position: number[]; target: number[] }): number =>
   Math.hypot(p.position[0] - p.target[0], p.position[1] - p.target[1], p.position[2] - p.target[2]);
 check('focus steps back on narrow screens', radius(focusNarrow) > radius(focusLandscape));
+check('focus does not step closer on a desktop canvas with the Events panel', Math.abs(radius(focusPose(target, 1.21, 6)) - radius(focusLandscape)) < 1e-9);
 check('focus respects the requested distance', radius(focusPose(target, 1.6, 10)) > radius(focusLandscape));
 check('focus keeps the device as its target', focusLandscape.target.every((v, i) => v === target[i]));
 

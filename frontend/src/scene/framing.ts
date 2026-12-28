@@ -87,7 +87,8 @@ export function roomPose(
 /** Camera when focusing one device: step back on narrow screens so the device is not wall-to-wall. */
 export function focusPose(target: [number, number, number], aspect: number, distance = 6): PoseInput {
   const direction = new Vector3(4, 3, 4).normalize();
-  const narrowScale = aspect < NARROW_ASPECT ? Math.min(1.5, 1.15 / Math.max(0.55, aspect)) : 1;
+  // Only portrait/square views step back; a desktop canvas narrowed by the Events panel (≈1.2) is fine.
+  const narrowScale = aspect < 1 ? Math.min(1.5, 1.15 / Math.max(0.55, aspect)) : 1;
   const radius = Math.max(2, distance) * 1.066 * narrowScale;
   return {
     position: new Vector3(...target).addScaledVector(direction, radius).toArray() as [number, number, number],
