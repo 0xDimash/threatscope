@@ -16,6 +16,24 @@ body {
   touch-action: none;
 }
 
+#scene:focus {
+  outline: none;
+}
+
+#scene:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: -4px;
+}
+
+/* Desktop: stop the 3D view under the floating Events panel instead of letting the panel blur
+   and hide devices. panels.ts publishes --events-inset (panel + gutter, or its collapsed inset)
+   and the canvas ResizeObserver re-frames the camera. Phones use the grid layout in mobile.css. */
+@media (min-width: 900px) and (min-height: 501px), (min-width: 951px) {
+  body:not(.figure-mode) #scene {
+    width: calc(100% - var(--events-inset, 350px));
+  }
+}
+
 #hud {
   position: fixed;
   inset: 0;
@@ -52,7 +70,7 @@ body {
 }
 
 .hud-banner-counts {
-  color: #6b6f76;
+  color: #9aa0a6;
 }
 
 .hud-banner-kill {
@@ -195,7 +213,7 @@ body {
 }
 
 .hud-event-asset {
-  color: #6b6f76;
+  color: #9aa0a6;
   font-size: 10.5px;
   white-space: nowrap;
   overflow: hidden;
@@ -204,7 +222,7 @@ body {
 
 .hud-event-time {
   flex: none;
-  color: #555555;
+  color: #8a9098;
   font-size: 10px;
 }
 
@@ -244,7 +262,7 @@ body {
 .hud-detail-close {
   border: none;
   background: transparent;
-  color: #555555;
+  color: #8a9098;
   font-size: 18px;
   cursor: pointer;
   padding: 0 4px;
@@ -268,7 +286,7 @@ body {
 }
 
 .hud-detail-row span:first-child {
-  color: #6b6f76;
+  color: #9aa0a6;
 }
 
 .hud-detail-row span:last-child {
@@ -351,7 +369,7 @@ body {
   }
 }
 
-@media (max-width: 768px), (max-height: 500px) and (max-width: 950px) {
+@media (max-width: 899px), (max-height: 500px) and (max-width: 950px) {
   .hud-banner {
     left: 12px;
     right: 12px;
@@ -466,7 +484,7 @@ body {
   color: #000000;
 }
 
-@media (max-width: 768px), (max-height: 500px) and (max-width: 950px) {
+@media (max-width: 899px), (max-height: 500px) and (max-width: 950px) {
   .feed-control {
     top: 96px;
   }
@@ -480,6 +498,10 @@ body.figure-mode #scene,
 body.figure-mode #hud,
 body.figure-mode #hud * {
   cursor: none !important;
+}
+
+body.figure-mode #scene:focus-visible {
+  outline: none;
 }
 
 body.figure-mode .feed-control,

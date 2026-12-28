@@ -1,5 +1,5 @@
 import type { Asset, RiskState, SecurityEvent, Severity } from '../types/contract';
-import { MISSING, assetFields, dstLabel, indexAssets, type AssetIndex } from './assetInfo';
+import { MISSING, assetFields, assetTitle, dstLabel, eventRowLabel, eventTypeLabel, indexAssets, severityBucket, severityLabel, type AssetIndex } from './assetInfo';
 import { chipFor, emptyEventsText, type Link } from './connectionState';
 import { attachCardMinimise, attachEventsPanel, mountHideAll } from './panels';
 import { button } from './dom';
@@ -34,6 +34,8 @@ export interface HudApi {
   setClock(clock: (() => number) | null): void;
   /** Feed state for the status chip and the empty-list text. */
   setConnection(link: Link, connectedBefore: boolean): void;
+  /** Override the empty-list text while a replay is selected; null restores the feed text. */
+  setEmptyHint(hint: string | null): void;
   dispose(): void;
 }
 
@@ -42,12 +44,13 @@ const SEVERITIES: Severity[] = ['critical', 'high', 'medium', 'low', 'info'];
 function timeLabel(ts: string, now: number): string {
   try {
     const d = new Date(ts);
+    if (Number.isNaN(d.getTime())) return ts || MISSING;
     const diff = Math.max(0, (now - d.getTime()) / 1000);
     if (diff < 60) return `${Math.floor(diff)}s ago`;
     if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
     return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   } catch {
-    return ts;
+    return ts || MISSING;
   }
 }
 
@@ -150,6 +153,7 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
     btn.textContent = sev;
     btn.dataset.sev = sev;
     btn.classList.add('active');
+    btn.setAttribute('aria-pressed', 'true');
     btn.addEventListener('click', () => {
       if (activeFilters.has(sev)) {
         activeFilters.delete(sev);
@@ -158,6 +162,7 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
         activeFilters.add(sev);
         btn.classList.add('active');
       }
+      btn.setAttribute('aria-pressed', String(activeFilters.has(sev)));
       applyFilter();
     });
     filterButtons.push(btn);
@@ -173,40 +178,68 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
   let lastRisk: RiskState | null = null;
   let lastBound: boolean | null = null;
   let link: Link = 'reconnecting';
+  let emptyHint: string | null = null;
 
   // Empty list: say why it is empty. A frozen feed must never read as "no attacks".
   const emptyEl = document.createElement('div');
   emptyEl.className = 'hud-empty';
   function paintEmpty(): void {
-    const hasRows = eventsEl.querySelector('.hud-event') !== null;
-    if (hasRows) {
+    const rows = eventsEl.querySelectorAll<HTMLElement>('.hud-event');
+    const hasVisibleRows = [...rows].some((row) => !row.hidden);
+    if (hasVisibleRows) {
       emptyEl.remove();
       return;
     }
-    emptyEl.textContent = emptyEventsText(link);
+    emptyEl.textContent = rows.length > 0
+      ? 'No events match these severity filters. Turn a severity back on to see the rest.'
+      : emptyHint ?? emptyEventsText(link);
     if (!emptyEl.isConnected) eventsEl.appendChild(emptyEl);
   }
+
+  let selectedRow: HTMLElement | null = null;
+  function markSelected(row: HTMLElement | null): void {
+    if (selectedRow && selectedRow !== row) {
+      selectedRow.classList.remove('is-selected');
+      selectedRow.removeAttribute('aria-current');
+    }
+    selectedRow = row;
+    if (row) {
+      row.classList.add('is-selected');
+      row.setAttribute('aria-current', 'true');
+    }
+  }
+
   function renderEvent(ev: SecurityEvent): HTMLElement {
     const row = document.createElement('button');
-    row.className = `hud-event hud-sev-${ev.severity}`;
+    row.className = `hud-event hud-sev-${severityBucket(ev.severity)}`;
     row.type = 'button';
     row.innerHTML = `
-      <span class="hud-event-dot"></span>
+      <span class="hud-event-dot" aria-hidden="true"></span>
       <span class="hud-event-body">
         <span class="hud-event-type"></span>
-        <span class="hud-event-asset"></span>
+        <span class="hud-event-meta">
+          <span class="hud-event-asset"></span>
+          <span class="hud-event-sep" aria-hidden="true">·</span>
+          <span class="hud-event-sev"></span>
+        </span>
       </span>
       <span class="hud-event-time"></span>
     `;
     const typeEl = row.querySelector<HTMLElement>('.hud-event-type')!;
     const assetEl = row.querySelector<HTMLElement>('.hud-event-asset')!;
+    const sevEl = row.querySelector<HTMLElement>('.hud-event-sev')!;
     const timeEl = row.querySelector<HTMLElement>('.hud-event-time')!;
-    typeEl.textContent = ev.type;
+    typeEl.textContent = eventTypeLabel(ev.type);
     assetEl.textContent = dstLabel(ev.dst, inventory);
+    sevEl.textContent = severityLabel(ev.severity);
     timeEl.textContent = timeLabel(ev.ts, clock ? clock() : Date.now());
+    const date = new Date(ev.ts);
+    if (!Number.isNaN(date.getTime())) row.title = date.toLocaleString();
+    row.setAttribute('aria-label', `${eventRowLabel(ev, inventory)} · ${timeEl.textContent}`);
     paintBadge(row, ev);
     row.addEventListener('click', () => {
       openedEvent = ev;
+      markSelected(row);
       if (!ev.dst.asset_id) {
         actions.investigate(ev); // no device card to open for this one
       } else {
@@ -248,16 +281,24 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
   function renderDetail(id: string, risk: RiskState | null, bound: boolean | null): void {
     const head = document.createElement('div');
     head.className = 'hud-detail-head';
+    const asset = inventory.get(id);
+    const heading = assetTitle(asset, id);
+    detail.setAttribute('role', 'region');
+    detail.setAttribute('aria-label', `Asset details: ${heading}`);
     const title = document.createElement('strong');
-    title.textContent = id;
+    title.textContent = heading;
     const close = document.createElement('button');
     close.type = 'button';
     close.className = 'hud-detail-close';
     close.textContent = '×';
+    close.setAttribute('aria-label', 'Close asset card');
+    close.title = 'Close asset card';
     close.addEventListener('click', () => {
       detail.hidden = true;
       currentId = null;
       shownId = null;
+      openedEvent = null;
+      markSelected(null);
     });
     head.append(title, close);
     const minimise = attachCardMinimise(detail, head);
@@ -269,7 +310,8 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
 
     const body = document.createElement('div');
     body.className = 'hud-detail-body';
-    for (const field of assetFields(inventory.get(id))) {
+    for (const field of assetFields(asset)) {
+      if (asset && field.label === 'name') continue; // already the card heading
       if (field.tags && field.tags.length) {
         const chips = document.createElement('span');
         chips.className = 'hud-tags';
@@ -318,25 +360,42 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
     detail.replaceChildren(head, body);
   }
 
+  function paintTimes(): void {
+    const now = clock ? clock() : Date.now();
+    eventsEl.querySelectorAll<HTMLElement>('.hud-event').forEach((row, i) => {
+      const ev = events[i];
+      const timeEl = row.querySelector<HTMLElement>('.hud-event-time');
+      if (!ev || !timeEl) return;
+      const label = timeLabel(ev.ts, now);
+      if (timeEl.textContent !== label) timeEl.textContent = label;
+      row.setAttribute('aria-label', `${eventRowLabel(ev, inventory)} · ${label}`);
+    });
+  }
+
   function applyFilter(): void {
     const rows = eventsEl.querySelectorAll<HTMLElement>('.hud-event');
     rows.forEach((row, i) => {
       const ev = events[i];
-      row.hidden = !activeFilters.has(ev.severity);
+      row.hidden = !activeFilters.has(severityBucket(ev.severity));
     });
+    paintEmpty();
   }
 
   const api: HudApi = {
     addEvent(event: SecurityEvent): void {
       events.unshift(event);
       if (events.length > MAX_ROWS) {
-        events.pop();
+        const dropped = events.pop();
+        if (dropped && openedEvent === dropped) {
+          openedEvent = null;
+          markSelected(null);
+        }
         eventsEl.querySelector('.hud-event:last-of-type')?.remove(); // rows and events stay paired
       }
       const row = renderEvent(event);
-      if (!activeFilters.has(event.severity)) row.hidden = true;
-      emptyEl.remove();
+      if (!activeFilters.has(severityBucket(event.severity))) row.hidden = true;
       eventsEl.insertBefore(row, eventsEl.firstChild);
+      paintEmpty();
     },
     setState(state: AggregateState): void {
       const levelEl = banner.querySelector<HTMLElement>('.hud-banner-level')!;
@@ -360,11 +419,16 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
         shownId = null;
         detail.hidden = true;
         detail.replaceChildren();
+        openedEvent = null;
+        markSelected(null);
         return;
       }
       // a different asset opens expanded; refreshes of the same one keep the card as the user left it
       if (id !== shownId) detail.classList.remove('is-minimised');
-      if (openedEvent && openedEvent.dst.asset_id !== id) openedEvent = null;
+      if (openedEvent && openedEvent.dst.asset_id !== id) {
+        openedEvent = null;
+        markSelected(null);
+      }
       shownId = id;
       detail.hidden = false;
       renderDetail(id, risk, bound);
@@ -376,6 +440,7 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
         const label = row.querySelector<HTMLElement>('.hud-event-asset');
         if (ev && label) label.textContent = dstLabel(ev.dst, inventory);
       });
+      paintTimes();
       if (currentId && !detail.hidden) renderDetail(currentId, lastRisk, lastBound);
     },
     setExposure(next: ExposureIndex): void {
@@ -385,7 +450,10 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
       });
     },
     shown() {
-      return { events: events.filter((ev) => activeFilters.has(ev.severity)), severities: activeFilters };
+      return {
+        events: events.filter((ev) => activeFilters.has(severityBucket(ev.severity))),
+        severities: activeFilters,
+      };
     },
     updateRisk(assetId: string, risk: RiskState): void {
       if (currentId !== assetId || detail.hidden) {
@@ -397,6 +465,8 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
       return detail.hidden ? null : currentId;
     },
     reset(): void {
+      openedEvent = null;
+      markSelected(null);
       events.length = 0;
       eventsEl.replaceChildren();
       paintEmpty();
@@ -413,8 +483,14 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
     },
     setClock(next): void {
       clock = next;
+      paintTimes();
+    },
+    setEmptyHint(next): void {
+      emptyHint = next;
+      paintEmpty();
     },
     dispose(): void {
+      window.clearInterval(timeTimer);
       banner.remove();
       panel.remove();
       detail.remove();
@@ -425,6 +501,8 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
     },
   };
 
+  // Relative times must not stay frozen at "0s ago" as events age or the replay playhead moves.
+  const timeTimer = window.setInterval(paintTimes, 1000);
   paintEmpty();
   return api;
 }

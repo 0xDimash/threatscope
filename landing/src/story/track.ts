@@ -111,3 +111,14 @@ export function poseAt(s: number, phone: boolean): Pose {
   const mix = (key: keyof Pose): number => a[key] + (b[key] - a[key]) * t;
   return { x: mix('x'), y: mix('y'), z: mix('z'), az: mix('az'), el: mix('el'), dist: mix('dist'), shift: mix('shift') };
 }
+
+/** The first plate lifts from the log, then the remaining three slide apart. */
+export function layerCount(s: number): number {
+  if (s <= 7.9) return 0;
+  const open = openAt(s);
+  return 1 + Number(open >= 0.06) + Number(open >= 0.34) + Number(open >= 0.66);
+}
+
+/** Use the actual stage edge, since storyAt is already clamped during the exit. */
+export const storyVolume = (bottom: number, viewport: number): number =>
+  smooth(0, 1, bottom / Math.max(1, viewport));

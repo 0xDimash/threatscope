@@ -6,6 +6,7 @@ import {
   BoxGeometry, CanvasTexture, Color, CylinderGeometry, Group, Mesh, MeshLambertMaterial, QuadraticBezierCurve3, SRGBColorSpace,
   SphereGeometry, TubeGeometry, Vector3, type WebGLRenderer,
 } from 'three';
+import { FACE, ui } from '../i18n/ui';
 import { massing } from './model';
 import { smooth } from './track';
 
@@ -16,10 +17,16 @@ const PX = 64;
 const INK = '#161d26';
 const SOFT = '#5b6774';
 const RED = '#ff3d14';
-const sans = (weight: number, size: number): string => `${weight} ${size}px Archivo, system-ui, sans-serif`;
+const sans = (weight: number, size: number): string => `${weight} ${size}px ${FACE}, system-ui, sans-serif`;
 const mono = (size: number): string => `500 ${size}px "Geist Mono", ui-monospace, monospace`;
 
 type Paint = (g: CanvasRenderingContext2D, w: number, h: number) => void;
+/** Writes a line in the largest size, up to `size`, that leaves a margin on the right. */
+function fit(g: CanvasRenderingContext2D, text: string, weight: number, size: number, x: number, y: number, w: number): void {
+  g.font = sans(weight, size);
+  g.font = sans(weight, Math.min(size, (size * (w - x - 60)) / g.measureText(text).width));
+  g.fillText(text, x, y);
+}
 const FACES: Paint[] = [
   (g, _w, h) => {
     g.font = mono(84);
@@ -29,15 +36,13 @@ const FACES: Paint[] = [
     g.fillText('on egov-portal', 80, h / 2 + 160);
   },
   (g, w, h) => {
-    const rows = [['What', 'Password attack'], ['How serious', 'High'], ['Where', 'Egov Portal']];
-    rows.forEach(([name, value], i) => {
+    ui.facts.forEach(([name, value], i) => {
       const y = h * (0.27 + i * 0.27);
       g.font = sans(450, 74);
       g.fillStyle = SOFT;
       g.fillText(name, 80, y + 20);
-      g.font = sans(680, 122);
       g.fillStyle = i === 1 ? RED : INK;
-      g.fillText(value, w * 0.36, y + 34);
+      fit(g, value, 680, 122, w * 0.36, y + 34, w);
     });
   },
   (g, w, h) => {
@@ -45,12 +50,10 @@ const FACES: Paint[] = [
     g.font = sans(760, 520);
     g.fillText('13', 64, h * 0.74);
     g.fillStyle = INK;
-    g.font = sans(680, 104);
-    g.fillText('risk points of 100', w * 0.46, h * 0.38);
+    fit(g, ui.risk[0], 680, 104, w * 0.46, h * 0.38, w);
     g.fillStyle = SOFT;
-    g.font = sans(450, 72);
-    g.fillText('10 for the attack', w * 0.46, h * 0.56);
-    g.fillText('x 1.3 for an important device', w * 0.46, h * 0.7);
+    fit(g, ui.risk[1], 450, 72, w * 0.46, h * 0.56, w);
+    fit(g, ui.risk[2], 450, 72, w * 0.46, h * 0.7, w);
   },
   () => {},
 ];

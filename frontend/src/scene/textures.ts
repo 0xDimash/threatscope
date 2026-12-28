@@ -1,4 +1,4 @@
-import { CanvasTexture, LinearFilter, SRGBColorSpace } from 'three';
+import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace } from 'three';
 
 const GLOW_SIZE = 256;
 
@@ -27,20 +27,46 @@ export function createGlowTexture(): CanvasTexture {
   return texture;
 }
 
-export function createLabelTexture(text: string, color: string): CanvasTexture {
+export function createLabelTexture(text: string, color: string, pill = false): CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 1024;
   canvas.height = 192;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    ctx.font = 'bold 76px "SF Mono", Consolas, monospace';
+    ctx.font = '600 76px "SF Mono", Consolas, monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.lineWidth = 10;
-    ctx.strokeStyle = '#ffffff';
-    ctx.strokeText(text, 512, 96);
-    ctx.fillStyle = color;
-    ctx.fillText(text, 512, 96);
+    if (pill) {
+      const width = Math.min(canvas.width - 12, Math.ceil(ctx.measureText(text).width + 64));
+      const x = (canvas.width - width) / 2;
+      const y = 34;
+      const h = 124;
+      const r = 28;
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + width - r, y);
+      ctx.quadraticCurveTo(x + width, y, x + width, y + r);
+      ctx.lineTo(x + width, y + h - r);
+      ctx.quadraticCurveTo(x + width, y + h, x + width - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.82)';
+      ctx.fill();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.34)';
+      ctx.stroke();
+      ctx.fillStyle = color;
+      ctx.fillText(text, 512, 98);
+    } else {
+      ctx.lineWidth = 10;
+      ctx.strokeStyle = '#ffffff';
+      ctx.strokeText(text, 512, 96);
+      ctx.fillStyle = color;
+      ctx.fillText(text, 512, 96);
+    }
   }
   const texture = new CanvasTexture(canvas);
   texture.minFilter = LinearFilter;
@@ -48,6 +74,61 @@ export function createLabelTexture(text: string, color: string): CanvasTexture {
   texture.anisotropy = 8;
   texture.colorSpace = SRGBColorSpace;
   return texture;
+}
+
+/**
+ * Compact pill label on a canvas sized to its text, so the sprite quad matches the drawn pill and
+ * collision boxes in screen space are exact. `aspect` is width / height of the texture.
+ */
+export function createPillTexture(text: string, color = '#ffffff'): { texture: CanvasTexture; aspect: number } {
+  const height = 96;
+  const font = '600 44px "SF Mono", Consolas, Menlo, monospace';
+  const probe = document.createElement('canvas').getContext('2d');
+  let textWidth = text.length * 26;
+  if (probe) {
+    probe.font = font;
+    textWidth = probe.measureText(text).width;
+  }
+  const width = Math.max(96, Math.ceil(textWidth + 52));
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.font = font;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const r = 20;
+    const x = 3;
+    const y = 8;
+    const w = width - 6;
+    const h = height - 16;
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.88)';
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.52)';
+    ctx.stroke();
+    ctx.fillStyle = color;
+    // +2px optical centring: monospace caps sit slightly high in the em box.
+    ctx.fillText(text, width / 2, height / 2 + 2);
+  }
+  const texture = new CanvasTexture(canvas);
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.magFilter = LinearFilter;
+  texture.anisotropy = 8;
+  texture.colorSpace = SRGBColorSpace;
+  return { texture, aspect: width / height };
 }
 
 export function createGroundTexture(size = 1024): CanvasTexture {

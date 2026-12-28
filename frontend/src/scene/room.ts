@@ -2,11 +2,17 @@ import {
   ACESFilmicToneMapping,
   AmbientLight,
   BoxGeometry,
+  BufferAttribute,
+  BufferGeometry,
   Clock,
   CanvasTexture,
   Color,
   DirectionalLight,
+  EdgesGeometry,
   Group,
+  Line,
+  LineBasicMaterial,
+  LineSegments,
   LinearFilter,
   Mesh,
   MeshBasicMaterial,
@@ -14,6 +20,7 @@ import {
   PerspectiveCamera,
   Raycaster,
   Scene,
+  Sprite,
   SRGBColorSpace,
   TorusGeometry,
   Vector2,
@@ -22,10 +29,13 @@ import {
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { createRenderContext, createRenderer, type RenderContext } from './renderer';
 import { createRoomArcsLayer } from '../viz/roomArcs';
-import { LabelFactory } from './labels';
+import { LabelFactory, labelSpriteHeight, layoutLabels, type LabelCandidate } from './labels';
 import type { CameraPose, CityScene, SceneStats } from './types';
 import type { SecurityEvent } from '../types/contract';
 import { roomBindings } from './roomMap';
+import { UNKNOWN_TARGET } from '../viz/arcEndpoints';
+import { CAMERA_LIMITS, NARROW_ASPECT, focusPose, roomPose, stepCameraKey, type PoseInput } from './framing';
+import { disposeObjectTree } from './dispose';
 
 interface Device {
   id: string;
@@ -84,7 +94,7 @@ const DEVICES: Device[] = [
 
 const ROOM = { w: 12, d: 10, h: 5 };
 
-function createWorldMap(): { canvas: HTMLCanvasElement; texture: CanvasTexture; update: (elapsed: number, delta: number) => void } {
+function createWorldMap(): { canvas: HTMLCanvasElement; texture: CanvasTexture; update: (elapsed: number, delta: number, reducedMotion: boolean) => void } {
   const W = 96;
   const H = 48;
   const canvas = document.createElement('canvas');
@@ -144,7 +154,7 @@ function createWorldMap(): { canvas: HTMLCanvasElement; texture: CanvasTexture; 
   texture.minFilter = LinearFilter;
   texture.magFilter = LinearFilter;
 
-  function draw(): void {
+  function draw(step: number): void {
     ctx!.fillStyle = '#000000';
     ctx!.fillRect(0, 0, W, H);
 
@@ -158,9 +168,9 @@ function createWorldMap(): { canvas: HTMLCanvasElement; texture: CanvasTexture; 
       }
     }
 
-    // pulses
-    nextSpawn -= 1 / 60;
-    if (nextSpawn <= 0) {
+    // pulses (advance by real time, so throttling the redraw does not slow the animation)
+    nextSpawn -= step;
+    if (step > 0 && nextSpawn <= 0) {
       let a = Math.floor(Math.random() * cities.length);
       let b = Math.floor(Math.random() * cities.length);
       if (a === b) b = (b + 1) % cities.length;
@@ -169,7 +179,7 @@ function createWorldMap(): { canvas: HTMLCanvasElement; texture: CanvasTexture; 
     }
     for (let i = pulses.length - 1; i >= 0; i -= 1) {
       const p = pulses[i];
-      p.t += p.speed / 60;
+      p.t += p.speed * step;
       if (p.t > 1) { pulses.splice(i, 1); continue; }
       const a = cities[p.a];
       const b = cities[p.b];
@@ -205,12 +215,30 @@ function createWorldMap(): { canvas: HTMLCanvasElement; texture: CanvasTexture; 
     texture.needsUpdate = true;
   }
 
-  function update(e: number, _delta: number): void {
+  // The map is decorative: redraw at ~15 Hz instead of uploading a canvas texture every frame,
+  // and hold a single static frame when the user prefers reduced motion.
+  const REDRAW_INTERVAL = 1 / 15;
+  let accumulator = REDRAW_INTERVAL;
+  let staticFrameDrawn = false;
+
+  function update(e: number, delta: number, reducedMotion: boolean): void {
+    if (reducedMotion) {
+      if (staticFrameDrawn) return;
+      staticFrameDrawn = true;
+      pulses.length = 0;
+      elapsed = 0.8;
+      draw(0);
+      return;
+    }
+    staticFrameDrawn = false;
+    accumulator += delta;
+    if (accumulator < REDRAW_INTERVAL) return;
     elapsed = e;
-    draw();
+    draw(Math.min(0.25, accumulator));
+    accumulator = 0;
   }
 
-  draw();
+  draw(0);
   return { canvas, texture, update };
 }
 
@@ -219,8 +247,8 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
   scene.background = new Color(0x000000);
 
   // Materials that swap to a print-friendly colour in figure mode (dark = live look).
-  const themed: Array<{ material: MeshBasicMaterial; dark: number; light: number }> = [];
-  function themedMaterial(material: MeshBasicMaterial, light: number): MeshBasicMaterial {
+  const themed: Array<{ material: MeshBasicMaterial | LineBasicMaterial; dark: number; light: number }> = [];
+  function themedMaterial<T extends MeshBasicMaterial | LineBasicMaterial>(material: T, light: number): T {
     themed.push({ material, dark: material.color.getHex(), light });
     return material;
   }
@@ -228,21 +256,91 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
   const renderer = createRenderer(canvas, { pixelRatio: options.pixelRatio });
   renderer.info.autoReset = false;
 
-  const camera = new PerspectiveCamera(55, canvas.clientWidth / Math.max(1, canvas.clientHeight), 0.1, 200);
-  const INITIAL_POS = new Vector3(9, 7, 9);
-  const INITIAL_TARGET = new Vector3(0, 1.5, 0);
-  // Portrait crops the room horizontally; step back instead of widening the lens.
-  const BASE_OFFSET = INITIAL_POS.clone().sub(INITIAL_TARGET);
-  camera.position.copy(INITIAL_POS);
+  const devices = options.layout ? devicesFromLayout(options.layout) : DEVICES;
+  // Event endpoints and the external-origin caption must stay in frame on narrow screens too,
+  // otherwise an unmapped-destination arc would leave the screen on a phone.
+  const framePoints: Array<[number, number, number]> = [
+    [UNKNOWN_TARGET.x, UNKNOWN_TARGET.y, UNKNOWN_TARGET.z],
+    [0, 6.1, -6.0],
+  ];
+  const motionQuery = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  let reducedMotion = Boolean(motionQuery?.matches);
+
+  // Phones (narrow canvas) use the fitted axis view whenever they get taller than wide; a wide
+  // desktop canvas made narrower by the Events panel keeps the diagonal room view, which already
+  // fits its devices at a narrower aspect.
+  function poseFor(width: number, height: number, fov: number): PoseInput {
+    const aspect = width / Math.max(1, height);
+    const narrow = width <= 900 ? aspect < NARROW_ASPECT : aspect < 0.95;
+    return roomPose(devices, aspect, fov, framePoints, narrow);
+  }
+
+  const initialAspect = canvas.clientWidth / Math.max(1, canvas.clientHeight);
+  const camera = new PerspectiveCamera(55, initialAspect, 0.1, 200);
+  const startPose = poseFor(canvas.clientWidth, canvas.clientHeight, camera.fov);
+  camera.position.set(...startPose.position);
 
   const controls = new OrbitControls(camera, canvas);
-  controls.enableDamping = true;
+  controls.enableDamping = !reducedMotion;
   controls.dampingFactor = 0.08;
-  controls.minDistance = 3;
-  controls.maxDistance = 40;
-  controls.maxPolarAngle = Math.PI * 0.49;
-  controls.target.copy(INITIAL_TARGET);
+  controls.minDistance = CAMERA_LIMITS.minDistance;
+  controls.maxDistance = CAMERA_LIMITS.maxDistance;
+  controls.minPolarAngle = CAMERA_LIMITS.minPolar;
+  controls.maxPolarAngle = CAMERA_LIMITS.maxPolar;
+  controls.target.set(...startPose.target);
   controls.update();
+
+  // Smooth camera transitions; skipped entirely when the user prefers reduced motion.
+  let focusAnim: {
+    fromPos: Vector3;
+    fromTarget: Vector3;
+    toPos: Vector3;
+    toTarget: Vector3;
+    t: number;
+    duration: number;
+  } | null = null;
+  let userAdjusted = false;
+
+  function applyPose(pose: PoseInput): void {
+    camera.position.set(...pose.position);
+    controls.target.set(...pose.target);
+    controls.update();
+  }
+
+  function moveToPose(pose: PoseInput, duration = 0.7): void {
+    if (reducedMotion || duration <= 0) {
+      focusAnim = null;
+      applyPose(pose);
+      return;
+    }
+    focusAnim = {
+      fromPos: camera.position.clone(),
+      fromTarget: controls.target.clone(),
+      toPos: new Vector3(...pose.position),
+      toTarget: new Vector3(...pose.target),
+      t: 0,
+      duration,
+    };
+  }
+
+  const onMotionChange = (): void => {
+    reducedMotion = Boolean(motionQuery?.matches);
+    controls.enableDamping = !reducedMotion;
+    if (reducedMotion && focusAnim) {
+      const toPos = focusAnim.toPos;
+      const toTarget = focusAnim.toTarget;
+      focusAnim = null;
+      camera.position.copy(toPos);
+      controls.target.copy(toTarget);
+      controls.update();
+    }
+  };
+  motionQuery?.addEventListener?.('change', onMotionChange);
+  const onControlsStart = (): void => {
+    userAdjusted = true;
+    focusAnim = null;
+  };
+  controls.addEventListener('start', onControlsStart);
 
   const ambient = new AmbientLight(0xffffff, 0.5);
   const key = new DirectionalLight(0xffffff, 1.6);
@@ -288,6 +386,30 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
   scene.add(roomGroup);
 
   const labels = new LabelFactory(options.labels ?? true);
+  const labelPos = new Vector3();
+  interface RoomLabel {
+    sprite: Sprite;
+    aspect: number;
+    anchor: Vector3;
+    px: number;
+    kind: 'device' | 'external' | 'unknown';
+    deviceId?: string;
+    /** Another device's box sits where this label would go; show it only while this device is active. */
+    covered: boolean;
+    /** Anchor above the whole stack, used when a covered device becomes active. */
+    lifted?: Vector3;
+  }
+  const labelEntries: RoomLabel[] = [];
+
+  function addPill(
+    text: string, anchor: Vector3, px: number, kind: RoomLabel['kind'], deviceId?: string, extra: Partial<RoomLabel> = {},
+  ): void {
+    const pill = labels.createPill(text, '#ffffff');
+    if (!pill) return;
+    pill.sprite.position.copy(anchor);
+    devicesGroup.add(pill.sprite);
+    labelEntries.push({ sprite: pill.sprite, aspect: pill.aspect, anchor, px, kind, deviceId, covered: false, ...extra });
+  }
 
   const devicesGroup = new Group();
   devicesGroup.name = 'devices';
@@ -297,8 +419,29 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
   const positions = new Map<string, Vector3>();
   const meshById = new Map<string, Mesh>();
   const materialById = new Map<string, MeshBasicMaterial>();
+  const deviceById = new Map<string, Device>();
 
-  const devices = options.layout ? devicesFromLayout(options.layout) : DEVICES;
+  const edgeMaterial = new LineBasicMaterial({ color: 0x000000 });
+
+  /** True when another device's box occupies the label anchor point (e.g. a switch on the rack). */
+  function anchorCovered(dev: Device, point: Vector3): boolean {
+    return devices.some((other) => other !== dev
+      && Math.abs(point.x - other.pos.x) <= other.size.x / 2
+      && Math.abs(point.z - other.pos.z) <= other.size.z / 2
+      && point.y >= other.pos.y && point.y <= other.pos.y + other.size.y);
+  }
+
+  /** Top of every device sharing this footprint: where an active covered device's label goes. */
+  function stackTop(dev: Device): number {
+    let top = dev.pos.y + dev.size.y;
+    for (const other of devices) {
+      if (other === dev) continue;
+      const overlapX = Math.abs(other.pos.x - dev.pos.x) < (other.size.x + dev.size.x) / 2 - 0.05;
+      const overlapZ = Math.abs(other.pos.z - dev.pos.z) < (other.size.z + dev.size.z) / 2 - 0.05;
+      if (overlapX && overlapZ) top = Math.max(top, other.pos.y + other.size.y);
+    }
+    return top;
+  }
 
   for (const dev of devices) {
     const mat = themedMaterial(new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1.0 }), 0xdde1e7);
@@ -311,24 +454,46 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
     clickables.push(box);
     meshById.set(dev.id, box);
     materialById.set(dev.id, mat);
+    deviceById.set(dev.id, dev);
     devicesGroup.add(box);
 
-    // wireframe edges for contrast
-    const edges = new Mesh(
-      new BoxGeometry(dev.size.x + 0.02, dev.size.y + 0.02, dev.size.z + 0.02),
-      new MeshBasicMaterial({ color: 0x000000, wireframe: true }),
+    // Crisp silhouette edges only: a triangle wireframe draws a diagonal across every face.
+    const edges = new LineSegments(
+      new EdgesGeometry(new BoxGeometry(dev.size.x, dev.size.y, dev.size.z)),
+      edgeMaterial,
     );
     edges.position.copy(box.position);
     devicesGroup.add(edges);
 
     positions.set(dev.id, box.position.clone());
-
-    const label = labels.create(dev.name, '#000000', 3.2, 0.6);
-    if (label) {
-      label.position.set(dev.pos.x, dev.pos.y + dev.size.y + 0.6, dev.pos.z);
-      devicesGroup.add(label);
-    }
+    const anchor = new Vector3(dev.pos.x, dev.pos.y + dev.size.y + 0.45, dev.pos.z);
+    const covered = anchorCovered(dev, anchor);
+    addPill(dev.name, anchor, 26, 'device', dev.id, {
+      covered,
+      lifted: new Vector3(dev.pos.x, Math.max(dev.pos.y + dev.size.y, stackTop(dev)) + 0.45, dev.pos.z),
+    });
   }
+
+  // Focus frame for the selected/hovered device: crisp outside edge, never animated.
+  const focusFrame = new LineSegments(
+    new EdgesGeometry(new BoxGeometry(1, 1, 1)),
+    themedMaterial(new LineBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true }), 0x15171a),
+  );
+  focusFrame.renderOrder = 8;
+  focusFrame.visible = false;
+  devicesGroup.add(focusFrame);
+
+  // Leader from a lifted active label back to its own box (only when the box hid the label anchor).
+  const stemGeometry = new BufferGeometry();
+  stemGeometry.setAttribute('position', new BufferAttribute(new Float32Array(6), 3));
+  const stemLine = new Line(
+    stemGeometry,
+    themedMaterial(new LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, depthTest: false }), 0x15171a),
+  );
+  stemLine.renderOrder = 7;
+  stemLine.frustumCulled = false;
+  stemLine.visible = false;
+  devicesGroup.add(stemLine);
 
   // external origin marker (where attacks come from)
   // external origin marker: torus frame enclosing a pixel world map
@@ -350,6 +515,9 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
   uplinkGroup.add(mapPlane);
 
   devicesGroup.add(uplinkGroup);
+  addPill('EXTERNAL ORIGIN', new Vector3(0, 6.1, -6.0), 20, 'external');
+  // Slightly right of the marker so its pill stays on screen at the left floor edge on phones.
+  addPill('UNKNOWN TARGET', UNKNOWN_TARGET.clone().add(new Vector3(0.9, 1.0, 0.35)), 20, 'unknown');
 
   // Events carry inventory asset ids; give the arc layer the same coordinates under
   // those ids so an arc lands on the device that represents the asset.
@@ -379,20 +547,13 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
   const frameTimes: number[] = [];
   let raf = 0;
   let running = false;
+  let disposed = false;
   let elapsed = 0;
   let eventTimer = 0;
   let figureMode = false;
   let bufferSize = { width: 0, height: 0 };
-
-  // smooth focus animation
-  let focusAnim: {
-    fromPos: Vector3;
-    fromTarget: Vector3;
-    toPos: Vector3;
-    toTarget: Vector3;
-    t: number;
-    duration: number;
-  } | null = null;
+  let viewWidth = Math.max(1, window.innerWidth);
+  let viewHeight = Math.max(1, window.innerHeight);
 
   function viewportSize(): { width: number; height: number } {
     const rect = canvas.getBoundingClientRect();
@@ -409,15 +570,66 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
     if (bufW > MAX) { const s = MAX / bufW; bufW = MAX; bufH = Math.round(bufH * s); }
     if (bufH > MAX) { const s = MAX / bufH; bufH = MAX; bufW = Math.round(bufW * s); }
     const aspect = width / height;
+    const aspectChanged = Math.abs(aspect - camera.aspect) > 1e-4;
     camera.aspect = aspect;
-    if (!focusAnim && aspect < 1.15) {
-      const back = Math.min(1.8, 1.15 / Math.max(0.4, aspect));
-      camera.position.copy(INITIAL_TARGET).add(BASE_OFFSET.clone().multiplyScalar(back));
-    }
     camera.updateProjectionMatrix();
+    // Reframe an untouched view when the canvas shape changes (phone panel open, rotate); an
+    // explicit orbit/zoom/focus always stays where the user put it.
+    if (aspectChanged && !focusAnim && !userAdjusted) applyPose(poseFor(width, height, camera.fov));
+    viewWidth = Math.max(1, width);
+    viewHeight = Math.max(1, height);
     renderContext.setSize(bufW, bufH);
     arcs.resize(bufW, bufH);
     bufferSize = { width: bufW, height: bufH };
+  }
+
+  let hoveredId: string | null = null;
+  let highlightedId: string | null = null;
+  const labelOcclusion = new Raycaster();
+  const occlusionDir = new Vector3();
+
+  /** A device label anchor hidden behind another box is not drawn (its name would sit on that box). */
+  function anchorOccluded(anchor: Vector3, own: Mesh | undefined): boolean {
+    occlusionDir.copy(anchor).sub(camera.position);
+    const distance = occlusionDir.length();
+    if (distance < 0.05) return false;
+    labelOcclusion.set(camera.position, occlusionDir.normalize());
+    labelOcclusion.near = 0;
+    labelOcclusion.far = distance - 0.08;
+    for (const mesh of clickables) {
+      if (mesh !== own && labelOcclusion.intersectObject(mesh, false).length > 0) return true;
+    }
+    return false;
+  }
+
+  function activeDeviceId(): string | null {
+    return figureMode ? null : hoveredId ?? highlightedId;
+  }
+
+  /** Focus the selected/hovered device by fading the others and framing it, never by pulsing. */
+  function applyActiveVisuals(): void {
+    const active = activeDeviceId();
+    for (const [id, mat] of materialById) mat.opacity = active === null || id === active ? 1 : 0.3;
+    const dev = active ? deviceById.get(active) : undefined;
+    focusFrame.visible = Boolean(dev);
+    if (dev) {
+      focusFrame.position.set(dev.pos.x, dev.pos.y + dev.size.y / 2, dev.pos.z);
+      focusFrame.scale.set(dev.size.x + 0.14, dev.size.y + 0.14, dev.size.z + 0.14);
+    }
+    canvas.style.cursor = figureMode ? 'none' : active ? 'pointer' : '';
+  }
+
+  /** Keep the orbit pivot inside the room so panning can never leave an empty black view. */
+  function clampOrbitTarget(): void {
+    const t = controls.target;
+    const x = Math.max(-7, Math.min(7, t.x));
+    const y = Math.max(0.2, Math.min(5.5, t.y));
+    const z = Math.max(-6, Math.min(6, t.z));
+    if (x === t.x && y === t.y && z === t.z) return;
+    camera.position.x += x - t.x;
+    camera.position.y += y - t.y;
+    camera.position.z += z - t.z;
+    t.set(x, y, z);
   }
 
   function render(): void {
@@ -432,17 +644,95 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
       controls.update();
       if (focusAnim.t >= 1) {
         focusAnim = null;
-        controls.enableDamping = true;
+        controls.enableDamping = !reducedMotion;
       }
     } else {
-      controls.enableDamping = true;
+      controls.enableDamping = !reducedMotion;
       controls.update();
     }
-    if (hoveredId) {
-      const m = materialById.get(hoveredId);
-      if (m) m.opacity = 0.4 + 0.2 * Math.sin(elapsed * 4);
+    clampOrbitTarget();
+    camera.updateMatrixWorld();
+    // Each label stays on its own device: a pill is never moved onto another box. Labels that
+    // collide on screen are hidden by priority (active device first, then nearer devices), and a
+    // device whose anchor sits inside a box stacked above it shows its name only while active.
+    // Sizes use camera-space depth (not radial distance) so labels stay exactly `px` tall off-axis.
+    const active = activeDeviceId();
+    const candidates: LabelCandidate[] = [];
+    const candidateEntry: number[] = [];
+    const liftedUsed: boolean[] = [];
+    for (let i = 0; i < labelEntries.length; i += 1) {
+      const entry = labelEntries[i];
+      if (entry.kind === 'unknown' && !arcs.hasUnknownTarget()) {
+        entry.sprite.visible = false;
+        continue;
+      }
+      if (entry.kind === 'device' && entry.covered && entry.deviceId !== active) {
+        entry.sprite.visible = false;
+        continue;
+      }
+      let anchor = entry.anchor;
+      let lifted = false;
+      if (entry.kind === 'device') {
+        const own = entry.deviceId ? meshById.get(entry.deviceId) : undefined;
+        const hidden = anchorOccluded(entry.anchor, own);
+        if (hidden) {
+          if (entry.deviceId === active && entry.lifted) {
+            anchor = entry.lifted;
+            lifted = true;
+          } else if (entry.deviceId !== active) {
+            entry.sprite.visible = false;
+            continue;
+          }
+        }
+      }
+      entry.sprite.position.copy(anchor);
+      labelPos.copy(anchor).applyMatrix4(camera.matrixWorldInverse);
+      const depth = -labelPos.z;
+      const distance = camera.position.distanceTo(anchor);
+      const worldHeight = labelSpriteHeight(depth, camera.fov, viewHeight, entry.px);
+      entry.sprite.scale.set(worldHeight * entry.aspect, worldHeight, 1);
+      labelPos.applyMatrix4(camera.projectionMatrix);
+      if (labelPos.z <= -1 || labelPos.z >= 1) {
+        entry.sprite.visible = false;
+        continue;
+      }
+      const x = ((labelPos.x + 1) / 2) * viewWidth;
+      const y = ((1 - labelPos.y) / 2) * viewHeight;
+      // Device names always beat context markers; only the active device beats other devices.
+      let priority = entry.kind === 'device' ? 10 + distance : entry.kind === 'unknown' ? 5 : 100;
+      if (entry.kind === 'device' && entry.deviceId === active) priority = -1;
+      candidates.push({
+        id: String(i), x, y, width: entry.px * entry.aspect, height: entry.px, priority,
+      });
+      candidateEntry.push(i);
+      liftedUsed.push(lifted);
     }
-    worldMap.update(elapsed, delta);
+    const placed = layoutLabels(candidates, { width: viewWidth, height: viewHeight }, { gap: 4, maxNudges: 0 });
+    let stem: { from: Vector3; to: Vector3 } | null = null;
+    for (let c = 0; c < placed.length; c += 1) {
+      const index = candidateEntry[c];
+      const entry = labelEntries[index];
+      entry.sprite.visible = placed[c].visible;
+      if (placed[c].visible && liftedUsed[c] && entry.deviceId === active) {
+        const dev = deviceById.get(entry.deviceId);
+        if (dev) {
+          const up = new Vector3().setFromMatrixColumn(camera.matrixWorld, 1).normalize();
+          const worldHeight = labelSpriteHeight(camera.position.distanceTo(entry.sprite.position), camera.fov, viewHeight, entry.px);
+          stem = {
+            from: entry.sprite.position.clone().addScaledVector(up, -worldHeight / 2),
+            to: new Vector3(dev.pos.x, dev.pos.y + dev.size.y, dev.pos.z + dev.size.z / 2 + 0.03),
+          };
+        }
+      }
+    }
+    stemLine.visible = stem !== null;
+    if (stem) {
+      const positions = stemGeometry.getAttribute('position') as BufferAttribute;
+      positions.setXYZ(0, stem.from.x, stem.from.y, stem.from.z);
+      positions.setXYZ(1, stem.to.x, stem.to.y, stem.to.z);
+      positions.needsUpdate = true;
+    }
+    worldMap.update(elapsed, delta, reducedMotion);
     arcs.update(elapsed, delta);
     renderer.info.reset();
     renderContext.render();
@@ -454,8 +744,6 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
     raf = requestAnimationFrame(loop);
     render();
   }
-
-  let hoveredId: string | null = null;
 
   const hoverRaycaster = new Raycaster();
   const hoverPointer = new Vector2();
@@ -471,19 +759,8 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
     const hits = hoverRaycaster.intersectObjects(clickables, false);
     const id = (hits[0]?.object.userData.assetId as string | undefined) ?? null;
     if (id === hoveredId) return;
-    // restore previous
-    if (hoveredId) {
-      const m = materialById.get(hoveredId);
-      if (m) m.opacity = 1.0;
-    }
     hoveredId = id;
-    if (id) {
-      const m = materialById.get(id);
-      if (m) m.opacity = 0.45;
-      canvas.style.cursor = 'pointer';
-    } else {
-      canvas.style.cursor = '';
-    }
+    applyActiveVisuals();
   }
 
   const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => resize());
@@ -493,16 +770,45 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
 
   const onHoverMove = (e: MouseEvent): void => updateHover(e.clientX, e.clientY);
   const onHoverLeave = (): void => {
-    if (hoveredId) {
-      const m = materialById.get(hoveredId);
-      if (m) m.opacity = 1.0;
-    }
+    if (hoveredId === null) return;
     hoveredId = null;
-    canvas.style.cursor = '';
+    applyActiveVisuals();
   };
   canvas.addEventListener('mousemove', onHoverMove);
   canvas.addEventListener('mouseleave', onHoverLeave);
 
+  // Keyboard orbit/zoom once the canvas has focus, without stealing keys from HUD controls.
+  const addedTabIndex = !canvas.hasAttribute('tabindex');
+  if (addedTabIndex) canvas.tabIndex = 0;
+  const addedAriaLabel = !canvas.hasAttribute('aria-label');
+  if (addedAriaLabel) {
+    canvas.setAttribute('aria-label', '3D room view. Drag or use the arrow keys to orbit, plus and minus to zoom, Home to reset the view.');
+  }
+  const onCanvasKeyDown = (e: KeyboardEvent): void => {
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === 'Home' || e.key === '0') {
+      e.preventDefault();
+      resetView();
+      return;
+    }
+    const next = stepCameraKey(e.key, {
+      position: camera.position.toArray() as [number, number, number],
+      target: controls.target.toArray() as [number, number, number],
+    });
+    if (!next) return;
+    e.preventDefault();
+    focusAnim = null;
+    userAdjusted = true;
+    applyPose(next);
+  };
+  // Keyboard orbit/zoom works after Tab reaches the canvas; pointer interaction never moves focus
+  // here, so clicking or tapping the scene does not paint a keyboard focus ring around it.
+  canvas.addEventListener('keydown', onCanvasKeyDown);
+
+  function resetView(): void {
+    userAdjusted = false;
+    moveToPose(poseFor(viewWidth, viewHeight, camera.fov));
+  }
 
   function setFigureMode(on: boolean): void {
     if (on === figureMode) return;
@@ -512,12 +818,8 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
     arcs.setColor(on ? 0x15171a : 0xffffff);
     // Literal colours for print: ACES would turn the white page into light grey.
     renderer.toneMapping = on ? NoToneMapping : ACESFilmicToneMapping;
-    if (on && hoveredId) {
-      const m = materialById.get(hoveredId);
-      if (m) m.opacity = 1.0;
-      hoveredId = null;
-    }
-    canvas.style.cursor = on ? 'none' : '';
+    if (on) hoveredId = null;
+    applyActiveVisuals();
   }
 
   function captureFrame(width: number, height: number): HTMLCanvasElement {
@@ -560,7 +862,7 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
   const sceneApi: CityScene = {
     assetIds: devices.map((d) => d.id),
     start(): void {
-      if (running) return;
+      if (running || disposed) return;
       running = true;
       clock.start();
       loop();
@@ -572,29 +874,29 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
       clock.stop();
     },
     dispose(): void {
+      if (disposed) return;
+      disposed = true;
       sceneApi.stop();
       window.removeEventListener('resize', resize);
       canvas.removeEventListener('mousemove', onHoverMove);
       canvas.removeEventListener('mouseleave', onHoverLeave);
+      canvas.removeEventListener('keydown', onCanvasKeyDown);
+      if (addedTabIndex) canvas.removeAttribute('tabindex');
+      if (addedAriaLabel) canvas.removeAttribute('aria-label');
+      motionQuery?.removeEventListener?.('change', onMotionChange);
+      controls.removeEventListener('start', onControlsStart);
       observer?.disconnect();
       if (eventTimer) window.clearInterval(eventTimer);
       controls.dispose();
       labels.dispose();
       worldMap.texture.dispose();
       arcs.dispose();
+      disposeObjectTree(scene);
+      scene.clear();
       renderContext.dispose();
     },
     resize,
-    resetView(): void {
-      focusAnim = {
-        fromPos: camera.position.clone(),
-        fromTarget: controls.target.clone(),
-        toPos: INITIAL_POS.clone(),
-        toTarget: INITIAL_TARGET.clone(),
-        t: 0,
-        duration: 0.7,
-      };
-    },
+    resetView,
     getStats(): SceneStats {
       const frameMs = frameTimes.length === 0 ? 0 : frameTimes.reduce((a, b) => a + b, 0) / frameTimes.length;
       return {
@@ -640,19 +942,22 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
       }
       return best;
     },
-    focusAsset(id: string, _distance = 6): void {
+    focusAsset(id: string, distance = 6): void {
       const dev = devices.find((d) => d.id === id);
       if (!dev) return;
-      const target = new Vector3(dev.pos.x, dev.pos.y + dev.size.y / 2, dev.pos.z);
-      const toPos = target.clone().add(new Vector3(4, 3, 4));
-      focusAnim = {
-        fromPos: camera.position.clone(),
-        fromTarget: controls.target.clone(),
-        toPos,
-        toTarget: target,
-        t: 0,
-        duration: 0.7,
-      };
+      highlightedId = dev.id;
+      applyActiveVisuals();
+      userAdjusted = true;
+      // Frame the device together with its label above the stack, so a focused tall or stacked
+      // device never loses its own name off the top edge.
+      const labelTop = Math.max(dev.pos.y + dev.size.y, stackTop(dev)) + 0.45;
+      const target: [number, number, number] = [
+        dev.pos.x,
+        (dev.pos.y + dev.size.y / 2 + labelTop) / 2,
+        dev.pos.z,
+      ];
+      const span = labelTop - dev.pos.y;
+      moveToPose(focusPose(target, camera.aspect, Math.max(distance, span * 1.9)));
     },
     spawnArc(event: SecurityEvent): void {
       arcs.spawn(event);
@@ -668,19 +973,10 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
       };
     },
     highlight(id: string | null): void {
-      if (figureMode || id === hoveredId) return;
-      if (hoveredId) {
-        const m = materialById.get(hoveredId);
-        if (m) m.opacity = 1.0;
-      }
-      hoveredId = id;
-      if (id) {
-        const m = materialById.get(id);
-        if (m) m.opacity = 0.45;
-        canvas.style.cursor = 'pointer';
-      } else {
-        canvas.style.cursor = '';
-      }
+      const next = id && meshById.has(id) ? id : null;
+      if (next === highlightedId) return;
+      highlightedId = next;
+      applyActiveVisuals();
     },
   };
 

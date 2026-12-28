@@ -11,6 +11,8 @@ import './panels.css';
 import {
   DEFAULT_LAYOUT,
   KEY_STEP,
+  MAX_EVENTS_WIDTH,
+  MIN_EVENTS_WIDTH,
   clampWidth,
   insetFor,
   parseLayout,
@@ -72,6 +74,8 @@ export function attachEventsPanel(panel: HTMLElement, head: HTMLElement): Events
   handle.setAttribute('role', 'separator');
   handle.setAttribute('aria-orientation', 'vertical');
   handle.setAttribute('aria-label', 'Resize the events panel');
+  handle.setAttribute('aria-valuemin', String(MIN_EVENTS_WIDTH));
+  handle.title = 'Drag to resize; use arrow keys when focused';
   handle.tabIndex = 0;
   panel.appendChild(handle);
 
@@ -92,6 +96,7 @@ export function attachEventsPanel(panel: HTMLElement, head: HTMLElement): Events
     (panel as HTMLElement & { inert: boolean }).inert = layout.collapsed;
     tab.hidden = !layout.collapsed;
     handle.setAttribute('aria-valuenow', String(layout.width));
+    handle.setAttribute('aria-valuemax', String(clampWidth(MAX_EVENTS_WIDTH, window.innerWidth)));
     collapse.setAttribute('aria-expanded', String(!layout.collapsed));
     if (save) writeStored(layout);
   }
@@ -201,19 +206,31 @@ export function mountHideAll(host: HTMLElement): () => void {
   reveal.hidden = true;
   host.appendChild(reveal);
 
-  function set(hidden: boolean): void {
+  let previousFocus: HTMLElement | null = null;
+  function set(hidden: boolean, moveFocus = false): void {
+    if (hidden && moveFocus) {
+      previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    }
     document.body.classList.toggle(HIDDEN_CLASS, hidden);
     reveal.hidden = !hidden;
+    if (!moveFocus) return;
+    if (hidden) {
+      reveal.focus({ preventScroll: true });
+    } else if (previousFocus && previousFocus.isConnected) {
+      previousFocus.focus({ preventScroll: true });
+    } else {
+      host.querySelector<HTMLElement>('.hud-panel button, .dock-bar button, .replay button')?.focus({ preventScroll: true });
+    }
   }
 
-  reveal.addEventListener('click', () => set(false));
+  reveal.addEventListener('click', () => set(false, true));
   const onKey = (event: KeyboardEvent): void => {
     if (event.key.toLowerCase() !== 'h' || event.ctrlKey || event.metaKey || event.altKey) return;
     const target = event.target as HTMLElement | null;
     if (target && (target.isContentEditable || /^(input|textarea|select)$/i.test(target.tagName))) return;
     // not over a modal such as Settings
     if (document.querySelector('.modal, [role="dialog"]')) return;
-    set(!document.body.classList.contains(HIDDEN_CLASS));
+    set(!document.body.classList.contains(HIDDEN_CLASS), true);
   };
   document.addEventListener('keydown', onKey);
 

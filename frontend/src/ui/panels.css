@@ -228,7 +228,7 @@ body.hud-resizing .hud-panel-resize::after {
 }
 
 /* desktop: the side panel, replay bar and timeline slide in; they follow the Events panel width */
-@media (min-width: 769px) and (not ((max-height: 500px) and (max-width: 950px))) {
+@media (min-width: 900px) and (not ((max-height: 500px) and (max-width: 950px))) {
   :root .hud-panel {
     box-sizing: border-box;
     width: var(--events-w);
@@ -258,16 +258,39 @@ body.hud-resizing .hud-panel-resize::after {
   }
 
   :root .replay {
-    width: min(520px, calc(100vw - var(--events-inset) - 90px));
-    /* centred on the window by default; follows the free area when the Events panel is resized or hidden */
-    left: calc(50% - (var(--events-inset) - 350px) / 2);
+    /* centred in the free part of the scene, clear of the Events panel and its gutter */
+    width: min(520px, calc(100vw - 18px - var(--events-inset)));
+    min-width: 0;
+    left: calc(18px + (100vw - 18px - var(--events-inset)) / 2);
     animation: hud-replay-in 0.4s var(--hud-ease) 0.05s backwards;
     transition: width 0.26s var(--hud-ease), left 0.26s var(--hud-ease), opacity 0.22s ease, visibility 0s linear var(--vis-delay, 0s);
+  }
+
+}
+
+/* with the asset card open, keep clear of its 330 px column when there is room for both */
+@media (min-width: 900px) and (not ((max-height: 500px) and (max-width: 950px))) {
+  body.has-card .replay {
+    width: min(520px, calc(100vw - 360px - var(--events-inset)));
+    left: calc(360px + (100vw - 360px - var(--events-inset)) / 2);
+  }
+}
+
+/* between the side panel and the phone layout the replay bar has to wrap instead of overflowing */
+@media (min-width: 900px) and (max-width: 1000px) and (not ((max-height: 500px) and (max-width: 950px))) {
+  :root .replay-row {
+    flex-wrap: wrap;
+  }
+  :root .replay-badge {
+    margin-left: 0;
+  }
+  :root .replay-time {
+    margin-left: auto;
   }
 }
 
 /* phones: the sheet and its own toggle stay as they are; the desktop controls are not shown */
-@media (max-width: 768px), (max-height: 500px) and (max-width: 950px) {
+@media (max-width: 899px), (max-height: 500px) and (max-width: 950px) {
   .hud-panel-collapse,
   .hud-panel-resize,
   .hud-panel-tab {
@@ -328,4 +351,115 @@ body.hud-resizing :is(.hud-banner, .timeline, .replay, .hud-panel) {
 
 body.figure-mode :is(.hud-panel-collapse, .hud-panel-resize, .hud-panel-tab, .hud-detail-min, .hud-reveal) {
   display: none !important;
+}
+
+/* ----- event triage readability (shell overrides over scene.css) ----- */
+
+/* a denser backdrop keeps 10-12 px text legible over bright scene objects */
+.hud-banner,
+.hud-panel,
+.hud-detail {
+  background: rgba(0, 0, 0, 0.9);
+}
+
+.hud-event-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  color: #9aa0a6;
+  font-size: 10.5px;
+}
+
+.hud-event-asset {
+  min-width: 0;
+}
+
+.hud-event-sep {
+  flex: none;
+  color: #8a9098;
+}
+
+.hud-event-sev {
+  flex: none;
+  color: #c8cbd0;
+}
+
+/* scene.css sets `.hud-event { display: flex }`, which otherwise overrides the hidden attribute */
+.hud-event[hidden] {
+  display: none;
+}
+
+.hud-event.is-selected {
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow: inset 2px 0 0 #ffffff;
+}
+
+.hud-event:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: -2px;
+}
+
+.hud-filter {
+  min-height: 24px;
+  padding: 4px 8px;
+  color: #9aa0a6;
+}
+
+.hud-filter:hover {
+  border-color: #555555;
+  color: #ffffff;
+}
+
+.hud-filter:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+.hud-detail-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
+  margin: -4px -4px -4px 0;
+  color: #b0b3b8;
+}
+
+.hud-detail-close:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+body.figure-mode .hud-event.is-selected {
+  background: #e4e4de;
+  box-shadow: inset 2px 0 0 #000000;
+}
+
+body.figure-mode .hud-event-meta,
+body.figure-mode .hud-event-sev,
+body.figure-mode .hud-event-sep {
+  color: #5d6168;
+}
+
+/* the synthetic feed only affects live mode; during replay it cannot change what is on screen */
+body.replay-mode .feed-control {
+  display: none !important;
+}
+
+.feed-control {
+  color: #9aa0a6;
+  background: rgba(0, 0, 0, 0.9);
+}
+
+.feed-control button {
+  min-height: 24px;
+  min-width: 28px;
+  padding: 4px 7px;
+  color: #b0b3b8;
+}
+
+.feed-control button:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
 }

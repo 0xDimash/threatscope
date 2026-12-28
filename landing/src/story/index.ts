@@ -1,14 +1,29 @@
 /** Connects the page to the model: scroll to story position, captions, clock strip, explore controls. */
-import { DURATION, EVENTS, assetName, clock as clockText } from '../data';
-import skies from '../stills/skies.json';
+import { initSound } from './sound';
+import { DURATION, EVENTS, clock as clockText } from '../data';
+import { FACE, buildingName, lang, ui } from '../i18n/ui';
+import frames from '../stills/frames.json';
+import { overlaps, type Box } from './labels';
 import { layoutLog, paintLog } from './log';
 import type { StoryScene } from './scene';
-import { BEFORE, clockAt, nightAt, openAt, poseAt, restAt, scrollAt, smooth, storyAt, type ChapterBox } from './track';
+import { BEFORE, clockAt, nightAt, layerCount, poseAt, restAt, scrollAt, smooth, storyAt, storyVolume, type ChapterBox } from './track';
 
 const EXPLORE = 9;
 /** One picture of the scene per chapter, for browsers that cannot draw it. Made by scripts/stills.mjs. */
 const STILLS = import.meta.glob<string>('../stills/*.webp', { eager: true, query: '?url', import: 'default' });
-const still = (chapter: number, phone: boolean): string => STILLS[`../stills/${phone ? 'phone' : 'wide'}-${chapter}.webp`];
+/** The chapter with writing inside the scene has a picture in each language. */
+const still = (chapter: number, phone: boolean): string => {
+  const name = `../stills/${phone ? 'phone' : 'wide'}-${chapter}`;
+  return STILLS[`${name}.${lang}.webp`] ?? STILLS[`${name}.webp`];
+};
+/** Where a building's name goes on a still picture, which fills the stage like `object-fit: cover` at 70% 50%. */
+function locateOnStill(chapter: number, id: string, phone: boolean, width: number, height: number): { x: number; y: number } | null {
+  const [w, h] = phone ? [390, 844] : [1440, 900];
+  const names: Record<string, number[]> = frames[chapter - 1][phone ? 'phone' : 'wide'];
+  const spot = names[id];
+  const scale = Math.max(width / w, height / h);
+  return spot ? { x: spot[0] * scale + (width - w * scale) * 0.7, y: spot[1] * scale + (height - h * scale) * 0.5 } : null;
+}
 /** Buildings named in each chapter. The explore chapter names the rest while pointed at. */
 const NAMED: Record<number, string[]> = {
   2: ['asset-akimat-portal'],
@@ -22,6 +37,7 @@ const NAMED: Record<number, string[]> = {
 
 export function initStory(): void {
   const $ = <T extends Element = HTMLElement>(q: string): T => document.querySelector<T>(q)!;
+  const sound = initSound($<HTMLButtonElement>('.sound'));
   const story = $('.story');
   const stage = $('.stage');
   const flat = $<HTMLCanvasElement>('.flat');
@@ -36,6 +52,7 @@ export function initStory(): void {
   const picked = $('.picked');
   const steps = [...document.querySelectorAll<HTMLElement>('.steps li')];
   const chapters = [...document.querySelectorAll<HTMLElement>('[data-chapter]')];
+  const captions = chapters.map((c) => c.querySelector<HTMLElement>('.caption')!);
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const portrait = matchMedia('(max-width: 820px) and (orientation: portrait)');
   const { tokens } = layoutLog();
@@ -83,13 +100,14 @@ export function initStory(): void {
     return calm.matches || pictures ? restAt(place) : place;
   };
   let s = 0;
+  let jumping = false;
   let dirty = true;
   let chosen = 30; // the visitor's second in the last chapter
   let playing = false;
   let turn = 0;
   const pointer = { x: 0, y: 0, sx: 0, sy: 0 };
   const now = (): number => {
-    const own = smooth(8.72, 9, s);
+    const own = smooth(8.72, 8.95, s);
     return own ? BEFORE + (chosen - BEFORE) * own : clockAt(s);
   };
 
@@ -110,19 +128,18 @@ export function initStory(): void {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'tag';
-      b.textContent = assetName(id);
+      b.textContent = buildingName(id);
       b.addEventListener('click', () => pick(id));
       $('.tags').append(b);
       tags.set(id, b);
     }
   }
   function pick(id: string): void {
+    sound.select();
     chosenId = id;
     const hits = EVENTS.filter((e) => e.dstAsset === id);
     picked.hidden = false;
-    picked.textContent = hits.length
-      ? `${assetName(id)} is hit ${hits.length === 1 ? 'once' : `${hits.length} times`}, first at ${clockText(hits[0].t).slice(1)}.`
-      : `${assetName(id)} is never hit.`;
+    picked.textContent = ui.picked(buildingName(id), hits.length, hits.length ? clockText(hits[0].t).slice(1) : '');
     dirty = true;
   }
 
@@ -130,6 +147,7 @@ export function initStory(): void {
   let shownSky = '';
   function show(): void {
     const clock = now();
+    sound.update(s, clock, jumping);
     const chapter = Math.min(EXPLORE, Math.floor(s + 0.12));
     const ending = s > 8.95;
     const exploring = ending && !pictures;
@@ -145,14 +163,17 @@ export function initStory(): void {
       if (on) {
         const src = still(chapter, portrait.matches);
         if (picture.getAttribute('src') !== src) picture.src = src;
-        story.style.setProperty('--sky', skies[chapter - 1]);
+        story.style.setProperty('--sky', frames[chapter - 1].sky);
       }
     }
     document.documentElement.classList.toggle('night', (!!scene || pictures) && nightAt(clock) > 0.5 && inView);
     nav.classList.toggle('solid', s < 0.74);
+    const focus = smooth(0.6, 0.94, s);
+    stage.style.setProperty('--log-filter', focus === 1 ? 'none' :
+      `blur(${5 * (1 - focus)}px) contrast(${0.72 + 0.28 * focus}) brightness(${1.14 - 0.14 * focus})`);
     stage.style.setProperty('--scrim', String(poseAt(s, portrait.matches).shift));
 
-    const timed = clock > 0 && (s < 8 || ending);
+    const timed = ending ? !pictures : clock > 0 && s < 8;
     strip.hidden = !timed;
     if (timed) {
       const text = `0:${String(Math.floor(clock)).padStart(2, '0')}`;
@@ -163,23 +184,45 @@ export function initStory(): void {
     if (range.disabled === exploring) range.disabled = !exploring;
     story.classList.toggle('exploring', exploring);
     if (exploring && Number(range.value) !== chosen) range.value = String(chosen);
-    if (exploring) range.setAttribute('aria-valuetext', `${Math.floor(chosen)} seconds`);
+    if (exploring) range.setAttribute('aria-valuetext', ui.seconds(Math.floor(chosen)));
 
-    const open = openAt(s);
-    steps.forEach((li, i) => li.classList.toggle('on', s > 7.9 && open >= [0, 0.06, 0.34, 0.66][i]));
+    const count = layerCount(calm.matches ? place : s);
+    steps.forEach((li, i) => li.classList.toggle('on', i < count));
 
-    if (scene) {
+    if (scene || pictures) {
       // Small screens name only what the visitor picked, so the city stays visible.
-      const names = exploring && portrait.matches ? [] : NAMED[chapter] ?? [];
-      for (const [id, tag] of tags) {
+      const names = ending && portrait.matches ? [] : NAMED[chapter] ?? [];
+      const kept: Box[] = [{ left: 0, top: 0, right: width, bottom: nav.offsetHeight + 4 }];
+      if (!strip.hidden) {
+        const r = strip.getBoundingClientRect();
+        kept.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+      }
+      for (const el of captions[chapter].children) {
+        const r = el.getBoundingClientRect();
+        if (r.width && r.height) kept.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+      }
+      const priority = (id: string): number => (id === chosenId ? 2 : id === hot ? 1 : 0);
+      const ordered = [...tags.keys()].sort((a, b) => priority(b) - priority(a));
+      for (const id of ordered) {
+        const tag = tags.get(id)!;
         const on = names.includes(id) || (exploring && (id === hot || id === chosenId));
-        tag.classList.toggle('on', on);
         tag.classList.toggle('chosen', exploring && id === chosenId);
-        tag.tabIndex = exploring && on ? 0 : -1;
-        if (!on) continue;
-        const at = scene.locate(id);
-        const half = tag.offsetWidth / 2 + 8;
-        tag.style.transform = `translate(${Math.min(width - half, Math.max(half, at.x)).toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, -100%)`;
+        if (!on) { tag.classList.remove('on'); tag.tabIndex = -1; continue; }
+        const at = scene ? scene.locate(id) : locateOnStill(chapter, id, portrait.matches, width, height);
+        const w = tag.offsetWidth;
+        const h = tag.offsetHeight;
+        if (!at || !w || !h) { tag.classList.remove('on'); tag.tabIndex = -1; continue; }
+        const cx = Math.min(width - w / 2 - 8, Math.max(w / 2 + 8, at.x));
+        const box: Box = { left: cx - w / 2, top: at.y - h, right: cx + w / 2, bottom: at.y };
+        if (kept.some((other) => overlaps(box, other, 4))) {
+          tag.classList.remove('on');
+          tag.tabIndex = -1;
+          continue;
+        }
+        kept.push(box);
+        tag.style.transform = `translate(${cx.toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, -100%)`;
+        tag.classList.add('on');
+        tag.tabIndex = exploring ? 0 : -1;
       }
     }
   }
@@ -197,9 +240,14 @@ export function initStory(): void {
     if (calm.matches || Math.abs(gap) < 0.0004) {
       if (gap) dirty = true;
       s = target;
+      jumping = false;
     } else {
       // A long jump (an anchor link) starts close to its goal instead of racing through every chapter.
-      if (Math.abs(gap) > 2) s = target - Math.sign(gap) * 0.7;
+      if (Math.abs(gap) > 2) {
+        jumping = true;
+        s = target - Math.sign(gap) * 0.7;
+      }
+      if (Math.abs(gap) < 0.025) jumping = false;
       s += (target - s) * ease;
       dirty = true;
     }
@@ -229,6 +277,7 @@ export function initStory(): void {
   function run(): void {
     cancelAnimationFrame(frame);
     if (!inView) document.documentElement.classList.remove('night');
+    sound.setVisible(!document.hidden);
     if (!inView || document.hidden) return;
     last = performance.now();
     dirty = true;
@@ -238,7 +287,7 @@ export function initStory(): void {
   // ---- Explore ----------------------------------------------------------------------------------------
   function setPlaying(on: boolean): void {
     playing = on;
-    play.textContent = on ? 'Pause' : 'Play the attack';
+    play.textContent = on ? ui.pause : ui.play;
   }
   play.addEventListener('click', () => {
     if (!playing && chosen >= DURATION - 0.5) chosen = 0;
@@ -290,7 +339,13 @@ export function initStory(): void {
   new ResizeObserver(measure).observe(document.body);
   addEventListener('resize', measure);
   const ground = $('.ground');
-  const settle = (): void => void nav.classList.toggle('grounded', ground.getBoundingClientRect().top < nav.offsetHeight);
+  const settle = (): void => {
+    const bottom = ground.getBoundingClientRect().top;
+    nav.classList.toggle('grounded', bottom < nav.offsetHeight);
+    sound.setVolume(storyVolume(bottom, innerHeight));
+  };
+  addEventListener('resize', settle);
+  document.addEventListener('visibilitychange', settle);
   addEventListener('scroll', settle, { passive: true });
   settle();
   portrait.addEventListener('change', measure);
@@ -307,8 +362,9 @@ export function initStory(): void {
     pictures = true;
     story.dataset.mode = 'flat';
     setPlaying(false);
-    for (const tag of tags.values()) tag.classList.remove('on');
-    $('.hint').textContent = 'This browser cannot draw the 3D city, so you are seeing still pictures of it. Where WebGL works, you can turn the city and move to any second.';
+    if (!tags.size) buildTags([...new Set(Object.values(NAMED).flat())]);
+    for (const tag of tags.values()) { tag.disabled = true; tag.tabIndex = -1; }
+    $('.hint').textContent = ui.pictures;
     for (let i = 1; i <= EXPLORE; i++) new Image().src = still(i, portrait.matches);
     paintFlat();
     s = wanted();
@@ -326,7 +382,7 @@ export function initStory(): void {
   }
 
   void (async () => {
-    await Promise.all(['500 20px "Geist Mono"', '700 20px Archivo'].map((f) => document.fonts.load(f)));
+    await Promise.all(['500 20px "Geist Mono"', `700 20px ${FACE}`].map((f) => document.fonts.load(f)));
     paintFlat();
     const context = model.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
     if (!context) return stayFlat('WebGL 2 is not available.');

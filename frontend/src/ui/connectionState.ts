@@ -39,7 +39,8 @@ export interface ChipView {
 
 /** Text and shape of the chip. `connectedBefore` tells a first connect from a lost connection. */
 export function chipFor(link: Link, connectedBefore: boolean): ChipView {
-  if (link === 'live') return { glyph: '●', label: 'LIVE', hint: 'Live feed connected.' };
+  // "CONNECTED" describes the feed link only; the replay badge says LIVE when live data is shown.
+  if (link === 'live') return { glyph: '●', label: 'CONNECTED', hint: 'Connected to the live feed.' };
   if (link === 'offline') {
     return { glyph: '✕', label: 'OFFLINE · MOCK', hint: 'The API is unreachable. Showing the offline mock.' };
   }
@@ -62,3 +63,13 @@ export function emptyEventsText(link: Link): string {
   if (link === 'reconnecting') return 'No events shown. The feed is reconnecting.';
   return 'No events shown. The API is offline.';
 }
+
+/** Empty-list text while a replay is selected, where "as they arrive" would be wrong. */
+export function replayEmptyText(mode: 'demo' | 'history'): string {
+  return mode === 'demo'
+    ? 'No events in the recorded demo scenario.'
+    : 'No events in this history window. Try a longer one, or Demo.';
+}
+
+/** Empty-list text when a replay has events loaded but the playhead is still before the first one. */
+export const REPLAY_PENDING_TEXT = 'No events played yet. Press play or scrub forward.';

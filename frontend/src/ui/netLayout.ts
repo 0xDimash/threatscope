@@ -8,12 +8,27 @@ import type { Asset, Link, LinkLayer } from '../types/contract';
 
 export const INTERNET = '@internet';
 export const NODE = { width: 156, height: 52 } as const;
-const GAP = { x: 22, y: 26 } as const;
-const PAD = { side: 16, top: 34, bottom: 16 } as const;
-const GROUP_GAP = 34;
+const GAP = { x: 22, y: 20 } as const;
+const PAD = { side: 16, top: 30, bottom: 14 } as const;
+const GROUP_GAP = 28;
 const ROW_GAP = 48;
 const COLUMNS = 4;
 const MAX_ROW = 1120;
+
+export interface MapLayoutOptions {
+  /** Nodes per group row before wrapping (default 4). Phones use 2 so cards stay readable at 1:1. */
+  columns?: number;
+  /** Maximum width of one row of groups; phones set this to the visible width. */
+  maxRow?: number;
+}
+
+/** Visible rectangle of the map in map units (the SVG viewBox). */
+export interface MapView {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
 
 export interface MapNode {
   id: string;
@@ -67,7 +82,11 @@ function subnetLabel(asset: Asset): string {
   return item.vlan ? `${item.subnet} · VLAN ${item.vlan}` : String(item.subnet);
 }
 
-export function layoutNetwork(assets: readonly Asset[], links: readonly Link[], layer: LinkLayer): MapLayout {
+export function layoutNetwork(
+  assets: readonly Asset[], links: readonly Link[], layer: LinkLayer, options: MapLayoutOptions = {},
+): MapLayout {
+  const maxColumns = Math.max(1, Math.floor(options.columns ?? COLUMNS));
+  const maxRow = Math.max(NODE.width, options.maxRow ?? MAX_ROW);
   const byId = new Map(assets.map((asset) => [asset.id, asset]));
   const toNode = nodeIdOf(assets, layer);
   // Attackers become one "Internet" node; districts are areas on the city map, not devices.
@@ -120,14 +139,14 @@ export function layoutNetwork(assets: readonly Asset[], links: readonly Link[], 
   const ordered = [...groups].sort(([a, x], [b, y]) => (x.depth === y.depth ? a.localeCompare(b) : x.depth < y.depth ? -1 : 1));
   const rows: Array<Array<MapGroup & { nodes: MapNode[]; depth: number }>> = [];
   for (const [label, group] of ordered) {
-    const columns = Math.min(COLUMNS, group.nodes.length);
+    const columns = Math.min(maxColumns, group.nodes.length);
     const lines = Math.ceil(group.nodes.length / columns);
     const width = PAD.side * 2 + columns * NODE.width + (columns - 1) * GAP.x;
     const height = PAD.top + PAD.bottom + lines * NODE.height + (lines - 1) * GAP.y;
     const row = rows[rows.length - 1];
     const used = row ? row.reduce((sum, item) => sum + item.width + GROUP_GAP, 0) : 0;
     const box = { label, x: 0, y: 0, width, height, ...group };
-    if (row && row[0].depth === group.depth && used + width <= MAX_ROW) row.push(box);
+    if (row && row[0].depth === group.depth && used + width <= maxRow) row.push(box);
     else rows.push([box]);
   }
 
@@ -143,7 +162,7 @@ export function layoutNetwork(assets: readonly Asset[], links: readonly Link[], 
   for (const row of rows) {
     let x = (width - rowWidth(row)) / 2;
     for (const group of row) {
-      const columns = Math.min(COLUMNS, group.nodes.length);
+      const columns = Math.min(maxColumns, group.nodes.length);
       group.nodes.forEach((node, index) => {
         node.x = x + PAD.side + (index % columns) * (NODE.width + GAP.x);
         node.y = y + PAD.top + Math.floor(index / columns) * (NODE.height + GAP.y);
@@ -197,6 +216,28 @@ export function edgePath(from: MapNode, to: MapNode, nodes: readonly MapNode[]):
 
 /** Space kept between a line and a device it passes; less than half of `GAP.x`. */
 const CLEAR = 5;
+
+/**
+ * Keep a panned/zoomed view over the map: at least 35% of the viewport must still show map
+ * content, so a drag can never leave the user staring at empty space.
+ */
+export function clampView(view: MapView, bounds: { width: number; height: number }, pad = 0): MapView {
+  const left = -pad;
+  const right = bounds.width + pad;
+  const top = -pad;
+  const bottom = bounds.height + pad;
+  const keepX = Math.min(view.width * 0.35, Math.max(1, right - left));
+  const keepY = Math.min(view.height * 0.35, Math.max(1, bottom - top));
+  const minX = left + keepX - view.width;
+  const maxX = right - keepX;
+  const minY = top + keepY - view.height;
+  const maxY = bottom - keepY;
+  return {
+    ...view,
+    x: Math.max(minX, Math.min(maxX, view.x)),
+    y: Math.max(minY, Math.min(maxY, view.y)),
+  };
+}
 
 function distances(near: ReadonlyMap<string, ReadonlySet<string>>): Map<string, number> {
   const depth = new Map([[INTERNET, 0]]);

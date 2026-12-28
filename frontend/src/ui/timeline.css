@@ -13,7 +13,7 @@
   padding: 8px 10px 10px;
   border: 1px solid #1a1a1a;
   border-radius: 6px;
-  background: rgba(0, 0, 0, 0.82);
+  background: rgba(0, 0, 0, 0.9);
   backdrop-filter: blur(6px);
   color: #b0b3b8;
   font-family: 'SF Mono', Consolas, Menlo, monospace;
@@ -98,7 +98,7 @@
 
 .tl-count {
   margin-left: auto;
-  color: #6b6f76;
+  color: #9aa0a6;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -131,8 +131,8 @@
 }
 
 .tl-note {
-  color: #6b6f76;
-  font-size: 10px;
+  color: #9aa0a6;
+  font-size: 11px;
 }
 
 .tl-note:empty {
@@ -158,7 +158,7 @@
 }
 
 .tl-rowlabel {
-  fill: #6b6f76;
+  fill: #9aa0a6;
   font-size: 10px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -169,13 +169,13 @@
 }
 
 .tl-ticklabel {
-  fill: #555555;
+  fill: #8a9098;
   font-size: 9.5px;
   font-variant-numeric: tabular-nums;
 }
 
 .tl-empty {
-  fill: #6b6f76;
+  fill: #9aa0a6;
   font-size: 11px;
 }
 
@@ -229,6 +229,16 @@
   opacity: 1;
 }
 
+.tl-mark:focus {
+  outline: none;
+}
+
+.tl-mark:focus-visible .tl-hit {
+  fill: rgba(255, 255, 255, 0.14);
+  stroke: #ffffff;
+  stroke-width: 1.5;
+}
+
 .tl-ring {
   fill: none;
   stroke: #ffffff;
@@ -254,8 +264,8 @@
 }
 
 .tl-hint {
-  color: #555555;
-  font-size: 10px;
+  color: #8a9098;
+  font-size: 11px;
 }
 
 .tl-fields {
@@ -273,7 +283,7 @@
 }
 
 .tl-field-label {
-  color: #6b6f76;
+  color: #9aa0a6;
   text-transform: uppercase;
 }
 
@@ -285,7 +295,7 @@
 
 .tl-position {
   margin-left: auto;
-  color: #6b6f76;
+  color: #9aa0a6;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -301,7 +311,7 @@
 }
 
 /* desktop: the replay controls and the detail card ride above the timeline */
-@media (min-width: 769px) and (not ((max-height: 500px) and (max-width: 950px))) {
+@media (min-width: 900px) and (not ((max-height: 500px) and (max-width: 950px))) {
   body.has-timeline .replay,
   body.has-timeline .hud-detail {
     bottom: calc(var(--timeline-h, 0px) + 26px);
@@ -316,7 +326,7 @@
 }
 
 /* phones: a bottom sheet opened from its own button, left of Events */
-@media (max-width: 768px), (max-height: 500px) and (max-width: 950px) {
+@media (max-width: 899px), (max-height: 500px) and (max-width: 950px) {
   .timeline {
     left: 12px;
     right: 12px;

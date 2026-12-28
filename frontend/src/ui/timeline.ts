@@ -17,7 +17,7 @@ import { addToDock, announceOpen, closeWhenOtherOpens } from './dock';
 import './timeline.css';
 import type { Asset, SecurityEvent, Severity } from '../types/contract';
 import { fetchEvents } from '../data/api';
-import { dstLabel, indexAssets, sensorLabel, textOrDash, type AssetIndex } from './assetInfo';
+import { dstLabel, eventTypeLabel, indexAssets, sensorLabel, textOrDash, type AssetIndex } from './assetInfo';
 import { collectPages, formatClock } from './replayMath';
 import { ROWS, STAGE_LABEL, STAGE_SHORT, type Row } from '../viz/killChain';
 import {
@@ -210,22 +210,29 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
     const severity = severityOf(lead.event.severity);
     const y = rowY(mark.row);
     const x = labelWidth + mark.x;
-    const group = svg('g', { class: `tl-mark tl-sev-${severity}`, 'data-mark': index, 'data-row': mark.row });
+    const group = svg('g', {
+      class: `tl-mark tl-sev-${severity}`, 'data-mark': index, 'data-row': mark.row,
+      role: 'button', tabindex: 0,
+    });
     if (mark.count === 1) {
       const known = typeof lead.event.severity === 'string' && lead.event.severity === severity;
+      const label = `${clockText(lead.event.ts)} · ${eventTypeLabel(lead.event.type)} · ${known ? severity : 'unknown severity'} · ${dstLabel(lead.event.dst, inventory)}`;
+      group.setAttribute('aria-label', label);
       group.append(
         svg('circle', { class: 'tl-hit', cx: x, cy: y, r: rowH() / 2 }),
         svg('circle', { class: 'tl-glyph', cx: x, cy: y, r: GLYPH_RADIUS[severity] }),
-        svg('title', {}, `${clockText(lead.event.ts)} · ${textOrDash(lead.event.type)} · ${known ? severity : 'unknown severity'}`),
+        svg('title', {}, label),
       );
     } else {
       const w = Math.max(24, String(mark.count).length * 7 + 14);
+      const label = `${plural(mark.count, 'event', 'events')} · most severe: ${severity}`;
       group.classList.add('tl-badge-mark');
+      group.setAttribute('aria-label', label);
       group.append(
         svg('rect', { class: 'tl-hit', x: x - w / 2 - 3, y: y - rowH() / 2, width: w + 6, height: rowH() }),
         svg('rect', { class: 'tl-badge', x: x - w / 2, y: y - 7, width: w, height: 14, rx: 7 }),
         svg('text', { class: 'tl-badge-text', x, y: y + 3.5, 'text-anchor': 'middle' }, String(mark.count)),
-        svg('title', {}, `${plural(mark.count, 'event', 'events')} · most severe: ${severity}`),
+        svg('title', {}, label),
       );
     }
     return group;
@@ -264,7 +271,7 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
     if (rows.length === 0) rows = ROWS.filter((row) => row !== 'other');
     const height = AXIS_H + rows.length * rowH() + 4;
     const canvas = svg('svg', {
-      class: 'tl-svg', width, height, viewBox: `0 0 ${width} ${height}`, role: 'img',
+      class: 'tl-svg', width, height, viewBox: `0 0 ${width} ${height}`, role: 'group',
       'aria-label': `${plural(view.length, 'event', 'events')} by kill-chain stage`,
     });
 
@@ -340,7 +347,10 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
   function paintDetail(): void {
     const item = selected === null ? null : view[selected];
     if (!item) {
-      detail.replaceChildren(el('span', 'tl-hint', 'Select a mark to inspect it. ← → step through events, Esc clears.'));
+      const hint = phone()
+        ? 'Tap a mark to inspect it.'
+        : 'Select a mark to inspect it. Tab to a mark, Enter opens it, ← → step, Esc clears.';
+      detail.replaceChildren(el('span', 'tl-hint', hint));
       return;
     }
     const ev = item.event;
@@ -353,7 +363,7 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
     const fields = el('div', 'tl-fields');
     fields.append(
       pair('time', `${clockText(ev.ts)} (+${formatClock(item.offset)})`),
-      pair('type', textOrDash(ev.type)),
+      pair('type', eventTypeLabel(ev.type)),
       pair('severity', typeof ev.severity === 'string' ? ev.severity : '—'),
       pair('path', `${dstLabel(ev.src, inventory)} → ${dstLabel(ev.dst, inventory)}`),
       pair('mitre', mitre),
@@ -462,11 +472,20 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
 
   // ---------- input ----------
 
-  plot.addEventListener('click', (event) => {
-    const node = (event.target as Element).closest<SVGGElement>('[data-mark]');
-    if (!node) return;
+  function chooseMark(node: Element): void {
     const mark = marks[Number(node.getAttribute('data-mark'))];
     if (mark) choose(mark.count === 1 ? mark.first : mark.lead, { jump: true });
+  }
+  plot.addEventListener('click', (event) => {
+    const node = (event.target as Element).closest('[data-mark]');
+    if (node) chooseMark(node);
+  });
+  plot.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    const node = (event.target as Element).closest('[data-mark]');
+    if (!node) return;
+    event.preventDefault();
+    chooseMark(node);
   });
 
   function scrubTo(clientX: number): void {
