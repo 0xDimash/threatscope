@@ -44,7 +44,11 @@
     display: contents; /* its children are the grid items */
   }
   #modal-root {
-    position: fixed; /* dialogs float; the empty root must not take a grid row */
+    /* dialogs float above the top bar/menu; pointer events pass through while it is empty */
+    position: fixed;
+    inset: 0;
+    z-index: 45;
+    pointer-events: none;
   }
 
   #scene {
@@ -516,6 +520,27 @@
     max-height: calc(100dvh - 24px);
     color: var(--ink);
   }
+  .modal.wide {
+    width: calc(100vw - 16px);
+    padding: 16px 14px;
+  }
+  .builder {
+    min-width: 0;
+  }
+  .builder-palette,
+  .builder-grid {
+    min-width: 0;
+  }
+  /* the 8-column room grid must fit the dialog; cells stay above the 24 px WCAG target minimum */
+  .builder-grid {
+    padding: 4px;
+    gap: 4px;
+  }
+  .modal .cell {
+    min-width: 0;
+    min-height: 0;
+    font-size: 8.5px;
+  }
 }
 
 @media (max-width: 768px), (max-height: 500px) and (max-width: 950px) {
@@ -525,6 +550,10 @@
   .menu-notice-close {
     min-width: var(--tap);
     min-height: var(--tap);
+  }
+  /* 16 px keeps iOS Safari from zooming the page when an input takes focus */
+  .field-input {
+    font-size: 16px;
   }
   .modal-close {
     color: var(--ink-soft);
@@ -559,6 +588,22 @@
   }
   .topbar-title {
     display: none;
+  }
+  .feed-control {
+    gap: 4px;
+    margin-left: 8px;
+    margin-right: 8px;
+    padding: 6px 8px;
+  }
+  .feed-unit {
+    display: none;
+  }
+  .feed-label {
+    text-align: center;
+    line-height: 1.2;
+  }
+  .feed-label::after {
+    content: ' /s';
   }
 }
 
