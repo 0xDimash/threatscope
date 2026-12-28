@@ -25,6 +25,8 @@ export interface RoomArcsLayer {
   setColor(hex: number): void;
   /** Remove every arc in flight. New spawns are unaffected. */
   clear(): void;
+  /** True while an arc with an unmapped destination is on screen (the marker is showing). */
+  hasUnknownTarget(): boolean;
   dispose(): void;
 }
 
@@ -161,8 +163,16 @@ export function createRoomArcsLayer(options: {
 
   function spawn(event: SecurityEvent): void {
     const { start, end, unknownTarget } = resolveArc(event, devicePositions);
-    if (unknownTarget) markerRemaining = LIFETIME;
-    const style = STYLES[event.severity] ?? STYLES.info;
+    if (unknownTarget) {
+      markerRemaining = LIFETIME;
+      // Show the marker on the same frame as the arc so its caption never lags a frame behind.
+      marker.visible = true;
+      markerMaterial.opacity = 0.85;
+    }
+    // Own-property lookup: unknown values such as "constructor" or "toString" must fall back to
+    // the info style, not resolve to inherited Object members.
+    const severity: Severity = Object.prototype.hasOwnProperty.call(STYLES, event.severity) ? event.severity : 'info';
+    const style = STYLES[severity];
 
     const mid = new Vector3().addVectors(start, end).multiplyScalar(0.5);
     const distance = start.distanceTo(end);
@@ -176,7 +186,6 @@ export function createRoomArcsLayer(options: {
     const geometry = new LineGeometry();
     geometry.setPositions(positionsArray);
 
-    const severity: Severity = event.severity in STYLES ? event.severity : 'info';
     const material = takeMaterial(severity, style);
     const line = new Line2(geometry, material);
     line.computeLineDistances();
@@ -260,7 +269,10 @@ export function createRoomArcsLayer(options: {
     scene.remove(group);
   }
 
-  const layer: RoomArcsLayer = { group, spawn, update, resize, setColor, clear, dispose };
+  const layer: RoomArcsLayer = {
+    group, spawn, update, resize, setColor, clear, dispose,
+    hasUnknownTarget: () => marker.visible,
+  };
   liveLayers.add(layer);
   return layer;
 }
