@@ -11,8 +11,8 @@ ThreatScope is not 1.0 yet, so the numbers follow `0.MINOR.PATCH`:
 
 | Part | Goes up when | Example |
 |---|---|---|
-| `MINOR` | a sprint ships new things you can see or use | 0.3.0 → 0.4.0 |
-| `PATCH` | a release contains only fixes, no new features | 0.4.0 → 0.4.1 |
+| `MINOR` | a sprint ships new things you can see or use | 0.4.0 → 0.5.0 |
+| `PATCH` | a release contains only fixes, no new features | 0.5.0 → 0.5.1 |
 | `1.0.0` | the diploma defence version, once auth and deployment are in | — |
 
 Each version has the same four headings, and a heading is left out when it is empty:
@@ -26,16 +26,37 @@ Each version has the same four headings, and a heading is left out when it is em
 
 1. Rename the `Unreleased` heading to the new version and date, and open a fresh `Unreleased` above it.
 2. Set the same number in `frontend/package.json`, `backend/pyproject.toml` and the `version=` in
-   `backend/app/main.py`. All three say `0.4.0`.
-3. Tag the merge commit: `git tag -a v0.4.0 -m "0.4.0" <commit> && git push origin v0.4.0`.
+   `backend/app/main.py`. All three say `0.5.0`.
+3. Tag the merge commit: `git tag -a v0.5.0 -m "0.5.0" <commit> && git push origin v0.5.0`.
 
 Versions 0.1.0 to 0.3.0 below were assigned afterwards, one per sprint. They are not git tags yet;
-earlier headings give the commit to tag. 0.4.0 is tagged normally on its merge commit after merge,
-not retroactively assigned.
+earlier headings give the commit to tag. 0.4.0 and later are tagged normally on their merge
+commits after merge, not retroactively assigned.
 
 ---
 
 ## Unreleased
+
+---
+
+## 0.5.0 — 2026-12-29
+
+**Workspace guide and office search**
+
+### Added
+
+- **Workspace guide.** An optional inline guide in the Workspace header walks through the local
+  synthetic workflow. It is closed by default, opens by pointer or keyboard, and returns focus
+  on close.
+- **Office building search.** Search 94 synthetic model records across floors, rooms and devices,
+  with floor and kind filters, keyboard result navigation and focusable results.
+
+### Changed
+
+- **Local-only workflow documentation and provenance.** The workflow guide and verification notes
+  distinguish historical checks from the current baseline, document cached-only log matching and
+  no direct-route requests, and clarify that external AI clients have their own pricing and data
+  policies.
 
 ---
 
