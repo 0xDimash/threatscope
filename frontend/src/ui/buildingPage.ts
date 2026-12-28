@@ -8,6 +8,7 @@
  * module's own demo fixtures and the page says so.
  */
 import {
+  buildingFallbackCopy,
   describeEvidence,
   describeEvidenceResult,
   describePick,
@@ -18,12 +19,14 @@ import {
   parsePick,
   viewKey,
   viewLabel,
+  type BuildingFallbackKind,
   type BuildingModel,
   type BuildingView,
   type EvidenceDescription,
   type PickDescription,
 } from './buildingData';
 import { icon } from './icons';
+import { createPointerGestureGuard } from './pointerGesture';
 import {
   asBuildingScene,
   guardBuildingFactory,
@@ -38,49 +41,58 @@ export interface BuildingPageOptions {
   getSettings(): { bloom: boolean; labels: boolean };
 }
 
-const FALLBACK = {
-  eyebrow: 'Building · Synthetic demonstration',
-  title: 'Office building module not available in this build',
-  body: 'The shell route #/building is ready, but frontend/src/scene/building.ts is not part of this build yet. No telemetry or room data is loaded here.',
-  note: 'When the building scene module is merged, the interactive synthetic office, floor/room controls and demo evidence appear on this page.',
-  source: 'Shell-owned fallback · synthetic office not loaded',
-};
-
-function stateView(markup: string, state: string, title?: string, body?: string, detail?: string): HTMLElement {
+function stateView(markup: string, state: string): HTMLElement {
   const wrap = document.createElement('div');
   wrap.className = 'page-state';
   wrap.dataset.moduleState = state;
   wrap.innerHTML = markup;
-  if (title) wrap.querySelector<HTMLElement>('.page-state-title')!.textContent = title;
-  if (body) wrap.querySelector<HTMLElement>('.page-state-body')!.textContent = body;
+  return wrap;
+}
+
+const FALLBACK_STATE: Record<BuildingFallbackKind, string> = {
+  missing: 'building-missing',
+  'load-error': 'building-load-error',
+  invalid: 'building-invalid',
+  'render-error': 'building-render-error',
+};
+
+const RENDER_LINKS = `
+  <nav class="page-state-links" aria-label="Available destinations">
+    <a class="page-state-link" href="#/">${icon('workspace', 16)}<span>Workspace</span><span class="page-state-link-desc">Rooms and saved layouts</span></a>
+    <a class="page-state-link" href="#/logs">${icon('logs', 16)}<span>Logs</span><span class="page-state-link-desc">Import local log files</span></a>
+    <a class="page-state-link" href="#/ai">${icon('ai', 16)}<span>AI</span><span class="page-state-link-desc">AI analysis, skills and MCP</span></a>
+  </nav>`;
+
+function fallbackView(kind: BuildingFallbackKind, detail?: string): HTMLElement {
+  const copy = buildingFallbackCopy(kind);
+  const wrap = stateView(
+    `
+    <div class="page-state-card">
+      <span class="page-state-icon" aria-hidden="true">${icon('building', 22)}</span>
+      <p class="page-state-eyebrow"></p>
+      <h2 class="page-state-title"></h2>
+      <p class="page-state-body"></p>
+      <p class="page-state-detail" hidden></p>
+      <p class="page-state-note"></p>
+      <p class="page-state-source"></p>
+      ${kind === 'render-error' ? RENDER_LINKS : ''}
+      <div class="page-state-actions">
+        <a class="${kind === 'render-error' ? 'btn-ghost' : 'btn-solid'}" href="#/">Back to workspace</a>
+      </div>
+    </div>`,
+    FALLBACK_STATE[kind],
+  );
+  wrap.querySelector<HTMLElement>('.page-state-eyebrow')!.textContent = copy.eyebrow;
+  wrap.querySelector<HTMLElement>('.page-state-title')!.textContent = copy.title;
+  wrap.querySelector<HTMLElement>('.page-state-body')!.textContent = copy.body;
+  wrap.querySelector<HTMLElement>('.page-state-note')!.textContent = copy.note;
+  wrap.querySelector<HTMLElement>('.page-state-source')!.textContent = copy.source;
   const detailEl = wrap.querySelector<HTMLElement>('.page-state-detail');
   if (detailEl && detail) {
     detailEl.textContent = detail;
     detailEl.hidden = false;
   }
   return wrap;
-}
-
-function fallbackView(state: string, detail?: string): HTMLElement {
-  return stateView(
-    `
-    <div class="page-state-card">
-      <span class="page-state-icon" aria-hidden="true">${icon('building', 22)}</span>
-      <p class="page-state-eyebrow"></p>
-      <h1 class="page-state-title"></h1>
-      <p class="page-state-body"></p>
-      <p class="page-state-detail" hidden></p>
-      <p class="page-state-note"></p>
-      <p class="page-state-source"></p>
-      <div class="page-state-actions">
-        <a class="btn-solid" href="#/">Back to workspace</a>
-      </div>
-    </div>`,
-    state,
-    FALLBACK.title,
-    FALLBACK.body,
-    detail,
-  );
 }
 
 export function mountBuildingPage(page: HTMLElement, options: BuildingPageOptions): Cleanup {
@@ -93,28 +105,23 @@ export function mountBuildingPage(page: HTMLElement, options: BuildingPageOption
     const loaded = await loadBuildingScene();
     if (disposed) return;
     if (loaded.status === 'missing') {
-      const fb = fallbackView('building-missing');
-      fb.querySelector<HTMLElement>('.page-state-eyebrow')!.textContent = FALLBACK.eyebrow;
-      fb.querySelector<HTMLElement>('.page-state-title')!.textContent = FALLBACK.title;
-      fb.querySelector<HTMLElement>('.page-state-body')!.textContent = FALLBACK.body;
-      fb.querySelector<HTMLElement>('.page-state-note')!.textContent = FALLBACK.note;
-      fb.querySelector<HTMLElement>('.page-state-source')!.textContent = FALLBACK.source;
-      page.replaceChildren(fb);
+      page.replaceChildren(fallbackView('missing'));
       return;
     }
     if (loaded.status === 'error') {
-      page.replaceChildren(fallbackView('building-error', moduleErrorText(loaded.error)));
+      page.replaceChildren(fallbackView('load-error', moduleErrorText(loaded.error)));
       return;
     }
     const factory = guardBuildingFactory(loaded.module);
     if (!factory) {
-      page.replaceChildren(fallbackView('building-invalid'));
+      page.replaceChildren(fallbackView('invalid'));
       return;
     }
     try {
       sceneCleanup = startBuilding(page, factory, options, () => disposed);
     } catch (error) {
-      page.replaceChildren(fallbackView('building-error', moduleErrorText(error)));
+      // A factory/start failure is a 3D rendering failure, never "module not available".
+      page.replaceChildren(fallbackView('render-error', moduleErrorText(error)));
       sceneCleanup = () => {};
     }
   })();
@@ -371,7 +378,7 @@ function startBuilding(
       targetEl.hidden = !target;
       button.setAttribute(
         'aria-label',
-        `Show synthetic event: ${desc.label}${eventSummary(desc) ? `, ${eventSummary(desc)}` : ''}`,
+        `Show synthetic event: ${desc.label}${target ? `, ${target}` : ''}${eventSummary(desc) ? `, ${eventSummary(desc)}` : ''}`,
       );
       button.addEventListener(
         'click',
@@ -451,19 +458,13 @@ function startBuilding(
     pickEl.append(kind, title, context);
   }
 
-  // Click (not drag) picks a target; pointer movement under 5 px counts as a click.
-  let downX = 0;
-  let downY = 0;
-  let pressed = false;
-  canvas.addEventListener('pointerdown', (event) => {
-    pressed = true;
-    downX = event.clientX;
-    downY = event.clientY;
-  }, { signal });
-  canvas.addEventListener('pointerup', (event) => {
-    if (!pressed) return;
-    pressed = false;
-    if (Math.hypot(event.clientX - downX, event.clientY - downY) > 5) return;
+  // Click (not drag) picks a target using the same 6 px gesture guard as the room canvas.
+  const gestures = createPointerGestureGuard();
+  canvas.addEventListener('pointerdown', (event) => gestures.pointerDown(event), { signal });
+  canvas.addEventListener('pointerup', (event) => gestures.pointerUp(event), { signal });
+  canvas.addEventListener('pointercancel', () => gestures.pointerCancel(), { signal });
+  canvas.addEventListener('click', (event) => {
+    if (!gestures.shouldPick()) return;
     if (typeof sceneRef?.pickTarget !== 'function') {
       announce('Scene picking is not available from this scene build.');
       return;
