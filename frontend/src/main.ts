@@ -39,6 +39,12 @@ import { openNetworkMap } from './ui/networkMap';
 import { collectPages } from './ui/replayMath';
 import { mountUiMode, applyUiMode } from './ui/uiMode';
 import { mountDockSync } from './ui/dock';
+import { mountShellHeader } from './ui/shellHeader';
+import { pageContext, parseRoute, routeTitle, type ShellRoute } from './ui/shellRoutes';
+import { mountAiPage, mountLogsPage, mountNotFoundPage } from './ui/modulePages';
+import { mountBuildingPage } from './ui/buildingPage';
+import type { Cleanup } from './ui/shellModules';
+import './styles/shell.css';
 import './styles/mobile.css'; // last on purpose: phone overrides must win over every other stylesheet
 
 function requireElement<T extends HTMLElement>(selector: string, name: string): T {
@@ -51,12 +57,11 @@ function requireElement<T extends HTMLElement>(selector: string, name: string): 
 
 const canvas = requireElement<HTMLCanvasElement>('#scene', '#scene canvas');
 const menuRoot = requireElement<HTMLElement>('#menu', '#menu');
+const pageRoot = requireElement<HTMLElement>('#page', '#page');
 const topbar = requireElement<HTMLElement>('#topbar', '#topbar');
-const spaceTitle = requireElement<HTMLElement>('#space-title', '#space-title');
-const backBtn = requireElement<HTMLButtonElement>('#back-btn', '#back-btn');
-const mapBtn = requireElement<HTMLButtonElement>('#map-btn', '#map-btn');
-const settingsBtn = requireElement<HTMLButtonElement>('#settings-btn', '#settings-btn');
 const modalRoot = requireElement<HTMLElement>('#modal-root', '#modal-root');
+const header = mountShellHeader(topbar, { onSettings: () => openSettingsModal() });
+const { backBtn, mapBtn } = header;
 
 type SceneFactory = (
   canvas: HTMLCanvasElement,
@@ -209,18 +214,46 @@ function disposeActive(): void {
   activeHud?.dispose();
   activeHud = null;
   document.querySelector('#hud .dock-bar')?.remove();
+  document.querySelector('#hud .feed-control')?.remove();
   replayEvents = null;
   activeSpaceId = null;
   activeSpace = null;
   activeRisk = new Map();
 }
 
-function showMenu(): void {
+/** Shell page lifecycle (building, logs, AI, not found). */
+let stopPage: Cleanup = () => {};
+let currentRoute: ShellRoute | null = null;
+let routeSeq = 0;
+let spacesSettled = false;
+
+function disposePage(): void {
+  try {
+    stopPage();
+  } catch {
+    /* a failing worker cleanup must not block navigation */
+  }
+  stopPage = () => {};
+  pageRoot.replaceChildren();
+  pageRoot.className = '';
+  pageRoot.hidden = true;
+}
+
+/** "Built-in · 8 devices" without the shared/local tail; used as header meta. */
+function headerMetaFor(space: SpaceDef): string {
+  return space.meta.replace(/\s*·\s*(shared|local)$/i, '');
+}
+
+function showMenu(options: { pending?: boolean } = {}): void {
   disposeActive();
+  disposePage();
   figures.setFigureMode(false);
+  document.body.dataset.route = 'workspace';
   menuRoot.hidden = false;
   topbar.hidden = true;
-  renderMenu(menuRoot, {
+  pageRoot.hidden = true;
+  document.title = routeTitle({ name: 'workspace' });
+  const callbacks = {
     onOpen(spaceId: string): void {
       window.location.hash = `#/space/${spaceId}`;
     },
@@ -245,23 +278,35 @@ function showMenu(): void {
     onSettings(): void {
       openSettingsModal();
     },
-  });
+  };
+  renderMenu(menuRoot, callbacks, options);
 }
 
 function openSpace(spaceId: string): void {
   const space = findSpace(spaceId);
   const factory = space ? FACTORIES[space.template] : null;
   if (!factory || !space || !space.available) {
-    showNotice('That space is not available. Back to the menu.');
-    window.location.hash = '#/';
+    showNotice('That space is not available. Back to the workspace.');
+    if (window.location.hash !== '#/') window.location.hash = '#/';
+    else showMenu();
     return;
   }
   disposeActive();
+  disposePage();
+  document.body.dataset.route = 'room';
   menuRoot.hidden = true;
   topbar.hidden = false;
-  spaceTitle.textContent = space.title;
-  spaceTitle.title = space.title;
-  document.title = `${space.title} · ThreatScope 3D`;
+  pageRoot.hidden = true;
+  header.setRoute(
+    { name: 'space', id: spaceId },
+    {
+      kind: space.badge || 'Room',
+      title: space.title,
+      meta: headerMetaFor(space),
+      provenance: 'connection',
+    },
+  );
+  document.title = routeTitle({ name: 'space', id: spaceId }, space.title);
   activeSpace = space;
   activeSpaceId = spaceId;
   // Bindings drive both the arcs and the HUD focus; set them before the scene is built.
@@ -397,6 +442,31 @@ function openSpace(spaceId: string): void {
   }
 }
 
+function showPage(route: ShellRoute): void {
+  disposeActive();
+  disposePage();
+  figures.setFigureMode(false);
+  document.body.dataset.route = route.name;
+  menuRoot.hidden = true;
+  topbar.hidden = false;
+  pageRoot.hidden = false;
+  header.setRoute(route, pageContext(route));
+  document.title = routeTitle(route);
+  pageRoot.className = '';
+  pageRoot.replaceChildren();
+  if (route.name === 'building') {
+    stopPage = mountBuildingPage(pageRoot, { getSettings: settingsOptions });
+  } else if (route.name === 'logs') {
+    // Read-only inventory lookup for the log import module; nothing is uploaded by the shell.
+    void refreshInventory();
+    stopPage = mountLogsPage(pageRoot, () => inventory.assets);
+  } else if (route.name === 'ai') {
+    stopPage = mountAiPage(pageRoot);
+  } else {
+    stopPage = mountNotFoundPage(pageRoot, route.name === 'unknown' ? route.path : '');
+  }
+}
+
 function openSettingsModal(): void {
   openSettings(
     modalRoot,
@@ -406,6 +476,8 @@ function openSettingsModal(): void {
         // Rebuild the live space so the new look applies immediately.
         if (activeSpaceId) {
           openSpace(activeSpaceId);
+        } else if (currentRoute?.name === 'building') {
+          showPage(currentRoute);
         }
       },
       onClose(): void {
@@ -417,23 +489,51 @@ function openSettingsModal(): void {
   );
 }
 
-async function route(): Promise<void> {
-  const cameFromMenu = !menuRoot.hidden;
-  const cameFromSpace = !topbar.hidden;
-  // The backend list decides what exists; await it so a space from another browser opens.
-  await loadSpaces();
+function removeBoot(): void {
   document.getElementById('boot')?.remove();
-  const match = /^#\/space\/([\w-]+)$/.exec(window.location.hash);
-  if (match) {
-    openSpace(match[1]);
-    if (cameFromMenu) backBtn.focus({ preventScroll: true });
-  } else {
-    showMenu();
-    document.title = 'ThreatScope 3D';
-    if (cameFromSpace) menuRoot.querySelector<HTMLElement>('.menu-row')?.focus({ preventScroll: true });
-  }
 }
 
+async function route(): Promise<void> {
+  const seq = ++routeSeq;
+  const next = parseRoute(window.location.hash);
+  const cameFrom = currentRoute?.name ?? null;
+  currentRoute = next;
+
+  if (next.name === 'workspace') {
+    removeBoot();
+    showMenu(spacesSettled ? {} : { pending: true });
+    if (cameFrom && cameFrom !== 'workspace') {
+      (menuRoot.querySelector<HTMLElement>('.menu-row') ?? menuRoot.querySelector<HTMLElement>('.wk-nav-item'))?.focus({ preventScroll: true });
+    }
+    if (!spacesSettled) {
+      void loadSpaces().then(() => {
+        spacesSettled = true;
+        if (seq !== routeSeq || currentRoute?.name !== 'workspace') return;
+        // Replace the pending view once the backend (or offline cache) has answered.
+        showMenu();
+      });
+    }
+    return;
+  }
+
+  if (next.name === 'space') {
+    await loadSpaces();
+    spacesSettled = true;
+    if (seq !== routeSeq) return;
+    removeBoot();
+    openSpace(next.id);
+    if (cameFrom === 'workspace') backBtn.focus({ preventScroll: true });
+    return;
+  }
+
+  // building / logs / ai / unknown render immediately; they never wait for the backend list.
+  removeBoot();
+  showPage(next);
+  // Moving from the home screen (or a first load) into a page: put focus on its heading.
+  if (cameFrom === 'workspace' || cameFrom === null) header.spaceTitle.focus({ preventScroll: true });
+}
+
+// Keep the workspace link/keyboard shortcut state honest on every hash change.
 backBtn.addEventListener('click', () => {
   window.location.hash = '#/';
 });
@@ -462,7 +562,6 @@ canvas.addEventListener('click', (event: MouseEvent) => {
   void refreshActiveRisk().then(show);
 });
 mountUiMode();
-settingsBtn.addEventListener('click', openSettingsModal);
 mapBtn.addEventListener('click', () => openMap());
 window.addEventListener('hashchange', () => void route());
 void route();

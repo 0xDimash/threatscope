@@ -1,11 +1,11 @@
-/* ---------- phone layout: portrait and landscape ----------
+/* ---------- phone / compact layout: portrait and landscape ----------
    Everything here sits inside the "compact" query, so the desktop layout is untouched. The query
    matches ui/compact.ts. This file is imported last (main.ts) so it wins over the per-feature CSS.
 
-   The page is a grid and every piece has its own cell, so nothing can cover anything else:
+   Room routes are a grid where every piece has its own cell, so nothing covers anything else:
      portrait   top bar / status / 3D view / asset card / open panel / bottom bar
      landscape  top bar / status, then a left rail of buttons, the open panel (left half) and the 3D view
-   The 3D view takes whatever the others leave, and is resized, not covered, when a panel opens.
+   Shell pages (workspace home, building, logs, AI, not found) use their own single-column flow.
    Rules: every tap target is at least 44px; secondary text is light enough to read on a dim screen. */
 
 @media (max-width: 899px), (max-height: 500px) and (max-width: 950px) {
@@ -15,8 +15,8 @@
     --ink: #eceef1;
     --ink-soft: #b9bdc4;
     --line: #4a4d53;
-    --panel: rgba(6, 6, 6, 0.97);
-    --mono: 'SF Mono', Consolas, Menlo, monospace;
+    --panel: rgba(13, 15, 19, 0.97);
+    --mono: 'SF Mono', ui-monospace, Consolas, Menlo, monospace;
   }
 
   html {
@@ -29,8 +29,268 @@
     -webkit-tap-highlight-color: transparent;
   }
 
-  /* ----- the grid ----- */
-  body {
+  /* ----- persistent header on every route ----- */
+  #topbar {
+    height: var(--topbar-h);
+    padding: 4px 8px;
+    gap: 4px;
+  }
+  body[data-route='room'] #topbar {
+    position: static;
+    grid-area: top;
+    background: #000000;
+    border-bottom: 1px solid var(--border);
+  }
+  .topbar-back {
+    width: var(--tap);
+    height: var(--tap);
+    padding: 0;
+    margin-left: 0;
+    justify-content: center;
+    flex: none;
+  }
+  .topbar-back-label,
+  .topbar-btn-label {
+    display: none;
+  }
+  .topbar-nav {
+    display: none;
+  }
+  .topbar-kind {
+    display: none;
+  }
+  .topbar-meta {
+    display: none;
+  }
+  .topbar-context {
+    padding-left: 6px;
+    gap: 6px;
+  }
+  .topbar-title {
+    font-size: 14px;
+    color: var(--ink);
+  }
+  .topbar-right {
+    gap: 2px;
+  }
+  .topbar-actions {
+    gap: 2px;
+  }
+  .topbar-btn {
+    width: var(--tap);
+    height: var(--tap);
+    min-width: var(--tap);
+    padding: 0;
+  }
+  .topbar-status {
+    min-width: 0;
+    overflow: hidden;
+  }
+  .topbar-status .hud-conn {
+    padding: 4px 8px;
+    font-size: 11px;
+    max-width: 130px;
+  }
+  .topbar-status .hud-conn-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .topbar-status .ws-prov {
+    padding: 4px 8px;
+    gap: 4px;
+    font-size: 11px;
+  }
+  .ws-prov-long {
+    display: none;
+  }
+  .ws-prov-short {
+    display: inline;
+  }
+  /* the room HUD banner already carries the connection chip */
+  body[data-route='room'] .topbar-status {
+    display: none;
+  }
+
+  /* ----- workspace home: single column, whole page scrolls ----- */
+  #menu {
+    overflow-y: auto;
+  }
+  .wk {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 100%;
+  }
+  .wk-side {
+    display: contents;
+  }
+  .wk-brand {
+    order: 1;
+    padding: 14px 16px 10px;
+    gap: 10px;
+  }
+  .wk-logo {
+    width: 34px;
+    height: 34px;
+  }
+  .wk-wordmark {
+    font-size: 17px;
+  }
+  .wk-nav {
+    order: 2;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 0 12px 12px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+  }
+  .wk-nav-item {
+    min-height: var(--tap);
+    padding: 0 10px;
+    gap: 7px;
+    font-size: 13px;
+  }
+  .wk-nav-tag {
+    display: none;
+  }
+  .wk-main {
+    order: 3;
+    height: auto;
+    overflow: visible;
+    padding: 18px 16px 24px;
+  }
+  .wk-side-foot {
+    order: 4;
+    margin-top: 0;
+    padding: 14px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--border);
+    background: var(--bg-deep);
+  }
+  .wk-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .wk-title {
+    font-size: 22px;
+  }
+  .wk-new {
+    min-height: var(--tap);
+    align-self: flex-start;
+    padding: 0 16px;
+    font-size: 14px;
+  }
+  .wk-room .menu-row {
+    min-height: 60px;
+    padding: 10px 12px;
+  }
+  .menu-row-name {
+    font-size: 15px;
+  }
+  .menu-row-meta {
+    font-size: 12.5px;
+    color: var(--ink-soft);
+  }
+  .wk-icon-btn {
+    width: var(--tap);
+    height: var(--tap);
+  }
+  .wk-settings {
+    min-height: var(--tap);
+    padding: 0 14px;
+    font-size: 13px;
+  }
+  .wk-provenance {
+    color: var(--ink-soft);
+    font-size: 12.5px;
+  }
+  .wk-tools,
+  .wk-notes {
+    grid-template-columns: 1fr;
+  }
+  .wk-tool {
+    min-height: 64px;
+  }
+  .wk-tool-desc {
+    font-size: 13px;
+  }
+
+  /* ----- shell pages: logs, AI, not found, building ----- */
+  .page-state {
+    min-height: calc(100dvh - var(--topbar-h) - 2px);
+    padding: 20px 14px;
+    align-items: flex-start;
+  }
+  .page-state-card {
+    padding: 20px 16px;
+    margin-top: 8vh;
+  }
+  .page-state-title {
+    font-size: 18px;
+  }
+  .page-state-body {
+    font-size: 13.5px;
+  }
+  .page-state-note,
+  .page-state-source {
+    color: var(--ink-soft);
+  }
+  .page-state-link {
+    min-height: var(--tap);
+  }
+  .page-state-link-desc {
+    display: none;
+  }
+  .page-state-actions .btn-solid {
+    min-height: var(--tap);
+    padding: 0 16px;
+  }
+  .bld {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: calc(100dvh - var(--topbar-h));
+  }
+  #page:has(.bld) {
+    overflow-y: auto;
+  }
+  .bld-stage {
+    order: 1;
+    flex: none;
+    height: 42dvh;
+    height: 42svh;
+    min-height: 230px;
+    border-bottom: 1px solid var(--border);
+  }
+  .bld-side {
+    order: 2;
+    width: auto;
+    border-right: none;
+    overflow: visible;
+    padding: 16px 14px calc(24px + env(safe-area-inset-bottom, 0px));
+    gap: 14px;
+  }
+  .bld-view-btn,
+  .bld-event {
+    min-height: var(--tap);
+  }
+  .bld-clear {
+    min-height: var(--tap);
+    padding: 0 14px;
+    font-size: 13px;
+  }
+  .bld-note,
+  .bld-status {
+    font-size: 12.5px;
+  }
+  .bld-note {
+    color: var(--ink-soft);
+  }
+
+  /* ----- room grid ----- */
+  body[data-route='room'] {
     display: grid;
     height: 100vh;
     height: 100dvh;
@@ -40,7 +300,7 @@
     grid-template-rows: auto auto auto auto minmax(24dvh, 1fr) minmax(min-content, auto) minmax(min-content, auto) auto;
     grid-template-areas: 'top' 'banner' 'notice' 'feed' 'scene' 'card' 'dock' 'bar';
   }
-  #hud {
+  body[data-route='room'] #hud {
     display: contents; /* its children are the grid items */
   }
   #modal-root {
@@ -54,7 +314,7 @@
     pointer-events: auto;
   }
 
-  #scene {
+  body[data-route='room'] #scene {
     position: relative;
     inset: auto;
     grid-area: scene;
@@ -69,49 +329,35 @@
     -webkit-user-select: none;
   }
 
-  /* ----- top bar and status ----- */
-  #topbar {
-    position: static;
-    grid-area: top;
-    padding: 6px 11px;
-    gap: 6px;
-    background: #000000;
-    border-bottom: 1px solid #1a1a1a;
-  }
-  .topbar-btn {
-    min-height: var(--tap);
-    padding: 0 16px;
-    font-size: 14px;
-    color: var(--ink);
-    border-color: var(--line);
-    background: #0a0a0a;
-    backdrop-filter: none;
-  }
-  .topbar-title {
-    font-size: 12px;
-    letter-spacing: 0.08em;
-    color: var(--ink);
-  }
-
+  /* ----- HUD status + controls inside the room grid ----- */
   .hud-banner {
     position: static;
     grid-area: banner;
     margin: 8px var(--gap);
+    padding: 6px 10px;
+    gap: 8px;
+    font-family: var(--font-ui);
     font-size: 12px;
     color: var(--ink);
+    border-color: var(--border);
+    border-radius: 8px;
     background: var(--panel);
     backdrop-filter: none;
+  }
+  .hud-banner-level {
+    font-size: 11.5px;
   }
   .hud-banner-counts,
   .hud-banner-kill,
   .hud-kill {
-    color: var(--ink-soft);
-  }
-  .hud-kill {
-    font-size: 11px;
+    display: none;
   }
   .hud-conn {
+    padding: 4px 9px;
+    font-family: var(--font-ui);
     font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
   }
 
   .conn-banner {
@@ -119,26 +365,35 @@
     grid-area: notice;
     max-width: none;
     margin: 0 var(--gap) 8px;
+    padding: 10px 12px;
     font-size: 13px;
-    background: #000000;
+    background: var(--panel);
+    border-color: var(--line);
+    box-shadow: none;
   }
   .conn-banner-retry {
     min-height: var(--tap);
+    padding: 0 14px;
+    font-size: 13px;
   }
   .feed-control {
     position: static;
     grid-area: feed;
+    top: auto;
     transform: none;
     justify-self: start;
     margin: 0 var(--gap) 8px;
     gap: 8px;
+    padding: 6px 8px;
     font-size: 12px;
     color: var(--ink-soft);
+    border-radius: 999px;
     backdrop-filter: none;
   }
   .feed-control button {
     min-width: var(--tap);
     min-height: var(--tap);
+    border-radius: 999px;
     font-size: 13px;
     color: var(--ink);
   }
@@ -152,7 +407,7 @@
     gap: 8px;
     padding: 8px var(--gap) calc(8px + env(safe-area-inset-bottom, 0px));
     background: #000000;
-    border-top: 1px solid #1a1a1a;
+    border-top: 1px solid var(--border);
     pointer-events: auto;
   }
   .dock-bar > button {
@@ -170,8 +425,8 @@
     border-radius: 8px;
     background: #000000;
     color: var(--ink);
-    font: 13px/1 var(--mono);
-    letter-spacing: 0.08em;
+    font: 600 12.5px/1 var(--font-ui);
+    letter-spacing: 0.06em;
     text-transform: uppercase;
     cursor: pointer;
   }
@@ -179,12 +434,12 @@
     display: none;
   }
   .dock-bar > button.open {
-    background: #ffffff;
-    border-color: #ffffff;
-    color: #000000;
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-ink);
   }
   .dock-bar > button:focus-visible {
-    outline: 2px solid #ffffff;
+    outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
   @media (hover: hover) {
@@ -220,13 +475,12 @@
   }
   .timeline {
     max-height: 42vh;
-    max-height: 42dvh; /* six kill-chain rows need the room */
+    max-height: 42dvh;
   }
   .hud-panel.open {
     display: flex;
     overflow: hidden;
   }
-  /* an asset card is showing as well: both shrink so the 3D view keeps a quarter of the height */
   body.has-card .hud-panel,
   body.has-card .timeline,
   body.has-card .replay {
@@ -265,6 +519,10 @@
   }
   .hud-detail-head strong {
     font-size: 14px;
+  }
+  .hud-detail-kicker {
+    font-size: 9.5px;
+    color: var(--ink-soft);
   }
   .hud-detail-row {
     font-size: 13px;
@@ -306,8 +564,12 @@
     padding: 8px 12px;
   }
   .hud-panel-title {
-    font-size: 13px;
+    font-size: 12px;
     color: var(--ink);
+  }
+  .hud-panel-count {
+    font-size: 11px;
+    color: var(--ink-soft);
   }
   .hud-filters {
     gap: 6px;
@@ -343,6 +605,25 @@
   .hud-empty {
     font-size: 13px;
   }
+  .hud-empty-reset {
+    min-height: var(--tap);
+    padding: 0 14px;
+    font-size: 13px;
+  }
+  .hud-export {
+    padding: 8px 12px;
+    font-size: 12.5px;
+  }
+  .hud-export .export-btn {
+    min-height: var(--tap);
+    padding: 0 14px;
+    font-size: 12px;
+  }
+  .hud-detail-actions .export-btn {
+    min-height: var(--tap);
+    padding: 0 12px;
+    font-size: 13px;
+  }
 
   /* ----- Replay contents ----- */
   .replay {
@@ -358,7 +639,9 @@
     border-color: var(--line);
   }
   .replay button.active {
-    color: #000000;
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-ink);
   }
   .replay-toggle {
     /* a dock button, not a button inside the panel */
@@ -376,6 +659,11 @@
     flex: 1 0 100%;
     text-align: left;
     box-sizing: border-box;
+  }
+  .replay.is-replay .replay-badge {
+    background: #ffffff;
+    border-color: #ffffff;
+    color: #000000;
   }
   .replay-time {
     font-size: 13px;
@@ -430,95 +718,9 @@
   .tl-rowline {
     stroke: #3a3d42;
   }
-}
 
-/* ----- landscape phones: a rail of buttons, the open panel on the left half, the 3D view on the right ----- */
-@media (max-height: 500px) and (max-width: 950px) {
-  body {
-    grid-template-columns: 116px 0 minmax(0, 1fr);
-    grid-template-rows: auto auto auto auto minmax(min-content, auto) minmax(0, 1fr);
-    grid-template-areas:
-      'top top top'
-      'banner banner banner'
-      'notice notice notice'
-      'feed feed feed'
-      'rail card scene'
-      'rail dock scene';
-  }
-  /* a panel is open: the left half (rail + panel) is the panel's, the right half is the 3D view */
-  body.dock-open {
-    grid-template-columns: 116px minmax(0, calc(50vw - 116px)) minmax(0, 1fr);
-  }
-
-  .dock-bar {
-    grid-area: rail;
-    grid-auto-flow: row;
-    grid-auto-columns: auto;
-    grid-auto-rows: var(--tap);
-    align-content: start;
-    padding: 8px;
-    border-top: none;
-    border-right: 1px solid #1a1a1a;
-  }
-
-  .hud-panel,
-  .timeline,
-  .replay {
-    max-height: 100%;
-    margin: 0 8px 8px;
-    align-self: start;
-  }
-  .hud-panel {
-    align-self: stretch;
-  }
-  .hud-detail,
-  body.has-card .hud-detail {
-    margin: 0 8px 8px;
-    max-height: 26vh;
-    max-height: 26dvh; /* header and a few rows, scrolls; the timeline keeps the rest of the half */
-  }
-  body.has-card .hud-panel,
-  body.has-card .timeline,
-  body.has-card .replay {
-    max-height: 100%;
-  }
-  .replay-badge {
-    order: 0;
-    flex: 0 1 auto;
-  }
-  .replay-label {
-    display: none;
-  }
-  .tl-hint {
-    display: none; /* the arrow-key hint: no use on a touch screen, and the half is short */
-  }
-
-  /* the dock panels are the only place the extra text goes: keep the status line to one row */
-  .hud-banner {
-    margin: 6px var(--gap);
-  }
-}
-
-/* ----- menu and dialogs: tap targets and legible secondary text ----- */
-@media (max-width: 899px), (max-height: 500px) and (max-width: 950px) {
-  .menu-new,
-  .menu-settings-bottom,
-  .menu-row,
-  .menu-item button,
-  .modal button,
-  .modal select,
-  .modal input:not([type='checkbox']):not([type='radio']) {
-    min-height: var(--tap);
-  }
-  .menu-new,
-  .menu-settings-bottom {
-    padding-top: 0;
-    padding-bottom: 0;
-    display: inline-flex;
-    align-items: center;
-  }
+  /* ----- dialogs and workspace builder on touch screens ----- */
   .modal {
-    box-sizing: border-box; /* the base width is content-box, which made the dialog exactly screen-wide */
     max-height: calc(100vh - 24px);
     max-height: calc(100dvh - 24px);
     color: var(--ink);
@@ -526,6 +728,53 @@
   .modal.wide {
     width: calc(100vw - 16px);
     padding: 16px 14px;
+  }
+  .modal button,
+  .modal select,
+  .modal input:not([type='checkbox']):not([type='radio']),
+  .wk-new,
+  .wk-settings {
+    min-height: var(--tap);
+  }
+  .modal-close,
+  .wk-icon-btn {
+    min-width: var(--tap);
+    min-height: var(--tap);
+  }
+  .modal-close {
+    width: var(--tap);
+    height: var(--tap);
+    color: var(--ink-soft);
+  }
+  .modal-note,
+  .modal-row-text span {
+    color: var(--ink-soft);
+    font-size: 12.5px;
+  }
+  .modal-row {
+    min-height: 56px;
+  }
+  .modal-row-text strong {
+    font-size: 14px;
+  }
+  .modal-foot {
+    color: #8a8e95;
+  }
+  .field-input {
+    font-size: 16px; /* keeps iOS Safari from zooming when an input takes focus */
+  }
+  .modal-actions {
+    gap: 8px;
+  }
+  .btn-ghost,
+  .btn-solid {
+    min-height: var(--tap);
+    padding: 0 16px;
+    font-size: 14px;
+  }
+  .export-btn {
+    min-height: var(--tap);
+    font-size: 12.5px;
   }
   .builder {
     min-width: 0;
@@ -544,54 +793,120 @@
     min-height: 0;
     font-size: 8.5px;
   }
-}
-
-@media (max-width: 899px), (max-height: 500px) and (max-width: 950px) {
-  .modal-close,
-  .menu-row-edit,
-  .menu-row-delete,
-  .menu-notice-close {
-    min-width: var(--tap);
+  .palette-item {
     min-height: var(--tap);
   }
-  /* 16 px keeps iOS Safari from zooming the page when an input takes focus */
-  .field-input {
-    font-size: 16px;
-  }
-  .modal-close {
-    color: var(--ink-soft);
-  }
-  .modal-note,
-  .modal-row-text span {
-    color: var(--ink-soft);
-    font-size: 12.5px;
-  }
-  .modal-foot {
-    color: #8a8e95;
-  }
-  .menu-status-text,
-  .menu-notice {
-    font-size: 13px;
+  .app-notice {
+    bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+    width: calc(100vw - 24px);
+    max-width: none;
   }
 }
 
-@media (max-width: 899px), (max-height: 500px) and (max-width: 950px) {
-  .menu-row-edit,
-  .menu-row-delete {
-    color: #a4a8af;
-    border-color: var(--line);
+/* ----- landscape phones ----- */
+@media (max-height: 500px) and (max-width: 950px) {
+  /* room workspace: rail of buttons, open panel on the left half, 3D view on the right */
+  body[data-route='room'] {
+    grid-template-columns: 116px 0 minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto minmax(min-content, auto) minmax(0, 1fr);
+    grid-template-areas:
+      'top top top'
+      'banner banner banner'
+      'notice notice notice'
+      'feed feed feed'
+      'rail card scene'
+      'rail dock scene';
   }
-}
+  body[data-route='room'].dock-open {
+    grid-template-columns: 116px minmax(0, calc(50vw - 116px)) minmax(0, 1fr);
+  }
 
-/* narrow phones: keep the top bar on one row, let the space name go before buttons shrink below 44px */
-@media (max-width: 360px) {
-  .topbar-btn {
-    padding: 0 10px;
-    font-size: 13px;
+  .dock-bar {
+    grid-area: rail;
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    grid-auto-rows: var(--tap);
+    align-content: start;
+    padding: 8px;
+    border-top: none;
+    border-right: 1px solid var(--border);
   }
-  .topbar-title {
+
+  .hud-panel,
+  .timeline,
+  .replay {
+    max-height: 100%;
+    margin: 0 8px 8px;
+    align-self: start;
+  }
+  .hud-panel {
+    align-self: stretch;
+  }
+  .hud-detail,
+  body.has-card .hud-detail {
+    margin: 0 8px 8px;
+    max-height: 26vh;
+    max-height: 26dvh;
+  }
+  body.has-card .hud-panel,
+  body.has-card .timeline,
+  body.has-card .replay {
+    max-height: 100%;
+  }
+  .replay-badge {
+    order: 0;
+    flex: 0 1 auto;
+  }
+  .replay-label {
     display: none;
   }
+  .tl-hint {
+    display: none;
+  }
+  .hud-banner {
+    margin: 6px var(--gap);
+  }
+
+  /* building page keeps controls beside the scene when the phone is sideways */
+  .bld {
+    flex-direction: row;
+    height: calc(100dvh - var(--topbar-h));
+    min-height: 0;
+  }
+  #page:has(.bld) {
+    overflow: hidden;
+  }
+  .bld-side {
+    order: 1;
+    flex: none;
+    width: 252px;
+    padding: 12px;
+    gap: 12px;
+    border-right: 1px solid var(--border);
+    border-bottom: none;
+    overflow-y: auto;
+  }
+  .bld-stage {
+    order: 2;
+    flex: 1;
+    height: auto;
+    min-height: 0;
+    border-bottom: none;
+  }
+  /* workspace home: compact header row instead of a screen-tall brand block */
+  .wk-brand {
+    padding: 10px 16px 6px;
+  }
+  .wk-nav {
+    padding-bottom: 8px;
+  }
+  .wk-main {
+    padding-top: 14px;
+  }
+}
+
+/* narrow phones: keep header controls at 44 px and the feed rate compact */
+@media (max-width: 360px) {
   .feed-control {
     gap: 4px;
     margin-left: 8px;
@@ -608,59 +923,7 @@
   .feed-label::after {
     content: ' /s';
   }
-}
-
-@media (max-width: 899px), (max-height: 500px) and (max-width: 950px) {
-  .menu-row-meta,
-  .menu-side-count {
-    font-size: 12.5px;
-  }
-}
-
-/* landscape phones: the menu keeps its two columns instead of stacking into a screen-tall brand block */
-@media (max-height: 500px) and (max-width: 950px) {
-  .menu-layout {
-    grid-template-columns: 1fr 1fr;
-    grid-template-rows: none;
-    overflow: hidden;
-  }
-  .menu-brand {
-    border-right: 1px solid #1a1a1a;
-    border-bottom: none;
-    padding: 12px 20px;
-    gap: 8px;
-    min-height: 0;
-  }
-  .menu-wordmark {
-    font-size: clamp(26px, 5vw, 40px);
-  }
-  .menu-brand canvas,
-  .menu-brand svg,
-  .menu-brand img {
-    max-height: 38vh;
-    width: auto;
-    max-width: 100%;
-  }
-  .menu-side {
-    padding: 12px 20px 76px;
-    gap: 10px;
-    overflow-y: auto;
-  }
-}
-
-@media (max-width: 899px) {
-  .menu-side {
-    padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px));
-  }
-}
-
-@media (max-width: 899px), (max-height: 500px) and (max-width: 950px) {
-  .menu-settings-bottom {
-    bottom: calc(18px + env(safe-area-inset-bottom, 0px));
-  }
-  .app-notice {
-    bottom: calc(76px + env(safe-area-inset-bottom, 0px));
-    width: calc(100vw - 24px);
-    max-width: none;
+  .topbar-status .ws-prov {
+    padding: 4px 6px;
   }
 }

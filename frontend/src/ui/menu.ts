@@ -1,7 +1,10 @@
 import { allSpaces, deleteSpace, type SpaceDef } from './spaces';
 import { showNotice } from './notice';
 import { connection } from './connection';
+import { chipFor } from './connectionState';
 import { appVersion } from './whatsNew';
+import { brandMark, icon } from './icons';
+import { NAV_ITEMS, type NavKey } from './shellRoutes';
 
 export interface MenuCallbacks {
   onOpen(spaceId: string): void;
@@ -16,6 +19,44 @@ function spaceMeta(space: SpaceDef): string {
   return space.badge ? `${space.badge} · ${meta}` : meta;
 }
 
+function navLink(key: NavKey, active: boolean): HTMLAnchorElement {
+  const item = NAV_ITEMS.find((candidate) => candidate.key === key)!;
+  const link = document.createElement('a');
+  link.className = `wk-nav-item${active ? ' is-active' : ''}`;
+  link.dataset.focusKey = `nav-${key}`;
+  link.href = item.href;
+  if (active) link.setAttribute('aria-current', 'page');
+  link.title = item.description;
+  link.innerHTML = `${icon(item.key, 18)}<span class="wk-nav-label"></span>${item.tag ? '<span class="wk-nav-tag"></span>' : ''}`;
+  link.querySelector<HTMLElement>('.wk-nav-label')!.textContent = item.label;
+  if (item.tag) link.querySelector<HTMLElement>('.wk-nav-tag')!.textContent = item.tag;
+  return link;
+}
+
+function toolCard(key: NavKey): HTMLAnchorElement {
+  const item = NAV_ITEMS.find((candidate) => candidate.key === key)!;
+  const card = document.createElement('a');
+  card.className = `wk-tool wk-tool-${item.key}`;
+  card.href = item.href;
+  card.innerHTML = `
+    <span class="wk-tool-icon" aria-hidden="true">${icon(item.key, 20)}</span>
+    <span class="wk-tool-body">
+      <span class="wk-tool-head"><span class="wk-tool-title"></span></span>
+      <span class="wk-tool-desc"></span>
+    </span>
+    <span class="wk-tool-arrow" aria-hidden="true">${icon('arrowRight', 16)}</span>
+  `;
+  card.querySelector<HTMLElement>('.wk-tool-title')!.textContent = item.label;
+  card.querySelector<HTMLElement>('.wk-tool-desc')!.textContent = item.description;
+  if (item.tag) {
+    const tag = document.createElement('span');
+    tag.className = 'wk-tag';
+    tag.textContent = item.tag;
+    card.querySelector<HTMLElement>('.wk-tool-head')!.append(tag);
+  }
+  return card;
+}
+
 function spaceRow(
   space: SpaceDef,
   onOpen: (id: string) => void,
@@ -23,47 +64,55 @@ function spaceRow(
   onDelete: (id: string) => void,
 ): HTMLElement {
   const item = document.createElement('div');
-  item.className = 'menu-item';
+  item.className = 'menu-item wk-room';
 
   const row = document.createElement('button');
   row.className = 'menu-row';
   row.type = 'button';
+  row.dataset.focusKey = `room-${space.id}`;
   row.innerHTML = `
+    <span class="wk-room-icon" aria-hidden="true">${icon('workspace', 18)}</span>
     <span class="menu-row-main">
       <span class="menu-row-name"></span>
       <span class="menu-row-meta"></span>
     </span>
-    <span class="menu-row-arrow" aria-hidden="true">→</span>
+    <span class="menu-row-arrow" aria-hidden="true">${icon('arrowRight', 16)}</span>
   `;
   const name = row.querySelector<HTMLElement>('.menu-row-name');
   const meta = row.querySelector<HTMLElement>('.menu-row-meta');
   if (name) name.textContent = space.title;
   if (meta) meta.textContent = spaceMeta(space);
-  row.setAttribute('aria-label', `${space.title}, ${spaceMeta(space)}`);
+  row.setAttribute('aria-label', `Open ${space.title}, ${spaceMeta(space)}`);
   row.addEventListener('click', () => onOpen(space.id));
   item.append(row);
 
   if (space.custom) {
+    const actions = document.createElement('div');
+    actions.className = 'wk-room-actions';
+
     const edit = document.createElement('button');
-    edit.className = 'menu-row-edit';
+    edit.className = 'menu-row-edit wk-icon-btn';
     edit.type = 'button';
-    edit.textContent = '✎';
+    edit.dataset.focusKey = `edit-${space.id}`;
+    edit.innerHTML = icon('pencil', 16);
     edit.setAttribute('aria-label', `Edit ${space.title}`);
     edit.title = `Edit ${space.title}`;
     edit.addEventListener('click', () => onEdit(space.id));
-    item.append(edit);
+    actions.append(edit);
 
     const remove = document.createElement('button');
-    remove.className = 'menu-row-delete';
+    remove.className = 'menu-row-delete wk-icon-btn is-danger';
     remove.type = 'button';
-    remove.textContent = '×';
+    remove.dataset.focusKey = `delete-${space.id}`;
+    remove.innerHTML = icon('trash', 16);
     remove.setAttribute('aria-label', `Delete ${space.title}`);
     remove.title = `Delete ${space.title}`;
     remove.addEventListener('click', () => {
       if (!window.confirm(`Delete “${space.title}”? This cannot be undone.`)) return;
       onDelete(space.id);
     });
-    item.append(remove);
+    actions.append(remove);
+    item.append(actions);
   }
 
   return item;
@@ -71,88 +120,138 @@ function spaceRow(
 
 let stopMenuStatus: (() => void) | null = null;
 
-export function renderMenu(root: HTMLElement, callbacks: MenuCallbacks): void {
+export function renderMenu(root: HTMLElement, callbacks: MenuCallbacks, options: { pending?: boolean } = {}): void {
   stopMenuStatus?.();
   stopMenuStatus = null;
+  const previouslyFocused = document.activeElement instanceof HTMLElement && root.contains(document.activeElement)
+    ? document.activeElement.dataset.focusKey ?? null
+    : null;
   root.innerHTML = '';
 
   const layout = document.createElement('div');
-  layout.className = 'menu-layout';
+  layout.className = 'menu-layout wk';
 
-  const brand = document.createElement('div');
-  brand.className = 'menu-brand';
-  brand.innerHTML = `<h1 class="menu-wordmark">ThreatScope</h1>`;
+  // ----- sidebar: brand, primary navigation, environment footer -----
+  const side = document.createElement('aside');
+  side.className = 'menu-side wk-side';
+  side.setAttribute('aria-label', 'Workspace navigation');
 
-  const pixelMap = document.createElement('canvas');
-  pixelMap.className = 'menu-pixelmap';
-  pixelMap.setAttribute('aria-hidden', 'true');
-  pixelMap.width = 240;
-  pixelMap.height = 120;
-  brand.append(pixelMap);
-  startPixelMap(pixelMap);
+  const brand = document.createElement('a');
+  brand.className = 'wk-brand';
+  brand.href = '#/';
+  brand.setAttribute('aria-label', 'ThreatScope workspace home');
+  brand.innerHTML = `
+    <span class="wk-logo" aria-hidden="true">${brandMark(28)}</span>
+    <span class="wk-brandtext">
+      <span class="menu-wordmark wk-wordmark">ThreatScope</span>
+      <span class="wk-tagline">Security workbench</span>
+    </span>
+  `;
+
+  const nav = document.createElement('nav');
+  nav.className = 'wk-nav';
+  nav.setAttribute('aria-label', 'Primary');
+  nav.append(navLink('workspace', true), navLink('building', false), navLink('logs', false), navLink('ai', false));
+
+  const foot = document.createElement('div');
+  foot.className = 'wk-side-foot';
 
   const status = document.createElement('div');
-  status.className = 'menu-status';
+  status.className = 'menu-status wk-status hud-conn hud-conn-reconnecting';
   status.setAttribute('role', 'status');
-  status.innerHTML = '<span class="menu-status-dot" aria-hidden="true"></span><span class="menu-status-text">Checking backend…</span>';
-  brand.append(status);
+  foot.append(status);
   startConnectionStatus(status);
 
-  const version = document.createElement('div');
-  version.className = 'menu-version';
-  version.textContent = appVersion();
-  brand.append(version);
-
   const provenance = document.createElement('p');
-  provenance.className = 'menu-provenance';
+  provenance.className = 'menu-provenance wk-provenance';
   provenance.textContent = 'Demo inventory and scenarios are simulated. CVE records come from NVD.';
-  brand.append(provenance);
+  foot.append(provenance);
 
-  const side = document.createElement('aside');
-  side.className = 'menu-side';
-  const sideInner = document.createElement('div');
-  sideInner.className = 'menu-side-inner';
+  const footRow = document.createElement('div');
+  footRow.className = 'wk-foot-row';
+  const version = document.createElement('span');
+  version.className = 'menu-version wk-version';
+  version.textContent = appVersion();
+  const settingsButton = document.createElement('button');
+  settingsButton.className = 'menu-settings-bottom wk-settings';
+  settingsButton.type = 'button';
+  settingsButton.dataset.focusKey = 'settings';
+  settingsButton.innerHTML = `${icon('settings', 16)}<span>Settings</span>`;
+  settingsButton.addEventListener('click', callbacks.onSettings);
+  footRow.append(version, settingsButton);
+  foot.append(footRow);
 
-  const topbar = document.createElement('div');
-  topbar.className = 'menu-side-top';
+  side.append(brand, nav, foot);
 
+  // ----- main: saved rooms + tool entry points -----
+  const main = document.createElement('main');
+  main.className = 'wk-main';
+  main.id = 'workspace-main';
+
+  const head = document.createElement('header');
+  head.className = 'wk-head';
   const heading = document.createElement('div');
-  heading.className = 'menu-side-heading';
-  const headingTitle = document.createElement('h2');
-  headingTitle.className = 'menu-side-title';
-  headingTitle.textContent = 'Spaces';
-  const headingCount = document.createElement('span');
-  headingCount.className = 'menu-side-count';
-  heading.append(headingTitle, headingCount);
+  heading.className = 'wk-head-text';
+  const title = document.createElement('h1');
+  title.className = 'wk-title';
+  title.textContent = 'Workspace';
+  const sub = document.createElement('p');
+  sub.className = 'wk-sub';
+  sub.textContent = 'Open a room layout for the 3D scene or create a new one.';
+  heading.append(title, sub);
 
   const newButton = document.createElement('button');
-  newButton.className = 'menu-new';
+  newButton.className = 'menu-new wk-new';
   newButton.type = 'button';
-  newButton.textContent = '+ New space';
+  newButton.dataset.focusKey = 'new-space';
+  newButton.innerHTML = `${icon('plus', 16)}<span>New space</span>`;
   newButton.addEventListener('click', callbacks.onNewSpace);
+  head.append(heading, newButton);
 
-  topbar.append(heading, newButton);
-
-  const settingsButton = document.createElement('button');
-  settingsButton.className = 'menu-settings-bottom';
-  settingsButton.type = 'button';
-  settingsButton.setAttribute('aria-label', 'Settings');
-  settingsButton.innerHTML = `
-    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-      <circle cx="12" cy="12" r="3.2" fill="currentColor" />
-      <path
-        d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.5-2-3.4-2.3 1a7.6 7.6 0 0 0-1.7-1L15 3.5h-4l-.4 2.6a7.6 7.6 0 0 0-1.7 1l-2.3-1-2 3.4L6.6 11a7.6 7.6 0 0 0 0 2l-2 1.5 2 3.4 2.3-1a7.6 7.6 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.6 7.6 0 0 0 1.7-1l2.3 1 2-3.4Z"
-        fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"
-      />
-    </svg>
-    <span>Settings</span>
-  `;
-  settingsButton.addEventListener('click', callbacks.onSettings);
+  const roomsSection = document.createElement('section');
+  roomsSection.className = 'wk-section';
+  roomsSection.setAttribute('aria-labelledby', 'wk-rooms-heading');
+  const roomsHead = document.createElement('div');
+  roomsHead.className = 'wk-section-head';
+  const roomsTitle = document.createElement('h2');
+  roomsTitle.className = 'wk-section-title';
+  roomsTitle.id = 'wk-rooms-heading';
+  roomsTitle.textContent = 'Spaces';
+  const roomsCount = document.createElement('span');
+  roomsCount.className = 'menu-side-count wk-count';
+  roomsHead.append(roomsTitle, roomsCount);
 
   const list = document.createElement('div');
-  list.className = 'menu-list';
+  list.className = 'menu-list wk-room-list';
+  if (options.pending) {
+    roomsCount.textContent = 'Loading…';
+    const loading = document.createElement('p');
+    loading.className = 'wk-empty wk-loading';
+    loading.textContent = 'Loading saved spaces…';
+    list.append(loading);
+    roomsSection.append(roomsHead, list);
+    const toolsPending = document.createElement('section');
+    toolsPending.className = 'wk-section';
+    toolsPending.setAttribute('aria-labelledby', 'wk-tools-heading');
+    const toolsHeadPending = document.createElement('div');
+    toolsHeadPending.className = 'wk-section-head';
+    const toolsTitlePending = document.createElement('h2');
+    toolsTitlePending.className = 'wk-section-title';
+    toolsTitlePending.id = 'wk-tools-heading';
+    toolsTitlePending.textContent = 'Tools';
+    toolsHeadPending.append(toolsTitlePending);
+    const toolsPendingGrid = document.createElement('div');
+    toolsPendingGrid.className = 'wk-tools';
+    toolsPendingGrid.append(toolCard('building'), toolCard('logs'), toolCard('ai'));
+    toolsPending.append(toolsHeadPending, toolsPendingGrid);
+    main.append(head, roomsSection, toolsPending);
+    layout.append(side, main);
+    root.append(layout);
+    restoreMenuFocus(root, previouslyFocused);
+    return;
+  }
   const spaces = allSpaces().filter((space) => space.available);
-  headingCount.textContent = `${spaces.length} ${spaces.length === 1 ? 'space' : 'spaces'}`;
+  roomsCount.textContent = `${spaces.length} ${spaces.length === 1 ? 'space' : 'spaces'}`;
   for (const space of spaces) {
     list.append(
       spaceRow(
@@ -165,244 +264,74 @@ export function renderMenu(root: HTMLElement, callbacks: MenuCallbacks): void {
             else if (result.notice) showNotice(result.notice);
             // re-render so the list and the numbering stay honest
             renderMenu(root, callbacks);
+            root.querySelector<HTMLElement>('.menu-row')?.focus({ preventScroll: true });
           });
         },
       ),
     );
   }
+  if (spaces.length === 0) {
+    const empty = document.createElement('p');
+    empty.className = 'wk-empty';
+    empty.textContent = 'No saved spaces yet. Create one to start a room layout.';
+    list.append(empty);
+  }
+  roomsSection.append(roomsHead, list);
 
-  sideInner.append(topbar, list);
-  side.append(sideInner);
-  layout.append(brand, side);
-  root.append(layout, settingsButton);
+  const toolsSection = document.createElement('section');
+  toolsSection.className = 'wk-section';
+  toolsSection.setAttribute('aria-labelledby', 'wk-tools-heading');
+  const toolsHead = document.createElement('div');
+  toolsHead.className = 'wk-section-head';
+  const toolsTitle = document.createElement('h2');
+  toolsTitle.className = 'wk-section-title';
+  toolsTitle.id = 'wk-tools-heading';
+  toolsTitle.textContent = 'Tools';
+  toolsHead.append(toolsTitle);
+  const tools = document.createElement('div');
+  tools.className = 'wk-tools';
+  tools.append(toolCard('building'), toolCard('logs'), toolCard('ai'));
+  toolsSection.append(toolsHead, tools);
+
+  const provenanceSection = document.createElement('section');
+  provenanceSection.className = 'wk-section';
+  provenanceSection.setAttribute('aria-labelledby', 'wk-provenance-heading');
+  provenanceSection.innerHTML = `
+    <div class="wk-section-head">
+      <h2 class="wk-section-title" id="wk-provenance-heading">Data provenance</h2>
+    </div>
+    <ul class="wk-notes">
+      <li><strong>Rooms</strong><span>Backend state, events and risk scores. When the backend is unreachable the offline mock is marked and no risk scores are invented.</span></li>
+      <li><strong>Building</strong><span>Synthetic office demonstration with fixture events. Not live telemetry, and never mixed with room data.</span></li>
+      <li><strong>Logs &amp; AI</strong><span>Separate module pages. When a module is not part of this build, the page says so instead of showing a placeholder.</span></li>
+    </ul>
+  `;
+
+  main.append(head, roomsSection, toolsSection, provenanceSection);
+  layout.append(side, main);
+  root.append(layout);
+
+  restoreMenuFocus(root, previouslyFocused);
 }
 
-function startPixelMap(canvas: HTMLCanvasElement): void {
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-
-  const W = canvas.width;
-  const H = canvas.height;
-
-  // Distinct square pixels: a grid of cells, each drawn as a square with a gap.
-  const CELL = 4; // pixels per cell (including gap)
-  const GAP = 1;
-  const SIZE = CELL - GAP; // square size
-  const COLS = Math.floor(W / CELL);
-  const ROWS = Math.floor(H / CELL);
-
-  // Continent ellipses in a 120x60 reference space.
-  interface Blob { cx: number; cy: number; rx: number; ry: number; }
-  const BLOBS: Blob[] = [
-    // North America
-    { cx: 18, cy: 14, rx: 5, ry: 4 }, // Alaska
-    { cx: 24, cy: 19, rx: 7, ry: 6 }, // Canada
-    { cx: 26, cy: 26, rx: 6, ry: 4 }, // US
-    { cx: 27, cy: 29, rx: 2, ry: 2 }, // Florida
-    { cx: 29, cy: 29, rx: 3, ry: 3 }, // Mexico
-    { cx: 31, cy: 31, rx: 3, ry: 4 }, // Central America
-    { cx: 40, cy: 10, rx: 5, ry: 4 }, // Greenland
-    // South America
-    { cx: 38, cy: 40, rx: 5, ry: 9 },
-    { cx: 40, cy: 50, rx: 3, ry: 4 },
-    { cx: 38, cy: 55, rx: 2, ry: 2 },
-    // Europe
-    { cx: 56, cy: 16, rx: 3, ry: 3 }, // UK
-    { cx: 60, cy: 11, rx: 3, ry: 5 }, // Scandinavia
-    { cx: 60, cy: 18, rx: 5, ry: 5 }, // mainland
-    { cx: 63, cy: 20, rx: 2, ry: 3 }, // Italy
-    { cx: 56, cy: 22, rx: 3, ry: 3 }, // Iberia
-    // Africa
-    { cx: 60, cy: 30, rx: 7, ry: 9 },
-    { cx: 62, cy: 40, rx: 5, ry: 5 },
-    { cx: 66, cy: 44, rx: 3, ry: 3 },
-    { cx: 68, cy: 30, rx: 2, ry: 3 }, // horn
-    { cx: 58, cy: 44, rx: 2, ry: 2 }, // Madagascar
-    // Asia
-    { cx: 76, cy: 12, rx: 10, ry: 5 }, // Siberia
-    { cx: 80, cy: 10, rx: 7, ry: 3 },
-    { cx: 82, cy: 20, rx: 10, ry: 5 }, // China
-    { cx: 90, cy: 18, rx: 5, ry: 4 },
-    { cx: 76, cy: 28, rx: 4, ry: 5 }, // India
-    { cx: 86, cy: 30, rx: 5, ry: 4 }, // SE Asia
-    { cx: 90, cy: 34, rx: 3, ry: 3 },
-    { cx: 98, cy: 20, rx: 3, ry: 5 }, // Korea/Japan
-    { cx: 102, cy: 22, rx: 2, ry: 3 }, // Japan
-    // Australia
-    { cx: 100, cy: 42, rx: 7, ry: 4 },
-    { cx: 98, cy: 46, rx: 3, ry: 2 },
-    { cx: 106, cy: 44, rx: 2, ry: 2 }, // New Zealand
-    // Antarctica
-    { cx: 60, cy: 58, rx: 32, ry: 2 },
-  ];
-
-  const inBlob = (gx: number, gy: number): boolean => {
-    const rx = (gx / COLS) * 120;
-    const ry = (gy / ROWS) * 60;
-    for (const b of BLOBS) {
-      const dx = (rx - b.cx) / b.rx;
-      const dy = (ry - b.cy) / b.ry;
-      if (dx * dx + dy * dy <= 1) return true;
-    }
-    return false;
-  };
-
-  // Precompute land grid.
-  const land: boolean[] = new Array(COLS * ROWS).fill(false);
-  for (let r = 0; r < ROWS; r += 1) {
-    for (let c = 0; c < COLS; c += 1) {
-      land[r * COLS + c] = inBlob(c + 0.5, r + 0.5);
-    }
-  }
-
-  // Locations in 120x60 space -> cell coords.
-  const CITIES: Array<{ c: number; r: number; phase: number }> = [
-    { c: 86, r: 16, phase: 0.0 },
-    { c: 60, r: 13, phase: 1.3 },
-    { c: 35, r: 17, phase: 2.1 },
-    { c: 45, r: 39, phase: 3.4 },
-    { c: 95, r: 30, phase: 4.2 },
-    { c: 107, r: 18, phase: 5.1 },
-    { c: 111, r: 42, phase: 0.7 },
-    { c: 79, r: 22, phase: 2.8 },
-    { c: 66, r: 42, phase: 4.9 },
-    { c: 19, r: 17, phase: 3.0 },
-    { c: 75, r: 32, phase: 1.7 }, // Mumbai
-    { c: 62, r: 28, phase: 3.9 }, // Cairo
-    { c: 102, r: 16, phase: 5.6 }, // Seoul
-    { c: 42, r: 46, phase: 2.4 }, // Buenos Aires
-  ].map((city) => ({
-    c: Math.round((city.c / 120) * (COLS - 1)),
-    r: Math.round((city.r / 60) * (ROWS - 1)),
-    phase: city.phase,
-  }));
-
-  interface Pulse { a: number; b: number; t: number; speed: number; }
-  const pulses: Pulse[] = [];
-  let nextSpawn = 0.6;
-  let last = performance.now();
-  let elapsed = 0;
-  let handle = 0;
-
-  // A still map for reduced-motion users: no pulses and no animation loop.
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    ctx.fillStyle = '#000000';
-    ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = 'rgba(255,255,255,0.07)';
-    for (let r = 0; r < ROWS; r += 1) {
-      for (let c = 0; c < COLS; c += 1) {
-        if (land[r * COLS + c]) ctx.fillRect(c * CELL, r * CELL, SIZE, SIZE);
-      }
-    }
-    ctx.fillStyle = 'rgba(255,255,255,0.75)';
-    for (const city of CITIES) ctx.fillRect(city.c * CELL, city.r * CELL, SIZE, SIZE);
-    return;
-  }
-
-  // Bresenham line between two cells.
-  const lineCells = (c0: number, r0: number, c1: number, r1: number): Array<{ c: number; r: number }> => {
-    const cells: Array<{ c: number; r: number }> = [];
-    let x = c0, y = r0;
-    const dx = Math.abs(c1 - c0);
-    const dy = Math.abs(r1 - r0);
-    const sx = c0 < c1 ? 1 : -1;
-    const sy = r0 < r1 ? 1 : -1;
-    let err = dx - dy;
-    while (true) {
-      cells.push({ c: x, r: y });
-      if (x === c1 && y === r1) break;
-      const e2 = 2 * err;
-      if (e2 > -dy) { err -= dy; x += sx; }
-      if (e2 < dx) { err += dx; y += sy; }
-    }
-    return cells;
-  };
-
-  function spawnPulse(): void {
-    let a = Math.floor(Math.random() * CITIES.length);
-    let b = Math.floor(Math.random() * CITIES.length);
-    if (a === b) b = (b + 1) % CITIES.length;
-    pulses.push({ a, b, t: 0, speed: 0.25 + Math.random() * 0.2 });
-  }
-
-  function frame(now: number): void {
-    if (!canvas.isConnected) {
-      cancelAnimationFrame(handle);
-      return;
-    }
-    const delta = Math.min(0.05, (now - last) / 1000);
-    last = now;
-    elapsed += delta;
-
-    ctx!.fillStyle = '#000000';
-    ctx!.fillRect(0, 0, W, H);
-
-    // dimmed land pixels (distinct squares)
-    ctx!.fillStyle = 'rgba(255,255,255,0.07)';
-    for (let r = 0; r < ROWS; r += 1) {
-      for (let c = 0; c < COLS; c += 1) {
-        if (land[r * COLS + c]) {
-          ctx!.fillRect(c * CELL, r * CELL, SIZE, SIZE);
-        }
-      }
-    }
-
-    // occasional connections
-    nextSpawn -= delta;
-    if (nextSpawn <= 0) {
-      spawnPulse();
-      nextSpawn = 2.4 + Math.random() * 2.8;
-    }
-    for (let i = pulses.length - 1; i >= 0; i -= 1) {
-      const pulse = pulses[i];
-      pulse.t += pulse.speed * delta;
-      if (pulse.t >= 1) {
-        pulses.splice(i, 1);
-        continue;
-      }
-      const a = CITIES[pulse.a];
-      const b = CITIES[pulse.b];
-      const cells = lineCells(a.c, a.r, b.c, b.r);
-      const headIndex = Math.floor(pulse.t * (cells.length - 1));
-      // faint path
-      ctx!.fillStyle = 'rgba(255,255,255,0.04)';
-      for (const cell of cells) {
-        ctx!.fillRect(cell.c * CELL, cell.r * CELL, SIZE, SIZE);
-      }
-      // bright head with fading trail
-      for (let step = 0; step < 5; step += 1) {
-        const idx = headIndex - step;
-        if (idx < 0 || idx >= cells.length) continue;
-        const cell = cells[idx];
-        const alpha = 0.85 - step * 0.15;
-        ctx!.fillStyle = `rgba(255,255,255,${alpha.toFixed(3)})`;
-        ctx!.fillRect(cell.c * CELL, cell.r * CELL, SIZE, SIZE);
-      }
-    }
-
-    // location highlights
-    for (const city of CITIES) {
-      const breathe = 0.5 + Math.sin(elapsed * 1.6 + city.phase) * 0.5;
-      const alpha = 0.35 + breathe * 0.5;
-      ctx!.fillStyle = `rgba(255,255,255,${alpha.toFixed(3)})`;
-      const size = breathe > 0.7 ? CELL : SIZE;
-      ctx!.fillRect(city.c * CELL - (size - SIZE) / 2, city.r * CELL - (size - SIZE) / 2, size, size);
-    }
-
-    handle = requestAnimationFrame(frame);
-  }
-  handle = requestAnimationFrame(frame);
+/** Preserve keyboard position across a late re-render (e.g. backend list arriving). */
+function restoreMenuFocus(root: HTMLElement, label: string | null): void {
+  if (!label) return;
+  const match = [...root.querySelectorAll<HTMLElement>('[data-focus-key]')].find(
+    (element) => element.dataset.focusKey === label,
+  );
+  match?.focus({ preventScroll: true });
 }
 
 /** Backend status line, driven by the app-wide connection monitor (no polling or fetch of its own). */
 function startConnectionStatus(root: HTMLElement): void {
-  const text = root.querySelector<HTMLElement>('.menu-status-text');
   stopMenuStatus = connection.subscribe(({ link, connectedBefore }) => {
-    root.classList.toggle('menu-status-ok', link === 'live');
-    root.classList.toggle('menu-status-bad', link !== 'live');
-    if (text) {
-      text.textContent =
-        link === 'live' ? 'Backend connected' : link === 'offline' ? 'Backend offline' : connectedBefore ? 'Backend reconnecting…' : 'Connecting to backend…';
-    }
+    const view = chipFor(link, connectedBefore);
+    // Keep the shared connection-chip classes so the header and the home page read alike.
+    root.className = `menu-status wk-status hud-conn hud-conn-${link}`;
+    root.setAttribute('aria-label', `${view.label}. ${view.hint}`);
+    root.innerHTML = '<span class="hud-conn-glyph" aria-hidden="true"></span><span class="hud-conn-label"></span>';
+    root.querySelector<HTMLElement>('.hud-conn-glyph')!.textContent = view.glyph;
+    root.querySelector<HTMLElement>('.hud-conn-label')!.textContent = view.label;
   });
 }
