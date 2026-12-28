@@ -34,3 +34,10 @@ export function withoutReplayLink(href: string, base = 'http://threatscope.local
   const url = new URL(href, base);
   return `${url.pathname}${stripReplayParams(url.search)}${url.hash}`;
 }
+
+/** Remove the one-time deep-link parameters from the address bar without adding a history entry. */
+export function clearReplayQuery(): void {
+  const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  const next = withoutReplayLink(window.location.href);
+  if (next !== current) window.history.replaceState(window.history.state, '', next);
+}

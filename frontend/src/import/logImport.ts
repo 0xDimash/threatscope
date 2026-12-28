@@ -4,6 +4,7 @@ import { COMPACT_QUERY } from '../ui/compact';
 import { ALL_FILTERS, filterRecords, type RecordFilters } from './filters';
 import { SYNTHETIC_SAMPLE } from './fixtures';
 import { MAX_FILE_BYTES, MAX_LINE_CHARS, MAX_RECORDS, parseImportBytes } from './parse';
+import { REDACTED_SUMMARY_FILENAME, createRedactedSummaryExport } from './redactedSummary';
 import {
   FORMATS,
   FORMAT_LABELS,
@@ -177,6 +178,8 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
     visibleLimit: PAGE_SIZE,
     readRun: 0,
     activeReader: null as FileReader | null,
+    pendingDownloadUrl: null as string | null,
+    pendingRevokeTimer: null as number | null,
     disposed: false,
   };
 
@@ -308,6 +311,30 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
   successEl.hidden = true;
   const summaryEl = el('dl', 'ts-import-summary');
   summaryEl.setAttribute('aria-label', 'Import counts');
+
+  const exportSection = el('section', 'ts-import-export');
+  exportSection.hidden = true;
+  const exportTitleId = `${uid}-export-title`;
+  exportSection.setAttribute('aria-labelledby', exportTitleId);
+  const exportTitle = el('h3', 'ts-import-export-title', 'Redacted aggregate summary');
+  exportTitle.id = exportTitleId;
+  const exportCopy = el(
+    'p',
+    'ts-import-export-copy',
+    'Download a counts-only JSON summary with fixed categories and aggregate integers. It contains no raw records, hosts, IPs, asset names, filenames, paths or times. Counts are aggregated and may still be sensitive if shared; you choose where to share the file manually.',
+  );
+  const exportActions = el('div', 'ts-import-export-actions');
+  const exportBtn = el('button', 'ts-import-btn ts-import-export-btn', 'Download redacted summary (JSON)');
+  exportBtn.type = 'button';
+  exportBtn.disabled = true;
+  const exportHint = el(
+    'p',
+    'ts-import-hint',
+    `Fixed filename: ${REDACTED_SUMMARY_FILENAME} · created locally in this tab.`,
+  );
+  exportActions.append(exportBtn, exportHint);
+  exportSection.append(exportTitle, exportCopy, exportActions);
+
   const notesEl = el('div', 'ts-import-notes');
   notesEl.hidden = true;
 
@@ -385,7 +412,7 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
   moreBtn.type = 'button';
   moreWrap.append(moreNote, moreBtn);
 
-  successEl.append(summaryEl, notesEl, issuesSection, filtersBar, tableWrap, emptyEl, moreWrap);
+  successEl.append(summaryEl, exportSection, notesEl, issuesSection, filtersBar, tableWrap, emptyEl, moreWrap);
   resultsEl.append(resultHead, scopeNote, errorEl, successEl);
 
   const foot = el(
@@ -418,6 +445,58 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
     }
   }
 
+  function cancelPendingDownload(): void {
+    if (state.pendingRevokeTimer !== null) {
+      window.clearTimeout(state.pendingRevokeTimer);
+      state.pendingRevokeTimer = null;
+    }
+    const url = state.pendingDownloadUrl;
+    state.pendingDownloadUrl = null;
+    if (url) {
+      try {
+        URL.revokeObjectURL(url);
+      } catch {
+        // Already revoked.
+      }
+    }
+  }
+
+  function exportProvenance(): 'synthetic_sample' | 'local_import' | null {
+    if (state.sourceKind === 'synthetic') return 'synthetic_sample';
+    if (state.sourceKind === 'file') return 'local_import';
+    return null;
+  }
+
+  function downloadRedactedSummary(): void {
+    if (state.disposed || state.busy) return;
+    const result = state.result;
+    const provenance = exportProvenance();
+    if (!result || !provenance) return;
+    const payload = createRedactedSummaryExport(result, provenance);
+    if (!payload) {
+      exportSection.hidden = true;
+      exportBtn.disabled = true;
+      return;
+    }
+    cancelPendingDownload();
+    const url = URL.createObjectURL(new Blob([payload.content], { type: 'application/json' }));
+    state.pendingDownloadUrl = url;
+    const anchor = el('a');
+    anchor.href = url;
+    anchor.download = payload.filename;
+    anchor.rel = 'noopener';
+    anchor.hidden = true;
+    root.append(anchor);
+    anchor.click();
+    anchor.remove();
+    statusEl.textContent =
+      'Redacted aggregate summary prepared locally. Check your downloads folder; nothing was uploaded.';
+    state.pendingRevokeTimer = window.setTimeout(() => {
+      state.pendingRevokeTimer = null;
+      cancelPendingDownload();
+    }, 1000);
+  }
+
   function updateControls(): void {
     resetBtn.disabled = !(state.busy || state.result !== null || state.failure !== null);
     sampleBtn.disabled = state.busy;
@@ -446,6 +525,9 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
   }
 
   function clearSuccessDom(): void {
+    cancelPendingDownload();
+    exportSection.hidden = true;
+    exportBtn.disabled = true;
     provenanceEl.replaceChildren();
     summaryEl.replaceChildren();
     notesEl.replaceChildren();
@@ -613,6 +695,9 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
     } else {
       formatFilter.replaceChildren();
     }
+    const exportAvailable = createRedactedSummaryExport(result, exportProvenance()) !== null;
+    exportSection.hidden = !exportAvailable;
+    exportBtn.disabled = !exportAvailable;
     renderRecordTable();
   }
 
@@ -761,6 +846,7 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
   }
 
   function discard(): void {
+    cancelPendingDownload();
     const wasBusy = state.busy;
     state.readRun += 1;
     abortActiveRead();
@@ -789,6 +875,7 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
   }, { signal });
   sampleBtn.addEventListener('click', loadSynthetic, { signal });
   resetBtn.addEventListener('click', discard, { signal });
+  exportBtn.addEventListener('click', downloadRedactedSummary, { signal });
   severityFilter.addEventListener('change', () => {
     state.filters.severity = severityFilter.value as RecordFilters['severity'];
     state.visibleLimit = PAGE_SIZE;
@@ -818,6 +905,7 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
     if (state.disposed) return;
     state.disposed = true;
     listenerController.abort();
+    cancelPendingDownload();
     state.readRun += 1;
     abortActiveRead();
     state.busy = false;

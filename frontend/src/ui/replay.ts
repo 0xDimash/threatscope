@@ -17,7 +17,7 @@ import {
 import demoScenario from './demoScenario.json';
 import { isCompact } from './compact';
 import { addToDock, announceOpen, closeWhenOtherOpens } from './dock';
-import { parseReplayLink, withoutReplayLink } from './replayLink';
+import { clearReplayQuery, parseReplayLink } from './replayLink';
 
 export type ReplayMode = 'live' | 'demo' | 'history';
 
@@ -64,18 +64,6 @@ const WINDOWS: Array<{ label: string; minutes: number }> = [
 const PAGE_SIZE = 500;
 const MAX_EVENTS = 3000;
 const TICK_MS = 50;
-
-/** Remove the one-time deep-link parameters from the address bar without adding a history entry. */
-function dropReplayQuery(): void {
-  const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-  const next = withoutReplayLink(window.location.href);
-  if (next !== current) window.history.replaceState(window.history.state, '', next);
-}
-
-/** Called when leaving a room or opening the workspace: Home must not keep `?replay=demo`. */
-export function clearReplayQuery(): void {
-  dropReplayQuery();
-}
 
 function node<K extends keyof HTMLElementTagNameMap>(
   tag: K, className: string, text?: string,
@@ -246,7 +234,7 @@ export function mountReplay(hudHost: HTMLElement, host: ReplayHost): ReplayUi {
     const token = loadToken;
     mode = next;
     // Only the initial auto-start keeps the defence-link query; any later choice cleans the URL.
-    if (next !== 'demo' || !fromDeepLink) dropReplayQuery();
+    if (next !== 'demo' || !fromDeepLink) clearReplayQuery();
     host.onMode?.(next);
     if (next !== 'live' && folded) {
       folded = false; // they asked for a replay: show its controls, they can close them again
