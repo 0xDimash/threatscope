@@ -35,6 +35,7 @@ import type { SecurityEvent } from '../types/contract';
 import { roomBindings } from './roomMap';
 import { UNKNOWN_TARGET } from '../viz/arcEndpoints';
 import { CAMERA_LIMITS, focusPose, roomPose, stepCameraKey, type PoseInput } from './framing';
+import { disposeObjectTree } from './dispose';
 
 interface Device {
   id: string;
@@ -530,6 +531,7 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
   const frameTimes: number[] = [];
   let raf = 0;
   let running = false;
+  let disposed = false;
   let elapsed = 0;
   let eventTimer = 0;
   let figureMode = false;
@@ -846,7 +848,7 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
   const sceneApi: CityScene = {
     assetIds: devices.map((d) => d.id),
     start(): void {
-      if (running) return;
+      if (running || disposed) return;
       running = true;
       clock.start();
       loop();
@@ -858,6 +860,8 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
       clock.stop();
     },
     dispose(): void {
+      if (disposed) return;
+      disposed = true;
       sceneApi.stop();
       window.removeEventListener('resize', resize);
       canvas.removeEventListener('mousemove', onHoverMove);
@@ -874,6 +878,8 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
       labels.dispose();
       worldMap.texture.dispose();
       arcs.dispose();
+      disposeObjectTree(scene);
+      scene.clear();
       renderContext.dispose();
     },
     resize,
