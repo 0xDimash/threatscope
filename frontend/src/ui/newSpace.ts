@@ -5,7 +5,7 @@
  * Persistence (backend first, local cache second) lives in `spaces.ts`.
  */
 import { fetchInventory } from '../data';
-import { COMPONENT_KINDS, type ComponentKind, type RoomComponent } from '../scene/room';
+import { COMPONENT_KINDS, type ComponentKind, type RoomComponent } from '../scene/componentKinds';
 import { focusOpener, restoreFocus, trapFocus } from './dom';
 import { showNotice } from './notice';
 import { MAX_TITLE, createSpace, updateSpace, type SpaceDef } from './spaces';
