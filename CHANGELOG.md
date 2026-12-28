@@ -26,17 +26,21 @@ Each version has the same four headings, and a heading is left out when it is em
 
 1. Rename the `Unreleased` heading to the new version and date, and open a fresh `Unreleased` above it.
 2. Set the same number in `frontend/package.json`, `backend/pyproject.toml` and the `version=` in
-   `backend/app/main.py`. All three still say `0.1.0`.
+   `backend/app/main.py`. All three say `0.4.0`.
 3. Tag the merge commit: `git tag -a v0.4.0 -m "0.4.0" <commit> && git push origin v0.4.0`.
 
-Versions 0.1.0 to 0.3.0 below were assigned afterwards, one per sprint. They are not git tags yet.
-The commit to tag is given in each heading.
+Versions 0.1.0 to 0.4.0 below were assigned afterwards, one per sprint. They are not git tags yet.
+Earlier headings give the commit to tag.
 
 ---
 
 ## Unreleased
 
-Work on `main` since 0.3.0 (sprint 4, 10 to 23 December). It becomes 0.4.0 when the sprint closes.
+---
+
+## 0.4.0 — 2026-12-29
+
+**Product workspace and local evidence** (sprint 4).
 
 ### Added
 
@@ -48,12 +52,39 @@ Work on `main` since 0.3.0 (sprint 4, 10 to 23 December). It becomes 0.4.0 when 
   and shows a message when the API is unreachable or a request fails (#56)
 - **Version and release notes in the app.** Settings has a "What's new" section with the current
   version and what changed in each one, and the landing page shows the version. Both are read from
-  this file, so the number can no longer drift from it
+  this file, so the number can no longer drift from it (#65)
 - **Hide and resize HUD panels**, with enter animations (#58)
 - **Syslog and Windows Event sources** can now be posted to `/api/ingest`. The parsers existed
   since 0.3.0 but were not registered (#59)
 - **Timeline demo scenario.** The recorded scenario mixes Zeek, Suricata, syslog and Windows Event
   events and covers every kill-chain stage (#61)
+- **Phone layout.** One dock bar, Easy mode and a per-attack filter in the timeline (#62)
+- **Network map and attack path.** Physical and logical views, a calculated likely attack path per
+  event (not an observed path), device model, interface and VLAN details, and known CVEs with
+  patch status (#69)
+- **Incident exports and guidance.** CSV and JSON event export, a Markdown report per event, and
+  danger level with first actions from built-in rules; optional Claude analysis stays off by
+  default (#69)
+- **Parser evaluation benchmark.** A reproducible 73-record synthetic corpus and per-source,
+  per-event-type classification metrics for Zeek, Suricata, syslog and Windows Event (#70)
+- **Synthetic office building.** A fictional three-floor office can be explored by floor, room and
+  device. Explicit modeled demo cable routes show synthetic event evidence and are labelled as
+  fictional, not observed or guaranteed real paths
+- **Local log preview.** Bounded files are reviewed in browser memory only: up to 2 MiB, 5,000
+  records and 16,384 characters per line for normalized JSON, Suricata, Zeek notice and RFC 5424
+  syslog. Files are not uploaded, stored or ingested, and cannot change live scenes or risk scores
+- **AI skills and MCP guidance.** A local workspace documents the existing read tools and four
+  Agent Skills with read-only configuration snippets. The page does not connect to an AI service
+  or MCP server and does not enable writes
+- **Unified workspace shell.** Workspace home and routes for rooms, the office building, local logs
+  and AI guidance, with compact layouts below 900 px and touch-safe controls (#77)
+- **Accessibility and dialog navigation.** Clear labels, focus-trapped dialogs with focus return,
+  keyboard-accessible controls and reduced-motion behavior (#77)
+- **Russian and Kazakh landing.** English, Russian and Kazakh pages with a language menu,
+  translated metadata, share images and `hreflang`/sitemap entries; the app remains English-only
+  (#76, #77)
+- **Seasonal landing decoration.** Winter garland and snow appear only from 20 December to 7
+  January and respect reduced motion (#77)
 
 ### Changed
 
@@ -61,17 +92,17 @@ Work on `main` since 0.3.0 (sprint 4, 10 to 23 December). It becomes 0.4.0 when 
   events stay readable and the frame cost stops growing with the event rate (#57)
 - **60 fps numbers** for the room are measured in a standalone browser and written down in
   `docs/scene.md` (#57)
+- **Ingest authentication.** `POST /api/ingest*` requires a bearer token (#45)
+- **Landing story.** The landing page tells one recorded attack as a scroll-driven 3D city, with
+  reduced-motion and no-WebGL fallbacks (#75)
+- **Resource lifecycle.** Room geometries, materials and textures, HUD/menu listeners, and building
+  camera and animation state are disposed or cancelled when views are rebuilt or left (#77)
 
 ### Fixed
 
 - Every arc was drawn twice because the feed was opened twice. Draw calls at 10 events per second
   dropped from 138 to 99 (#57)
-
-### In review (not on `main` yet)
-
-- Phone layout with one dock bar, Easy mode and a per-attack filter in the timeline (#62)
-- Simulator sends the ingest bearer token (#60)
-- Ingest bearer token required on `POST /api/ingest*` (#45)
+- **Simulator authentication.** The simulator now sends the ingest bearer token (#60)
 
 ---
 
