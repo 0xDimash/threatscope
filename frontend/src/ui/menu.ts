@@ -85,6 +85,7 @@ export function renderMenu(root: HTMLElement, callbacks: MenuCallbacks): void {
 
   const pixelMap = document.createElement('canvas');
   pixelMap.className = 'menu-pixelmap';
+  pixelMap.setAttribute('aria-hidden', 'true');
   pixelMap.width = 240;
   pixelMap.height = 120;
   brand.append(pixelMap);

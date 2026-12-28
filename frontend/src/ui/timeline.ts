@@ -271,7 +271,7 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
     if (rows.length === 0) rows = ROWS.filter((row) => row !== 'other');
     const height = AXIS_H + rows.length * rowH() + 4;
     const canvas = svg('svg', {
-      class: 'tl-svg', width, height, viewBox: `0 0 ${width} ${height}`, role: 'img',
+      class: 'tl-svg', width, height, viewBox: `0 0 ${width} ${height}`, role: 'group',
       'aria-label': `${plural(view.length, 'event', 'events')} by kill-chain stage`,
     });
 
