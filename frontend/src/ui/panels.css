@@ -228,7 +228,7 @@ body.hud-resizing .hud-panel-resize::after {
 }
 
 /* desktop: the side panel, replay bar and timeline slide in; they follow the Events panel width */
-@media (min-width: 769px) and (not ((max-height: 500px) and (max-width: 950px))) {
+@media (min-width: 900px) and (not ((max-height: 500px) and (max-width: 950px))) {
   :root .hud-panel {
     box-sizing: border-box;
     width: var(--events-w);
@@ -277,7 +277,7 @@ body.hud-resizing .hud-panel-resize::after {
 }
 
 /* between the side panel and the phone layout the replay bar has to wrap instead of overflowing */
-@media (min-width: 769px) and (max-width: 1000px) and (not ((max-height: 500px) and (max-width: 950px))) {
+@media (min-width: 900px) and (max-width: 1000px) and (not ((max-height: 500px) and (max-width: 950px))) {
   :root .replay-row {
     flex-wrap: wrap;
   }
@@ -290,7 +290,7 @@ body.hud-resizing .hud-panel-resize::after {
 }
 
 /* phones: the sheet and its own toggle stay as they are; the desktop controls are not shown */
-@media (max-width: 768px), (max-height: 500px) and (max-width: 950px) {
+@media (max-width: 899px), (max-height: 500px) and (max-width: 950px) {
   .hud-panel-collapse,
   .hud-panel-resize,
   .hud-panel-tab {

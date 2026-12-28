@@ -8,7 +8,7 @@
    The 3D view takes whatever the others leave, and is resized, not covered, when a panel opens.
    Rules: every tap target is at least 44px; secondary text is light enough to read on a dim screen. */
 
-@media (max-width: 768px), (max-height: 500px) and (max-width: 950px) {
+@media (max-width: 899px), (max-height: 500px) and (max-width: 950px) {
   :root {
     --tap: 44px;
     --gap: 12px;
@@ -500,7 +500,7 @@
 }
 
 /* ----- menu and dialogs: tap targets and legible secondary text ----- */
-@media (max-width: 768px), (max-height: 500px) and (max-width: 950px) {
+@media (max-width: 899px), (max-height: 500px) and (max-width: 950px) {
   .menu-new,
   .menu-settings-bottom,
   .menu-row,
@@ -546,7 +546,7 @@
   }
 }
 
-@media (max-width: 768px), (max-height: 500px) and (max-width: 950px) {
+@media (max-width: 899px), (max-height: 500px) and (max-width: 950px) {
   .modal-close,
   .menu-row-edit,
   .menu-row-delete,
@@ -575,7 +575,7 @@
   }
 }
 
-@media (max-width: 768px), (max-height: 500px) and (max-width: 950px) {
+@media (max-width: 899px), (max-height: 500px) and (max-width: 950px) {
   .menu-row-edit,
   .menu-row-delete {
     color: #a4a8af;
@@ -610,7 +610,7 @@
   }
 }
 
-@media (max-width: 768px), (max-height: 500px) and (max-width: 950px) {
+@media (max-width: 899px), (max-height: 500px) and (max-width: 950px) {
   .menu-row-meta,
   .menu-side-count {
     font-size: 12.5px;
@@ -648,13 +648,13 @@
   }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 899px) {
   .menu-side {
     padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px));
   }
 }
 
-@media (max-width: 768px), (max-height: 500px) and (max-width: 950px) {
+@media (max-width: 899px), (max-height: 500px) and (max-width: 950px) {
   .menu-settings-bottom {
     bottom: calc(18px + env(safe-area-inset-bottom, 0px));
   }

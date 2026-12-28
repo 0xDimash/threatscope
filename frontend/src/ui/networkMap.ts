@@ -7,6 +7,7 @@ import { analyseEvent, investigateEvent, markCve, type AssetExposure, type Inven
 import type { Asset, LinkLayer, SecurityEvent } from '../types/contract';
 import { describeFailure } from './apiMessages';
 import { MISSING, indexAssets, modelLabel, textOrDash } from './assetInfo';
+import { COMPACT_QUERY } from './compact';
 import { button, el, openDialog } from './dom';
 import { investigationReport } from './eventExport';
 import { openCveCount, type ExposureIndex } from './exposure';
@@ -32,7 +33,7 @@ export interface NetworkMapOptions {
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const MARGIN = 24;
 /** Phone breakpoint shared with networkMap.css: the map takes the whole screen and stacks the side. */
-const compactQuery = '(max-width: 768px), (max-height: 500px) and (max-width: 950px)';
+const compactQuery = COMPACT_QUERY;
 /** Height reserved at the top of the phone map for the zoom controls. */
 const COMPACT_TOP_INSET = 58;
 

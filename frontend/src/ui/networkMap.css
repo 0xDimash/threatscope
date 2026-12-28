@@ -417,7 +417,7 @@ body.figure-mode :is(.hud-export, .hud-detail-actions) {
   text-decoration: line-through;
 }
 
-@media (max-width: 768px), (max-height: 500px) and (max-width: 950px) {
+@media (max-width: 899px), (max-height: 500px) and (max-width: 950px) {
   .netmap {
     width: 100vw;
     height: 100vh;

@@ -28,7 +28,7 @@ body {
 /* Desktop: stop the 3D view under the floating Events panel instead of letting the panel blur
    and hide devices. panels.ts publishes --events-inset (panel + gutter, or its collapsed inset)
    and the canvas ResizeObserver re-frames the camera. Phones use the grid layout in mobile.css. */
-@media (min-width: 769px) and (min-height: 501px), (min-width: 951px) {
+@media (min-width: 900px) and (min-height: 501px), (min-width: 951px) {
   body:not(.figure-mode) #scene {
     width: calc(100% - var(--events-inset, 350px));
   }
@@ -369,7 +369,7 @@ body {
   }
 }
 
-@media (max-width: 768px), (max-height: 500px) and (max-width: 950px) {
+@media (max-width: 899px), (max-height: 500px) and (max-width: 950px) {
   .hud-banner {
     left: 12px;
     right: 12px;
@@ -484,7 +484,7 @@ body {
   color: #000000;
 }
 
-@media (max-width: 768px), (max-height: 500px) and (max-width: 950px) {
+@media (max-width: 899px), (max-height: 500px) and (max-width: 950px) {
   .feed-control {
     top: 96px;
   }
