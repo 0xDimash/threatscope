@@ -29,8 +29,9 @@ Each version has the same four headings, and a heading is left out when it is em
    `backend/app/main.py`. All three say `0.4.0`.
 3. Tag the merge commit: `git tag -a v0.4.0 -m "0.4.0" <commit> && git push origin v0.4.0`.
 
-Versions 0.1.0 to 0.4.0 below were assigned afterwards, one per sprint. They are not git tags yet.
-Earlier headings give the commit to tag.
+Versions 0.1.0 to 0.3.0 below were assigned afterwards, one per sprint. They are not git tags yet;
+earlier headings give the commit to tag. 0.4.0 is tagged normally on its merge commit after merge,
+not retroactively assigned.
 
 ---
 
@@ -51,8 +52,9 @@ Earlier headings give the commit to tag.
 - **Connection states in the HUD.** The HUD says whether the feed is live, reconnecting or offline,
   and shows a message when the API is unreachable or a request fails (#56)
 - **Version and release notes in the app.** Settings has a "What's new" section with the current
-  version and what changed in each one, and the landing page shows the version. Both are read from
-  this file, so the number can no longer drift from it (#65)
+  version and what changed in each one, and the app home screen (the workspace home inside the
+  app, not the public landing website) shows the version. Both are read from this file, so the
+  number can no longer drift from it (#65)
 - **Hide and resize HUD panels**, with enter animations (#58)
 - **Syslog and Windows Event sources** can now be posted to `/api/ingest`. The parsers existed
   since 0.3.0 but were not registered (#59)
@@ -77,7 +79,7 @@ Earlier headings give the commit to tag.
   Agent Skills with read-only configuration snippets. The page does not connect to an AI service
   or MCP server and does not enable writes
 - **Unified workspace shell.** Workspace home and routes for rooms, the office building, local logs
-  and AI guidance, with compact layouts below 900 px and touch-safe controls (#77)
+  and AI guidance, with compact layouts below 900 px and touch-safe controls
 - **Accessibility and dialog navigation.** Clear labels, focus-trapped dialogs with focus return,
   keyboard-accessible controls and reduced-motion behavior (#77)
 - **Russian and Kazakh landing.** English, Russian and Kazakh pages with a language menu,
@@ -95,8 +97,9 @@ Earlier headings give the commit to tag.
 - **Ingest authentication.** `POST /api/ingest*` requires a bearer token (#45)
 - **Landing story.** The landing page tells one recorded attack as a scroll-driven 3D city, with
   reduced-motion and no-WebGL fallbacks (#75)
-- **Resource lifecycle.** Room geometries, materials and textures, HUD/menu listeners, and building
-  camera and animation state are disposed or cancelled when views are rebuilt or left (#77)
+- **Resource lifecycle.** Room geometries, materials and textures, and HUD/menu listeners are
+  disposed or cancelled when views are rebuilt or left. Building camera and animation state is
+  disposed or cancelled when the building view is left.
 
 ### Fixed
 
