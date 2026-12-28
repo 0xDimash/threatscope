@@ -45,6 +45,7 @@ function bounds(pose: { position: number[]; target: number[] }, aspect: number) 
 const landscape = roomPose(devices, 1.6);
 check('landscape keeps the established diagonal view', landscape.position.every((v, i) => v === LEGACY_POSITION[i]) && landscape.target.every((v, i) => v === LEGACY_TARGET[i]));
 check('empty layout falls back to the landscape view', roomPose([], 0.6).position[0] === LEGACY_POSITION[0]);
+check('explicit narrow=false keeps the diagonal view (desktop with Events panel)', roomPose(devices, 1.2, 55, [], false).position[0] === LEGACY_POSITION[0]);
 
 for (const aspect of [0.5, 0.577, 0.85, 1.0, 1.2]) {
   const pose = roomPose(devices, aspect);

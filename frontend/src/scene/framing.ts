@@ -48,8 +48,9 @@ export function roomPose(
   aspect: number,
   fov = 55,
   extraPoints: readonly (readonly [number, number, number])[] = [],
+  narrow = aspect < NARROW_ASPECT,
 ): PoseInput {
-  if (aspect >= NARROW_ASPECT || devices.length === 0) {
+  if (!narrow || devices.length === 0) {
     return { position: [...LEGACY_POSITION], target: [...LEGACY_TARGET] };
   }
   const corners = [...deviceCorners(devices), ...extraPoints.map((p) => new Vector3(...p))];

@@ -34,7 +34,7 @@ import type { CameraPose, CityScene, SceneStats } from './types';
 import type { SecurityEvent } from '../types/contract';
 import { roomBindings } from './roomMap';
 import { UNKNOWN_TARGET } from '../viz/arcEndpoints';
-import { CAMERA_LIMITS, focusPose, roomPose, stepCameraKey, type PoseInput } from './framing';
+import { CAMERA_LIMITS, NARROW_ASPECT, focusPose, roomPose, stepCameraKey, type PoseInput } from './framing';
 import { disposeObjectTree } from './dispose';
 
 interface Device {
@@ -266,9 +266,18 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
   const motionQuery = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   let reducedMotion = Boolean(motionQuery?.matches);
 
+  // Phones (narrow canvas) use the fitted axis view whenever they get taller than wide; a wide
+  // desktop canvas made narrower by the Events panel keeps the diagonal room view, which already
+  // fits its devices at a narrower aspect.
+  function poseFor(width: number, height: number, fov: number): PoseInput {
+    const aspect = width / Math.max(1, height);
+    const narrow = width <= 900 ? aspect < NARROW_ASPECT : aspect < 0.95;
+    return roomPose(devices, aspect, fov, framePoints, narrow);
+  }
+
   const initialAspect = canvas.clientWidth / Math.max(1, canvas.clientHeight);
   const camera = new PerspectiveCamera(55, initialAspect, 0.1, 200);
-  const startPose = roomPose(devices, initialAspect, camera.fov, framePoints);
+  const startPose = poseFor(canvas.clientWidth, canvas.clientHeight, camera.fov);
   camera.position.set(...startPose.position);
 
   const controls = new OrbitControls(camera, canvas);
@@ -566,7 +575,7 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
     camera.updateProjectionMatrix();
     // Reframe an untouched view when the canvas shape changes (phone panel open, rotate); an
     // explicit orbit/zoom/focus always stays where the user put it.
-    if (aspectChanged && !focusAnim && !userAdjusted) applyPose(roomPose(devices, aspect, camera.fov, framePoints));
+    if (aspectChanged && !focusAnim && !userAdjusted) applyPose(poseFor(width, height, camera.fov));
     viewWidth = Math.max(1, width);
     viewHeight = Math.max(1, height);
     renderContext.setSize(bufW, bufH);
@@ -792,15 +801,13 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
     userAdjusted = true;
     applyPose(next);
   };
-  const onCanvasPointerDown = (): void => {
-    canvas.focus({ preventScroll: true });
-  };
+  // Keyboard orbit/zoom works after Tab reaches the canvas; pointer interaction never moves focus
+  // here, so clicking or tapping the scene does not paint a keyboard focus ring around it.
   canvas.addEventListener('keydown', onCanvasKeyDown);
-  canvas.addEventListener('pointerdown', onCanvasPointerDown);
 
   function resetView(): void {
     userAdjusted = false;
-    moveToPose(roomPose(devices, camera.aspect, camera.fov, framePoints));
+    moveToPose(poseFor(viewWidth, viewHeight, camera.fov));
   }
 
   function setFigureMode(on: boolean): void {
@@ -874,7 +881,6 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
       canvas.removeEventListener('mousemove', onHoverMove);
       canvas.removeEventListener('mouseleave', onHoverLeave);
       canvas.removeEventListener('keydown', onCanvasKeyDown);
-      canvas.removeEventListener('pointerdown', onCanvasPointerDown);
       if (addedTabIndex) canvas.removeAttribute('tabindex');
       if (addedAriaLabel) canvas.removeAttribute('aria-label');
       motionQuery?.removeEventListener?.('change', onMotionChange);
