@@ -1,6 +1,8 @@
 import { initStory } from './story';
+import { initWinterSnow } from './winter';
 
 initStory();
+initWinterSnow();
 
 // The language menu closes like any other menu.
 const menu = document.querySelector<HTMLDetailsElement>('.lang');
