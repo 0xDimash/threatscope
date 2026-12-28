@@ -1603,6 +1603,10 @@ body .ai-ws .ai-ws-copy-btn {
   background: var(--surface-2);
 }
 
+body .ai-ws .ai-ws-code {
+  min-height: 44px;
+}
+
 body .ai-ws .ai-ws-copy-btn:hover {
   border-color: var(--accent);
   background: var(--accent);

@@ -822,6 +822,12 @@
     height: var(--tap);
     color: var(--ink-soft);
   }
+  /* release summaries are disclosure controls too: keep the whole row tappable */
+  .whats-new-release > summary {
+    align-items: center;
+    min-height: var(--tap);
+    padding: 4px 0;
+  }
   .modal-note,
   .modal-row-text span {
     color: var(--ink-soft);
@@ -834,7 +840,7 @@
     font-size: 14px;
   }
   .modal-foot {
-    color: #8a8e95;
+    color: var(--ink-soft);
   }
   .field-input {
     font-size: 16px; /* keeps iOS Safari from zooming when an input takes focus */

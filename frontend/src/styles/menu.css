@@ -900,6 +900,11 @@ summary:focus-visible,
   color: var(--accent);
 }
 
+/* keep the ring inside the full-height rail so the top edge is never clipped */
+.topbar-navitem:focus-visible {
+  outline-offset: -3px;
+}
+
 .topbar-actions {
   display: flex;
   align-items: center;
