@@ -12,14 +12,6 @@ export function labelSpriteHeight(distance: number, fovDeg: number, viewportHeig
   return (2 * d * tanHalf * Math.max(1, targetPx)) / h;
 }
 
-/**
- * World-space lift along the camera's up axis for a screen-space label shift. `offsetY` is CSS
- * "positive = down" (as returned by layoutLabels), the world up axis is the opposite sign.
- */
-export function labelWorldLift(offsetY: number, worldHeight: number, targetPx: number): number {
-  return (-offsetY * worldHeight) / Math.max(1, targetPx);
-}
-
 export interface LabelCandidate {
   id: string;
   /** Screen-space centre of the label anchor, CSS px. */

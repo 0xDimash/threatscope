@@ -2,7 +2,7 @@
  * Tests for the screen-sized device-label helper. Plain script; run from `frontend/`:
  *   node_modules/.bin/esbuild src/scene/labels.test.ts --bundle --platform=node --format=esm | node --input-type=module
  */
-import { labelSpriteHeight, labelWorldLift, layoutLabels, type LabelCandidate } from './labels';
+import { labelSpriteHeight, layoutLabels, type LabelCandidate } from './labels';
 
 let failures = 0;
 function check(name: string, ok: boolean): void {
@@ -16,10 +16,6 @@ check('label height follows perspective projection', Math.abs(at(10, 55, 1000, 3
 check('label grows with camera distance', at(20, 55, 1000, 30) > at(10, 55, 1000, 30));
 check('label shrinks on a taller viewport', at(10, 55, 2000, 30) < at(10, 55, 1000, 30));
 check('label stays finite for bad input', Number.isFinite(at(0, 0, 0, 0)) && at(0, 0, 0, 0) > 0);
-// CSS offsetY negative is "up"; camera-up lift must therefore be positive for that shift.
-check('screen-up nudge lifts along camera up', labelWorldLift(-13, 1.3, 26) > 0 && Math.abs(labelWorldLift(-13, 1.3, 26) - 0.65) < 1e-9);
-check('screen-down nudge lowers along camera up', labelWorldLift(13, 1.3, 26) < 0);
-check('no nudge means no world shift', labelWorldLift(0, 1.3, 26) === 0);
 
 // collision layout
 const viewport = { width: 800, height: 600 };
@@ -62,6 +58,13 @@ const overlaps = (a: { x: number; y: number }, b: { x: number; y: number }): boo
     for (let j = i + 1; j < shown.length; j += 1) if (overlaps(shown[i], shown[j])) clash = true;
   }
   check('no two visible labels overlap', !clash);
+}
+
+{
+  // maxNudges 0 is the "keep the label on its own device" mode: a collision hides instead of moving.
+  const placed = layoutLabels([candidate('low', 200, 210, 5), candidate('high', 200, 200, 1)], viewport, { maxNudges: 0 });
+  check('with nudges off the higher priority label stays', placed.find((p) => p.id === 'high')!.visible);
+  check('with nudges off a colliding label hides instead of drifting', !placed.find((p) => p.id === 'low')!.visible);
 }
 
 if (failures > 0) throw new Error(`${failures} label test(s) failed`);

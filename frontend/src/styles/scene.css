@@ -16,6 +16,15 @@ body {
   touch-action: none;
 }
 
+#scene:focus {
+  outline: none;
+}
+
+#scene:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: -4px;
+}
+
 #hud {
   position: fixed;
   inset: 0;
@@ -480,6 +489,10 @@ body.figure-mode #scene,
 body.figure-mode #hud,
 body.figure-mode #hud * {
   cursor: none !important;
+}
+
+body.figure-mode #scene:focus-visible {
+  outline: none;
 }
 
 body.figure-mode .feed-control,
