@@ -770,6 +770,14 @@
   }
 }
 
+@media (max-width: 899px), (max-height: 500px) and (max-width: 950px) {
+  .ai-ws-more > summary {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
 @media (max-width: 560px) {
   .ai-ws-shell {
     padding: 16px 14px 36px;
