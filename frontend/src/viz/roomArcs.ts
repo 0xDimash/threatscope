@@ -25,6 +25,8 @@ export interface RoomArcsLayer {
   setColor(hex: number): void;
   /** Remove every arc in flight. New spawns are unaffected. */
   clear(): void;
+  /** True while an arc with an unmapped destination is on screen (the marker is showing). */
+  hasUnknownTarget(): boolean;
   dispose(): void;
 }
 
@@ -260,7 +262,10 @@ export function createRoomArcsLayer(options: {
     scene.remove(group);
   }
 
-  const layer: RoomArcsLayer = { group, spawn, update, resize, setColor, clear, dispose };
+  const layer: RoomArcsLayer = {
+    group, spawn, update, resize, setColor, clear, dispose,
+    hasUnknownTarget: () => marker.visible,
+  };
   liveLayers.add(layer);
   return layer;
 }

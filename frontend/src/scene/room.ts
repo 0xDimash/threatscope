@@ -6,7 +6,10 @@ import {
   CanvasTexture,
   Color,
   DirectionalLight,
+  EdgesGeometry,
   Group,
+  LineBasicMaterial,
+  LineSegments,
   LinearFilter,
   Mesh,
   MeshBasicMaterial,
@@ -23,10 +26,11 @@ import {
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { createRenderContext, createRenderer, type RenderContext } from './renderer';
 import { createRoomArcsLayer } from '../viz/roomArcs';
-import { LabelFactory, labelSpriteHeight } from './labels';
+import { LabelFactory, labelSpriteHeight, labelWorldLift, layoutLabels, type LabelCandidate } from './labels';
 import type { CameraPose, CityScene, SceneStats } from './types';
 import type { SecurityEvent } from '../types/contract';
 import { roomBindings } from './roomMap';
+import { UNKNOWN_TARGET } from '../viz/arcEndpoints';
 
 interface Device {
   id: string;
@@ -220,8 +224,8 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
   scene.background = new Color(0x000000);
 
   // Materials that swap to a print-friendly colour in figure mode (dark = live look).
-  const themed: Array<{ material: MeshBasicMaterial; dark: number; light: number }> = [];
-  function themedMaterial(material: MeshBasicMaterial, light: number): MeshBasicMaterial {
+  const themed: Array<{ material: MeshBasicMaterial | LineBasicMaterial; dark: number; light: number }> = [];
+  function themedMaterial<T extends MeshBasicMaterial | LineBasicMaterial>(material: T, light: number): T {
     themed.push({ material, dark: material.color.getHex(), light });
     return material;
   }
@@ -289,8 +293,27 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
   scene.add(roomGroup);
 
   const labels = new LabelFactory(options.labels ?? true);
-  const labelSprites: Array<{ sprite: Sprite; text: string }> = [];
   const labelPos = new Vector3();
+  const cameraUp = new Vector3();
+  interface RoomLabel {
+    sprite: Sprite;
+    aspect: number;
+    anchor: Vector3;
+    px: number;
+    kind: 'device' | 'external' | 'unknown';
+    deviceId?: string;
+  }
+  const labelEntries: RoomLabel[] = [];
+
+  function addPill(
+    text: string, anchor: Vector3, px: number, kind: RoomLabel['kind'], deviceId?: string,
+  ): void {
+    const pill = labels.createPill(text, '#ffffff');
+    if (!pill) return;
+    pill.sprite.position.copy(anchor);
+    devicesGroup.add(pill.sprite);
+    labelEntries.push({ sprite: pill.sprite, aspect: pill.aspect, anchor, px, kind, deviceId });
+  }
 
   const devicesGroup = new Group();
   devicesGroup.name = 'devices';
@@ -300,8 +323,24 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
   const positions = new Map<string, Vector3>();
   const meshById = new Map<string, Mesh>();
   const materialById = new Map<string, MeshBasicMaterial>();
+  const deviceById = new Map<string, Device>();
 
   const devices = options.layout ? devicesFromLayout(options.layout) : DEVICES;
+  const edgeMaterial = new LineBasicMaterial({ color: 0x000000 });
+
+  /** Clear top of any stack on this footprint, so a lower device's label is never drawn on the box above. */
+  function stackTop(dev: Device): number {
+    let top = dev.pos.y + dev.size.y;
+    for (const other of devices) {
+      if (other === dev) continue;
+      const overlapX = Math.abs(other.pos.x - dev.pos.x) <= (other.size.x + dev.size.x) / 2 - 0.05;
+      const overlapZ = Math.abs(other.pos.z - dev.pos.z) <= (other.size.z + dev.size.z) / 2 - 0.05;
+      if (overlapX && overlapZ && other.pos.y >= dev.pos.y + dev.size.y - 0.25) {
+        top = Math.max(top, other.pos.y + other.size.y);
+      }
+    }
+    return top;
+  }
 
   for (const dev of devices) {
     const mat = themedMaterial(new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1.0 }), 0xdde1e7);
@@ -314,25 +353,29 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
     clickables.push(box);
     meshById.set(dev.id, box);
     materialById.set(dev.id, mat);
+    deviceById.set(dev.id, dev);
     devicesGroup.add(box);
 
-    // wireframe edges for contrast
-    const edges = new Mesh(
-      new BoxGeometry(dev.size.x + 0.02, dev.size.y + 0.02, dev.size.z + 0.02),
-      new MeshBasicMaterial({ color: 0x000000, wireframe: true }),
+    // Crisp silhouette edges only: a triangle wireframe draws a diagonal across every face.
+    const edges = new LineSegments(
+      new EdgesGeometry(new BoxGeometry(dev.size.x, dev.size.y, dev.size.z)),
+      edgeMaterial,
     );
     edges.position.copy(box.position);
     devicesGroup.add(edges);
 
     positions.set(dev.id, box.position.clone());
-
-    const label = labels.create(dev.name, '#ffffff', 3.2, 0.6, true);
-    if (label) {
-      label.position.set(dev.pos.x, dev.pos.y + dev.size.y + 0.45, dev.pos.z);
-      labelSprites.push({ sprite: label, text: dev.name });
-      devicesGroup.add(label);
-    }
+    addPill(dev.name, new Vector3(dev.pos.x, stackTop(dev) + 0.45, dev.pos.z), 26, 'device', dev.id);
   }
+
+  // Focus frame for the selected/hovered device: crisp outside edge, never animated.
+  const focusFrame = new LineSegments(
+    new EdgesGeometry(new BoxGeometry(1, 1, 1)),
+    themedMaterial(new LineBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true }), 0x15171a),
+  );
+  focusFrame.renderOrder = 8;
+  focusFrame.visible = false;
+  devicesGroup.add(focusFrame);
 
   // external origin marker (where attacks come from)
   // external origin marker: torus frame enclosing a pixel world map
@@ -354,6 +397,8 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
   uplinkGroup.add(mapPlane);
 
   devicesGroup.add(uplinkGroup);
+  addPill('EXTERNAL ORIGIN', new Vector3(0, 6.1, -6.0), 20, 'external');
+  addPill('UNKNOWN TARGET', UNKNOWN_TARGET.clone().add(new Vector3(0, 0.95, 0)), 20, 'unknown');
 
   // Events carry inventory asset ids; give the arc layer the same coordinates under
   // those ids so an arc lands on the device that represents the asset.
@@ -428,6 +473,26 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
     bufferSize = { width: bufW, height: bufH };
   }
 
+  let hoveredId: string | null = null;
+  let highlightedId: string | null = null;
+
+  function activeDeviceId(): string | null {
+    return figureMode ? null : hoveredId ?? highlightedId;
+  }
+
+  /** Focus the selected/hovered device by fading the others and framing it, never by pulsing. */
+  function applyActiveVisuals(): void {
+    const active = activeDeviceId();
+    for (const [id, mat] of materialById) mat.opacity = active === null || id === active ? 1 : 0.3;
+    const dev = active ? deviceById.get(active) : undefined;
+    focusFrame.visible = Boolean(dev);
+    if (dev) {
+      focusFrame.position.set(dev.pos.x, dev.pos.y + dev.size.y / 2, dev.pos.z);
+      focusFrame.scale.set(dev.size.x + 0.14, dev.size.y + 0.14, dev.size.z + 0.14);
+    }
+    canvas.style.cursor = figureMode ? 'none' : active ? 'pointer' : '';
+  }
+
   function render(): void {
     const delta = Math.min(0.05, clock.getDelta());
     elapsed += delta;
@@ -446,27 +511,55 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
       controls.enableDamping = true;
       controls.update();
     }
-    if (hoveredId) {
-      const m = materialById.get(hoveredId);
-      if (m) m.opacity = 0.4 + 0.2 * Math.sin(elapsed * 4);
-    }
-    // Keep device labels a steady screen size so focusing a device never turns its name into a banner,
-    // and skip labels that would overlap a label already placed (stacked devices otherwise collide).
-    const placed: Array<{ x: number; y: number; w: number; h: number }> = [];
-    for (const label of labelSprites) {
-      label.sprite.getWorldPosition(labelPos);
-      const distance = camera.position.distanceTo(labelPos);
-      const height = labelSpriteHeight(distance, camera.fov, viewHeight, 30);
-      label.sprite.scale.set(height * (1024 / 192), height, 1);
-      labelPos.project(camera);
+    camera.updateMatrixWorld();
+    // Labels keep a steady screen size and never overlap: an active device first, then closer
+    // devices, with a small upward/downward nudge to separate stacked devices before hiding one.
+    // Sizes use camera-space depth (not radial distance) so labels stay exactly `px` tall off-axis.
+    cameraUp.setFromMatrixColumn(camera.matrixWorld, 1).normalize();
+    const active = activeDeviceId();
+    const candidates: LabelCandidate[] = [];
+    const candidateEntry: number[] = [];
+    const worldHeights: number[] = [];
+    for (let i = 0; i < labelEntries.length; i += 1) {
+      const entry = labelEntries[i];
+      if (entry.kind === 'unknown' && !arcs.hasUnknownTarget()) {
+        entry.sprite.visible = false;
+        continue;
+      }
+      labelPos.copy(entry.anchor).applyMatrix4(camera.matrixWorldInverse);
+      const depth = -labelPos.z;
+      const distance = camera.position.distanceTo(entry.anchor);
+      const worldHeight = labelSpriteHeight(depth, camera.fov, viewHeight, entry.px);
+      entry.sprite.scale.set(worldHeight * entry.aspect, worldHeight, 1);
+      worldHeights[i] = worldHeight;
+      labelPos.applyMatrix4(camera.projectionMatrix);
+      if (labelPos.z <= -1 || labelPos.z >= 1) {
+        entry.sprite.visible = false;
+        continue;
+      }
       const x = ((labelPos.x + 1) / 2) * viewWidth;
       const y = ((1 - labelPos.y) / 2) * viewHeight;
-      const w = 24 + label.text.length * 6.2;
-      const h = 22;
-      const onScreen = labelPos.z > -1 && labelPos.z < 1 && x > -w / 2 && x < viewWidth + w / 2 && y > 0 && y < viewHeight;
-      const clash = placed.some((box) => Math.abs(x - box.x) < (w + box.w) / 2 && Math.abs(y - box.y) < (h + box.h) / 2);
-      label.sprite.visible = onScreen && !clash;
-      if (label.sprite.visible) placed.push({ x, y, w, h });
+      // Device names always beat context markers; only the active device beats other devices.
+      // On a shared stack the topmost box keeps the anchor, so its label stays closest to it.
+      const dev = entry.deviceId ? deviceById.get(entry.deviceId) : undefined;
+      const topBias = dev ? (dev.pos.y + dev.size.y) * 0.01 : 0;
+      let priority = entry.kind === 'device' ? 10 + distance - topBias : entry.kind === 'unknown' ? 5 : 100;
+      if (entry.kind === 'device' && entry.deviceId === active) priority = -1;
+      candidates.push({ id: String(i), x, y, width: entry.px * entry.aspect, height: entry.px, priority });
+      candidateEntry.push(i);
+    }
+    const placed = layoutLabels(candidates, { width: viewWidth, height: viewHeight }, { gap: 2, step: 28, maxNudges: 2 });
+    for (let c = 0; c < placed.length; c += 1) {
+      const index = candidateEntry[c];
+      const entry = labelEntries[index];
+      const spot = placed[c];
+      entry.sprite.visible = spot.visible;
+      if (spot.visible) {
+        // layoutLabels uses CSS "positive = down"; lift along camera-up with the opposite sign.
+        entry.sprite.position.copy(entry.anchor).addScaledVector(
+          cameraUp, labelWorldLift(spot.offsetY, worldHeights[index], entry.px),
+        );
+      }
     }
     worldMap.update(elapsed, delta);
     arcs.update(elapsed, delta);
@@ -480,8 +573,6 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
     raf = requestAnimationFrame(loop);
     render();
   }
-
-  let hoveredId: string | null = null;
 
   const hoverRaycaster = new Raycaster();
   const hoverPointer = new Vector2();
@@ -497,19 +588,8 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
     const hits = hoverRaycaster.intersectObjects(clickables, false);
     const id = (hits[0]?.object.userData.assetId as string | undefined) ?? null;
     if (id === hoveredId) return;
-    // restore previous
-    if (hoveredId) {
-      const m = materialById.get(hoveredId);
-      if (m) m.opacity = 1.0;
-    }
     hoveredId = id;
-    if (id) {
-      const m = materialById.get(id);
-      if (m) m.opacity = 0.45;
-      canvas.style.cursor = 'pointer';
-    } else {
-      canvas.style.cursor = '';
-    }
+    applyActiveVisuals();
   }
 
   const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => resize());
@@ -519,16 +599,12 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
 
   const onHoverMove = (e: MouseEvent): void => updateHover(e.clientX, e.clientY);
   const onHoverLeave = (): void => {
-    if (hoveredId) {
-      const m = materialById.get(hoveredId);
-      if (m) m.opacity = 1.0;
-    }
+    if (hoveredId === null) return;
     hoveredId = null;
-    canvas.style.cursor = '';
+    applyActiveVisuals();
   };
   canvas.addEventListener('mousemove', onHoverMove);
   canvas.addEventListener('mouseleave', onHoverLeave);
-
 
   function setFigureMode(on: boolean): void {
     if (on === figureMode) return;
@@ -538,12 +614,8 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
     arcs.setColor(on ? 0x15171a : 0xffffff);
     // Literal colours for print: ACES would turn the white page into light grey.
     renderer.toneMapping = on ? NoToneMapping : ACESFilmicToneMapping;
-    if (on && hoveredId) {
-      const m = materialById.get(hoveredId);
-      if (m) m.opacity = 1.0;
-      hoveredId = null;
-    }
-    canvas.style.cursor = on ? 'none' : '';
+    if (on) hoveredId = null;
+    applyActiveVisuals();
   }
 
   function captureFrame(width: number, height: number): HTMLCanvasElement {
@@ -669,6 +741,8 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
     focusAsset(id: string, _distance = 6): void {
       const dev = devices.find((d) => d.id === id);
       if (!dev) return;
+      highlightedId = dev.id;
+      applyActiveVisuals();
       const target = new Vector3(dev.pos.x, dev.pos.y + dev.size.y / 2, dev.pos.z);
       const toPos = target.clone().add(new Vector3(4, 3, 4));
       focusAnim = {
@@ -694,19 +768,10 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
       };
     },
     highlight(id: string | null): void {
-      if (figureMode || id === hoveredId) return;
-      if (hoveredId) {
-        const m = materialById.get(hoveredId);
-        if (m) m.opacity = 1.0;
-      }
-      hoveredId = id;
-      if (id) {
-        const m = materialById.get(id);
-        if (m) m.opacity = 0.45;
-        canvas.style.cursor = 'pointer';
-      } else {
-        canvas.style.cursor = '';
-      }
+      const next = id && meshById.has(id) ? id : null;
+      if (next === highlightedId) return;
+      highlightedId = next;
+      applyActiveVisuals();
     },
   };
 
