@@ -12,7 +12,9 @@ import { investigationReport } from './eventExport';
 import { openCveCount, type ExposureIndex } from './exposure';
 import { downloadBlob, figureFileName } from './figures';
 import { renderInvestigation } from './investigation';
-import { INTERNET, NODE, edgePath, layoutNetwork, nodeIdOf, type MapEdge, type MapLayout, type MapNode } from './netLayout';
+import {
+  INTERNET, NODE, clampView, edgePath, layoutNetwork, nodeIdOf, type MapEdge, type MapLayout, type MapLayoutOptions, type MapNode, type MapView,
+} from './netLayout';
 
 export interface NetworkMapOptions {
   /** Read each time the map draws, so edits made in the device form show up. */
@@ -29,6 +31,10 @@ export interface NetworkMapOptions {
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const MARGIN = 24;
+/** Phone breakpoint shared with networkMap.css: the map takes the whole screen and stacks the side. */
+const compactQuery = '(max-width: 768px), (max-height: 500px) and (max-width: 950px)';
+/** Height reserved at the top of the phone map for the zoom controls. */
+const COMPACT_TOP_INSET = 58;
 
 function svg<K extends keyof SVGElementTagNameMap>(
   tag: K, attributes: Record<string, string | number>, text?: string,
@@ -71,10 +77,18 @@ export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): v
   let layer: LinkLayer = 'logical';
   let selected: string | null = options.assetId ?? null;
   let found: Investigation | null = null;
-  let layout: MapLayout = layoutNetwork([], [], layer);
+  const isCompact = (): boolean => window.matchMedia(compactQuery).matches;
+  const margin = (): number => (isCompact() ? 12 : MARGIN);
+  const layoutOptions = (): MapLayoutOptions => {
+    if (!isCompact()) return {};
+    // Two 156 px cards plus gap (22) and side padding (2×16) = 366 map units; on a 390 px phone
+    // that is 1:1, so labels stay at their 12 px design size instead of shrinking to ~5 px.
+    return { columns: 2, maxRow: 2 * NODE.width + 22 + 32 };
+  };
+  let layout: MapLayout = layoutNetwork([], [], layer, layoutOptions());
   let canvas: SVGSVGElement | null = null;
   // Visible part of the map, in map units.
-  let view = { x: 0, y: 0, width: 1, height: 1 };
+  let view: MapView = { x: 0, y: 0, width: 1, height: 1 };
 
   function setLayer(next: LinkLayer): void {
     layer = next;
@@ -86,27 +100,94 @@ export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): v
     canvas?.setAttribute('viewBox', `${view.x} ${view.y} ${view.width} ${view.height}`);
   }
 
+  function setView(next: MapView): void {
+    view = clampView(next, layout, margin());
+    applyView();
+  }
+
   function fit(): void {
-    view = { x: -MARGIN, y: -MARGIN, width: layout.width + 2 * MARGIN, height: layout.height + 2 * MARGIN };
+    const compact = isCompact();
+    const pad = margin();
+    const stageWidth = Math.max(1, stage.clientWidth);
+    const stageHeight = Math.max(1, stage.clientHeight);
+    if (compact) {
+      // Never shrink phone cards below 1:1: fit the width, align the top under the zoom buttons,
+      // and let the user pan down a tall map. If it fits, centre it vertically.
+      const viewWidth = stageWidth;
+      const viewHeight = stageHeight;
+      const contentWidth = layout.width + 2 * pad;
+      const contentHeight = layout.height + 2 * pad;
+      view = {
+        x: contentWidth <= viewWidth ? layout.width / 2 - viewWidth / 2 : -pad,
+        y: contentHeight <= viewHeight
+          ? layout.height / 2 - viewHeight / 2
+          : -pad - COMPACT_TOP_INSET,
+        width: viewWidth,
+        height: viewHeight,
+      };
+    } else {
+      const contentWidth = layout.width + 2 * pad;
+      const contentHeight = layout.height + 2 * pad;
+      const scale = Math.min(1.5, stageWidth / contentWidth, stageHeight / contentHeight);
+      const width = stageWidth / scale;
+      const height = stageHeight / scale;
+      view = {
+        x: layout.width / 2 - width / 2,
+        y: layout.height / 2 - height / 2,
+        width,
+        height,
+      };
+    }
+    view = clampView(view, layout, pad);
     applyView();
   }
 
   /** Zoom around a point given as a fraction of the stage, so what is under the pointer stays put. */
   function zoom(factor: number, atX = 0.5, atY = 0.5): void {
-    const width = Math.min(layout.width * 2 + 200, Math.max(NODE.width * 1.5, view.width * factor));
+    const maxWidth = Math.max(layout.width * 1.6 + 120, 400);
+    const minWidth = Math.min(maxWidth, Math.max(NODE.width * 1.5, 234));
+    const width = Math.min(maxWidth, Math.max(minWidth, view.width * factor));
     const scale = width / view.width;
-    view = {
+    setView({
       x: view.x + view.width * (1 - scale) * atX,
       y: view.y + view.height * (1 - scale) * atY,
       width,
       height: view.height * scale,
-    };
-    applyView();
+    });
+  }
+
+  /** Pan just enough to show a node inside the safe area (below the phone zoom bar). */
+  function revealNode(nodeId: string): void {
+    const node = layout.nodes.find((candidate) => candidate.id === nodeId);
+    if (!node) return;
+    const compact = isCompact();
+    const inset = 16;
+    const safeLeft = view.x + inset;
+    const safeRight = view.x + view.width - inset;
+    const topInset = compact ? COMPACT_TOP_INSET : inset;
+    const safeTop = view.y + topInset;
+    const safeBottom = view.y + view.height - inset;
+    // Where a centred node should sit inside the new view (safe area excludes the top controls).
+    const centreY = topInset + (view.height - topInset - inset) / 2;
+    let x = view.x;
+    let y = view.y;
+    if (node.x + NODE.width <= safeLeft || node.x >= safeRight) x = node.x + NODE.width / 2 - view.width / 2;
+    else if (node.x < safeLeft) x += node.x - safeLeft;
+    else if (node.x + NODE.width > safeRight) x += node.x + NODE.width - safeRight;
+    if (node.y + NODE.height <= safeTop || node.y >= safeBottom) y = node.y + NODE.height / 2 - centreY;
+    else if (node.y < safeTop) y += node.y - safeTop;
+    else if (node.y + NODE.height > safeBottom) y += node.y + NODE.height - safeBottom;
+    if (x !== view.x || y !== view.y) setView({ ...view, x, y });
+  }
+
+  function revealSelected(): void {
+    if (!selected) return;
+    revealNode(nodeIdOf(options.inventory().assets, layer)(selected));
   }
 
   function draw(): void {
     const { assets, links } = options.inventory();
-    layout = layoutNetwork(assets, links, layer);
+    layout = layoutNetwork(assets, links, layer, layoutOptions());
     for (const key of ['physical', 'logical'] as const) {
       layerButtons[key].classList.toggle('active', key === layer);
       layerButtons[key].setAttribute('aria-pressed', String(key === layer));
@@ -191,10 +272,17 @@ export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): v
     return group;
   }
 
+  function focusNode(nodeId: string): void {
+    canvas?.querySelector<SVGGElement>(`[data-node="${CSS.escape(nodeId)}"]`)?.focus({ preventScroll: true });
+  }
+
   function choose(id: string | null): void {
     selected = id;
     draw();
-    if (id) canvas?.querySelector<SVGGElement>(`[data-node="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+    if (id) {
+      revealSelected();
+      focusNode(nodeIdOf(options.inventory().assets, layer)(id));
+    }
   }
 
   // ----- side column -----
@@ -289,6 +377,7 @@ export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): v
       if (found.logical.status !== 'routed' && found.physical.status === 'routed') layer = 'physical';
       draw();
       fit();
+      revealSelected();
     } catch (error) {
       eventPanel.replaceChildren(
         el('p', 'netmap-note is-warning', describeFailure(error, 'work out the path')),
@@ -328,8 +417,7 @@ export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): v
       if (before > 0 && after > 0) zoom(before / after);
     } else {
       const scale = unitsPerPixel();
-      view = { ...view, x: view.x - (e.clientX - last.x) * scale, y: view.y - (e.clientY - last.y) * scale };
-      applyView();
+      setView({ ...view, x: view.x - (e.clientX - last.x) * scale, y: view.y - (e.clientY - last.y) * scale });
     }
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   });
@@ -356,5 +444,10 @@ export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): v
 
   draw();
   fit();
+  if (selected) {
+    const nodeId = nodeIdOf(options.inventory().assets, layer)(selected);
+    revealSelected();
+    focusNode(nodeId);
+  }
   void load();
 }
