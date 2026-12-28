@@ -18,6 +18,11 @@ The shell mounts `mountAiWorkspace(host)` and calls the returned cleanup functio
 - All setup snippets guide a loopback API with writes explicitly disabled. The existing package can
   be configured to read an alternate API outside this page; the browser does not provide that option,
   validate connections, or enable write tools.
+- The copyable backend command `AI_ANALYSIS=false make backend` assumes a prepared local environment
+  with an existing private local `INGEST_TOKEN` auth configuration (startup requires it by default)
+  and a separate local synthetic/demo-only database configured via `DATABASE_URL`, never production
+  or real records. The guide shows no token value, no token-generation step and no auth bypass; it
+  disables optional backend AI analysis for this setup and is not a live connection.
 - The five read tools are real server capabilities. `assess_event` can forward event data to a hosted
   model only if optional backend AI analysis is enabled. The setup uses local rules and the sample
   prompts avoid that tool.
