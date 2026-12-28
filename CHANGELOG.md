@@ -57,6 +57,8 @@ commits after merge, not retroactively assigned.
   distinguish historical checks from the current baseline, document cached-only log matching and
   no direct-route requests, and clarify that external AI clients have their own pricing and data
   policies.
+- **Faster local workspace startup.** The 3D renderer is loaded only when a Room or Building
+  opens. Workspace, Logs and AI do not download the Three.js bundle or start WebGL.
 
 ---
 
