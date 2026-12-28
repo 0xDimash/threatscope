@@ -30,6 +30,25 @@ export const BUILDING_CAMERA_LIMITS = {
 
 export const BUILDING_FOV = 38;
 
+/** Longest single camera-transition step; only guards against huge jumps after a hidden tab. */
+export const MAX_TRANSITION_STEP_SECONDS = 0.5;
+
+/**
+ * Advances a timed camera transition using real wall-clock seconds, so a slow device finishes
+ * a transition in the same real time as a fast one (a capped "frame delta" stretched 0.6s
+ * animations at low FPS). `rawDeltaSeconds` is clamped only for tab-pause spikes.
+ */
+export function advanceTransitionProgress(
+  progress: number,
+  rawDeltaSeconds: number,
+  durationSeconds: number,
+): number {
+  if (!(durationSeconds > 0)) return 1;
+  const safeDelta = Number.isFinite(rawDeltaSeconds) ? Math.max(0, rawDeltaSeconds) : 0;
+  const step = Math.min(MAX_TRANSITION_STEP_SECONDS, safeDelta);
+  return Math.min(1, Math.max(0, progress + step / durationSeconds));
+}
+
 /** Diagonal view direction: slightly from above, front-right. Narrow/portrait views tilt more top-down. */
 export function buildingCameraDirection(aspect: number): Vector3 {
   const narrow = aspect < 0.95;

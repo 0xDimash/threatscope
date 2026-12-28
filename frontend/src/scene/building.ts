@@ -52,6 +52,7 @@ import {
 import {
   BUILDING_CAMERA_LIMITS,
   BUILDING_FOV,
+  advanceTransitionProgress,
   evidenceCameraDirection,
   fitPose,
   fitPoseToPoints,
@@ -1705,13 +1706,16 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
     if (!running) return;
     raf = requestAnimationFrame(frame);
     const nowSec = now / 1000;
-    const delta = clock.last === 0 ? 0.016 : Math.min(0.05, Math.max(0, nowSec - clock.last));
+    // Wall-clock delta drives camera transitions and FPS stats; only hidden-tab spikes are
+    // bounded. Packet motion keeps a smaller visual cap so a resumed tab does not jump.
+    const rawDelta = clock.last === 0 ? 0.016 : Math.max(0, nowSec - clock.last);
     clock.last = nowSec;
-    elapsed += delta;
+    const visualDelta = Math.min(0.1, rawDelta);
+    elapsed += visualDelta;
 
     if (focusAnim) {
       controls.enableDamping = false;
-      focusAnim.t = Math.min(1, focusAnim.t + delta / focusAnim.duration);
+      focusAnim.t = advanceTransitionProgress(focusAnim.t, rawDelta, focusAnim.duration);
       const e = 1 - Math.pow(1 - focusAnim.t, 3);
       camera.position.lerpVectors(focusAnim.fromPos, focusAnim.toPos, e);
       controls.target.lerpVectors(focusAnim.fromTarget, focusAnim.toTarget, e);
@@ -1726,12 +1730,12 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
     }
     clampOrbitTarget();
     camera.updateMatrixWorld();
-    routes.update(elapsed, delta);
+    routes.update(elapsed, visualDelta);
     updateLabels();
     renderer.info.reset();
     renderContext.render();
 
-    frameTimes.push(delta * 1000);
+    frameTimes.push(Math.min(1000, rawDelta * 1000));
     if (frameTimes.length > 60) frameTimes.shift();
   }
 

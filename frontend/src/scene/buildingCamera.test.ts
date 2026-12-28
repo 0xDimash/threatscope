@@ -5,6 +5,8 @@ import { PerspectiveCamera, Vector3 } from 'three';
 import {
   BUILDING_CAMERA_LIMITS,
   BUILDING_FOV,
+  MAX_TRANSITION_STEP_SECONDS,
+  advanceTransitionProgress,
   buildingCameraDirection,
   buildingMargins,
   evidenceCameraDirection,
@@ -120,6 +122,18 @@ const poseInMargins = (pose: BuildingCameraPose, box: BuildingBox, aspect: numbe
     return Math.abs(q.x) <= buildingMargins(16 / 9).x + 1e-6 && Math.abs(q.y) <= buildingMargins(16 / 9).y + 1e-6 && q.z < 1;
   }));
   check('empty point list still returns a finite pose', fitPoseToPoints([], 1.5).position.every(Number.isFinite));
+}
+
+{
+  // Camera transitions advance on wall-clock time, so low-FPS devices do not get slow tweens.
+  const slow = advanceTransitionProgress(0, 0.4, 0.6);
+  check('low-FPS frame advances the transition by real elapsed time', Math.abs(slow - 0.4 / 0.6) < 1e-9);
+  check('two slow frames complete a 0.6s transition', advanceTransitionProgress(slow, 0.4, 0.6) === 1);
+  check('typical 60fps frame advances proportionally', Math.abs(advanceTransitionProgress(0, 1 / 60, 0.6) - 1 / 36) < 1e-9);
+  check('hidden-tab spike is capped instead of jumping through geometry', Math.abs(advanceTransitionProgress(0, 30, 0.6) - MAX_TRANSITION_STEP_SECONDS / 0.6) < 1e-9);
+  check('progress never exceeds 1 or goes negative', advanceTransitionProgress(0.99, 1, 0.6) === 1 && advanceTransitionProgress(0.2, -5, 0.6) === 0.2);
+  check('non-positive duration completes immediately', advanceTransitionProgress(0, 0.016, 0) === 1);
+  check('non-finite raw delta is ignored safely', advanceTransitionProgress(0.3, Number.NaN, 0.6) === 0.3);
 }
 
 if (failures > 0) throw new Error(`${failures} building camera test(s) failed`);
