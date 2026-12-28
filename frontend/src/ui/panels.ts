@@ -201,19 +201,31 @@ export function mountHideAll(host: HTMLElement): () => void {
   reveal.hidden = true;
   host.appendChild(reveal);
 
-  function set(hidden: boolean): void {
+  let previousFocus: HTMLElement | null = null;
+  function set(hidden: boolean, moveFocus = false): void {
+    if (hidden && moveFocus) {
+      previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    }
     document.body.classList.toggle(HIDDEN_CLASS, hidden);
     reveal.hidden = !hidden;
+    if (!moveFocus) return;
+    if (hidden) {
+      reveal.focus({ preventScroll: true });
+    } else if (previousFocus && previousFocus.isConnected) {
+      previousFocus.focus({ preventScroll: true });
+    } else {
+      host.querySelector<HTMLElement>('.hud-panel button, .dock-bar button, .replay button')?.focus({ preventScroll: true });
+    }
   }
 
-  reveal.addEventListener('click', () => set(false));
+  reveal.addEventListener('click', () => set(false, true));
   const onKey = (event: KeyboardEvent): void => {
     if (event.key.toLowerCase() !== 'h' || event.ctrlKey || event.metaKey || event.altKey) return;
     const target = event.target as HTMLElement | null;
     if (target && (target.isContentEditable || /^(input|textarea|select)$/i.test(target.tagName))) return;
     // not over a modal such as Settings
     if (document.querySelector('.modal, [role="dialog"]')) return;
-    set(!document.body.classList.contains(HIDDEN_CLASS));
+    set(!document.body.classList.contains(HIDDEN_CLASS), true);
   };
   document.addEventListener('keydown', onKey);
 

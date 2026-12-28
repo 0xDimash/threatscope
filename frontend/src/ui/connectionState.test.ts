@@ -37,6 +37,7 @@ check('every chip has text and a hint', chips.every((c) => c.label.length > 0 &&
 check('first connect says CONNECTING', chipFor('reconnecting', false).label, 'CONNECTING');
 check('a lost connection says RECONNECTING', chipFor('reconnecting', true).label, 'RECONNECTING');
 check('replay badge never says plain LIVE while down', [liveBadge('live'), liveBadge('reconnecting'), liveBadge('offline')], ['LIVE', 'LIVE · RECONNECTING', 'LIVE · OFFLINE']);
+check('feed chip says CONNECTED, so LIVE is reserved for the data mode', chipFor('live', true).label, 'CONNECTED');
 check('empty text differs per state', new Set(links.map(emptyEventsText)).size, 3);
 check('a frozen feed never reads as "no events"', emptyEventsText('reconnecting').startsWith('No events yet'), false);
 check('replay empty text separates demo and history', replayEmptyText('demo') !== replayEmptyText('history'), true);

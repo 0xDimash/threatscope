@@ -413,3 +413,25 @@ body.figure-mode .hud-event-sev,
 body.figure-mode .hud-event-sep {
   color: #5d6168;
 }
+
+/* the synthetic feed only affects live mode; during replay it cannot change what is on screen */
+body.replay-mode .feed-control {
+  display: none !important;
+}
+
+.feed-control {
+  color: #9aa0a6;
+  background: rgba(0, 0, 0, 0.9);
+}
+
+.feed-control button {
+  min-height: 24px;
+  min-width: 28px;
+  padding: 4px 7px;
+  color: #b0b3b8;
+}
+
+.feed-control button:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}

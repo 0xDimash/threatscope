@@ -137,6 +137,8 @@ export function mountReplay(hudHost: HTMLElement, host: ReplayHost): ReplayUi {
   scrub.setAttribute('aria-label', 'Scrub through the replay');
 
   const note = node('div', 'replay-note');
+  note.setAttribute('role', 'status');
+  note.setAttribute('aria-live', 'polite');
   root.append(modeRow, windowRow, transport, scrub, note);
   hudHost.appendChild(root);
 
@@ -199,7 +201,11 @@ export function mountReplay(hudHost: HTMLElement, host: ReplayHost): ReplayUi {
     windowRow.hidden = mode !== 'history';
     transport.hidden = !replaying;
     scrub.hidden = !replaying;
-    windowButtons.forEach((b) => b.classList.toggle('active', Number(b.dataset.minutes) === minutes));
+    windowButtons.forEach((b) => {
+      const active = Number(b.dataset.minutes) === minutes;
+      b.classList.toggle('active', active);
+      b.setAttribute('aria-pressed', String(active));
+    });
 
     const snap = lastSnapshot ?? replay.snapshot();
     const playing = snap.status === 'playing';
@@ -207,9 +213,19 @@ export function mountReplay(hudHost: HTMLElement, host: ReplayHost): ReplayUi {
     playBtn.setAttribute('aria-label', playing ? 'Pause' : 'Play');
     playBtn.disabled = snap.status === 'empty';
     scrub.disabled = snap.status === 'empty';
-    speedButtons.forEach((b) => b.classList.toggle('active', Number(b.dataset.speed) === snap.speed));
+    speedButtons.forEach((b) => {
+      const active = Number(b.dataset.speed) === snap.speed;
+      b.classList.toggle('active', active);
+      b.setAttribute('aria-pressed', String(active));
+    });
     timeLabel.textContent = `${formatClock(snap.position)} / ${formatClock(snap.duration)}`;
     if (!dragging) scrub.value = String(Math.round(fractionOf(snap.position, snap.duration) * 1000));
+    scrub.setAttribute(
+      'aria-valuetext',
+      snap.status === 'empty'
+        ? 'No events loaded'
+        : `${formatClock(snap.position)} of ${formatClock(snap.duration)}, ${snap.index} of ${snap.total} events`,
+    );
     const progress = snap.status === 'empty' ? '' : `${snap.index} / ${snap.total} events`;
     note.textContent = [noteStatus, progress].filter(Boolean).join(' · ');
   }

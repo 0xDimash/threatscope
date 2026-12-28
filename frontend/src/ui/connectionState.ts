@@ -39,7 +39,8 @@ export interface ChipView {
 
 /** Text and shape of the chip. `connectedBefore` tells a first connect from a lost connection. */
 export function chipFor(link: Link, connectedBefore: boolean): ChipView {
-  if (link === 'live') return { glyph: '●', label: 'LIVE', hint: 'Live feed connected.' };
+  // "CONNECTED" describes the feed link only; the replay badge says LIVE when live data is shown.
+  if (link === 'live') return { glyph: '●', label: 'CONNECTED', hint: 'Connected to the live feed.' };
   if (link === 'offline') {
     return { glyph: '✕', label: 'OFFLINE · MOCK', hint: 'The API is unreachable. Showing the offline mock.' };
   }

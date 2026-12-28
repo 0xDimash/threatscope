@@ -258,6 +258,8 @@ function openSpace(spaceId: string): void {
   menuRoot.hidden = true;
   topbar.hidden = false;
   spaceTitle.textContent = space.title;
+  spaceTitle.title = space.title;
+  document.title = `${space.title} · ThreatScope 3D`;
   activeSpace = space;
   activeSpaceId = spaceId;
   // Bindings drive both the arcs and the HUD focus; set them before the scene is built.
@@ -411,13 +413,19 @@ function openSettingsModal(): void {
 }
 
 async function route(): Promise<void> {
+  const cameFromMenu = !menuRoot.hidden;
+  const cameFromSpace = !topbar.hidden;
   // The backend list decides what exists; await it so a space from another browser opens.
   await loadSpaces();
+  document.getElementById('boot')?.remove();
   const match = /^#\/space\/([\w-]+)$/.exec(window.location.hash);
   if (match) {
     openSpace(match[1]);
+    if (cameFromMenu) backBtn.focus({ preventScroll: true });
   } else {
     showMenu();
+    document.title = 'ThreatScope 3D';
+    if (cameFromSpace) menuRoot.querySelector<HTMLElement>('.menu-row')?.focus({ preventScroll: true });
   }
 }
 
