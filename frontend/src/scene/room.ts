@@ -257,12 +257,18 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
   renderer.info.autoReset = false;
 
   const devices = options.layout ? devicesFromLayout(options.layout) : DEVICES;
+  // Event endpoints and the external-origin caption must stay in frame on narrow screens too,
+  // otherwise an unmapped-destination arc would leave the screen on a phone.
+  const framePoints: Array<[number, number, number]> = [
+    [UNKNOWN_TARGET.x, UNKNOWN_TARGET.y, UNKNOWN_TARGET.z],
+    [0, 6.1, -6.0],
+  ];
   const motionQuery = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   let reducedMotion = Boolean(motionQuery?.matches);
 
   const initialAspect = canvas.clientWidth / Math.max(1, canvas.clientHeight);
   const camera = new PerspectiveCamera(55, initialAspect, 0.1, 200);
-  const startPose = roomPose(devices, initialAspect, camera.fov);
+  const startPose = roomPose(devices, initialAspect, camera.fov, framePoints);
   camera.position.set(...startPose.position);
 
   const controls = new OrbitControls(camera, canvas);
@@ -501,7 +507,8 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
 
   devicesGroup.add(uplinkGroup);
   addPill('EXTERNAL ORIGIN', new Vector3(0, 6.1, -6.0), 20, 'external');
-  addPill('UNKNOWN TARGET', UNKNOWN_TARGET.clone().add(new Vector3(0, 0.95, 0)), 20, 'unknown');
+  // Slightly right of the marker so its pill stays on screen at the left floor edge on phones.
+  addPill('UNKNOWN TARGET', UNKNOWN_TARGET.clone().add(new Vector3(0.9, 1.0, 0.35)), 20, 'unknown');
 
   // Events carry inventory asset ids; give the arc layer the same coordinates under
   // those ids so an arc lands on the device that represents the asset.
@@ -559,7 +566,7 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
     camera.updateProjectionMatrix();
     // Reframe an untouched view when the canvas shape changes (phone panel open, rotate); an
     // explicit orbit/zoom/focus always stays where the user put it.
-    if (aspectChanged && !focusAnim && !userAdjusted) applyPose(roomPose(devices, aspect, camera.fov));
+    if (aspectChanged && !focusAnim && !userAdjusted) applyPose(roomPose(devices, aspect, camera.fov, framePoints));
     viewWidth = Math.max(1, width);
     viewHeight = Math.max(1, height);
     renderContext.setSize(bufW, bufH);
@@ -793,7 +800,7 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
 
   function resetView(): void {
     userAdjusted = false;
-    moveToPose(roomPose(devices, camera.aspect, camera.fov));
+    moveToPose(roomPose(devices, camera.aspect, camera.fov, framePoints));
   }
 
   function setFigureMode(on: boolean): void {

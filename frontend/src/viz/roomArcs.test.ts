@@ -91,5 +91,18 @@ check('early fade never goes negative', arcOpacity(0.8, 0.5, true, -0.2) === 0);
   layer.dispose();
 }
 
+// Object prototype names as severity must fall back to the info style, never inherited members
+{
+  const { layer, arcCount } = make();
+  layer.spawn(ev('constructor' as Severity));
+  layer.spawn(ev('toString' as Severity));
+  check('prototype-name severities still draw', arcCount() === 2);
+  const widths = layer.group.children
+    .filter((child) => (child as { isLine2?: boolean }).isLine2)
+    .map((line) => ((line as unknown as { material: { linewidth: number } }).material.linewidth));
+  check('prototype-name severities use the info line width', widths.length === 2 && widths.every((w) => w === 1.0));
+  layer.dispose();
+}
+
 if (failures > 0) throw new Error(`${failures} check(s) failed`);
 console.log('all arc checks passed');

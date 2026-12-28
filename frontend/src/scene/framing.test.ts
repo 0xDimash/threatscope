@@ -55,7 +55,20 @@ for (const aspect of [0.5, 0.577, 0.85, 1.0, 1.2]) {
   if (aspect <= 0.6) check(`aspect ${aspect}: portrait devices fill the width`, b.width > 1.5);
 }
 
-const narrow = roomPose(devices, 390 / 676);
+// Narrow framing also keeps the unknown-target marker and external-origin caption in view.
+const frameExtras: Array<[number, number, number]> = [[-5, 0.15, 4.2], [0, 6.1, -6]];
+const extrasPose = roomPose(devices, 390 / 676, 55, frameExtras);
+for (const extra of frameExtras) {
+  const camera = new PerspectiveCamera(55, 390 / 676, 0.1, 200);
+  camera.position.set(...extrasPose.position);
+  camera.lookAt(new Vector3(...extrasPose.target));
+  camera.updateMatrixWorld();
+  camera.updateProjectionMatrix();
+  const p = new Vector3(...extra).project(camera);
+  check(`extra frame point ${extra.join(',')} stays in the phone view`, Math.abs(p.x) <= 0.89 && Math.abs(p.y) <= 0.85);
+}
+
+const narrow = roomPose(devices, 390 / 676, 55, frameExtras);
 // The old portrait code stepped the diagonal pose back by 1.8; compare against that baseline.
 const oldPortrait = {
   position: LEGACY_POSITION.map((v, i) => (v - LEGACY_TARGET[i]) * 1.8 + LEGACY_TARGET[i]),

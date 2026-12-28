@@ -18,7 +18,7 @@ export const CAMERA_LIMITS = { minDistance: 3, maxDistance: 40, minPolar: 0.25, 
 
 const NARROW_TARGET: [number, number, number] = [0, 0.8, 0];
 const NARROW_DIRECTION = new Vector3(0, 11, 12).normalize();
-const NARROW_MARGIN = { x: 0.9, y: 0.84 };
+const NARROW_MARGIN = { x: 0.88, y: 0.84 };
 
 function deviceCorners(devices: readonly DeviceBounds[]): Vector3[] {
   const corners: Vector3[] = [];
@@ -43,11 +43,16 @@ function deviceCorners(devices: readonly DeviceBounds[]): Vector3[] {
  * (portrait phone, or a phone with a dock panel open) uses an axis-aligned camera fitted to the
  * actual devices so they fill the width instead of shrinking to fit the floor diagonal.
  */
-export function roomPose(devices: readonly DeviceBounds[], aspect: number, fov = 55): PoseInput {
+export function roomPose(
+  devices: readonly DeviceBounds[],
+  aspect: number,
+  fov = 55,
+  extraPoints: readonly (readonly [number, number, number])[] = [],
+): PoseInput {
   if (aspect >= NARROW_ASPECT || devices.length === 0) {
     return { position: [...LEGACY_POSITION], target: [...LEGACY_TARGET] };
   }
-  const corners = deviceCorners(devices);
+  const corners = [...deviceCorners(devices), ...extraPoints.map((p) => new Vector3(...p))];
   const target = new Vector3(...NARROW_TARGET);
   const camera = new PerspectiveCamera(fov, Math.max(0.2, aspect), 0.1, 200);
   const fits = (distance: number): boolean => {
