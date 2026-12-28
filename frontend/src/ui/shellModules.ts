@@ -37,6 +37,7 @@ export interface BuildingSceneLike {
   pickTarget?: (clientX: number, clientY: number) => unknown;
   getDemoEvents?: () => unknown;
   showEvidence?: (event: unknown | null) => unknown;
+  resize?: () => void;
 }
 
 export type BuildingSceneFactory = (canvas: HTMLCanvasElement, options: BuildingSceneOptions) => BuildingSceneLike;

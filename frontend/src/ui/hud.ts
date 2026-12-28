@@ -90,11 +90,12 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
   panel.className = 'hud-panel';
   panel.innerHTML = `
     <div class="hud-panel-head">
-      <span class="hud-panel-title">Events</span>
+      <span class="hud-panel-title">Events <span class="hud-panel-count"></span></span>
       <div class="hud-filters"></div>
     </div>
     <div class="hud-events"></div>
   `;
+  const countEl = panel.querySelector<HTMLElement>('.hud-panel-count')!;
   host.appendChild(panel);
 
   const panelControls = attachEventsPanel(panel, panel.querySelector<HTMLElement>('.hud-panel-head')!);
@@ -183,6 +184,16 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
   // Empty list: say why it is empty. A frozen feed must never read as "no attacks".
   const emptyEl = document.createElement('div');
   emptyEl.className = 'hud-empty';
+  function resetFilters(): void {
+    activeFilters.clear();
+    SEVERITIES.forEach((sev) => activeFilters.add(sev));
+    for (const btn of filterButtons) {
+      btn.classList.add('active');
+      btn.setAttribute('aria-pressed', 'true');
+    }
+    applyFilter();
+    eventsEl.querySelector<HTMLElement>('.hud-event:not([hidden])')?.focus({ preventScroll: true });
+  }
   function paintEmpty(): void {
     const rows = eventsEl.querySelectorAll<HTMLElement>('.hud-event');
     const hasVisibleRows = [...rows].some((row) => !row.hidden);
@@ -190,10 +201,27 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
       emptyEl.remove();
       return;
     }
-    emptyEl.textContent = rows.length > 0
+    emptyEl.replaceChildren();
+    const text = rows.length > 0
       ? 'No events match these severity filters. Turn a severity back on to see the rest.'
       : emptyHint ?? emptyEventsText(link);
+    emptyEl.append(document.createTextNode(text));
+    if (rows.length > 0) {
+      const reset = document.createElement('button');
+      reset.type = 'button';
+      reset.className = 'hud-empty-reset';
+      reset.textContent = 'Show all severities';
+      reset.addEventListener('click', resetFilters);
+      emptyEl.append(reset);
+    }
     if (!emptyEl.isConnected) eventsEl.appendChild(emptyEl);
+  }
+
+  /** Header count: visible of total when filters hide rows, otherwise just the total. */
+  function paintCount(): void {
+    const visible = events.filter((ev) => activeFilters.has(severityBucket(ev.severity))).length;
+    countEl.textContent = visible === events.length ? String(events.length) : `${visible}/${events.length}`;
+    countEl.title = `${visible} of ${events.length} events shown`;
   }
 
   let selectedRow: HTMLElement | null = null;
@@ -285,8 +313,14 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
     const heading = assetTitle(asset, id);
     detail.setAttribute('role', 'region');
     detail.setAttribute('aria-label', `Asset details: ${heading}`);
+    const headingWrap = document.createElement('div');
+    headingWrap.className = 'hud-detail-heading';
+    const kicker = document.createElement('span');
+    kicker.className = 'hud-detail-kicker';
+    kicker.textContent = 'Selected asset';
     const title = document.createElement('strong');
     title.textContent = heading;
+    headingWrap.append(kicker, title);
     const close = document.createElement('button');
     close.type = 'button';
     close.className = 'hud-detail-close';
@@ -300,7 +334,7 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
       openedEvent = null;
       markSelected(null);
     });
-    head.append(title, close);
+    head.append(headingWrap, close);
     const minimise = attachCardMinimise(detail, head);
     if (detail.classList.contains('is-minimised')) {
       minimise.textContent = '+';
@@ -379,6 +413,7 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
       row.hidden = !activeFilters.has(severityBucket(ev.severity));
     });
     paintEmpty();
+    paintCount();
   }
 
   const api: HudApi = {
@@ -396,6 +431,7 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
       if (!activeFilters.has(severityBucket(event.severity))) row.hidden = true;
       eventsEl.insertBefore(row, eventsEl.firstChild);
       paintEmpty();
+      paintCount();
     },
     setState(state: AggregateState): void {
       const levelEl = banner.querySelector<HTMLElement>('.hud-banner-level')!;
@@ -470,6 +506,7 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
       events.length = 0;
       eventsEl.replaceChildren();
       paintEmpty();
+      paintCount();
     },
     setConnection(next: Link, connectedBefore: boolean): void {
       link = next;
@@ -504,5 +541,6 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
   // Relative times must not stay frozen at "0s ago" as events age or the replay playhead moves.
   const timeTimer = window.setInterval(paintTimes, 1000);
   paintEmpty();
+  paintCount();
   return api;
 }

@@ -4,20 +4,29 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="dark" />
-    <meta name="theme-color" content="#000000" />
+    <meta name="theme-color" content="#0a0b0d" />
+    <meta name="description" content="ThreatScope 3D — interactive security workbench for room, building and log analysis." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a0b0d'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%238cc2ff' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='2.5' fill='%238cc2ff'/%3E%3C/svg%3E" />
     <title>ThreatScope 3D</title>
   </head>
-  <body>
-    <div id="boot" role="status">Loading spaces…</div>
+  <body data-route="boot">
+    <div id="boot" role="status">
+      <span class="boot-brand">
+        <svg class="brand-mark" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true" focusable="false" fill="none">
+          <rect x="2.5" y="2.5" width="27" height="27" rx="6" stroke="currentColor" stroke-width="1.6" />
+          <circle cx="16" cy="16" r="7" stroke="currentColor" stroke-width="1.6" />
+          <path d="M16 5v5M16 22v5M5 16h5M22 16h5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+          <circle cx="16" cy="16" r="2" fill="currentColor" />
+        </svg>
+        ThreatScope
+      </span>
+      <span class="boot-status">Loading workspace…</span>
+    </div>
     <canvas id="scene" role="img" aria-label="3D room view"></canvas>
     <div id="hud"></div>
     <div id="menu" hidden></div>
-    <header id="topbar" hidden>
-      <button id="back-btn" class="topbar-btn" type="button">← Menu</button>
-      <h1 id="space-title" class="topbar-title"></h1>
-      <button id="map-btn" class="topbar-btn topbar-map" type="button">Network map</button>
-      <button id="settings-btn" class="topbar-btn" type="button">Settings</button>
-    </header>
+    <div id="page" hidden></div>
+    <header id="topbar" hidden></header>
     <div id="modal-root"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
