@@ -1,21 +1,41 @@
-/* ---------- ThreatScope workbench: design tokens, workspace home, header, dialogs ---------- */
+/* ---------- ThreatScope workbench: design tokens, workspace home, header, dialogs ----------
+   Art direction: warm graphite "instruments" workbench. Neutral surfaces and hairlines carry the
+   layout; colour is reserved for state: jade = current/selected, cream = primary action and
+   focus, amber = synthetic provenance, coral/amber/gold/slate = severity. */
 
 :root {
   color-scheme: dark;
-  --bg: #0a0b0d;
-  --bg-deep: #07080a;
-  --surface-1: #111318;
-  --surface-2: #171a21;
-  --surface-3: #1e222b;
-  --border: #252a33;
-  --border-strong: #3b4352;
-  --text: #eceef2;
-  --text-2: #b8bec8;
-  --text-3: #9098a4;
-  --accent: #8cc2ff;
-  --accent-strong: #b5d7ff;
-  --accent-ink: #08131f;
-  --danger: #ff9a9a;
+  --bg-deep: #0f0f0e;
+  --bg: #151513;
+  --surface-1: #1c1c1a;
+  --surface-2: #242320;
+  --surface-3: #2f2e2a;
+  --border: #34332f;
+  --border-strong: #7a756b;
+  --text: #f3f1e9;
+  --text-2: #c9c5ba;
+  --text-3: #a6a195;
+  /* neutral primary action and keyboard focus, separate from the accent and from severity */
+  --action: #efece3;
+  --action-hover: #fbf9f2;
+  --action-ink: #171715;
+  --focus: #f3f1e9;
+  --accent: #7cd9bd;
+  --accent-strong: #a6ecd8;
+  --accent-ink: #061b15;
+  --accent-wash: rgba(124, 217, 189, 0.1);
+  --danger: #ff8f7d;
+  --danger-wash: rgba(255, 143, 125, 0.08);
+  /* provenance + severity never share a token with the UI accent */
+  --synthetic: #e9b45c;
+  --sev-critical: #ff6f61;
+  --sev-high: #f59e4b;
+  --sev-medium: #e2c15c;
+  --sev-low: #9db4c9;
+  --sev-info: #a6a195;
+  /* translucent scene overlays keep the same warm neutral family */
+  --hud: rgba(24, 24, 22, 0.94);
+  --hud-strong: rgba(20, 20, 18, 0.97);
   --radius-sm: 4px;
   --radius: 6px;
   --radius-lg: 10px;
@@ -30,13 +50,17 @@
   box-sizing: border-box;
 }
 
+html {
+  background: var(--bg);
+}
+
 body {
   font-family: var(--font-ui);
   color: var(--text);
   -webkit-font-smoothing: antialiased;
 }
 
-/* One visible keyboard focus ring for every control; currentColor works on dark and figure mode. */
+/* One visible keyboard focus ring for every control; the cream token is distinct from severity. */
 button:focus-visible,
 a:focus-visible,
 input:focus-visible,
@@ -44,7 +68,7 @@ select:focus-visible,
 textarea:focus-visible,
 summary:focus-visible,
 [tabindex]:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -88,7 +112,7 @@ summary:focus-visible,
   font-size: 12.5px;
 }
 
-/* ---------- workspace home ---------- */
+/* ---------- workspace home: quiet index, not a card grid ---------- */
 
 #menu {
   position: fixed;
@@ -108,7 +132,7 @@ summary:focus-visible,
 
 .wk {
   display: grid;
-  grid-template-columns: 248px minmax(0, 1fr);
+  grid-template-columns: 232px minmax(0, 1fr);
   height: 100%;
   min-height: 0;
 }
@@ -116,9 +140,9 @@ summary:focus-visible,
 .wk-side {
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 26px;
   min-height: 0;
-  padding: 18px 12px 16px;
+  padding: 20px 14px 18px;
   border-right: 1px solid var(--border);
   background: var(--bg-deep);
   overflow-y: auto;
@@ -128,21 +152,19 @@ summary:focus-visible,
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 2px 6px;
+  padding: 2px 8px;
   color: var(--text);
   text-decoration: none;
   border-radius: var(--radius);
 }
 
+/* unboxed mark: the scope glyph alone carries the identity */
 .wk-logo {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 28px;
+  height: 28px;
   flex: none;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface-1);
   color: var(--accent);
 }
 
@@ -153,17 +175,17 @@ summary:focus-visible,
 }
 
 .wk-wordmark {
-  font-size: 16.5px;
+  font-size: 15.5px;
   font-weight: 650;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
   line-height: 1.2;
   color: var(--text);
 }
 
 .wk-tagline {
-  font-size: 10.5px;
-  font-weight: 500;
-  letter-spacing: 0.09em;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.13em;
   text-transform: uppercase;
   color: var(--text-3);
 }
@@ -171,31 +193,44 @@ summary:focus-visible,
 .wk-nav {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
 }
 
 .wk-nav-item {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
   min-height: 38px;
-  padding: 0 10px;
-  border: 1px solid transparent;
-  border-radius: var(--radius);
+  padding: 0 10px 0 12px;
+  border: 0;
+  border-radius: var(--radius-sm);
   color: var(--text-2);
   font-size: 13.5px;
   font-weight: 500;
   text-decoration: none;
-  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.wk-nav-item::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 2px;
+  border-radius: 1px;
+  background: transparent;
 }
 
 .wk-nav-item .icon {
   color: var(--text-3);
+  transition: color 0.12s ease;
 }
 
 .wk-nav-item:hover {
   color: var(--text);
-  background: var(--surface-1);
+  background: rgba(243, 241, 233, 0.045);
 }
 
 .wk-nav-item:hover .icon {
@@ -204,8 +239,12 @@ summary:focus-visible,
 
 .wk-nav-item.is-active {
   color: var(--text);
-  background: var(--surface-2);
-  border-color: var(--border);
+  font-weight: 600;
+  background: transparent;
+}
+
+.wk-nav-item.is-active::before {
+  background: var(--accent);
 }
 
 .wk-nav-item.is-active .icon {
@@ -214,13 +253,11 @@ summary:focus-visible,
 
 .wk-nav-tag {
   margin-left: auto;
-  padding: 1px 6px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  color: var(--text-3);
+  color: var(--synthetic);
   font-family: var(--font-mono);
-  font-size: 9.5px;
-  letter-spacing: 0.06em;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
@@ -229,25 +266,25 @@ summary:focus-visible,
   flex-direction: column;
   gap: 10px;
   margin-top: auto;
-  padding: 14px 6px 0;
+  padding: 16px 8px 0;
   border-top: 1px solid var(--border);
 }
 
-/* status chip reuses .hud-conn shape language; local selector beats connection.css order */
+/* status chip reuses .hud-conn shape language (solid / dashed / inverted), squared to this shell */
 .wk-status.hud-conn {
   align-self: flex-start;
-  padding: 4px 9px;
-  border-radius: 999px;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
   font-family: var(--font-ui);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.07em;
 }
 
 .wk-provenance {
   margin: 0;
   font-size: 11.5px;
-  line-height: 1.5;
+  line-height: 1.55;
   color: var(--text-3);
 }
 
@@ -272,32 +309,32 @@ summary:focus-visible,
   align-items: center;
   gap: 7px;
   min-height: 34px;
-  padding: 0 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface-1);
+  padding: 0 8px;
+  margin-right: -8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
   color: var(--text-2);
   font: 500 12.5px/1 var(--font-ui);
   cursor: pointer;
-  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+  transition: background 0.12s ease, color 0.12s ease;
 }
 
 .wk-settings:hover {
   color: var(--text);
-  background: var(--surface-2);
-  border-color: var(--border-strong);
+  background: rgba(243, 241, 233, 0.055);
 }
 
 .wk-main {
   min-width: 0;
   height: 100%;
   overflow-y: auto;
-  padding: 36px 40px 56px;
+  padding: 44px 48px 64px;
 }
 
 .wk-main > * {
   width: 100%;
-  max-width: 1040px;
+  max-width: 920px;
   margin-left: auto;
   margin-right: auto;
 }
@@ -306,16 +343,16 @@ summary:focus-visible,
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 18px;
-  margin-bottom: 28px;
+  gap: 24px;
+  margin-bottom: 34px;
 }
 
 .wk-title {
-  margin: 0 0 4px;
-  font-size: 24px;
+  margin: 0 0 6px;
+  font-size: 26px;
   font-weight: 650;
-  letter-spacing: -0.015em;
-  line-height: 1.2;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
   color: var(--text);
 }
 
@@ -325,6 +362,7 @@ summary:focus-visible,
   color: var(--text-3);
 }
 
+/* neutral cream primary action, compact and clearly a button */
 .wk-new {
   display: inline-flex;
   align-items: center;
@@ -332,10 +370,10 @@ summary:focus-visible,
   flex: none;
   min-height: 38px;
   padding: 0 14px;
-  border: 1px solid var(--accent);
+  border: 1px solid var(--action);
   border-radius: var(--radius);
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--action);
+  color: var(--action-ink);
   font: 600 13px/1 var(--font-ui);
   white-space: nowrap;
   cursor: pointer;
@@ -343,34 +381,33 @@ summary:focus-visible,
 }
 
 .wk-new:hover {
-  background: var(--accent-strong);
-  border-color: var(--accent-strong);
+  background: var(--action-hover);
+  border-color: var(--action-hover);
 }
 
 .wk-section {
-  margin-bottom: 30px;
+  margin-bottom: 34px;
 }
 
 .wk-section-head {
   display: flex;
   align-items: baseline;
   gap: 10px;
-  margin-bottom: 12px;
-  padding-bottom: 8px;
+  margin-bottom: 0;
+  padding-bottom: 9px;
   border-bottom: 1px solid var(--border);
 }
 
 .wk-section-title {
   margin: 0;
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
   color: var(--text-2);
 }
 
 .wk-count {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
 }
@@ -378,13 +415,15 @@ summary:focus-visible,
 .wk-room-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 0;
 }
 
 .wk-room {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
 }
 
 .wk-room .menu-row {
@@ -393,51 +432,40 @@ summary:focus-visible,
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 58px;
-  padding: 10px 14px 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface-1);
+  min-height: 62px;
+  margin-left: -10px;
+  padding: 12px 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
   color: var(--text);
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: background 0.12s ease, border-color 0.12s ease;
+  transition: background 0.12s ease;
 }
 
 .wk-room .menu-row:hover {
-  background: var(--surface-2);
-  border-color: var(--border-strong);
+  background: rgba(243, 241, 233, 0.045);
 }
 
+/* the repeated room glyph was decoration; the title and meta carry the row */
 .wk-room-icon {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  flex: none;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--bg-deep);
-  color: var(--text-2);
-}
-
-.wk-room .menu-row:hover .wk-room-icon {
-  color: var(--accent);
-  border-color: var(--border-strong);
+  display: none;
 }
 
 .menu-row-main {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   min-width: 0;
   flex: 1;
 }
 
 .menu-row-name {
-  font-size: 14.5px;
+  font-size: 15px;
   font-weight: 600;
+  letter-spacing: -0.005em;
   color: var(--text);
   white-space: nowrap;
   overflow: hidden;
@@ -445,7 +473,7 @@ summary:focus-visible,
 }
 
 .menu-row-meta {
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--text-3);
   white-space: nowrap;
   overflow: hidden;
@@ -457,48 +485,47 @@ summary:focus-visible,
   place-items: center;
   flex: none;
   color: var(--text-3);
-  transition: transform 0.12s ease, color 0.12s ease;
+  transition: color 0.12s ease;
 }
 
 .wk-room .menu-row:hover .menu-row-arrow {
   color: var(--text);
-  transform: translateX(2px);
 }
 
 .wk-room-actions {
   display: flex;
-  gap: 4px;
+  gap: 2px;
   flex: none;
+  padding-right: 2px;
 }
 
 .wk-icon-btn {
   display: grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-3);
   cursor: pointer;
-  transition: color 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+  transition: color 0.12s ease, background 0.12s ease;
 }
 
 .wk-icon-btn:hover {
   color: var(--text);
-  border-color: var(--border-strong);
-  background: var(--surface-1);
+  background: var(--surface-2);
 }
 
 .wk-icon-btn.is-danger:hover {
   color: var(--danger);
-  border-color: rgba(255, 154, 154, 0.45);
+  background: var(--danger-wash);
 }
 
 .wk-notes {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  gap: 0;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -508,10 +535,14 @@ summary:focus-visible,
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface-1);
+  padding: 14px 20px 0 0;
+  border: 0;
+  background: transparent;
+}
+
+.wk-notes li + li {
+  padding-left: 20px;
+  border-left: 1px solid var(--border);
 }
 
 .wk-notes strong {
@@ -521,16 +552,16 @@ summary:focus-visible,
 }
 
 .wk-notes span {
-  font-size: 12px;
-  line-height: 1.5;
+  font-size: 12.5px;
+  line-height: 1.55;
   color: var(--text-3);
 }
 
 .wk-empty {
   margin: 0;
-  padding: 16px;
-  border: 1px dashed var(--border);
-  border-radius: var(--radius);
+  padding: 16px 2px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
   color: var(--text-3);
   font-size: 13px;
 }
@@ -538,43 +569,41 @@ summary:focus-visible,
 .wk-tools {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  gap: 0;
 }
 
 .wk-tool {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
+  gap: 11px;
   min-height: 84px;
-  padding: 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface-1);
+  padding: 14px 16px 14px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   color: var(--text);
   text-decoration: none;
-  transition: background 0.12s ease, border-color 0.12s ease;
+  transition: background 0.12s ease;
 }
 
-.wk-tool:hover {
-  background: var(--surface-2);
-  border-color: var(--border-strong);
+.wk-tool + .wk-tool {
+  padding-left: 18px;
+  border-left: 1px solid var(--border);
+}
+
+.wk-tool:hover .wk-tool-title {
+  color: var(--text);
 }
 
 .wk-tool-icon {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
   flex: none;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--bg-deep);
-  color: var(--text-2);
+  margin-top: 1px;
+  color: var(--text-3);
+  transition: color 0.12s ease;
 }
 
 .wk-tool:hover .wk-tool-icon {
   color: var(--accent);
-  border-color: var(--border-strong);
 }
 
 .wk-tool-body {
@@ -587,9 +616,9 @@ summary:focus-visible,
 
 .wk-tool-head {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 7px;
 }
 
 .wk-tool-title {
@@ -602,33 +631,25 @@ summary:focus-visible,
 
 .wk-tag {
   display: inline-block;
-  padding: 1px 6px;
-  border: 1px solid var(--border-strong);
-  border-radius: 999px;
-  color: var(--text-2);
+  color: var(--synthetic);
   font-family: var(--font-mono);
-  font-size: 9.5px;
-  letter-spacing: 0.06em;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  vertical-align: 2px;
 }
 
 .wk-tool-desc {
   font-size: 12.5px;
-  line-height: 1.45;
+  line-height: 1.5;
   color: var(--text-3);
 }
 
 .wk-tool-arrow {
-  margin-top: 8px;
-  color: var(--text-3);
+  display: none;
   flex: none;
-  transition: transform 0.12s ease, color 0.12s ease;
-}
-
-.wk-tool:hover .wk-tool-arrow {
-  color: var(--text);
-  transform: translateX(2px);
+  margin-top: 2px;
+  color: var(--text-3);
 }
 
 /* ---------- notices ---------- */

@@ -12,10 +12,10 @@
   :root {
     --tap: 44px;
     --gap: 12px;
-    --ink: #eceef1;
-    --ink-soft: #b9bdc4;
-    --line: #4a4d53;
-    --panel: rgba(13, 15, 19, 0.97);
+    --ink: #f3f1e9;
+    --ink-soft: #c9c5ba;
+    --line: #7a756b;
+    --panel: var(--hud-strong);
     --mono: 'SF Mono', ui-monospace, Consolas, Menlo, monospace;
   }
 
@@ -111,7 +111,7 @@
     display: none;
   }
 
-  /* ----- workspace home: single column, whole page scrolls ----- */
+  /* ----- workspace home: native flat tabs + list rows, whole page scrolls ----- */
   #menu {
     overflow-y: auto;
   }
@@ -126,30 +126,50 @@
   }
   .wk-brand {
     order: 1;
-    padding: 14px 16px 10px;
-    gap: 10px;
-  }
-  .wk-logo {
-    width: 34px;
-    height: 34px;
+    padding: 12px 16px 8px;
+    gap: 9px;
   }
   .wk-wordmark {
-    font-size: 17px;
+    font-size: 16px;
   }
+  .wk-tagline {
+    font-size: 9px;
+  }
+  /* flat text/icon tabs with an underline bar for the current section, never a tile */
   .wk-nav {
     order: 2;
     flex-direction: row;
-    flex-wrap: wrap;
-    gap: 4px;
-    padding: 0 12px 12px;
+    flex-wrap: nowrap;
+    gap: 0;
+    padding: 0 8px;
     border-bottom: 1px solid var(--border);
-    background: var(--bg);
+    background: var(--bg-deep);
   }
   .wk-nav-item {
-    min-height: var(--tap);
-    padding: 0 10px;
-    gap: 7px;
+    flex: 1 1 auto;
+    justify-content: center;
+    min-height: 46px;
+    padding: 0 8px;
+    gap: 6px;
+    border-radius: 0;
     font-size: 13px;
+    white-space: nowrap;
+  }
+  .wk-nav-item::before {
+    left: 8px;
+    right: 8px;
+    top: auto;
+    bottom: 0;
+    width: auto;
+    height: 2px;
+    border-radius: 0;
+  }
+  .wk-nav-item .icon {
+    width: 16px;
+    height: 16px;
+  }
+  .wk-nav-item.is-active {
+    background: transparent;
   }
   .wk-nav-tag {
     display: none;
@@ -158,36 +178,52 @@
     order: 3;
     height: auto;
     overflow: visible;
-    padding: 18px 16px 24px;
+    padding: 18px 16px 28px;
   }
   .wk-side-foot {
     order: 4;
-    margin-top: 0;
-    padding: 14px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+    margin-top: auto;
+    padding: 14px 16px calc(18px + env(safe-area-inset-bottom, 0px));
     border-top: 1px solid var(--border);
     background: var(--bg-deep);
   }
+  /* title + compact action share the first row; the subline sits underneath both */
   .wk-head {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 12px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'title action' 'sub sub';
+    align-items: center;
+    gap: 4px 12px;
     margin-bottom: 20px;
   }
+  .wk-head-text {
+    display: contents;
+  }
   .wk-title {
-    font-size: 22px;
+    grid-area: title;
+    margin: 0;
+    font-size: 23px;
+  }
+  .wk-sub {
+    grid-area: sub;
+    font-size: 13px;
+    line-height: 1.45;
   }
   .wk-new {
+    grid-area: action;
+    align-self: center;
     min-height: var(--tap);
-    align-self: flex-start;
-    padding: 0 16px;
-    font-size: 14px;
+    padding: 0 12px;
+    gap: 6px;
+    font-size: 13px;
   }
   .wk-room .menu-row {
-    min-height: 60px;
-    padding: 10px 12px;
+    min-height: 64px;
+    margin-left: -8px;
+    padding: 10px 8px;
   }
   .menu-row-name {
-    font-size: 15px;
+    font-size: 15.5px;
   }
   .menu-row-meta {
     font-size: 12.5px;
@@ -199,22 +235,53 @@
   }
   .wk-settings {
     min-height: var(--tap);
-    padding: 0 14px;
+    padding: 0 10px;
+    margin-right: -10px;
     font-size: 13px;
   }
   .wk-provenance {
     color: var(--ink-soft);
     font-size: 12.5px;
   }
-  .wk-tools,
   .wk-notes {
     grid-template-columns: 1fr;
   }
+  .wk-notes li {
+    padding: 12px 0 0;
+  }
+  .wk-notes li + li {
+    margin-top: 12px;
+    padding-left: 0;
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+  .wk-tools {
+    grid-template-columns: 1fr;
+  }
   .wk-tool {
+    align-items: center;
     min-height: 64px;
+    padding: 12px 0;
+    gap: 12px;
+  }
+  .wk-tool + .wk-tool {
+    padding-left: 0;
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+  .wk-tool-icon {
+    margin-top: 0;
   }
   .wk-tool-desc {
     font-size: 13px;
+  }
+  .wk-tool-arrow {
+    display: grid;
+    margin-top: 0;
+  }
+  .wk-icon-btn.is-danger:hover,
+  .wk-icon-btn:hover {
+    background: transparent;
   }
 
   /* ----- shell pages: logs, AI, not found, building ----- */
@@ -894,15 +961,22 @@
     min-height: 0;
     border-bottom: none;
   }
-  /* workspace home: compact header row instead of a screen-tall brand block */
+  /* workspace home: compact identity + tabs in one short header band */
   .wk-brand {
-    padding: 10px 16px 6px;
+    padding: 8px 16px 4px;
   }
-  .wk-nav {
-    padding-bottom: 8px;
+  .wk-nav-item {
+    min-height: 44px;
   }
   .wk-main {
     padding-top: 14px;
+  }
+}
+
+/* narrow phones: four tabs fit without icons, so keep them on one line */
+@media (max-width: 359px) {
+  .wk-nav-item .icon {
+    display: none;
   }
 }
 
