@@ -495,6 +495,37 @@ summary:focus-visible,
   border-color: rgba(255, 154, 154, 0.45);
 }
 
+.wk-notes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wk-notes li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-1);
+}
+
+.wk-notes strong {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.wk-notes span {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-3);
+}
+
 .wk-empty {
   margin: 0;
   padding: 16px;
@@ -709,6 +740,10 @@ summary:focus-visible,
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.topbar-title:focus {
+  outline: none;
 }
 
 .topbar-meta {
@@ -1301,7 +1336,7 @@ dialog.modal::backdrop,
 }
 
 .cell {
-  aspect-ratio: 1;
+  height: 36px;
   min-width: 0;
   border: 1px solid var(--border);
   border-radius: var(--radius);

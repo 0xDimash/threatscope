@@ -1203,6 +1203,11 @@ body {
     background: rgba(13, 15, 19, 0.96);
   }
 
+  /* the workspace header carries the connection status; keep the banner for threat counters */
+  body[data-route='room']:not(.figure-mode) .hud-banner .hud-conn {
+    display: none;
+  }
+
   :root .hud-banner[data-link='reconnecting'] .hud-banner-counts,
   :root .hud-banner[data-link='reconnecting'] .hud-banner-kill,
   :root .hud-banner[data-link='offline'] .hud-banner-counts,

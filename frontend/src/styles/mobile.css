@@ -206,7 +206,8 @@
     color: var(--ink-soft);
     font-size: 12.5px;
   }
-  .wk-tools {
+  .wk-tools,
+  .wk-notes {
     grid-template-columns: 1fr;
   }
   .wk-tool {

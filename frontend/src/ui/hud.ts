@@ -84,6 +84,8 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
   chip.append(chipGlyph, chipLabel);
   banner.prepend(chip);
   host.appendChild(banner);
+  const levelEl = banner.querySelector<HTMLElement>('.hud-banner-level')!;
+  let hasState = false;
 
   // Right panel
   const panel = document.createElement('aside');
@@ -434,7 +436,7 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
       paintCount();
     },
     setState(state: AggregateState): void {
-      const levelEl = banner.querySelector<HTMLElement>('.hud-banner-level')!;
+      hasState = true;
       const countsEl = banner.querySelector<HTMLElement>('.hud-banner-counts')!;
       const killEl = banner.querySelector<HTMLElement>('.hud-banner-kill')!;
       levelEl.textContent = `Threat: ${state.threat_level}`;
@@ -516,6 +518,8 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
       chipGlyph.textContent = view.glyph;
       chipLabel.textContent = view.label;
       banner.dataset.link = next;
+      // Without a backend answer there are no counters: say so instead of leaving a bare dash.
+      if (!hasState) levelEl.textContent = next === 'offline' ? 'No backend state' : 'Threat: —';
       paintEmpty();
     },
     setClock(next): void {

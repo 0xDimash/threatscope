@@ -31,7 +31,7 @@ export function mountShellHeader(topbar: HTMLElement, callbacks: ShellHeaderCall
     </a>
     <div class="topbar-context">
       <span id="workspace-kind" class="topbar-kind"></span>
-      <h1 id="space-title" class="topbar-title"></h1>
+      <h1 id="space-title" class="topbar-title" tabindex="-1"></h1>
       <span id="workspace-meta" class="topbar-meta"></span>
     </div>
     <div class="topbar-right">

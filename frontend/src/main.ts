@@ -214,6 +214,7 @@ function disposeActive(): void {
   activeHud?.dispose();
   activeHud = null;
   document.querySelector('#hud .dock-bar')?.remove();
+  document.querySelector('#hud .feed-control')?.remove();
   replayEvents = null;
   activeSpaceId = null;
   activeSpace = null;
@@ -224,6 +225,7 @@ function disposeActive(): void {
 let stopPage: Cleanup = () => {};
 let currentRoute: ShellRoute | null = null;
 let routeSeq = 0;
+let spacesSettled = false;
 
 function disposePage(): void {
   try {
@@ -499,20 +501,24 @@ async function route(): Promise<void> {
 
   if (next.name === 'workspace') {
     removeBoot();
-    showMenu({ pending: true });
+    showMenu(spacesSettled ? {} : { pending: true });
     if (cameFrom && cameFrom !== 'workspace') {
-      menuRoot.querySelector<HTMLElement>('.menu-row, .wk-nav-item')?.focus({ preventScroll: true });
+      (menuRoot.querySelector<HTMLElement>('.menu-row') ?? menuRoot.querySelector<HTMLElement>('.wk-nav-item'))?.focus({ preventScroll: true });
     }
-    void loadSpaces().then(() => {
-      if (seq !== routeSeq || currentRoute?.name !== 'workspace') return;
-      // Always replace the pending view once the backend (or offline cache) has answered.
-      showMenu();
-    });
+    if (!spacesSettled) {
+      void loadSpaces().then(() => {
+        spacesSettled = true;
+        if (seq !== routeSeq || currentRoute?.name !== 'workspace') return;
+        // Replace the pending view once the backend (or offline cache) has answered.
+        showMenu();
+      });
+    }
     return;
   }
 
   if (next.name === 'space') {
     await loadSpaces();
+    spacesSettled = true;
     if (seq !== routeSeq) return;
     removeBoot();
     openSpace(next.id);
@@ -523,6 +529,8 @@ async function route(): Promise<void> {
   // building / logs / ai / unknown render immediately; they never wait for the backend list.
   removeBoot();
   showPage(next);
+  // Moving from the home screen (or a first load) into a page: put focus on its heading.
+  if (cameFrom === 'workspace' || cameFrom === null) header.spaceTitle.focus({ preventScroll: true });
 }
 
 // Keep the workspace link/keyboard shortcut state honest on every hash change.

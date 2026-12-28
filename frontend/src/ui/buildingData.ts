@@ -268,7 +268,7 @@ function humanKey(key: string): string {
     .toLowerCase();
 }
 
-const PRIMARY_KEYS = ['label', 'title', 'name', 'summary', 'description', 'type', 'kind', 'eventType', 'event_type'];
+const PRIMARY_KEYS = ['label', 'title', 'name', 'type', 'kind', 'eventType', 'event_type', 'summary', 'description'];
 const SKIP_META = new Set([
   'label', 'title', 'name', 'summary', 'description', 'type', 'kind', 'eventType', 'event_type',
   'ts', 'timestamp', 'time', 'at', 'severity', 'level', 'src', 'source', 'dst', 'target',

@@ -19,13 +19,6 @@ function spaceMeta(space: SpaceDef): string {
   return space.badge ? `${space.badge} · ${meta}` : meta;
 }
 
-/** Cheap identity of the room list, so a late backend load only re-renders when something changed. */
-export function menuSignature(): string {
-  return allSpaces()
-    .map((space) => [space.id, space.title, space.meta, space.badge, space.available, space.custom ? '1' : '0', space.components?.length ?? 0].join('|'))
-    .join(';');
-}
-
 function navLink(key: NavKey, active: boolean): HTMLAnchorElement {
   const item = NAV_ITEMS.find((candidate) => candidate.key === key)!;
   const link = document.createElement('a');
@@ -300,7 +293,21 @@ export function renderMenu(root: HTMLElement, callbacks: MenuCallbacks, options:
   tools.append(toolCard('building'), toolCard('logs'), toolCard('ai'));
   toolsSection.append(toolsHead, tools);
 
-  main.append(head, roomsSection, toolsSection);
+  const provenanceSection = document.createElement('section');
+  provenanceSection.className = 'wk-section';
+  provenanceSection.setAttribute('aria-labelledby', 'wk-provenance-heading');
+  provenanceSection.innerHTML = `
+    <div class="wk-section-head">
+      <h2 class="wk-section-title" id="wk-provenance-heading">Data provenance</h2>
+    </div>
+    <ul class="wk-notes">
+      <li><strong>Rooms</strong><span>Backend state, events and risk scores. When the backend is unreachable the offline mock is marked and no risk scores are invented.</span></li>
+      <li><strong>Building</strong><span>Synthetic office demonstration with fixture events. Not live telemetry, and never mixed with room data.</span></li>
+      <li><strong>Logs &amp; AI</strong><span>Separate module pages. When a module is not part of this build, the page says so instead of showing a placeholder.</span></li>
+    </ul>
+  `;
+
+  main.append(head, roomsSection, toolsSection, provenanceSection);
   layout.append(side, main);
   root.append(layout);
 

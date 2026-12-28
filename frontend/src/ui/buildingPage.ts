@@ -154,6 +154,12 @@ function startBuilding(
           <p class="bld-callout" role="note">${icon('info', 15)}<span>Synthetic fixture · not live telemetry. Events are demo data from the building module.</span></p>
         </div>
         <p class="bld-status" id="bld-status" role="status" aria-live="polite"></p>
+        <section class="bld-section" aria-labelledby="bld-pick-title">
+          <div class="bld-section-head">
+            <h3 id="bld-pick-title">Selected target</h3>
+          </div>
+          <p class="bld-pick" id="bld-pick">Click a floor, room or device in the scene to inspect it.</p>
+        </section>
         <section class="bld-section" aria-labelledby="bld-view-title">
           <div class="bld-section-head">
             <h3 id="bld-view-title">View</h3>
@@ -168,12 +174,6 @@ function startBuilding(
           </div>
           <div class="bld-events" id="bld-events"></div>
           <button type="button" class="bld-clear" id="bld-clear-evidence" hidden>Clear evidence</button>
-        </section>
-        <section class="bld-section" aria-labelledby="bld-pick-title">
-          <div class="bld-section-head">
-            <h3 id="bld-pick-title">Selected target</h3>
-          </div>
-          <p class="bld-pick" id="bld-pick">Click a floor, room or device in the scene to inspect it.</p>
         </section>
       </aside>
       <div class="bld-stage">
@@ -220,7 +220,17 @@ function startBuilding(
     throw new Error('The building scene module did not return a usable scene.');
   }
   sceneRef = scene;
-  scene.start?.();
+  try {
+    scene.start?.();
+  } catch (error) {
+    try {
+      scene.dispose?.();
+    } catch {
+      /* ignore */
+    }
+    sceneRef = null;
+    throw error;
+  }
   // Some scene implementations resize on start; one deferred resize covers layout after mount.
   requestAnimationFrame(() => {
     if (!isDisposed()) sceneRef?.resize?.();
@@ -274,14 +284,16 @@ function startBuilding(
     return button;
   }
 
+  const countLabel = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`;
+
   function renderTree(): void {
     treeEl.replaceChildren();
-    treeEl.append(viewButton({ kind: 'building' }, 'Whole building', `${model.floors.length} ${model.floors.length === 1 ? 'floor' : 'floors'}`, 'is-root'));
+    treeEl.append(viewButton({ kind: 'building' }, 'Whole building', countLabel(model.floors.length, 'floor', 'floors'), 'is-root'));
     for (const floor of model.floors) {
       const group = document.createElement('div');
       group.className = 'bld-floor';
       group.append(
-        viewButton({ kind: 'floor', floorId: floor.id }, floor.name, `${floorDeviceCount(floor)} devices`, 'is-floor'),
+        viewButton({ kind: 'floor', floorId: floor.id }, floor.name, countLabel(floorDeviceCount(floor), 'device', 'devices'), 'is-floor'),
       );
       if (floor.rooms.length) {
         const list = document.createElement('div');
@@ -291,7 +303,7 @@ function startBuilding(
             viewButton(
               { kind: 'room', floorId: floor.id, roomId: room.id },
               room.name,
-              room.devices.length ? `${room.devices.length} devices` : 'Room',
+              room.devices.length ? countLabel(room.devices.length, 'device', 'devices') : 'Room',
               'is-room',
             ),
           );
@@ -329,7 +341,7 @@ function startBuilding(
 
   function renderEvents(): void {
     eventsEl.replaceChildren();
-    eventsCount.textContent = events.length ? `${events.length} ${events.length === 1 ? 'event' : 'events'}` : '';
+    eventsCount.textContent = events.length ? countLabel(events.length, 'event', 'events') : '';
     if (!events.length) {
       const empty = document.createElement('p');
       empty.className = 'bld-empty';
