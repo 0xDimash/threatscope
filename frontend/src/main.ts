@@ -20,7 +20,7 @@ import type { RiskState, SecurityEvent } from './types/contract';
 import type { FeedStatus } from './data';
 import { createHud, type HudApi } from './ui/hud';
 import { mountFeedControl } from './ui/feedControl';
-import { mountReplay, type ReplayUi } from './ui/replay';
+import { clearReplayQuery, mountReplay, type ReplayUi } from './ui/replay';
 import { mountTimeline, type TimelineApi } from './ui/timeline';
 import { clearRoomArcs } from './viz/roomArcs';
 import { renderMenu } from './ui/menu';
@@ -114,6 +114,17 @@ let inventory: Inventory = { assets: [], links: [] };
 let exposure: ExposureIndex = new Map();
 /** Events of the replay on screen, or null while live. */
 let replayEvents: readonly SecurityEvent[] | null = null;
+
+/** Inventory only (GET /api/assets). Used by the log import page, which has no CVE view. */
+async function refreshInventoryAssets(): Promise<void> {
+  try {
+    inventory = await fetchInventory();
+    activeHud?.setInventory(inventory.assets);
+    activeTimeline?.setInventory(inventory.assets);
+  } catch {
+    /* offline and unreadable: keep the inventory already known */
+  }
+}
 
 /** Works offline too: the mock inventory names a few devices, and events simply get no CVE label. */
 async function refreshInventory(): Promise<void> {
@@ -209,12 +220,21 @@ function disposeActive(): void {
   activeReplay = null;
   activeTimeline?.dispose();
   activeTimeline = null;
-  active?.dispose();
-  active = null;
+  if (active) {
+    const previous = active;
+    active = null;
+    try {
+      previous.stop();
+      previous.dispose();
+    } catch {
+      /* a partially built scene must not block leaving the room */
+    }
+  }
+  delete (window as Window & { __threatscope?: CityScene }).__threatscope;
   activeHud?.dispose();
   activeHud = null;
-  document.querySelector('#hud .dock-bar')?.remove();
-  document.querySelector('#hud .feed-control')?.remove();
+  // The HUD host survives space rebuilds; clear any leftover controls so nothing sits behind Home.
+  document.querySelector('#hud')?.replaceChildren();
   replayEvents = null;
   activeSpaceId = null;
   activeSpace = null;
@@ -457,8 +477,8 @@ function showPage(route: ShellRoute): void {
   if (route.name === 'building') {
     stopPage = mountBuildingPage(pageRoot, { getSettings: settingsOptions });
   } else if (route.name === 'logs') {
-    // Read-only inventory lookup for the log import module; nothing is uploaded by the shell.
-    void refreshInventory();
+    // GET inventory only (no vulnerability fetch); nothing is uploaded by the shell.
+    void refreshInventoryAssets();
     stopPage = mountLogsPage(pageRoot, () => inventory.assets);
   } else if (route.name === 'ai') {
     stopPage = mountAiPage(pageRoot);
@@ -498,8 +518,11 @@ async function route(): Promise<void> {
   const next = parseRoute(window.location.hash);
   const cameFrom = currentRoute?.name ?? null;
   currentRoute = next;
+  syncConnectionScope(next);
 
   if (next.name === 'workspace') {
+    // Home is not a replay page: keep the address bar clean after a defence deep link.
+    clearReplayQuery();
     removeBoot();
     showMenu(spacesSettled ? {} : { pending: true });
     if (cameFrom && cameFrom !== 'workspace') {
@@ -527,6 +550,7 @@ async function route(): Promise<void> {
   }
 
   // building / logs / ai / unknown render immediately; they never wait for the backend list.
+  clearReplayQuery();
   removeBoot();
   showPage(next);
   // Moving from the home screen (or a first load) into a page: put focus on its heading.
@@ -563,8 +587,18 @@ canvas.addEventListener('click', (event: MouseEvent) => {
 });
 mountUiMode();
 mapBtn.addEventListener('click', () => openMap());
-window.addEventListener('hashchange', () => void route());
-void route();
+
+// Fragments fire hashchange; a history entry whose query and hash both changed (for example a
+// ?replay=demo deep link back from Home) fires only popstate. Listen to both and route each URL once.
+let routedHref: string | null = null;
+function scheduleRoute(): void {
+  const href = window.location.href;
+  if (href === routedHref) return;
+  routedHref = href;
+  void route();
+}
+window.addEventListener('hashchange', scheduleRoute);
+window.addEventListener('popstate', scheduleRoute);
 
 /** Live snapshot exposed as `window.__threatscopeLive` for manual verification. */
 const live = {
@@ -582,30 +616,57 @@ declare global {
 
 window.__threatscopeLive = live;
 
-const stopFeed = connectFeed({
-  onStatus(status: FeedStatus, detail?: string): void {
-    live.feed = status;
-    connection.reportFeed(status);
-    console.info(`[threatscope] live feed ${status}${detail ? ` (${detail})` : ''}`);
-  },
-  onFrame(frame): void {
-    if (activeReplay && !activeReplay.isLive()) return;
-    if (frame.kind === 'event') {
-      live.events += 1;
-      live.lastEvent = frame.data;
-      // A room draws its own arcs from the feed opened in openSpace(); spawning here too drew every
-      // arc twice. Other templates have no feed of their own, so they still draw from this one.
-      if (activeSpace?.template !== 'room') active?.spawnArc?.(frame.data);
-    } else if (frame.kind === 'state') {
-      live.state = frame.data;
+let stopGlobalFeed: (() => void) | null = null;
+let stopGlobalBanner: (() => void) | null = null;
+
+/**
+ * The app-wide feed is only opened on the workspace and room routes. Local-only pages (building,
+ * logs, AI, not-found) close it, pause connection probing and remove the offline banner.
+ */
+function syncConnectionScope(next: ShellRoute): void {
+  const wantsFeed = next.name === 'workspace' || next.name === 'space';
+  if (wantsFeed) {
+    connection.setSuspended(false);
+    if (!stopGlobalFeed) {
+      stopGlobalFeed = connectFeed({
+        onStatus(status: FeedStatus, detail?: string): void {
+          live.feed = status;
+          connection.reportFeed(status);
+          console.info(`[threatscope] live feed ${status}${detail ? ` (${detail})` : ''}`);
+        },
+        onFrame(frame): void {
+          if (activeReplay && !activeReplay.isLive()) return;
+          if (frame.kind === 'event') {
+            live.events += 1;
+            live.lastEvent = frame.data;
+            // A room draws its own arcs from the feed opened in openSpace(); spawning here too drew
+            // every arc twice. Other templates have no feed of their own, so they still draw here.
+            if (activeSpace?.template !== 'room') active?.spawnArc?.(frame.data);
+          } else if (frame.kind === 'state') {
+            live.state = frame.data;
+          }
+        },
+      });
     }
-  },
-});
+    if (!stopGlobalBanner) stopGlobalBanner = mountConnectionBanner();
+    return;
+  }
+  if (stopGlobalFeed) {
+    stopGlobalFeed();
+    stopGlobalFeed = null;
+    live.feed = 'closed';
+  }
+  if (stopGlobalBanner) {
+    stopGlobalBanner();
+    stopGlobalBanner = null;
+  }
+  connection.setSuspended(true);
+}
 
-window.addEventListener('beforeunload', stopFeed, { once: true });
-
-// Offline banner (API unreachable) lives for the whole session; the chip lives in each room's HUD.
-mountConnectionBanner();
+window.addEventListener('beforeunload', () => {
+  stopGlobalFeed?.();
+  stopGlobalFeed = null;
+}, { once: true });
 
 // When the feed comes back after an outage, refetch what the frozen screen missed.
 connection.onRecovered(() => {
@@ -618,3 +679,5 @@ connection.onRecovered(() => {
   void refreshActiveRisk();
   void refreshInventory();
 });
+
+scheduleRoute();

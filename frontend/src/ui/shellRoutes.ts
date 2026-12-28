@@ -89,7 +89,7 @@ export interface RouteContext {
   title: string;
   meta?: string;
   /** How the header status area reads data provenance. */
-  provenance: 'connection' | 'synthetic' | 'none';
+  provenance: 'connection' | 'synthetic' | 'local' | 'none';
 }
 
 /** Header context for a shell page (rooms build their own context from the space definition). */
@@ -103,9 +103,9 @@ export function pageContext(route: ShellRoute): RouteContext {
         provenance: 'synthetic',
       };
     case 'logs':
-      return { kind: 'Logs', title: 'Log import', meta: 'Local files · parsed in this browser', provenance: 'connection' };
+      return { kind: 'Logs', title: 'Log import', meta: 'Local files · parsed in this browser', provenance: 'local' };
     case 'ai':
-      return { kind: 'AI', title: 'AI workspace', meta: 'Analysis, skills and MCP', provenance: 'connection' };
+      return { kind: 'AI', title: 'AI workspace', meta: 'Analysis, skills and MCP', provenance: 'local' };
     case 'workspace':
       return { kind: 'Workspace', title: 'Workspace', provenance: 'connection' };
     default:

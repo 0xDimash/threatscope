@@ -805,6 +805,16 @@ summary:focus-visible,
   color: var(--accent);
 }
 
+.ws-prov.is-local {
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+
+.ws-prov.is-local .icon {
+  color: var(--text-3);
+}
+
 .ws-prov-short {
   display: none;
 }

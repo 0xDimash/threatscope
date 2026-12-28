@@ -30,6 +30,11 @@ export interface ConnectionMonitor {
   retry(): Promise<Link>;
   /** Called after the feed came back following an outage. */
   onRecovered(listener: () => void): () => void;
+  /**
+   * Pause/resume background probing when the shell is on a local-only tool page (building, logs,
+   * AI). While suspended the monitor keeps its last snapshot but emits nothing and makes no probes.
+   */
+  setSuspended(suspended: boolean): void;
 }
 
 /** True when the API answered at all, even with an error status. */
@@ -49,12 +54,14 @@ export function createConnectionMonitor(probe: () => Promise<boolean> = probeApi
   let connectedBefore = false;
   let current: Link = 'reconnecting';
   let probing = false;
+  let suspended = false;
   const listeners = new Set<(snapshot: ConnectionSnapshot) => void>();
   const recovered = new Set<() => void>();
 
   const snapshot = (): ConnectionSnapshot => ({ link: current, connectedBefore });
 
   function evaluate(): void {
+    if (suspended) return;
     const downMs = downSince === null ? 0 : performance.now() - downSince;
     const next = linkFor({ feed, apiUp, downMs });
     if (next === current) return;
@@ -65,7 +72,7 @@ export function createConnectionMonitor(probe: () => Promise<boolean> = probeApi
   }
 
   async function probeNow(): Promise<void> {
-    if (probing) return;
+    if (probing || suspended) return;
     probing = true;
     try {
       apiUp = await probe();
@@ -78,7 +85,7 @@ export function createConnectionMonitor(probe: () => Promise<boolean> = probeApi
   // While the feed is down: re-evaluate every second (so "offline" appears on time) and probe every PROBE_MS.
   let ticks = 0;
   window.setInterval(() => {
-    if (feed === 'open') return;
+    if (suspended || feed === 'open') return;
     ticks += 1;
     if (ticks % Math.round(PROBE_MS / 1000) === 0) void probeNow();
     evaluate();
@@ -92,6 +99,7 @@ export function createConnectionMonitor(probe: () => Promise<boolean> = probeApi
       return () => listeners.delete(listener);
     },
     reportFeed(status): void {
+      if (suspended) return;
       feed = status;
       if (status === 'open') {
         connectedBefore = true;
@@ -105,12 +113,22 @@ export function createConnectionMonitor(probe: () => Promise<boolean> = probeApi
       evaluate();
     },
     async retry(): Promise<Link> {
-      await probeNow();
+      if (!suspended) await probeNow();
       return current;
     },
     onRecovered(listener): () => void {
       recovered.add(listener);
       return () => recovered.delete(listener);
+    },
+    setSuspended(next): void {
+      if (suspended === next) return;
+      suspended = next;
+      ticks = 0;
+      if (!suspended) {
+        // Start a fresh grace period; the feed reports its own state when it reconnects.
+        downSince = null;
+        evaluate();
+      }
     },
   };
 }
