@@ -35,10 +35,19 @@ import type { ExposureIndex } from './ui/exposure';
 import { mountUiMode, applyUiMode } from './ui/uiMode';
 import { mountShellHeader } from './ui/shellHeader';
 import { pageContext, parseRoute, routeTitle, type ShellRoute } from './ui/shellRoutes';
-import { mountAiPage, mountLogsPage, mountNotFoundPage, mountRenderUnavailable } from './ui/modulePages';
+import {
+  mountAiPage,
+  mountLogsPage,
+  mountNotFoundPage,
+  mountRenderUnavailable,
+  mountRoomLoadError,
+  mountRoomLoading,
+} from './ui/modulePages';
+import { classifySceneFailure, type SceneFailure } from './ui/routeRecovery';
 import { mountBuildingPage } from './ui/buildingPage';
 import type { Cleanup } from './ui/shellModules';
 import './styles/shell.css';
+import './styles/routeState.css';
 import './styles/mobile.css'; // last on purpose: phone overrides must win over every other stylesheet
 
 function requireElement<T extends HTMLElement>(selector: string, name: string): T {
@@ -215,6 +224,16 @@ function settingsOptions(): { bloom: boolean; labels: boolean } {
   return { bloom, labels: readSetting('labels', true) };
 }
 
+/** True when this browser can create any WebGL context; used only to label a startup failure. */
+function browserCanCreateWebGL(): boolean {
+  try {
+    const probe = document.createElement('canvas');
+    return Boolean(probe.getContext('webgl2') || probe.getContext('webgl'));
+  } catch {
+    return false;
+  }
+}
+
 let stopDockSync: (() => void) | null = null;
 let hudEvents: AbortController | null = null;
 
@@ -278,7 +297,26 @@ function headerMetaFor(space: SpaceDef): string {
   return space.meta.replace(/\s*·\s*(shared|local)$/i, '');
 }
 
+/** Keep the workspace column scroll positions when the hidden menu is re-rendered on return. */
+let savedMenuScroll = { main: 0, side: 0 };
+
+function rememberMenuScroll(): void {
+  if (menuRoot.hidden) return;
+  savedMenuScroll = {
+    main: menuRoot.querySelector<HTMLElement>('.wk-main')?.scrollTop ?? 0,
+    side: menuRoot.querySelector<HTMLElement>('.wk-side')?.scrollTop ?? 0,
+  };
+}
+
+function restoreMenuScroll(): void {
+  const main = menuRoot.querySelector<HTMLElement>('.wk-main');
+  const side = menuRoot.querySelector<HTMLElement>('.wk-side');
+  if (main) main.scrollTop = savedMenuScroll.main;
+  if (side) side.scrollTop = savedMenuScroll.side;
+}
+
 function showMenu(options: { pending?: boolean } = {}): void {
+  rememberMenuScroll();
   disposeActive();
   disposePage();
   figures?.setFigureMode(false);
@@ -314,6 +352,7 @@ function showMenu(options: { pending?: boolean } = {}): void {
     },
   };
   renderMenu(menuRoot, callbacks, options);
+  restoreMenuScroll();
 }
 
 async function openSpace(spaceId: string): Promise<void> {
@@ -328,10 +367,10 @@ async function openSpace(spaceId: string): Promise<void> {
   const token = ++openSpaceSeq;
   disposeActive();
   disposePage();
-  document.body.dataset.route = 'room';
+  rememberMenuScroll();
+  document.body.dataset.route = 'room-loading';
   menuRoot.hidden = true;
   topbar.hidden = false;
-  pageRoot.hidden = true;
   header.setRoute(
     { name: 'space', id: spaceId },
     {
@@ -342,18 +381,23 @@ async function openSpace(spaceId: string): Promise<void> {
     },
   );
   document.title = routeTitle({ name: 'space', id: spaceId }, space.title);
+  pageRoot.hidden = false;
+  pageRoot.scrollTop = 0;
+  stopPage = mountRoomLoading(pageRoot, space.title);
 
   let room: RoomSceneModule;
   let ws: RoomWorkspaceModule;
   try {
     [room, ws] = await Promise.all([import('./scene/room'), loadRoomWorkspace()]);
-  } catch (error) {
+  } catch {
     if (token !== openSpaceSeq || seq !== routeSeq || currentRoute?.name !== 'space' || currentRoute.id !== spaceId) return;
-    showRoomUnavailable(spaceId, space, error);
+    showRoomFailure(spaceId, space, 'load-error');
     return;
   }
   if (token !== openSpaceSeq || seq !== routeSeq || currentRoute?.name !== 'space' || currentRoute.id !== spaceId) return;
 
+  // The canvas can only be measured once the room layout is active; the loading page still covers it.
+  document.body.dataset.route = 'room';
   activeSpace = space;
   activeSpaceId = spaceId;
   // Bindings drive both the arcs and the HUD focus; set them before the scene is built.
@@ -375,9 +419,10 @@ async function openSpace(spaceId: string): Promise<void> {
     scene = null;
   }
   if (!scene) {
-    showRoomUnavailable(spaceId, space, sceneError);
+    showRoomFailure(spaceId, space, classifySceneFailure(sceneError, browserCanCreateWebGL()));
     return;
   }
+  disposePage();
   active = scene;
   const figureTools = figures ?? (figures = ws.createFigureTools({
     getScene: () => active,
@@ -514,10 +559,10 @@ async function openSpace(spaceId: string): Promise<void> {
 }
 
 /**
- * A room whose WebGL scene cannot be created or started gets an honest recovery view instead of
- * a blank page. The room route and header stay real; only 3D rendering is unavailable.
+ * A room whose page could not download or whose 3D scene could not start gets an honest recovery
+ * view instead of a blank page. The room route and header stay real; no raw error details leak.
  */
-function showRoomUnavailable(spaceId: string, space: SpaceDef, error: unknown): void {
+function showRoomFailure(spaceId: string, space: SpaceDef, kind: 'load-error' | SceneFailure): void {
   disposeActive();
   disposePage();
   figures?.setFigureMode(false);
@@ -525,6 +570,7 @@ function showRoomUnavailable(spaceId: string, space: SpaceDef, error: unknown): 
   menuRoot.hidden = true;
   topbar.hidden = false;
   pageRoot.hidden = false;
+  pageRoot.scrollTop = 0;
   header.setRoute(
     { name: 'space', id: spaceId },
     {
@@ -535,13 +581,13 @@ function showRoomUnavailable(spaceId: string, space: SpaceDef, error: unknown): 
     },
   );
   document.title = routeTitle({ name: 'space', id: spaceId }, space.title);
-  const detail = error instanceof Error && error.message ? error.message : undefined;
-  stopPage = mountRenderUnavailable(pageRoot, detail);
+  stopPage = kind === 'load-error' ? mountRoomLoadError(pageRoot) : mountRenderUnavailable(pageRoot, kind);
 }
 
 function showPage(route: ShellRoute): void {
   disposeActive();
   disposePage();
+  rememberMenuScroll();
   figures?.setFigureMode(false);
   document.body.dataset.route = route.name;
   menuRoot.hidden = true;
@@ -625,7 +671,6 @@ async function route(): Promise<void> {
     if (seq !== routeSeq) return;
     removeBoot();
     await openSpace(next.id);
-    if (seq === routeSeq && cameFrom === 'workspace') backBtn.focus({ preventScroll: true });
     return;
   }
 

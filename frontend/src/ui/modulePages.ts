@@ -1,96 +1,184 @@
 /**
- * Shell-owned page views: loading state, mounts for the optional Logs and AI modules, their
- * honest fallback when the module is not in this build, and the not-found page.
+ * Shell-owned page views: accessible loading states, mounts for the optional Logs and AI pages,
+ * user-facing recovery copy, and the not-found page.
  */
 import type { Asset } from '../types/contract';
-import { icon } from './icons';
+import { icon, type IconName } from './icons';
 import { NAV_ITEMS } from './shellRoutes';
 import {
   asCleanup,
   guardAiWorkspace,
   guardLogImport,
-  moduleErrorText,
   type Cleanup,
   type ModuleLoad,
 } from './shellModules';
 import { loadAiWorkspace, loadLogImport } from './shellLoader';
+import {
+  moduleLoadingCopy,
+  moduleRecoveryCopy,
+  roomLoadingCopy,
+  roomRecoveryCopy,
+  type ModuleFailure,
+  type ModuleKind,
+  type RecoveryCopy,
+  type RoomRecoveryState,
+} from './routeRecovery';
 
-function loadingState(label: string): HTMLElement {
-  const box = document.createElement('div');
-  box.className = 'page-state';
-  box.setAttribute('role', 'status');
-  box.innerHTML = `<p class="page-state-text"></p>`;
-  box.querySelector<HTMLElement>('.page-state-text')!.textContent = label;
-  return box;
+let stateCounter = 0;
+
+interface StateViewOptions {
+  state: string;
+  iconName: IconName;
+  loading?: boolean;
+  reload?: boolean;
+  back?: boolean;
+  destinations?: boolean;
 }
 
-interface FallbackCopy {
-  eyebrow: string;
-  title: string;
-  body: string;
-  note: string;
-  source: string;
+function destinationList(): HTMLElement {
+  const nav = document.createElement('nav');
+  nav.className = 'page-state-links route-state-links';
+  nav.setAttribute('aria-label', 'Other destinations');
+  for (const item of NAV_ITEMS) {
+    if (item.key === 'workspace') continue;
+    const link = document.createElement('a');
+    link.className = 'page-state-link';
+    link.href = item.href;
+    link.innerHTML = `${icon(item.key, 16)}<span class="page-state-link-label"></span><span class="page-state-link-desc"></span>`;
+    link.querySelector<HTMLElement>('.page-state-link-label')!.textContent = item.label;
+    link.querySelector<HTMLElement>('.page-state-link-desc')!.textContent = item.description;
+    nav.append(link);
+  }
+  return nav;
 }
 
-function moduleFallback(copy: FallbackCopy, state: string, detail?: string): HTMLElement {
-  const wrap = document.createElement('div');
-  wrap.className = 'page-state';
-  wrap.dataset.moduleState = state;
+function stateView(copy: RecoveryCopy, options: StateViewOptions): HTMLElement {
+  stateCounter += 1;
+  const titleId = `route-state-title-${stateCounter}`;
+  const wrap = document.createElement('section');
+  wrap.className = 'page-state route-state';
+  wrap.dataset.moduleState = options.state;
+  wrap.dataset.routeState = options.state;
+  wrap.setAttribute('aria-labelledby', titleId);
+  if (options.loading) wrap.setAttribute('aria-busy', 'true');
+
   wrap.innerHTML = `
-    <div class="page-state-card">
-      <span class="page-state-icon" aria-hidden="true">${icon('info', 22)}</span>
+    <div class="page-state-card route-state-card">
+      <span class="page-state-icon" aria-hidden="true">${icon(options.iconName, 22)}</span>
       <p class="page-state-eyebrow"></p>
       <h2 class="page-state-title"></h2>
       <p class="page-state-body"></p>
-      <p class="page-state-detail" hidden></p>
       <p class="page-state-note"></p>
       <p class="page-state-source"></p>
-      <div class="page-state-actions">
-        <a class="btn-solid" href="#/">Back to workspace</a>
-      </div>
+      <div class="page-state-actions route-state-actions"></div>
     </div>
   `;
+
   wrap.querySelector<HTMLElement>('.page-state-eyebrow')!.textContent = copy.eyebrow;
-  wrap.querySelector<HTMLElement>('.page-state-title')!.textContent = copy.title;
-  wrap.querySelector<HTMLElement>('.page-state-body')!.textContent = copy.body;
-  const detailEl = wrap.querySelector<HTMLElement>('.page-state-detail')!;
-  if (detail) {
-    detailEl.textContent = detail;
-    detailEl.hidden = false;
+  const title = wrap.querySelector<HTMLElement>('.page-state-title')!;
+  title.id = titleId;
+  title.textContent = copy.title;
+  if (!options.loading) title.setAttribute('role', 'alert');
+
+  const body = wrap.querySelector<HTMLElement>('.page-state-body')!;
+  body.textContent = copy.body;
+  if (options.loading) {
+    body.setAttribute('role', 'status');
+    body.setAttribute('aria-live', 'polite');
+    body.setAttribute('aria-atomic', 'true');
   }
-  wrap.querySelector<HTMLElement>('.page-state-note')!.textContent = copy.note;
+
+  const note = wrap.querySelector<HTMLElement>('.page-state-note')!;
+  if (copy.note) note.textContent = copy.note;
+  else note.remove();
+
   wrap.querySelector<HTMLElement>('.page-state-source')!.textContent = copy.source;
+
+  const actions = wrap.querySelector<HTMLElement>('.route-state-actions')!;
+  if (options.reload) {
+    const reload = document.createElement('button');
+    reload.type = 'button';
+    reload.className = 'btn-solid';
+    reload.innerHTML = `${icon('reset', 16)}<span>Reload page</span>`;
+    reload.addEventListener('click', () => window.location.reload());
+    actions.append(reload);
+  }
+  if (options.back) {
+    const back = document.createElement('a');
+    back.className = options.reload ? 'btn-ghost' : 'btn-solid';
+    back.href = '#/';
+    back.innerHTML = `${icon('arrowLeft', 16)}<span>Back to workspace</span>`;
+    actions.append(back);
+  }
+  if (!actions.childElementCount) actions.remove();
+  if (options.destinations) wrap.querySelector<HTMLElement>('.page-state-card')!.append(destinationList());
   return wrap;
 }
 
-function mountOptionalModule(
+function escapeToWorkspace(signal: AbortSignal): void {
+  window.addEventListener(
+    'keydown',
+    (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || event.repeat) return;
+      if (document.querySelector('dialog[open], .modal-backdrop')) return;
+      if (window.location.hash === '#/' || window.location.hash === '') return;
+      event.preventDefault();
+      window.location.hash = '#/';
+    },
+    { signal },
+  );
+}
+
+function moduleFailureView(kind: ModuleKind, failure: ModuleFailure): HTMLElement {
+  return stateView(moduleRecoveryCopy(kind, failure), {
+    state: `${kind}-${failure}`,
+    iconName: kind === 'logs' ? 'logs' : 'ai',
+    reload: failure !== 'missing',
+    back: true,
+  });
+}
+
+function loadingView(kind: ModuleKind): HTMLElement {
+  return stateView(moduleLoadingCopy(kind), {
+    state: `${kind}-loading`,
+    iconName: kind === 'logs' ? 'logs' : 'ai',
+    loading: true,
+    back: true,
+  });
+}
+
+function mountModulePage(
   page: HTMLElement,
+  kind: ModuleKind,
   load: () => Promise<ModuleLoad>,
-  guard: (module: unknown) => ((host: HTMLElement) => unknown) | null,
-  copy: FallbackCopy,
-  pageClass: string,
-  missingState: string,
-  label: string,
+  pickMount: (module: unknown) => ((host: HTMLElement) => unknown) | null,
 ): Cleanup {
   let disposed = false;
   let unmount: Cleanup = () => {};
-  page.className = `page ${pageClass}`;
-  page.replaceChildren(loadingState(label));
+  const abort = new AbortController();
+  escapeToWorkspace(abort.signal);
+  page.className = 'page page-module';
+  page.replaceChildren(loadingView(kind));
 
   void (async () => {
-    const result = await load();
+    let result: ModuleLoad;
+    try {
+      result = await load();
+    } catch (error) {
+      result = { status: 'error', error };
+    }
     if (disposed) return;
     if (result.status === 'missing') {
-      page.replaceChildren(moduleFallback(copy, missingState));
+      page.replaceChildren(moduleFailureView(kind, 'missing'));
       return;
     }
     if (result.status === 'error') {
-      page.replaceChildren(moduleFallback(copy, `${missingState}-error`, moduleErrorText(result.error)));
+      page.replaceChildren(moduleFailureView(kind, 'load-error'));
       return;
     }
-    const mount = guard(result.module);
+    const mount = pickMount(result.module);
     if (!mount) {
-      page.replaceChildren(moduleFallback(copy, `${missingState}-invalid`));
+      page.replaceChildren(moduleFailureView(kind, 'invalid'));
       return;
     }
     const host = document.createElement('div');
@@ -98,118 +186,80 @@ function mountOptionalModule(
     page.replaceChildren(host);
     try {
       unmount = asCleanup(mount(host));
-    } catch (error) {
+    } catch {
       host.remove();
-      page.replaceChildren(moduleFallback(copy, `${missingState}-error`, moduleErrorText(error)));
+      unmount = () => {};
+      page.replaceChildren(moduleFailureView(kind, 'mount-error'));
+      return;
     }
+    // Once a module is on screen it owns its own keyboard handlers.
+    abort.abort();
   })();
 
   return () => {
     disposed = true;
+    abort.abort();
     try {
       unmount();
     } catch {
-      /* a failing worker cleanup must not block leaving the route */
+      /* a failing cleanup must not block leaving the route */
     }
   };
 }
 
-const LOGS_COPY: FallbackCopy = {
-  eyebrow: 'Logs',
-  title: 'Log import module not available in this build',
-  body: 'The shell route #/logs is ready, but frontend/src/import/index.ts is not part of this build yet. This page made no backend requests and nothing was read, uploaded or changed.',
-  note: 'Asset matching uses the inventory already loaded in this session; open a Room first to load it. When the log import module is merged, it mounts here with the shell navigation kept outside.',
-  source: 'Shell-owned fallback · no backend requests',
-};
-
-const AI_COPY: FallbackCopy = {
-  eyebrow: 'AI workspace',
-  title: 'AI workspace module not available in this build',
-  body: 'The shell route #/ai is ready, but frontend/src/ui/aiWorkspace.ts is not part of this build yet. No provider, analysis or MCP call is made from the shell.',
-  note: 'When the AI workspace module is merged, it mounts inside this page with its own pane navigation and the shell navigation kept outside.',
-  source: 'Shell-owned fallback · no AI calls made',
-};
-
-export function mountLogsPage(page: HTMLElement, _getAssets: () => readonly Asset[]): Cleanup {
-  // getAssets is accepted by the module contract; the shell only passes the read-only inventory.
-  const load = loadLogImport;
-  let disposed = false;
-  let unmount: Cleanup = () => {};
-  page.className = 'page page-module';
-  page.replaceChildren(loadingState('Loading log import…'));
-
-  void (async () => {
-    const result = await load();
-    if (disposed) return;
-    if (result.status === 'missing') {
-      page.replaceChildren(moduleFallback(LOGS_COPY, 'logs-missing'));
-      return;
-    }
-    if (result.status === 'error') {
-      page.replaceChildren(moduleFallback(LOGS_COPY, 'logs-error', moduleErrorText(result.error)));
-      return;
-    }
-    const mount = guardLogImport(result.module);
-    if (!mount) {
-      page.replaceChildren(moduleFallback(LOGS_COPY, 'logs-invalid'));
-      return;
-    }
-    const host = document.createElement('div');
-    host.className = 'module-host';
-    page.replaceChildren(host);
-    try {
-      unmount = asCleanup(mount(host, { getAssets: _getAssets }));
-    } catch (error) {
-      host.remove();
-      page.replaceChildren(moduleFallback(LOGS_COPY, 'logs-error', moduleErrorText(error)));
-    }
-  })();
-
-  return () => {
-    disposed = true;
-    try {
-      unmount();
-    } catch {
-      /* ignore worker cleanup failures */
-    }
-  };
+export function mountLogsPage(page: HTMLElement, getAssets: () => readonly Asset[]): Cleanup {
+  return mountModulePage(page, 'logs', loadLogImport, (module) => {
+    const mount = guardLogImport(module);
+    return mount ? (host) => mount(host, { getAssets }) : null;
+  });
 }
 
 export function mountAiPage(page: HTMLElement): Cleanup {
-  return mountOptionalModule(page, loadAiWorkspace, guardAiWorkspace, AI_COPY, 'page-module', 'ai-missing', 'Loading AI workspace…');
+  return mountModulePage(page, 'ai', loadAiWorkspace, guardAiWorkspace);
+}
+
+export function mountRoomLoading(page: HTMLElement, spaceTitle: string): Cleanup {
+  const abort = new AbortController();
+  escapeToWorkspace(abort.signal);
+  page.className = 'page page-state-page';
+  page.replaceChildren(
+    stateView(roomLoadingCopy(spaceTitle), {
+      state: 'room-loading',
+      iconName: 'workspace',
+      loading: true,
+      back: true,
+      destinations: true,
+    }),
+  );
+  return () => abort.abort();
+}
+
+function mountRoomRecovery(page: HTMLElement, state: RoomRecoveryState): Cleanup {
+  const abort = new AbortController();
+  escapeToWorkspace(abort.signal);
+  page.className = 'page page-state-page';
+  page.replaceChildren(
+    stateView(roomRecoveryCopy(state), {
+      state,
+      iconName: 'workspace',
+      reload: true,
+      back: true,
+      destinations: true,
+    }),
+  );
+  return () => abort.abort();
+}
+
+export function mountRoomLoadError(page: HTMLElement): Cleanup {
+  return mountRoomRecovery(page, 'room-load-error');
 }
 
 /**
- * Recovery view for a room whose WebGL scene could not be created or started. It never claims a
- * module is missing: the room exists, only 3D rendering is unavailable in this browser.
+ * Recovery view for a room whose 3D scene could not be created or started. It never claims the
+ * page failed to download: the room exists, only 3D rendering is unavailable.
  */
-export function mountRenderUnavailable(page: HTMLElement, detail?: string): Cleanup {
-  page.className = 'page page-state-page';
-  const wrap = document.createElement('div');
-  wrap.className = 'page-state';
-  wrap.dataset.moduleState = 'webgl-unavailable';
-  wrap.innerHTML = `
-    <div class="page-state-card">
-      <span class="page-state-icon" aria-hidden="true">${icon('info', 22)}</span>
-      <p class="page-state-eyebrow">Room · 3D rendering</p>
-      <h2 class="page-state-title">3D rendering unavailable</h2>
-      <p class="page-state-body">This browser could not start WebGL, so the 3D room view cannot be shown. The workspace, log import and AI tools still work.</p>
-      <p class="page-state-detail" hidden></p>
-      <p class="page-state-note">Enable WebGL or hardware acceleration in this browser, then reload to try the room again.</p>
-      <nav class="page-state-links" aria-label="Available destinations">
-        <a class="page-state-link" href="#/">${icon('workspace', 16)}<span>Workspace</span><span class="page-state-link-desc">Rooms and saved layouts</span></a>
-        <a class="page-state-link" href="#/logs">${icon('logs', 16)}<span>Logs</span><span class="page-state-link-desc">Import local log files</span></a>
-        <a class="page-state-link" href="#/ai">${icon('ai', 16)}<span>AI</span><span class="page-state-link-desc">AI analysis, skills and MCP</span></a>
-      </nav>
-    </div>
-  `;
-  const detailEl = wrap.querySelector<HTMLElement>('.page-state-detail')!;
-  if (detail) {
-    detailEl.textContent = detail;
-    detailEl.hidden = false;
-  }
-  page.replaceChildren(wrap);
-  return () => {};
+export function mountRenderUnavailable(page: HTMLElement, kind: 'webgl' | 'scene' = 'webgl'): Cleanup {
+  return mountRoomRecovery(page, kind === 'webgl' ? 'webgl-unavailable' : 'scene-start-error');
 }
 
 export function mountNotFoundPage(page: HTMLElement, path: string): Cleanup {
