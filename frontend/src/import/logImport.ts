@@ -1,0 +1,831 @@
+import type { Asset } from '../types/contract';
+import { eventTypeLabel } from '../ui/assetInfo';
+import { ALL_FILTERS, filterRecords, type RecordFilters } from './filters';
+import { SYNTHETIC_SAMPLE } from './fixtures';
+import { MAX_FILE_BYTES, MAX_LINE_CHARS, MAX_RECORDS, parseImportBytes } from './parse';
+import {
+  FORMATS,
+  FORMAT_LABELS,
+  type AssetMatch,
+  type FormatChoice,
+  type ImportFailure,
+  type ImportFormatId,
+  type ImportResult,
+  type ImportSuccess,
+  type ImportedRecord,
+  type MatchBasis,
+} from './types';
+
+export interface LogImportOptions {
+  getAssets?: () => readonly Asset[];
+}
+
+const PAGE_SIZE = 200;
+const MAX_ISSUES_SHOWN = 100;
+
+const GUIDE_FORMATS: ReadonlyArray<{ title: string; body: string }> = [
+  {
+    title: 'Normalized contract JSON',
+    body: 'A JSON array, a single object, or JSON Lines (one object per line). Needs ts, type, severity, src and dst. Time zones are required; unknown types or severities are shown as Other / info.',
+  },
+  {
+    title: 'Suricata eve.json',
+    body: 'Only event_type "alert" records become rows. flow, dns, http and stats context is counted as skipped, never as a detection. Alert levels 1, 2 and 3 map to high, medium and low; every other level is shown as info, attributed to the source.',
+  },
+  {
+    title: 'Zeek notice.log TSV',
+    body: 'Classic #fields notice TSV only — conn/dns logs and Zeek JSON are not supported. Notice names use the same allowlisted rules as the local parser; unclassified notices show as Other / info.',
+  },
+  {
+    title: 'Syslog RFC 5424',
+    body: 'Version 1 header with a timestamp and explicit time zone. PRI is a log level, not an attack severity: records show as info / Other and message text is never displayed. RFC 3164 is rejected because it has no year or time zone.',
+  },
+];
+
+const BASIS_LABELS: Record<MatchBasis, string> = {
+  id: 'asset ID',
+  ip: 'IP address',
+  interface: 'interface IP',
+  name: 'name / hostname',
+};
+
+const SEVERITY_OPTIONS: ReadonlyArray<readonly [RecordFilters['severity'], string]> = [
+  ['all', 'All source severities'],
+  ['critical', 'Critical'],
+  ['high', 'High'],
+  ['medium', 'Medium'],
+  ['low', 'Low'],
+  ['info', 'Info'],
+];
+
+const MATCH_OPTIONS: ReadonlyArray<readonly [RecordFilters['match'], string]> = [
+  ['all', 'All asset links'],
+  ['matched', 'Matched asset'],
+  ['ambiguous', 'Ambiguous match'],
+  ['unmapped', 'Unmapped / not stated'],
+];
+
+let mountCounter = 0;
+
+function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className?: string,
+  text?: string,
+): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function fillSelect(select: HTMLSelectElement, options: ReadonlyArray<readonly [string, string]>, value: string): void {
+  select.replaceChildren(
+    ...options.map(([optionValue, label]) => {
+      const option = document.createElement('option');
+      option.value = optionValue;
+      option.textContent = label;
+      return option;
+    }),
+  );
+  select.value = value;
+}
+
+function selectedFormat(value: string): FormatChoice {
+  return value === 'normalized' || value === 'suricata' || value === 'zeek' || value === 'syslog'
+    ? value
+    : 'auto';
+}
+
+function assetCell(match: AssetMatch): HTMLElement {
+  const wrap = el('div', 'ts-asset');
+  if (match.status === 'matched') {
+    wrap.append(
+      el('span', 'ts-asset-name', match.name),
+      el('span', 'ts-import-sub', `Matched by ${match.bases.map((basis) => BASIS_LABELS[basis]).join(' + ')}`),
+    );
+  } else if (match.status === 'ambiguous') {
+    wrap.append(
+      el('span', 'ts-asset-state is-ambiguous', `Ambiguous (${match.count})`),
+      el('span', 'ts-import-sub', `Candidates: ${match.candidates.join(', ')}`),
+    );
+  } else {
+    const notStated = match.reason === 'not-stated';
+    wrap.append(
+      el('span', 'ts-asset-state is-unmapped', notStated ? 'Not stated' : 'Unmapped'),
+      el('span', 'ts-import-sub', notStated ? 'No address in this record' : 'No exact local asset match'),
+    );
+  }
+  return wrap;
+}
+
+function recordRow(record: ImportedRecord): HTMLTableRowElement {
+  const tr = el('tr');
+  const cell = (label: string, ...children: Array<Node | string>): HTMLTableCellElement => {
+    const td = el('td');
+    td.setAttribute('data-label', label);
+    td.append(...children);
+    tr.append(td);
+    return td;
+  };
+
+  const recordMeta = el('div', 'ts-row-meta');
+  recordMeta.append(
+    el('span', 'ts-row-num', `Row ${record.row}`),
+    el('span', 'ts-format-tag', FORMAT_LABELS[record.format]),
+    el('span', 'ts-import-sub', `Sensor: ${record.sensor}`),
+  );
+  cell('Record', recordMeta);
+
+  cell('Time (UTC)', el('span', 'ts-time', record.ts));
+
+  const typeWrap = el('div');
+  typeWrap.append(
+    el('span', 'ts-type', eventTypeLabel(record.type)),
+    el('span', 'ts-import-sub', record.typeBasis),
+  );
+  cell('Event type', typeWrap);
+
+  const severityWrap = el('div');
+  severityWrap.append(
+    el('span', `ts-sev is-${record.severity}`, record.severity),
+    el('span', 'ts-import-sub', record.severityBasis),
+  );
+  if (record.logLevel) severityWrap.append(el('span', 'ts-import-sub', `Log level: ${record.logLevel}`));
+  cell('Source-reported severity', severityWrap);
+
+  cell('Source asset', assetCell(record.src));
+  cell('Destination asset', assetCell(record.dst));
+  return tr;
+}
+
+export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}): () => void {
+  mountCounter += 1;
+  const uid = `ts-import-${mountCounter}`;
+
+  const listenerController = new AbortController();
+  const signal = listenerController.signal;
+
+  const state = {
+    result: null as ImportSuccess | null,
+    failure: null as ImportFailure | null,
+    sourceKind: null as 'file' | 'synthetic' | null,
+    inventoryEmpty: false,
+    busy: false,
+    filters: { ...ALL_FILTERS } as RecordFilters,
+    visibleLimit: PAGE_SIZE,
+    readRun: 0,
+    activeReader: null as FileReader | null,
+    disposed: false,
+  };
+
+  const root = el('section', 'ts-import');
+  const visibleTitleId = `${uid}-title`;
+  root.setAttribute('aria-labelledby', visibleTitleId);
+
+  const header = el('header', 'ts-import-head');
+  const title = el('h1', 'ts-import-title', 'Import logs');
+  title.id = visibleTitleId;
+  header.append(
+    el('p', 'ts-import-eyebrow', 'Local evidence review'),
+    title,
+    el(
+      'p',
+      'ts-import-lede',
+      'Inspect supported log exports locally. Files stay in this browser tab — nothing is uploaded, saved, or sent to the live scene, risk scores, or a backend.',
+    ),
+  );
+
+  const layout = el('div', 'ts-import-layout');
+
+  const sourceCard = el('section', 'ts-import-card');
+  sourceCard.setAttribute('aria-label', 'Source file');
+  const cardHead = el('div', 'ts-import-card-head');
+  cardHead.append(
+    el('h2', 'ts-import-card-title', 'Choose a source'),
+    el('span', 'ts-import-badge', 'Local only'),
+  );
+
+  const hintId = `${uid}-hint`;
+  const fileField = el('label', 'ts-import-field ts-import-file-field');
+  const fileLabel = el('span', 'ts-import-field-label', 'Source file');
+  const fileInput = el('input', 'ts-import-fileinput');
+  fileInput.type = 'file';
+  fileInput.accept = '.json,.jsonl,.ndjson,.log,.txt,application/json,text/plain';
+  fileInput.setAttribute('aria-label', 'Source file');
+  fileInput.setAttribute('aria-describedby', hintId);
+  fileField.append(fileLabel, fileInput);
+  const fileHint = el(
+    'p',
+    'ts-import-hint',
+    `UTF-8 text only · up to ${MAX_FILE_BYTES / (1024 * 1024)} MiB, ${MAX_RECORDS.toLocaleString('en-US')} records and ${MAX_LINE_CHARS.toLocaleString('en-US')} characters per line. Filenames are not shown or kept.`,
+  );
+  fileHint.id = hintId;
+
+  const actionRow = el('div', 'ts-import-actions');
+  const formatField = el('label', 'ts-import-field ts-import-format-field');
+  const formatLabel = el('span', 'ts-import-field-label', 'Input format');
+  const formatSelect = el('select', 'ts-import-select');
+  fillSelect(
+    formatSelect,
+    [
+      ['auto', 'Auto-detect'],
+      ['normalized', FORMAT_LABELS.normalized],
+      ['suricata', FORMAT_LABELS.suricata],
+      ['zeek', FORMAT_LABELS.zeek],
+      ['syslog', FORMAT_LABELS.syslog],
+    ],
+    'auto',
+  );
+  formatField.append(formatLabel, formatSelect);
+  const sampleBtn = el('button', 'ts-import-btn', 'Load synthetic sample (demo)');
+  sampleBtn.type = 'button';
+  actionRow.append(formatField, sampleBtn);
+
+  const secondaryRow = el('div', 'ts-import-actions ts-import-secondary-actions');
+  const resetBtn = el('button', 'ts-import-btn ts-import-btn-quiet', 'Discard results');
+  resetBtn.type = 'button';
+  resetBtn.title = 'Clears results and cancels an in-progress file read.';
+  const resetHint = el('span', 'ts-import-hint ts-import-reset-hint', 'Clears results and cancels an in-progress read.');
+  secondaryRow.append(resetBtn, resetHint);
+
+  const statusEl = el('p', 'ts-import-status');
+  statusEl.id = `${uid}-status`;
+  statusEl.setAttribute('role', 'status');
+  statusEl.setAttribute('aria-live', 'polite');
+  statusEl.setAttribute('aria-atomic', 'true');
+  statusEl.textContent = 'Nothing imported yet. Files stay in memory until you discard them or leave this page.';
+
+  sourceCard.append(cardHead, fileField, fileHint, actionRow, secondaryRow, statusEl);
+
+  const guide = el('details', 'ts-import-guide');
+  guide.append(el('summary', '', 'Supported formats, limits & privacy'));
+  const guideBody = el('div', 'ts-import-guide-body');
+  for (const item of GUIDE_FORMATS) {
+    const block = el('div', 'ts-import-guide-item');
+    block.append(el('h3', '', item.title), el('p', '', item.body));
+    guideBody.append(block);
+  }
+  guideBody.append(
+    el(
+      'p',
+      'ts-import-guide-note',
+      `Limits: 2 MiB, 5,000 records and 16,384 characters per line. CSV is not supported. The sample button loads fictional RFC 5737 demo records. Message text, signatures, metadata and descriptions are never shown. Records are kept only in this tab, are not written to storage, and are cleared by Discard or when you leave this page.`,
+    ),
+  );
+  guide.append(guideBody);
+
+  layout.append(sourceCard, guide);
+
+  const resultsEl = el('section', 'ts-import-results');
+  resultsEl.hidden = true;
+  resultsEl.setAttribute('aria-label', 'Import review');
+  const resultHead = el('div', 'ts-import-result-head');
+  const resultTitleWrap = el('div');
+  const provenanceEl = el('div', 'ts-import-provenance');
+  resultTitleWrap.append(
+    el('p', 'ts-import-eyebrow', 'Review'),
+    el('h2', 'ts-import-result-title', 'Local evidence review'),
+    provenanceEl,
+  );
+  resultHead.append(resultTitleWrap);
+  const scopeNote = el(
+    'p',
+    'ts-import-scope',
+    'Reviewed in browser memory only. Nothing is ingested, no attack is confirmed, and the scene and risk scores are unchanged.',
+  );
+
+  const errorEl = el('div', 'ts-import-error');
+  errorEl.hidden = true;
+  errorEl.setAttribute('role', 'region');
+  errorEl.setAttribute('aria-label', 'Import error');
+  const errorMessageEl = el('p', '');
+  const errorGuidanceEl = el('p', 'ts-import-error-guidance');
+  errorEl.append(el('h3', '', 'Could not import this file'), errorMessageEl, errorGuidanceEl);
+
+  const successEl = el('div', 'ts-import-success');
+  successEl.hidden = true;
+  const summaryEl = el('dl', 'ts-import-summary');
+  summaryEl.setAttribute('aria-label', 'Import counts');
+  const notesEl = el('div', 'ts-import-notes');
+  notesEl.hidden = true;
+
+  const issuesSection = el('section', 'ts-import-issues');
+  issuesSection.hidden = true;
+  const issuesTitle = el('h3', '', 'Invalid rows');
+  const issueList = el('ul', 'ts-import-issue-list');
+  issuesSection.append(issuesTitle, issueList);
+
+  const filtersBar = el('div', 'ts-import-filters');
+  filtersBar.hidden = true;
+  filtersBar.setAttribute('role', 'group');
+  filtersBar.setAttribute('aria-label', 'Filter records');
+  const makeFilter = (labelText: string): { label: HTMLLabelElement; select: HTMLSelectElement } => {
+    const label = el('label', 'ts-import-filter');
+    const select = el('select', 'ts-import-select');
+    label.append(el('span', 'ts-import-filter-label', labelText), select);
+    return { label, select };
+  };
+  const severityFilterField = makeFilter('Source severity');
+  const severityFilter = severityFilterField.select;
+  fillSelect(severityFilter, SEVERITY_OPTIONS, 'all');
+  const formatFilterField = makeFilter('Source format');
+  const formatFilter = formatFilterField.select;
+  const matchFilterField = makeFilter('Asset link');
+  const matchFilter = matchFilterField.select;
+  fillSelect(matchFilter, MATCH_OPTIONS, 'all');
+  const filterCountEl = el('span', 'ts-import-filter-meta', '');
+  const clearFiltersBtn = el('button', 'ts-import-btn ts-import-btn-quiet ts-import-clear', 'Clear filters');
+  clearFiltersBtn.type = 'button';
+  clearFiltersBtn.hidden = true;
+  filtersBar.append(severityFilterField.label, formatFilterField.label, matchFilterField.label, filterCountEl, clearFiltersBtn);
+
+  const tableWrap = el('div', 'ts-import-tablewrap');
+  tableWrap.tabIndex = -1;
+  tableWrap.hidden = true;
+  const table = el('table', 'ts-import-table');
+  const caption = el('caption', '', 'Unique imported records with local asset links');
+  const thead = el('thead');
+  const headRow = el('tr');
+  for (const heading of [
+    'Record',
+    'Time (UTC)',
+    'Event type',
+    'Source-reported severity',
+    'Source asset',
+    'Destination asset',
+  ]) {
+    const th = el('th', '', heading);
+    th.scope = 'col';
+    headRow.append(th);
+  }
+  thead.append(headRow);
+  const tbody = el('tbody');
+  table.append(caption, thead, tbody);
+  tableWrap.append(table);
+
+  const emptyEl = el('div', 'ts-import-empty');
+  emptyEl.hidden = true;
+  const emptyTitle = el('h3', '');
+  const emptyHint = el('p', '');
+  const emptyClearBtn = el('button', 'ts-import-btn ts-import-btn-quiet', 'Clear filters');
+  emptyClearBtn.type = 'button';
+  emptyEl.append(emptyTitle, emptyHint, emptyClearBtn);
+
+  const moreWrap = el('div', 'ts-import-more');
+  moreWrap.hidden = true;
+  const moreNote = el('span', 'ts-import-hint', '');
+  const moreBtn = el('button', 'ts-import-btn ts-import-btn-quiet', 'Show more records');
+  moreBtn.type = 'button';
+  moreWrap.append(moreNote, moreBtn);
+
+  successEl.append(summaryEl, notesEl, issuesSection, filtersBar, tableWrap, emptyEl, moreWrap);
+  resultsEl.append(resultHead, scopeNote, errorEl, successEl);
+
+  const foot = el(
+    'footer',
+    'ts-import-foot',
+    'Local evidence review only — not production ingest, not a confirmed detection, and no automatic intrusion or risk scoring. Imported records never enter the live scene or database.',
+  );
+
+  root.append(header, layout, resultsEl, foot);
+  host.append(root);
+
+  function getAssetsSafe(): readonly Asset[] | null {
+    if (!options.getAssets) return null;
+    try {
+      const assets = options.getAssets();
+      return Array.isArray(assets) ? assets : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function abortActiveRead(): void {
+    const reader = state.activeReader;
+    state.activeReader = null;
+    if (!reader) return;
+    try {
+      reader.abort();
+    } catch {
+      // Already finished or aborted.
+    }
+  }
+
+  function updateControls(): void {
+    resetBtn.disabled = !(state.busy || state.result !== null || state.failure !== null);
+    sampleBtn.disabled = state.busy;
+    formatSelect.disabled = state.busy;
+  }
+
+  function syncFilterControls(): void {
+    severityFilter.value = state.filters.severity;
+    if ([...formatFilter.options].some((option) => option.value === state.filters.format)) {
+      formatFilter.value = state.filters.format;
+    } else {
+      formatFilter.value = 'all';
+      state.filters.format = 'all';
+    }
+    matchFilter.value = state.filters.match;
+    const active =
+      state.filters.severity !== 'all' || state.filters.format !== 'all' || state.filters.match !== 'all';
+    clearFiltersBtn.hidden = !active;
+  }
+
+  function clearFilters(): void {
+    state.filters = { ...ALL_FILTERS };
+    state.visibleLimit = PAGE_SIZE;
+    syncFilterControls();
+    renderRecordTable();
+  }
+
+  function clearSuccessDom(): void {
+    provenanceEl.replaceChildren();
+    summaryEl.replaceChildren();
+    notesEl.replaceChildren();
+    notesEl.hidden = true;
+    issuesSection.hidden = true;
+    issueList.replaceChildren();
+    filtersBar.hidden = true;
+    formatFilter.replaceChildren();
+    filterCountEl.textContent = '';
+    clearFiltersBtn.hidden = true;
+    tbody.replaceChildren();
+    tableWrap.hidden = true;
+    emptyEl.hidden = true;
+    emptyTitle.textContent = '';
+    emptyHint.textContent = '';
+    emptyClearBtn.hidden = true;
+    moreWrap.hidden = true;
+    moreNote.textContent = '';
+  }
+
+  function renderRecordTable(): void {
+    const result = state.result;
+    if (!result) return;
+    if (result.records.length === 0) {
+      tbody.replaceChildren();
+      filtersBar.hidden = true;
+      tableWrap.hidden = true;
+      moreWrap.hidden = true;
+      emptyEl.hidden = false;
+      emptyTitle.textContent = 'No unique records to review';
+      emptyHint.textContent =
+        result.invalid > 0 || result.skipped > 0
+          ? 'Nothing was imported. Check the invalid and skipped details above.'
+          : 'Nothing was imported from this file.';
+      emptyClearBtn.hidden = true;
+      filterCountEl.textContent = '';
+      return;
+    }
+
+    const filtered = filterRecords(result.records, state.filters);
+    const visible = filtered.slice(0, state.visibleLimit);
+    tbody.replaceChildren();
+
+    if (filtered.length === 0) {
+      filtersBar.hidden = false;
+      tableWrap.hidden = true;
+      moreWrap.hidden = true;
+      emptyEl.hidden = false;
+      emptyTitle.textContent = 'No records match these filters';
+      emptyHint.textContent = 'Adjust or clear the filters to see the unique records.';
+      emptyClearBtn.hidden = false;
+      filterCountEl.textContent = `Showing 0 of ${result.records.length}`;
+      syncFilterControls();
+      clearFiltersBtn.hidden = true;
+      return;
+    }
+
+    filtersBar.hidden = false;
+    emptyEl.hidden = true;
+    tableWrap.hidden = false;
+    for (const record of visible) tbody.append(recordRow(record));
+
+    syncFilterControls();
+    const matching =
+      filtered.length === result.records.length
+        ? `Showing ${visible.length} of ${result.records.length}`
+        : `Showing ${visible.length} of ${filtered.length} matching (${result.records.length} total)`;
+    filterCountEl.textContent = matching;
+
+    const remaining = filtered.length - visible.length;
+    if (remaining > 0) {
+      moreWrap.hidden = false;
+      moreNote.textContent = `${remaining} more matching record${remaining === 1 ? '' : 's'} not shown yet.`;
+      moreBtn.textContent = `Show next ${Math.min(PAGE_SIZE, remaining)} records`;
+    } else {
+      moreWrap.hidden = true;
+      moreNote.textContent = '';
+      moreBtn.textContent = 'Show more records';
+      if (document.activeElement === moreBtn) {
+        tableWrap.focus({ preventScroll: true });
+      }
+    }
+  }
+
+  function renderSuccess(result: ImportSuccess): void {
+    errorEl.hidden = true;
+    errorMessageEl.textContent = '';
+    errorGuidanceEl.textContent = '';
+    errorGuidanceEl.hidden = true;
+    provenanceEl.replaceChildren();
+
+    const sourceLabel = state.sourceKind === 'synthetic' ? 'Synthetic demo fixture' : 'Imported local file';
+    const badge = el('span', `ts-import-badge${state.sourceKind === 'synthetic' ? ' is-synthetic' : ''}`, sourceLabel);
+    const formats = (result.formats.length > 0 ? result.formats : [result.formatHint])
+      .map((format) => FORMAT_LABELS[format])
+      .join(' + ');
+    provenanceEl.append(badge, el('span', '', `Format: ${formats}`));
+
+    summaryEl.replaceChildren();
+    const stats: ReadonlyArray<readonly [string, number]> = [
+      ['Records', result.totalRecords],
+      ['Unique records', result.records.length],
+      ['Duplicates', result.duplicates],
+      ['Skipped', result.skipped],
+      ['Invalid', result.invalid],
+    ];
+    for (const [label, value] of stats) {
+      const stat = el('div', 'ts-import-stat');
+      stat.append(el('dt', '', label), el('dd', '', String(value)));
+      summaryEl.append(stat);
+    }
+
+    notesEl.replaceChildren();
+    notesEl.hidden = true;
+    if (result.skipped > 0) {
+      const note = el('p', 'ts-import-note');
+      const reasonText = result.skippedReasons
+        .map((reason) => `${reason.message} (${reason.count})`)
+        .join(' · ');
+      note.append(el('strong', '', `Skipped ${result.skipped}: `), document.createTextNode(reasonText));
+      notesEl.append(note);
+      notesEl.hidden = false;
+    }
+    if (state.inventoryEmpty) {
+      notesEl.append(
+        el(
+          'p',
+          'ts-import-note',
+          'No local asset inventory was available, so every endpoint is shown as unmapped.',
+        ),
+      );
+      notesEl.hidden = false;
+    }
+
+    issuesSection.hidden = result.issues.length === 0;
+    issueList.replaceChildren();
+    if (result.issues.length > 0) {
+      issuesTitle.textContent = `Invalid rows (${result.invalid})`;
+      const shown = result.issues.slice(0, MAX_ISSUES_SHOWN);
+      for (const item of shown) {
+        const li = el('li');
+        li.append(logIssueRow(item.row), el('span', '', item.message));
+        issueList.append(li);
+      }
+      if (result.issues.length > shown.length) {
+        issueList.append(
+          el(
+            'li',
+            'ts-import-issue-more',
+            `Showing the first ${shown.length} of ${result.issues.length} invalid rows. The count above is complete.`,
+          ),
+        );
+      }
+    }
+
+    const hasRecords = result.records.length > 0;
+    filtersBar.hidden = !hasRecords;
+    if (hasRecords) {
+      const presentFormats = FORMATS.filter((format) => result.records.some((record) => record.format === format));
+      fillSelect(
+        formatFilter,
+        [['all', 'All formats'] as const, ...presentFormats.map((format) => [format, FORMAT_LABELS[format]] as const)],
+        state.filters.format,
+      );
+    } else {
+      formatFilter.replaceChildren();
+    }
+    renderRecordTable();
+  }
+
+  function logIssueRow(row: number): HTMLElement {
+    return el('span', 'ts-import-issue-row', `Row ${row}`);
+  }
+
+  function renderResults(): void {
+    const failure = state.failure;
+    const result = state.result;
+    resultsEl.hidden = failure === null && result === null;
+    errorEl.hidden = failure === null;
+    successEl.hidden = result === null;
+
+    if (failure) {
+      clearSuccessDom();
+      errorMessageEl.textContent = failure.message;
+      if (failure.guidance) {
+        errorGuidanceEl.hidden = false;
+        errorGuidanceEl.textContent = failure.guidance;
+      } else {
+        errorGuidanceEl.hidden = true;
+        errorGuidanceEl.textContent = '';
+      }
+      return;
+    }
+    if (result) renderSuccess(result);
+    else clearSuccessDom();
+  }
+
+  function summaryLine(result: ImportSuccess): string {
+    const parts = [
+      `${result.records.length} unique record${result.records.length === 1 ? '' : 's'}`,
+      `${result.duplicates} duplicate${result.duplicates === 1 ? '' : 's'}`,
+      `${result.skipped} skipped`,
+      `${result.invalid} invalid`,
+    ];
+    return `Review ready: ${parts.join(', ')}. Nothing was ingested.`;
+  }
+
+  function finishFailure(run: number, failure: ImportFailure): void {
+    if (run !== state.readRun || state.disposed) return;
+    state.busy = false;
+    state.result = null;
+    state.failure = failure;
+    state.sourceKind = null;
+    state.inventoryEmpty = false;
+    root.removeAttribute('aria-busy');
+    statusEl.textContent = failure.guidance ? `${failure.message} ${failure.guidance}` : failure.message;
+    renderResults();
+    updateControls();
+  }
+
+  function applyBytes(run: number, bytes: Uint8Array, sourceKind: 'file' | 'synthetic', format: FormatChoice): void {
+    if (run !== state.readRun || state.disposed) return;
+    const assets = getAssetsSafe();
+    let result: ImportResult;
+    try {
+      result = parseImportBytes(bytes, { format, assets: assets ?? [] });
+    } catch {
+      finishFailure(run, { ok: false, code: 'unsupported', message: 'The file could not be parsed. Nothing was imported.' });
+      return;
+    }
+    if (run !== state.readRun || state.disposed) return;
+    state.inventoryEmpty = assets === null || assets.length === 0;
+    state.busy = false;
+    root.removeAttribute('aria-busy');
+    if (result.ok) {
+      state.result = result;
+      state.failure = null;
+      state.sourceKind = sourceKind;
+      state.filters = { ...ALL_FILTERS };
+      state.visibleLimit = PAGE_SIZE;
+      statusEl.textContent = summaryLine(result);
+    } else {
+      state.result = null;
+      state.failure = result;
+      state.sourceKind = null;
+      statusEl.textContent = result.guidance ? `${result.message} ${result.guidance}` : result.message;
+    }
+    renderResults();
+    updateControls();
+  }
+
+  function startBusy(message: string): number {
+    state.readRun += 1;
+    const run = state.readRun;
+    abortActiveRead();
+    state.busy = true;
+    state.result = null;
+    state.failure = null;
+    state.sourceKind = null;
+    state.inventoryEmpty = false;
+    state.filters = { ...ALL_FILTERS };
+    state.visibleLimit = PAGE_SIZE;
+    root.setAttribute('aria-busy', 'true');
+    statusEl.textContent = message;
+    renderResults();
+    updateControls();
+    return run;
+  }
+
+  async function loadFile(file: File): Promise<void> {
+    const run = startBusy('Reading local file…');
+    if (file.size > MAX_FILE_BYTES) {
+      finishFailure(run, {
+        ok: false,
+        code: 'oversize',
+        message: 'The file is larger than the 2 MiB limit. Nothing was imported.',
+      });
+      return;
+    }
+
+    let buffer: ArrayBuffer;
+    try {
+      const reader = new FileReader();
+      state.activeReader = reader;
+      buffer = await new Promise<ArrayBuffer>((resolve, reject) => {
+        reader.onload = () => {
+          if (reader.result instanceof ArrayBuffer) resolve(reader.result);
+          else reject(new Error('read'));
+        };
+        reader.onerror = () => reject(new Error('read'));
+        reader.onabort = () => reject(new Error('abort'));
+        reader.readAsArrayBuffer(file);
+      });
+    } catch {
+      if (run !== state.readRun || state.disposed) return;
+      state.activeReader = null;
+      finishFailure(run, {
+        ok: false,
+        code: 'read_failed',
+        message: 'The file could not be read. Nothing was imported.',
+      });
+      return;
+    }
+
+    if (run !== state.readRun || state.disposed) return;
+    state.activeReader = null;
+    applyBytes(run, new Uint8Array(buffer), 'file', selectedFormat(formatSelect.value));
+  }
+
+  function loadSynthetic(): void {
+    const run = startBusy('Loading synthetic demo fixture…');
+    applyBytes(run, new TextEncoder().encode(SYNTHETIC_SAMPLE), 'synthetic', 'normalized');
+  }
+
+  function discard(): void {
+    const wasBusy = state.busy;
+    state.readRun += 1;
+    abortActiveRead();
+    state.busy = false;
+    state.result = null;
+    state.failure = null;
+    state.sourceKind = null;
+    state.inventoryEmpty = false;
+    state.filters = { ...ALL_FILTERS };
+    state.visibleLimit = PAGE_SIZE;
+    root.removeAttribute('aria-busy');
+    fileInput.value = '';
+    renderResults();
+    updateControls();
+    statusEl.textContent = wasBusy
+      ? 'Read cancelled. Local evidence cleared.'
+      : 'Results discarded. Local evidence cleared.';
+    fileInput.focus({ preventScroll: true });
+  }
+
+  fileInput.addEventListener('change', () => {
+    const file = fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
+    // Clear the native input at once: the filename is sensitive and is never shown or kept.
+    fileInput.value = '';
+    if (file) void loadFile(file);
+  }, { signal });
+  sampleBtn.addEventListener('click', loadSynthetic, { signal });
+  resetBtn.addEventListener('click', discard, { signal });
+  severityFilter.addEventListener('change', () => {
+    state.filters.severity = severityFilter.value as RecordFilters['severity'];
+    state.visibleLimit = PAGE_SIZE;
+    renderRecordTable();
+  }, { signal });
+  formatFilter.addEventListener('change', () => {
+    state.filters.format = formatFilter.value as ImportFormatId | 'all';
+    state.visibleLimit = PAGE_SIZE;
+    renderRecordTable();
+  }, { signal });
+  matchFilter.addEventListener('change', () => {
+    state.filters.match = matchFilter.value as RecordFilters['match'];
+    state.visibleLimit = PAGE_SIZE;
+    renderRecordTable();
+  }, { signal });
+  clearFiltersBtn.addEventListener('click', clearFilters, { signal });
+  emptyClearBtn.addEventListener('click', clearFilters, { signal });
+  moreBtn.addEventListener('click', () => {
+    state.visibleLimit += PAGE_SIZE;
+    renderRecordTable();
+  }, { signal });
+
+  renderResults();
+  updateControls();
+
+  return () => {
+    if (state.disposed) return;
+    state.disposed = true;
+    listenerController.abort();
+    state.readRun += 1;
+    abortActiveRead();
+    state.busy = false;
+    state.result = null;
+    state.failure = null;
+    state.sourceKind = null;
+    state.inventoryEmpty = false;
+    state.filters = { ...ALL_FILTERS };
+    state.visibleLimit = PAGE_SIZE;
+    fileInput.value = '';
+    clearSuccessDom();
+    errorMessageEl.textContent = '';
+    errorGuidanceEl.textContent = '';
+    statusEl.textContent = '';
+    root.replaceChildren();
+    root.remove();
+  };
+}
