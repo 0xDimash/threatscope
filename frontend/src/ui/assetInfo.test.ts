@@ -4,7 +4,7 @@
  *   node_modules/.bin/esbuild src/ui/assetInfo.test.ts --bundle --platform=node --format=esm | node --input-type=module
  */
 import type { Asset, Endpoint } from '../types/contract';
-import { MISSING, assetFields, assetTitle, dstLabel, eventRowLabel, indexAssets, modelLabel, sensorLabel, textOrDash } from './assetInfo';
+import { MISSING, assetFields, assetTitle, dstLabel, eventRowLabel, eventTypeLabel, indexAssets, modelLabel, sensorLabel, severityBucket, severityLabel, textOrDash } from './assetInfo';
 
 let failures = 0;
 function check(name: string, actual: unknown, expected: unknown): void {
@@ -55,10 +55,17 @@ check('fields unknown asset', assetFields(undefined).map((f) => f.value), [MISSI
 check('asset title prefers the inventory name', assetTitle(scada, scada.id), 'Water SCADA');
 check('asset title falls back to the id', assetTitle(bare, bare.id), 'asset-bare');
 check('asset title without inventory', assetTitle(undefined, 'asset-x'), 'asset-x');
+check('known event type is humanised', eventTypeLabel('credential_attack'), 'Credential attack');
+check('all contract event types have a label', ['recon', 'port_scan', 'phishing', 'credential_attack', 'c2_beacon', 'malware', 'lateral_movement', 'ddos', 'web_attack', 'defacement', 'data_exfiltration', 'ransomware', 'scada_intrusion', 'cctv_breach', 'policy_violation', 'anomaly', 'other'].every((type) => eventTypeLabel(type) !== type), true);
+check('unknown event type degrades to raw text', eventTypeLabel('zero_day_custom'), 'zero_day_custom');
+check('missing event type is a dash', eventTypeLabel(null), MISSING);
+check('severity label trims and falls back', [severityLabel(' high '), severityLabel(''), severityLabel(null)], ['high', 'unknown', 'unknown']);
+check('known severities keep their bucket', ['critical', 'high', 'medium', 'low', 'info'].every((s) => severityBucket(s) === s), true);
+check('unknown severity keeps its text but buckets as info', [severityBucket('custom'), severityLabel('custom'), severityBucket(null)], ['info', 'custom', 'info']);
 check(
   'event row label names type, severity and target',
   eventRowLabel({ type: 'phishing', severity: 'critical', dst: dst({ asset_id: scada.id }) }, index),
-  'phishing · critical · Water SCADA',
+  'Phishing · critical · Water SCADA',
 );
 check(
   'event row label handles missing fields',

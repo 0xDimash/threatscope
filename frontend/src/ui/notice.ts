@@ -5,24 +5,20 @@
 const LIFETIME_MS = 8000;
 
 export function showNotice(message: string): void {
-  const host = document.getElementById('modal-root') ?? document.body;
+  // On <body>, not inside #modal-root: a fixed root is its own stacking context and would trap
+  // the notice below the menu (z-index 20).
+  const host = document.body;
   let region = host.querySelector<HTMLElement>('.app-notice');
   if (!region) {
     region = document.createElement('div');
     region.className = 'app-notice';
     region.setAttribute('role', 'status');
     region.setAttribute('aria-live', 'polite');
-    region.style.cssText =
-      'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:60;' +
-      'display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none;';
     host.append(region);
   }
 
   const item = document.createElement('div');
-  item.style.cssText =
-    'max-width:min(560px,92vw);padding:10px 14px;border:1px solid rgba(255,255,255,0.4);' +
-    'background:rgba(0,0,0,0.92);color:#fff;font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;' +
-    'text-transform:uppercase;letter-spacing:0.06em;';
+  item.className = 'app-notice-item';
   item.textContent = message;
   region.append(item);
 

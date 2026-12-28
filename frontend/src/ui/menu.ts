@@ -10,6 +10,12 @@ export interface MenuCallbacks {
   onSettings(): void;
 }
 
+/** "Built-in · 8 devices" — one concise subline, without repeating "shared"/"local". */
+function spaceMeta(space: SpaceDef): string {
+  const meta = space.meta.replace(/\s*·\s*(shared|local)$/i, '');
+  return space.badge ? `${space.badge} · ${meta}` : meta;
+}
+
 function spaceRow(
   space: SpaceDef,
   onOpen: (id: string) => void,
@@ -23,11 +29,17 @@ function spaceRow(
   row.className = 'menu-row';
   row.type = 'button';
   row.innerHTML = `
-    <span class="menu-row-name"></span>
+    <span class="menu-row-main">
+      <span class="menu-row-name"></span>
+      <span class="menu-row-meta"></span>
+    </span>
     <span class="menu-row-arrow" aria-hidden="true">→</span>
   `;
   const name = row.querySelector<HTMLElement>('.menu-row-name');
+  const meta = row.querySelector<HTMLElement>('.menu-row-meta');
   if (name) name.textContent = space.title;
+  if (meta) meta.textContent = spaceMeta(space);
+  row.setAttribute('aria-label', `${space.title}, ${spaceMeta(space)}`);
   row.addEventListener('click', () => onOpen(space.id));
   item.append(row);
 
@@ -37,6 +49,7 @@ function spaceRow(
     edit.type = 'button';
     edit.textContent = '✎';
     edit.setAttribute('aria-label', `Edit ${space.title}`);
+    edit.title = `Edit ${space.title}`;
     edit.addEventListener('click', () => onEdit(space.id));
     item.append(edit);
 
@@ -45,14 +58,22 @@ function spaceRow(
     remove.type = 'button';
     remove.textContent = '×';
     remove.setAttribute('aria-label', `Delete ${space.title}`);
-    remove.addEventListener('click', () => onDelete(space.id));
+    remove.title = `Delete ${space.title}`;
+    remove.addEventListener('click', () => {
+      if (!window.confirm(`Delete “${space.title}”? This cannot be undone.`)) return;
+      onDelete(space.id);
+    });
     item.append(remove);
   }
 
   return item;
 }
 
+let stopMenuStatus: (() => void) | null = null;
+
 export function renderMenu(root: HTMLElement, callbacks: MenuCallbacks): void {
+  stopMenuStatus?.();
+  stopMenuStatus = null;
   root.innerHTML = '';
 
   const layout = document.createElement('div');
@@ -64,6 +85,7 @@ export function renderMenu(root: HTMLElement, callbacks: MenuCallbacks): void {
 
   const pixelMap = document.createElement('canvas');
   pixelMap.className = 'menu-pixelmap';
+  pixelMap.setAttribute('aria-hidden', 'true');
   pixelMap.width = 240;
   pixelMap.height = 120;
   brand.append(pixelMap);
@@ -71,6 +93,7 @@ export function renderMenu(root: HTMLElement, callbacks: MenuCallbacks): void {
 
   const status = document.createElement('div');
   status.className = 'menu-status';
+  status.setAttribute('role', 'status');
   status.innerHTML = '<span class="menu-status-dot" aria-hidden="true"></span><span class="menu-status-text">Checking backend…</span>';
   brand.append(status);
   startConnectionStatus(status);
@@ -87,9 +110,20 @@ export function renderMenu(root: HTMLElement, callbacks: MenuCallbacks): void {
 
   const side = document.createElement('aside');
   side.className = 'menu-side';
+  const sideInner = document.createElement('div');
+  sideInner.className = 'menu-side-inner';
 
   const topbar = document.createElement('div');
   topbar.className = 'menu-side-top';
+
+  const heading = document.createElement('div');
+  heading.className = 'menu-side-heading';
+  const headingTitle = document.createElement('h2');
+  headingTitle.className = 'menu-side-title';
+  headingTitle.textContent = 'Spaces';
+  const headingCount = document.createElement('span');
+  headingCount.className = 'menu-side-count';
+  heading.append(headingTitle, headingCount);
 
   const newButton = document.createElement('button');
   newButton.className = 'menu-new';
@@ -97,7 +131,7 @@ export function renderMenu(root: HTMLElement, callbacks: MenuCallbacks): void {
   newButton.textContent = '+ New space';
   newButton.addEventListener('click', callbacks.onNewSpace);
 
-  topbar.append(newButton);
+  topbar.append(heading, newButton);
 
   const settingsButton = document.createElement('button');
   settingsButton.className = 'menu-settings-bottom';
@@ -117,8 +151,9 @@ export function renderMenu(root: HTMLElement, callbacks: MenuCallbacks): void {
 
   const list = document.createElement('div');
   list.className = 'menu-list';
-  for (const space of allSpaces()) {
-    if (!space.available) continue;
+  const spaces = allSpaces().filter((space) => space.available);
+  headingCount.textContent = `${spaces.length} ${spaces.length === 1 ? 'space' : 'spaces'}`;
+  for (const space of spaces) {
     list.append(
       spaceRow(
         space,
@@ -136,7 +171,8 @@ export function renderMenu(root: HTMLElement, callbacks: MenuCallbacks): void {
     );
   }
 
-  side.append(topbar, list);
+  sideInner.append(topbar, list);
+  side.append(sideInner);
   layout.append(brand, side);
   root.append(layout, settingsButton);
 }
@@ -248,6 +284,21 @@ function startPixelMap(canvas: HTMLCanvasElement): void {
   let elapsed = 0;
   let handle = 0;
 
+  // A still map for reduced-motion users: no pulses and no animation loop.
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(255,255,255,0.07)';
+    for (let r = 0; r < ROWS; r += 1) {
+      for (let c = 0; c < COLS; c += 1) {
+        if (land[r * COLS + c]) ctx.fillRect(c * CELL, r * CELL, SIZE, SIZE);
+      }
+    }
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    for (const city of CITIES) ctx.fillRect(city.c * CELL, city.r * CELL, SIZE, SIZE);
+    return;
+  }
+
   // Bresenham line between two cells.
   const lineCells = (c0: number, r0: number, c1: number, r1: number): Array<{ c: number; r: number }> => {
     const cells: Array<{ c: number; r: number }> = [];
@@ -346,14 +397,7 @@ function startPixelMap(canvas: HTMLCanvasElement): void {
 /** Backend status line, driven by the app-wide connection monitor (no polling or fetch of its own). */
 function startConnectionStatus(root: HTMLElement): void {
   const text = root.querySelector<HTMLElement>('.menu-status-text');
-  let first = true; // the listener runs once before the menu is attached to the page
-  let stop = (): void => {};
-  stop = connection.subscribe(({ link, connectedBefore }) => {
-    if (!first && !root.isConnected) {
-      stop();
-      return;
-    }
-    first = false;
+  stopMenuStatus = connection.subscribe(({ link, connectedBefore }) => {
     root.classList.toggle('menu-status-ok', link === 'live');
     root.classList.toggle('menu-status-bad', link !== 'live');
     if (text) {

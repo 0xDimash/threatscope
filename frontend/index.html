@@ -3,15 +3,18 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#000000" />
     <title>ThreatScope 3D</title>
   </head>
   <body>
-    <canvas id="scene"></canvas>
+    <div id="boot" role="status">Loading spaces…</div>
+    <canvas id="scene" role="img" aria-label="3D room view"></canvas>
     <div id="hud"></div>
     <div id="menu" hidden></div>
     <header id="topbar" hidden>
       <button id="back-btn" class="topbar-btn" type="button">← Menu</button>
-      <span id="space-title" class="topbar-title"></span>
+      <h1 id="space-title" class="topbar-title"></h1>
       <button id="map-btn" class="topbar-btn topbar-map" type="button">Network map</button>
       <button id="settings-btn" class="topbar-btn" type="button">Settings</button>
     </header>

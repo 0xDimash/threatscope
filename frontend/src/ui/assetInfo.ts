@@ -1,4 +1,4 @@
-import type { Asset, Endpoint, SecurityEvent } from '../types/contract';
+import type { Asset, Endpoint, SecurityEvent, Severity } from '../types/contract';
 
 /** What the HUD shows for a missing or empty value. */
 export const MISSING = '—';
@@ -27,13 +27,53 @@ export function assetTitle(asset: Asset | null | undefined, fallbackId: string):
   return name ? name : fallbackId;
 }
 
+/** Contract event types as readable labels; unknown values are shown unchanged. */
+const EVENT_TYPE_LABELS: Record<string, string> = {
+  recon: 'Reconnaissance',
+  port_scan: 'Port scan',
+  phishing: 'Phishing',
+  credential_attack: 'Credential attack',
+  c2_beacon: 'C2 beacon',
+  malware: 'Malware',
+  lateral_movement: 'Lateral movement',
+  ddos: 'DDoS',
+  web_attack: 'Web attack',
+  defacement: 'Defacement',
+  data_exfiltration: 'Data exfiltration',
+  ransomware: 'Ransomware',
+  scada_intrusion: 'SCADA intrusion',
+  cctv_breach: 'CCTV breach',
+  policy_violation: 'Policy violation',
+  anomaly: 'Anomaly',
+  other: 'Other',
+};
+
+/** Readable event type, e.g. "Credential attack"; unknown types degrade to their raw value. */
+export function eventTypeLabel(type: unknown): string {
+  const raw = textOrDash(type);
+  return EVENT_TYPE_LABELS[raw] ?? raw;
+}
+
+/** Severity as text (never colour alone), with a neutral fallback for missing values. */
+export function severityLabel(severity: unknown): string {
+  const raw = typeof severity === 'string' ? severity.trim() : '';
+  return raw || 'unknown';
+}
+
+const SEVERITY_BUCKETS: readonly Severity[] = ['critical', 'high', 'medium', 'low', 'info'];
+
+/** Unknown or missing severities keep their label but filter/style as `info`, never disappear. */
+export function severityBucket(severity: unknown): Severity {
+  const raw = typeof severity === 'string' ? severity.trim() : '';
+  return (SEVERITY_BUCKETS as readonly string[]).includes(raw) ? (raw as Severity) : 'info';
+}
+
 /** Accessible name for an event row, including severity and target (the dot is shape-only). */
 export function eventRowLabel(
   event: Pick<SecurityEvent, 'type' | 'severity' | 'dst'>,
   index: AssetIndex,
 ): string {
-  const severity = typeof event.severity === 'string' && event.severity.trim() ? event.severity.trim() : 'unknown severity';
-  return `${textOrDash(event.type)} · ${severity} · ${dstLabel(event.dst, index)}`;
+  return `${eventTypeLabel(event.type)} · ${severityLabel(event.severity)} · ${dstLabel(event.dst, index)}`;
 }
 
 /** Event-row target label: mapped asset name, else host, else ip, else `—`. */

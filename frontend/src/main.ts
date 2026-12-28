@@ -28,11 +28,10 @@ import { openSpaceEditor } from './ui/newSpace';
 import { showNotice, showNoticeOnce } from './ui/notice';
 import { connection, mountConnectionBanner } from './ui/connection';
 import { describeStatus } from './ui/apiMessages';
-import { replayEmptyText } from './ui/connectionState';
 import { findSpace, loadSpaces, type SpaceDef, type SpaceTemplate } from './ui/spaces';
 import { openSettings, readSetting } from './ui/settings';
 import { createFigureTools, downloadBlob, figureFileName } from './ui/figures';
-import { indexAssets } from './ui/assetInfo';
+import { indexAssets, severityBucket } from './ui/assetInfo';
 import { openDeviceDetails } from './ui/deviceDetails';
 import { eventsToCsv } from './ui/eventExport';
 import type { ExposureIndex } from './ui/exposure';
@@ -159,7 +158,7 @@ async function exportEvents(format: 'csv' | 'json'): Promise<void> {
       note = ' The server could not be reached, so these are only the events on screen.';
     }
   }
-  const chosen = events.filter((event) => severities.has(event.severity));
+  const chosen = events.filter((event) => severities.has(severityBucket(event.severity)));
   if (chosen.length === 0) {
     showNotice(`No events to export.${note}`);
     return;
@@ -190,8 +189,11 @@ function settingsOptions(): { bloom: boolean; labels: boolean } {
 }
 
 let stopDockSync: (() => void) | null = null;
+let hudEvents: AbortController | null = null;
 
 function disposeActive(): void {
+  hudEvents?.abort();
+  hudEvents = null;
   stopDockSync?.();
   stopDockSync = null;
   if (active && (active as any).__hudTimer) window.clearInterval((active as any).__hudTimer);
@@ -258,6 +260,8 @@ function openSpace(spaceId: string): void {
   menuRoot.hidden = true;
   topbar.hidden = false;
   spaceTitle.textContent = space.title;
+  spaceTitle.title = space.title;
+  document.title = `${space.title} · ThreatScope 3D`;
   activeSpace = space;
   activeSpaceId = spaceId;
   // Bindings drive both the arcs and the HUD focus; set them before the scene is built.
@@ -335,7 +339,7 @@ function openSpace(spaceId: string): void {
           timeline.setEvents(loaded);
         },
         onProgress: (progress) => timeline.setProgress(progress),
-        onMode: (mode) => hud.setEmptyHint(mode === 'live' ? null : replayEmptyText(mode)),
+        onHint: (hint) => hud.setEmptyHint(hint),
       });
       activeReplay = replayUi;
       replayRef.current = replayUi;
@@ -361,6 +365,9 @@ function openSpace(spaceId: string): void {
       });
       (active as any).__stopFeed = stopFeed;
 
+      // The #hud host survives space rebuilds, so its listeners are aborted in disposeActive().
+      hudEvents = new AbortController();
+      const signal = hudEvents.signal;
       // Bound devices read risk from `/api/spaces/{id}/risk`; unbound ones say so.
       hudHost.addEventListener('hud:select', (e: any) => {
         const assetId = e.detail as string;
@@ -382,10 +389,10 @@ function openSpace(spaceId: string): void {
             }
             hud.selectAsset(assetId, null, true);
           });
-      });
+      }, { signal });
       hudHost.addEventListener('hud:hover', (e: any) => {
         scene.highlight?.(deviceForAsset(e.detail) ?? e.detail);
-      });
+      }, { signal });
     }
   }
 }
@@ -411,13 +418,19 @@ function openSettingsModal(): void {
 }
 
 async function route(): Promise<void> {
+  const cameFromMenu = !menuRoot.hidden;
+  const cameFromSpace = !topbar.hidden;
   // The backend list decides what exists; await it so a space from another browser opens.
   await loadSpaces();
+  document.getElementById('boot')?.remove();
   const match = /^#\/space\/([\w-]+)$/.exec(window.location.hash);
   if (match) {
     openSpace(match[1]);
+    if (cameFromMenu) backBtn.focus({ preventScroll: true });
   } else {
     showMenu();
+    document.title = 'ThreatScope 3D';
+    if (cameFromSpace) menuRoot.querySelector<HTMLElement>('.menu-row')?.focus({ preventScroll: true });
   }
 }
 

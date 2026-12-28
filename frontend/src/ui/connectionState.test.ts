@@ -4,7 +4,7 @@
  */
 import { describeStatus, detailOf, isTransportError } from './apiMessages';
 import {
-  OFFLINE_AFTER_MS, chipFor, emptyEventsText, linkFor, liveBadge, replayEmptyText, type Link,
+  OFFLINE_AFTER_MS, REPLAY_PENDING_TEXT, chipFor, emptyEventsText, linkFor, liveBadge, replayEmptyText, type Link,
 } from './connectionState';
 
 let failures = 0;
@@ -37,10 +37,12 @@ check('every chip has text and a hint', chips.every((c) => c.label.length > 0 &&
 check('first connect says CONNECTING', chipFor('reconnecting', false).label, 'CONNECTING');
 check('a lost connection says RECONNECTING', chipFor('reconnecting', true).label, 'RECONNECTING');
 check('replay badge never says plain LIVE while down', [liveBadge('live'), liveBadge('reconnecting'), liveBadge('offline')], ['LIVE', 'LIVE · RECONNECTING', 'LIVE · OFFLINE']);
+check('feed chip says CONNECTED, so LIVE is reserved for the data mode', chipFor('live', true).label, 'CONNECTED');
 check('empty text differs per state', new Set(links.map(emptyEventsText)).size, 3);
 check('a frozen feed never reads as "no events"', emptyEventsText('reconnecting').startsWith('No events yet'), false);
 check('replay empty text separates demo and history', replayEmptyText('demo') !== replayEmptyText('history'), true);
 check('history empty text suggests a longer window or Demo', replayEmptyText('history').includes('Demo'), true);
+check('paused replay before the first event says how to start', REPLAY_PENDING_TEXT.includes('play') && REPLAY_PENDING_TEXT.includes('scrub'), true);
 
 // messages
 check('detail is pulled from an ApiError message', detailOf('POST /api/spaces failed with HTTP 422: unknown asset_id: x'), 'unknown asset_id: x');

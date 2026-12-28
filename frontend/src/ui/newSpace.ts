@@ -6,6 +6,7 @@
  */
 import { fetchInventory } from '../data';
 import { COMPONENT_KINDS, type ComponentKind, type RoomComponent } from '../scene/room';
+import { focusOpener, restoreFocus, trapFocus } from './dom';
 import { showNotice } from './notice';
 import { MAX_TITLE, createSpace, updateSpace, type SpaceDef } from './spaces';
 
@@ -63,6 +64,7 @@ const START: Array<[number, ComponentKind]> = [
 ];
 
 export function openSpaceEditor(root: HTMLElement, callbacks: SpaceEditorCallbacks): void {
+  const opener = focusOpener();
   const editing = callbacks.space;
   const placed = new Map<number, Placed>(
     editing
@@ -143,14 +145,13 @@ export function openSpaceEditor(root: HTMLElement, callbacks: SpaceEditorCallbac
     createBtn.disabled = false;
   }
 
+  const panel = modal.querySelector<HTMLElement>('.modal')!;
+  const stopTrap = trapFocus(panel, () => close());
   const close = (): void => {
+    stopTrap();
     modal.remove();
-    document.removeEventListener('keydown', onKey);
+    restoreFocus(opener);
   };
-  function onKey(event: KeyboardEvent): void {
-    if (event.key === 'Escape') close();
-  }
-  document.addEventListener('keydown', onKey);
 
   // palette
   const brushes = new Map<ComponentKind, HTMLButtonElement>();
@@ -162,12 +163,18 @@ export function openSpaceEditor(root: HTMLElement, callbacks: SpaceEditorCallbac
     button.textContent = COMPONENT_KINDS[kind].label;
     button.addEventListener('click', () => {
       brush = kind;
-      brushes.forEach((b, k) => b.classList.toggle('active', k === kind));
+      brushes.forEach((b, k) => {
+        b.classList.toggle('active', k === kind);
+        b.setAttribute('aria-pressed', String(k === kind));
+      });
     });
     brushes.set(kind, button);
     palette.append(button);
   }
-  brushes.get('pc')?.classList.add('active');
+  brushes.forEach((b, k) => {
+    b.classList.toggle('active', k === 'pc');
+    b.setAttribute('aria-pressed', String(k === 'pc'));
+  });
 
   // asset binding
   const unboundOption = document.createElement('option');
@@ -217,8 +224,9 @@ export function openSpaceEditor(root: HTMLElement, callbacks: SpaceEditorCallbac
       const item = placed.get(index);
       if (item?.asset_id) bound += 1;
       cell.classList.toggle('filled', Boolean(item));
-      cell.classList.toggle('selected', index === selected);
-      cell.style.outline = index === selected && item ? '1px solid #ffffff' : '';
+      cell.classList.toggle('selected', index === selected && Boolean(item));
+      if (item) cell.setAttribute('aria-pressed', String(index === selected));
+      else cell.removeAttribute('aria-pressed');
       cell.textContent = item
         ? COMPONENT_KINDS[item.kind].label.slice(0, 4).toUpperCase() + (item.asset_id ? ' ·' : '')
         : '';

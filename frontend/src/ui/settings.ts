@@ -5,6 +5,7 @@
 import type { FigureTools } from './figures';
 import { defaultEasy } from './uiMode';
 import { appVersion, renderWhatsNew } from './whatsNew';
+import { focusOpener, restoreFocus, trapFocus } from './dom';
 
 export type SettingsKey = 'bloom' | 'labels' | 'easy';
 
@@ -96,6 +97,7 @@ function renderFigureSection(modal: HTMLElement, figures: FigureTools): void {
 }
 
 export function openSettings(root: HTMLElement, callbacks: SettingsCallbacks, figures?: FigureTools): void {
+  const opener = focusOpener();
   const modal = document.createElement('div');
   modal.className = 'modal-backdrop';
   modal.innerHTML = `
@@ -144,8 +146,14 @@ export function openSettings(root: HTMLElement, callbacks: SettingsCallbacks, fi
   renderWhatsNew(whatsNew);
   modal.querySelector('.modal-foot')?.before(whatsNew);
 
+  root.append(modal);
+  const panel = modal.querySelector<HTMLElement>('.modal')!;
+  const stopTrap = trapFocus(panel, close);
+
   function close(): void {
+    stopTrap();
     modal.remove();
+    restoreFocus(opener);
     callbacks.onClose();
   }
   modal.querySelector<HTMLButtonElement>('.modal-close')?.addEventListener('click', close);
@@ -154,12 +162,5 @@ export function openSettings(root: HTMLElement, callbacks: SettingsCallbacks, fi
       close();
     }
   });
-  document.addEventListener('keydown', function onKey(event) {
-    if (event.key === 'Escape') {
-      document.removeEventListener('keydown', onKey);
-      close();
-    }
-  });
-
-  root.append(modal);
+  modal.querySelector<HTMLButtonElement>('.modal-close')?.focus();
 }
