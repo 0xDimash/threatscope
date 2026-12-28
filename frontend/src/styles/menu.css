@@ -263,6 +263,30 @@ textarea:focus-visible,
   transform: translateX(4px);
 }
 
+.app-notice {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: min(560px, 92vw);
+  pointer-events: none;
+}
+
+.app-notice-item {
+  padding: 10px 14px;
+  border: 1px solid #4a4d53;
+  border-radius: 6px;
+  background: #0a0a0a;
+  color: #ffffff;
+  font: 12.5px/1.5 'SF Mono', Consolas, Menlo, monospace;
+  text-align: left;
+}
+
 .menu-notice {
   position: fixed;
   left: 50%;
@@ -307,8 +331,8 @@ textarea:focus-visible,
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 14px 18px;
-  background: linear-gradient(rgba(0, 0, 0, 0.8), rgba(0, 0, 0, 0));
+  padding: 14px 18px 22px;
+  background: linear-gradient(rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.88) 68%, rgba(0, 0, 0, 0) 100%);
   color: #e8eaed;
   font-family: 'SF Mono', Consolas, Menlo, monospace;
   pointer-events: none;

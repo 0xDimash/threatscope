@@ -258,11 +258,34 @@ body.hud-resizing .hud-panel-resize::after {
   }
 
   :root .replay {
-    width: min(520px, calc(100vw - var(--events-inset) - 90px));
-    /* centred on the window by default; follows the free area when the Events panel is resized or hidden */
-    left: calc(50% - (var(--events-inset) - 350px) / 2);
+    /* centred in the free part of the scene, clear of the Events panel and its gutter */
+    width: min(520px, calc(100vw - 18px - var(--events-inset)));
+    min-width: 0;
+    left: calc(18px + (100vw - 18px - var(--events-inset)) / 2);
     animation: hud-replay-in 0.4s var(--hud-ease) 0.05s backwards;
     transition: width 0.26s var(--hud-ease), left 0.26s var(--hud-ease), opacity 0.22s ease, visibility 0s linear var(--vis-delay, 0s);
+  }
+
+}
+
+/* with the asset card open, keep clear of its 330 px column when there is room for both */
+@media (min-width: 900px) and (not ((max-height: 500px) and (max-width: 950px))) {
+  body.has-card .replay {
+    width: min(520px, calc(100vw - 360px - var(--events-inset)));
+    left: calc(360px + (100vw - 360px - var(--events-inset)) / 2);
+  }
+}
+
+/* between the side panel and the phone layout the replay bar has to wrap instead of overflowing */
+@media (min-width: 769px) and (max-width: 1000px) and (not ((max-height: 500px) and (max-width: 950px))) {
+  :root .replay-row {
+    flex-wrap: wrap;
+  }
+  :root .replay-badge {
+    margin-left: 0;
+  }
+  :root .replay-time {
+    margin-left: auto;
   }
 }
 

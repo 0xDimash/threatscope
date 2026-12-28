@@ -599,3 +599,20 @@
     overflow-y: auto;
   }
 }
+
+@media (max-width: 768px) {
+  .menu-side {
+    padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (max-width: 768px), (max-height: 500px) and (max-width: 950px) {
+  .menu-settings-bottom {
+    bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  }
+  .app-notice {
+    bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+    width: calc(100vw - 24px);
+    max-width: none;
+  }
+}
