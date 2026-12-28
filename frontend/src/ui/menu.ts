@@ -139,11 +139,11 @@ export function renderMenu(root: HTMLElement, callbacks: MenuCallbacks, options:
   const brand = document.createElement('a');
   brand.className = 'wk-brand';
   brand.href = '#/';
-  brand.setAttribute('aria-label', 'ThreatScope workspace home');
+  brand.setAttribute('aria-label', 'ThreatScope 3D workspace home');
   brand.innerHTML = `
     <span class="wk-logo" aria-hidden="true">${brandMark(28)}</span>
     <span class="wk-brandtext">
-      <span class="menu-wordmark wk-wordmark">ThreatScope</span>
+      <span class="menu-wordmark wk-wordmark">ThreatScope 3D</span>
       <span class="wk-tagline">Security workbench</span>
     </span>
   `;

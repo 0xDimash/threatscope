@@ -103,7 +103,7 @@ export function pageContext(route: ShellRoute): RouteContext {
         provenance: 'synthetic',
       };
     case 'logs':
-      return { kind: 'Logs', title: 'Log import', meta: 'Local files · parsed in this browser', provenance: 'local' };
+      return { kind: 'Logs', title: 'Log import', meta: 'Local files · session inventory only', provenance: 'local' };
     case 'ai':
       return { kind: 'AI', title: 'AI workspace', meta: 'Analysis, skills and MCP', provenance: 'local' };
     case 'workspace':

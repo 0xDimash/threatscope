@@ -903,6 +903,8 @@ summary:focus-visible,
   position: fixed;
   inset: 0;
   z-index: 40;
+  /* Re-enable pointer input when #modal-root is pointer-events:none on compact layouts. */
+  pointer-events: auto;
   display: flex;
   align-items: center;
   justify-content: center;

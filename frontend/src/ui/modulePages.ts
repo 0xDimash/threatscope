@@ -40,7 +40,7 @@ function moduleFallback(copy: FallbackCopy, state: string, detail?: string): HTM
     <div class="page-state-card">
       <span class="page-state-icon" aria-hidden="true">${icon('info', 22)}</span>
       <p class="page-state-eyebrow"></p>
-      <h1 class="page-state-title"></h1>
+      <h2 class="page-state-title"></h2>
       <p class="page-state-body"></p>
       <p class="page-state-detail" hidden></p>
       <p class="page-state-note"></p>
@@ -117,9 +117,9 @@ function mountOptionalModule(
 const LOGS_COPY: FallbackCopy = {
   eyebrow: 'Logs',
   title: 'Log import module not available in this build',
-  body: 'The shell route #/logs is ready, but frontend/src/import/index.ts is not part of this build yet. Nothing was read, uploaded or changed.',
-  note: 'When the log import module is merged, it mounts inside this page with the shell navigation kept outside.',
-  source: 'Shell-owned fallback · no data loaded',
+  body: 'The shell route #/logs is ready, but frontend/src/import/index.ts is not part of this build yet. This page made no backend requests and nothing was read, uploaded or changed.',
+  note: 'Asset matching uses the inventory already loaded in this session; open a Room first to load it. When the log import module is merged, it mounts here with the shell navigation kept outside.',
+  source: 'Shell-owned fallback · no backend requests',
 };
 
 const AI_COPY: FallbackCopy = {
@@ -179,6 +179,39 @@ export function mountAiPage(page: HTMLElement): Cleanup {
   return mountOptionalModule(page, loadAiWorkspace, guardAiWorkspace, AI_COPY, 'page-module', 'ai-missing', 'Loading AI workspace…');
 }
 
+/**
+ * Recovery view for a room whose WebGL scene could not be created or started. It never claims a
+ * module is missing: the room exists, only 3D rendering is unavailable in this browser.
+ */
+export function mountRenderUnavailable(page: HTMLElement, detail?: string): Cleanup {
+  page.className = 'page page-state-page';
+  const wrap = document.createElement('div');
+  wrap.className = 'page-state';
+  wrap.dataset.moduleState = 'webgl-unavailable';
+  wrap.innerHTML = `
+    <div class="page-state-card">
+      <span class="page-state-icon" aria-hidden="true">${icon('info', 22)}</span>
+      <p class="page-state-eyebrow">Room · 3D rendering</p>
+      <h2 class="page-state-title">3D rendering unavailable</h2>
+      <p class="page-state-body">This browser could not start WebGL, so the 3D room view cannot be shown. The workspace, log import and AI tools still work.</p>
+      <p class="page-state-detail" hidden></p>
+      <p class="page-state-note">Enable WebGL or hardware acceleration in this browser, then reload to try the room again.</p>
+      <nav class="page-state-links" aria-label="Available destinations">
+        <a class="page-state-link" href="#/">${icon('workspace', 16)}<span>Workspace</span><span class="page-state-link-desc">Rooms and saved layouts</span></a>
+        <a class="page-state-link" href="#/logs">${icon('logs', 16)}<span>Logs</span><span class="page-state-link-desc">Import local log files</span></a>
+        <a class="page-state-link" href="#/ai">${icon('ai', 16)}<span>AI</span><span class="page-state-link-desc">AI analysis, skills and MCP</span></a>
+      </nav>
+    </div>
+  `;
+  const detailEl = wrap.querySelector<HTMLElement>('.page-state-detail')!;
+  if (detail) {
+    detailEl.textContent = detail;
+    detailEl.hidden = false;
+  }
+  page.replaceChildren(wrap);
+  return () => {};
+}
+
 export function mountNotFoundPage(page: HTMLElement, path: string): Cleanup {
   page.className = 'page page-state-page';
   const wrap = document.createElement('div');
@@ -188,7 +221,7 @@ export function mountNotFoundPage(page: HTMLElement, path: string): Cleanup {
     <div class="page-state-card">
       <span class="page-state-icon" aria-hidden="true">${icon('info', 22)}</span>
       <p class="page-state-eyebrow">404 · Unknown route</p>
-      <h1 class="page-state-title">Page not found</h1>
+      <h2 class="page-state-title">Page not found</h2>
       <p class="page-state-body"></p>
       <p class="page-state-note">Use the workspace navigation or one of these destinations.</p>
       <nav class="page-state-links" aria-label="Workspace destinations"></nav>

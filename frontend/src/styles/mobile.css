@@ -310,7 +310,8 @@
     z-index: 45;
     pointer-events: none;
   }
-  #modal-root > dialog {
+  #modal-root > dialog,
+  #modal-root > .modal-backdrop {
     pointer-events: auto;
   }
 

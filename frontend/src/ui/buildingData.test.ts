@@ -1,4 +1,5 @@
 import {
+  buildingFallbackCopy,
   describeEvidence,
   describeEvidenceResult,
   describePick,
@@ -87,5 +88,13 @@ eq(describeEvidenceResult(false), { ok: false, message: null }, 'boolean false')
 eq(describeEvidenceResult({ ok: false, reason: 'Event is not in this fixture' }), { ok: false, message: 'Event is not in this fixture' }, 'object failure');
 eq(describeEvidenceResult({ shown: true, note: 'Highlighted in room 1' }), { ok: true, message: 'Highlighted in room 1' }, 'object success note');
 eq(describeEvidenceResult({ shown: false }), { ok: false, message: null }, 'shown false');
+
+// Fallback copy: "not available in this build" only for a missing module; render failures say so.
+eq(/not available in this build/i.test(buildingFallbackCopy('missing').title), true, 'missing keeps build fallback title');
+eq(buildingFallbackCopy('render-error').title, '3D rendering could not start', 'render error title');
+eq(/not available in this build/i.test(buildingFallbackCopy('render-error').title), false, 'render error is not a missing-module claim');
+eq(/WebGL/i.test(buildingFallbackCopy('render-error').body), true, 'render error explains WebGL');
+eq(/could not be loaded/i.test(buildingFallbackCopy('load-error').title), true, 'load error is distinct');
+eq(/not available in this build/i.test(buildingFallbackCopy('load-error').title), false, 'load error is not a missing-module claim');
 
 console.log('buildingData: ok');

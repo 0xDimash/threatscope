@@ -349,3 +349,56 @@ export function describeEvidenceResult(raw: unknown): { ok: boolean; message: st
   const message = firstString(raw, ['message', 'reason', 'error', 'note', 'status']);
   return { ok, message };
 }
+
+// ---------- fallback copy ----------
+
+export type BuildingFallbackKind = 'missing' | 'load-error' | 'invalid' | 'render-error';
+
+export interface BuildingFallbackCopy {
+  eyebrow: string;
+  title: string;
+  body: string;
+  note: string;
+  source: string;
+}
+
+/**
+ * "Module not available in this build" is reserved for a genuinely absent module (missing).
+ * A module that throws while creating or starting the scene is a 3D rendering failure instead.
+ */
+export function buildingFallbackCopy(kind: BuildingFallbackKind): BuildingFallbackCopy {
+  switch (kind) {
+    case 'missing':
+      return {
+        eyebrow: 'Building · Synthetic demonstration',
+        title: 'Office building module not available in this build',
+        body: 'The shell route #/building is ready, but frontend/src/scene/building.ts is not part of this build yet. No telemetry or room data is loaded here.',
+        note: 'When the building scene module is merged, the interactive synthetic office, floor/room controls and demo evidence appear on this page.',
+        source: 'Shell-owned fallback · synthetic office not loaded',
+      };
+    case 'load-error':
+      return {
+        eyebrow: 'Building · Synthetic demonstration',
+        title: 'Office building could not be loaded',
+        body: 'The building scene module failed to load, so the synthetic office is not shown. No telemetry or room data is loaded here.',
+        note: 'Check the connection and reload; the rest of the workspace still works.',
+        source: 'Shell-owned fallback · module failed to load',
+      };
+    case 'invalid':
+      return {
+        eyebrow: 'Building · Synthetic demonstration',
+        title: 'Office building module has an unexpected interface',
+        body: 'The building scene module is present but did not expose the expected scene interface, so the synthetic office is not shown.',
+        note: 'No telemetry or room data is loaded here.',
+        source: 'Shell-owned fallback · incompatible module',
+      };
+    default:
+      return {
+        eyebrow: 'Building · 3D rendering',
+        title: '3D rendering could not start',
+        body: 'The synthetic office scene could not start in this browser, usually because WebGL is disabled or unsupported. The workspace, log import and AI tools still work.',
+        note: 'Enable WebGL or hardware acceleration in this browser, then reload to try the office again.',
+        source: 'Shell-owned fallback · 3D scene could not start',
+      };
+  }
+}

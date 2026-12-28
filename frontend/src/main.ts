@@ -21,6 +21,7 @@ import type { FeedStatus } from './data';
 import { createHud, type HudApi } from './ui/hud';
 import { mountFeedControl } from './ui/feedControl';
 import { clearReplayQuery, mountReplay, type ReplayUi } from './ui/replay';
+import { createPointerGestureGuard } from './ui/pointerGesture';
 import { mountTimeline, type TimelineApi } from './ui/timeline';
 import { clearRoomArcs } from './viz/roomArcs';
 import { renderMenu } from './ui/menu';
@@ -41,7 +42,7 @@ import { mountUiMode, applyUiMode } from './ui/uiMode';
 import { mountDockSync } from './ui/dock';
 import { mountShellHeader } from './ui/shellHeader';
 import { pageContext, parseRoute, routeTitle, type ShellRoute } from './ui/shellRoutes';
-import { mountAiPage, mountLogsPage, mountNotFoundPage } from './ui/modulePages';
+import { mountAiPage, mountLogsPage, mountNotFoundPage, mountRenderUnavailable } from './ui/modulePages';
 import { mountBuildingPage } from './ui/buildingPage';
 import type { Cleanup } from './ui/shellModules';
 import './styles/shell.css';
@@ -62,6 +63,8 @@ const topbar = requireElement<HTMLElement>('#topbar', '#topbar');
 const modalRoot = requireElement<HTMLElement>('#modal-root', '#modal-root');
 const header = mountShellHeader(topbar, { onSettings: () => openSettingsModal() });
 const { backBtn, mapBtn } = header;
+/** Room canvas gesture guard: drags orbit, they must not also select a device on the trailing click. */
+const roomGestures = createPointerGestureGuard();
 
 type SceneFactory = (
   canvas: HTMLCanvasElement,
@@ -114,17 +117,6 @@ let inventory: Inventory = { assets: [], links: [] };
 let exposure: ExposureIndex = new Map();
 /** Events of the replay on screen, or null while live. */
 let replayEvents: readonly SecurityEvent[] | null = null;
-
-/** Inventory only (GET /api/assets). Used by the log import page, which has no CVE view. */
-async function refreshInventoryAssets(): Promise<void> {
-  try {
-    inventory = await fetchInventory();
-    activeHud?.setInventory(inventory.assets);
-    activeTimeline?.setInventory(inventory.assets);
-  } catch {
-    /* offline and unreadable: keep the inventory already known */
-  }
-}
 
 /** Works offline too: the mock inventory names a few devices, and events simply get no CVE label. */
 async function refreshInventory(): Promise<void> {
@@ -233,6 +225,7 @@ function disposeActive(): void {
   delete (window as Window & { __threatscope?: CityScene }).__threatscope;
   activeHud?.dispose();
   activeHud = null;
+  roomGestures.reset();
   // The HUD host survives space rebuilds; clear any leftover controls so nothing sits behind Home.
   document.querySelector('#hud')?.replaceChildren();
   replayEvents = null;
@@ -331,8 +324,26 @@ function openSpace(spaceId: string): void {
   activeSpaceId = spaceId;
   // Bindings drive both the arcs and the HUD focus; set them before the scene is built.
   setRoomSpace(space);
-  const scene = factory(canvas, { ...settingsOptions(), layout: space.components });
-  scene.start();
+  let scene: CityScene | null = null;
+  let sceneError: unknown = null;
+  try {
+    scene = factory(canvas, { ...settingsOptions(), layout: space.components });
+    scene.start();
+  } catch (error) {
+    sceneError = error;
+    // Clean up a partially created scene/renderer before showing the recovery view.
+    try {
+      scene?.stop?.();
+      scene?.dispose?.();
+    } catch {
+      /* ignore partial cleanup failure */
+    }
+    scene = null;
+  }
+  if (!scene) {
+    showRoomUnavailable(spaceId, space, sceneError);
+    return;
+  }
   active = scene;
   figures.setFigureMode(figures.isFigureMode());
   (window as Window & { __threatscope?: CityScene }).__threatscope = scene;
@@ -462,6 +473,32 @@ function openSpace(spaceId: string): void {
   }
 }
 
+/**
+ * A room whose WebGL scene cannot be created or started gets an honest recovery view instead of
+ * a blank page. The room route and header stay real; only 3D rendering is unavailable.
+ */
+function showRoomUnavailable(spaceId: string, space: SpaceDef, error: unknown): void {
+  disposeActive();
+  disposePage();
+  figures.setFigureMode(false);
+  document.body.dataset.route = 'room-unavailable';
+  menuRoot.hidden = true;
+  topbar.hidden = false;
+  pageRoot.hidden = false;
+  header.setRoute(
+    { name: 'space', id: spaceId },
+    {
+      kind: space.badge || 'Room',
+      title: space.title,
+      meta: headerMetaFor(space),
+      provenance: 'connection',
+    },
+  );
+  document.title = routeTitle({ name: 'space', id: spaceId }, space.title);
+  const detail = error instanceof Error && error.message ? error.message : undefined;
+  stopPage = mountRenderUnavailable(pageRoot, detail);
+}
+
 function showPage(route: ShellRoute): void {
   disposeActive();
   disposePage();
@@ -472,13 +509,14 @@ function showPage(route: ShellRoute): void {
   pageRoot.hidden = false;
   header.setRoute(route, pageContext(route));
   document.title = routeTitle(route);
+  pageRoot.scrollTop = 0;
   pageRoot.className = '';
   pageRoot.replaceChildren();
   if (route.name === 'building') {
     stopPage = mountBuildingPage(pageRoot, { getSettings: settingsOptions });
   } else if (route.name === 'logs') {
-    // GET inventory only (no vulnerability fetch); nothing is uploaded by the shell.
-    void refreshInventoryAssets();
+    // Privacy gate: no backend request here. Asset matching reads only the inventory already
+    // cached by an opened Room (possibly empty until then); nothing is uploaded by the shell.
     stopPage = mountLogsPage(pageRoot, () => inventory.assets);
   } else if (route.name === 'ai') {
     stopPage = mountAiPage(pageRoot);
@@ -518,6 +556,8 @@ async function route(): Promise<void> {
   const next = parseRoute(window.location.hash);
   const cameFrom = currentRoute?.name ?? null;
   currentRoute = next;
+  // Every route starts at the top of its page scroll container (Logs -> AI after deep scrolling).
+  pageRoot.scrollTop = 0;
   syncConnectionScope(next);
 
   if (next.name === 'workspace') {
@@ -561,8 +601,12 @@ async function route(): Promise<void> {
 backBtn.addEventListener('click', () => {
   window.location.hash = '#/';
 });
+canvas.addEventListener('pointerdown', (event) => roomGestures.pointerDown(event));
+canvas.addEventListener('pointerup', (event) => roomGestures.pointerUp(event));
+canvas.addEventListener('pointercancel', () => roomGestures.pointerCancel());
 canvas.addEventListener('click', (event: MouseEvent) => {
   if (!active) return;
+  if (!roomGestures.shouldPick()) return;
   const id = active.pick(event.clientX, event.clientY);
   if (!id) return;
   const spaceId = activeSpaceId;

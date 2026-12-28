@@ -63,14 +63,14 @@ check('severity label trims and falls back', [severityLabel(' high '), severityL
 check('known severities keep their bucket', ['critical', 'high', 'medium', 'low', 'info'].every((s) => severityBucket(s) === s), true);
 check('unknown severity keeps its text but buckets as info', [severityBucket('custom'), severityLabel('custom'), severityBucket(null)], ['info', 'custom', 'info']);
 check(
-  'event row label names type, severity and target',
+  'event row label matches visible order: type, destination, severity',
   eventRowLabel({ type: 'phishing', severity: 'critical', dst: dst({ asset_id: scada.id }) }, index),
-  'Phishing · critical · Water SCADA',
+  'Phishing · Water SCADA · critical',
 );
 check(
   'event row label handles missing fields',
   eventRowLabel({ type: '', severity: 'custom' as never, dst: dst({}) }, index),
-  `— · custom · ${MISSING}`,
+  `— · ${MISSING} · custom`,
 );
 
 check('known sensor', sensorLabel('win_evtx'), 'Windows Event Log');
