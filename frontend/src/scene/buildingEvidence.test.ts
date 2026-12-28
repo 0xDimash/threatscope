@@ -10,6 +10,7 @@ import {
   type BuildingPoint,
 } from './buildingModel';
 import {
+  clipPolylineToY,
   getDemoEvents,
   polylineLength,
   resolveEvidence,
@@ -80,10 +81,12 @@ const catalog = getDemoEvents();
     'demo-building-dev-file-server',
   ]));
   const points = resolved.points ?? [];
-  const hasRiser = points.some((pt) => Math.abs(pt.x - 12.4) < 1e-6 && pt.y > 5 && pt.y < 9.5);
+  const l1 = BUILDING_MODEL.floors[1].elevation;
+  const l2 = BUILDING_MODEL.floors[2].elevation;
+  const hasRiser = points.some((pt) => Math.abs(pt.x - 12.4) < 1e-6 && pt.y > l1 && pt.y < l2 + 2);
   const maxY = Math.max(...points.map((pt) => pt.y));
   const minY = Math.min(...points.map((pt) => pt.y));
-  check('cross-floor route climbs through the vertical riser anchors', hasRiser && maxY > 9 && minY < 5);
+  check('cross-floor route climbs through the vertical riser anchors', hasRiser && maxY > l2 && minY < l1 + 2);
   check('resolved hopPositions match device anchors', (resolved.hopPositions ?? []).every((pos, i) => {
     const a = deviceAnchor(BUILDING_MODEL, resolved.hopDeviceIds?.[i] ?? '');
     return Boolean(a && dist(pos, a) < 1e-6);
@@ -165,6 +168,29 @@ const catalog = getDemoEvents();
   check('wrong target is rejected', !traceLinkRoute(BUILDING_MODEL, ['demo-building-link-ws1-2-to-idf-1'], 'demo-building-dev-ws1-2', 'demo-building-dev-file-server').ok);
   const fresh = buildBuildingModel();
   check('custom model instance resolves the same catalog', resolveEvidence(catalog[0], fresh).result.status === 'shown');
+}
+
+// Floor-band clipping for cross-floor routes shown in a single floor / room view
+{
+  const resolved = resolveEvidence(catalog.find((e) => e.targetDeviceId === 'demo-building-dev-file-server') ?? null);
+  const points = resolved.points ?? [];
+  const l1 = BUILDING_MODEL.floors[1].elevation;
+  const l2 = BUILDING_MODEL.floors[2].elevation;
+  const band1 = clipPolylineToY(points, l1 + 0.02, l2 - 0.2);
+  check('clipping to floor 1 keeps a non-empty route piece', band1.length >= 2);
+  check('floor 1 piece stays inside the floor 1 band', band1.every((p) => p.y >= l1 + 0.02 - 1e-6 && p.y <= l2 - 0.2 + 1e-6));
+  check('floor 1 piece starts on the floor 1 source anchor', band1.length > 0 && dist(band1[0], deviceAnchor(BUILDING_MODEL, 'demo-building-dev-ws1-2')!) < 1e-6);
+  check('floor 1 piece ends at the riser before climbing to L2', band1.length > 0 && Math.abs(band1[band1.length - 1].y - (l2 - 0.2)) < 1e-6 && Math.abs(band1[band1.length - 1].x - 12.4) < 1e-6);
+  const band2 = clipPolylineToY(points, l2 + 0.02, l2 + BUILDING_MODEL.bounds.floorSpacing);
+  check('floor 2 piece starts below at the riser and ends at the file server anchor', band2.length >= 2 && Math.abs(band2[0].x - 12.4) < 1e-6 && dist(band2[band2.length - 1], deviceAnchor(BUILDING_MODEL, 'demo-building-dev-file-server')!) < 1e-6);
+  check('floor 0 has no part of the L1-to-L2 route', clipPolylineToY(points, 0.02, l1 - 0.2).length === 0);
+  const horizontal = [p(0, 1, 0), p(4, 1, 0)];
+  check('horizontal segment inside the band is preserved', clipPolylineToY(horizontal, 0, 2).length === 2);
+  check('horizontal segment outside the band is dropped', clipPolylineToY(horizontal, 5, 7).length === 0);
+  const crossing = [p(0, 0, 0), p(0, 10, 0)];
+  const clipped = clipPolylineToY(crossing, 2, 4);
+  check('vertical crossing is clipped to exact band bounds', clipped.length === 2 && clipped[0].y === 2 && clipped[1].y === 4);
+  check('degenerate band yields nothing', clipPolylineToY([], 0, 1).length === 0);
 }
 
 // Polyline helpers

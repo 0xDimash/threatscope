@@ -124,9 +124,9 @@ export interface BuildingModel {
 export const BUILDING_ID_PREFIX = 'demo-building-';
 export const BUILDING_WIDTH = 26;
 export const BUILDING_DEPTH = 16;
-export const BUILDING_FLOOR_SPACING = 4.2;
-export const BUILDING_SLAB_THICKNESS = 0.34;
-export const BUILDING_WALL_HEIGHT = 1.15;
+export const BUILDING_FLOOR_SPACING = 5.0;
+export const BUILDING_SLAB_THICKNESS = 0.3;
+export const BUILDING_WALL_HEIGHT = 0.85;
 
 const RISER_BOUNDS: BuildingBounds = { x: 11.8, z: 0, width: 2.4, depth: 2.4 };
 const CORRIDOR_MAX_X = 10.6;
@@ -883,12 +883,12 @@ function makeLinks(floors: readonly BuildingFloor[]): BuildingLink[] {
     idf2.id,
     [
       anchor(core),
-      point(4.2, coreFloorY + 0.8, -7.0),
-      point(4.2, coreFloorY + 0.8, -2.2),
-      point(5.1, coreFloorY + 0.8, -1.2),
-      point(5.1, coreFloorY + 0.8, 0),
-      point(CORRIDOR_MAX_X - 0.25, coreFloorY + 0.8, 0),
-      point(RISER_BOUNDS.x, coreFloorY + 0.8, 0),
+      point(4.2, coreFloorY + 0.62, -7.0),
+      point(4.2, coreFloorY + 0.62, -2.2),
+      point(5.1, coreFloorY + 0.62, -1.2),
+      point(5.1, coreFloorY + 0.62, 0),
+      point(CORRIDOR_MAX_X - 0.25, coreFloorY + 0.62, 0),
+      point(RISER_BOUNDS.x, coreFloorY + 0.62, 0),
       idf2.anchor,
     ],
   );

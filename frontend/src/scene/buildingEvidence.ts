@@ -284,6 +284,47 @@ export function resolveEvidence(
   };
 }
 
+/**
+ * Clips a polyline to the inclusive world-y band [minY, maxY]. Used to show only the part of an
+ * illustrative cross-floor route that belongs to the floor currently in view. Order is preserved.
+ */
+export function clipPolylineToY(
+  points: readonly BuildingPoint[],
+  minY: number,
+  maxY: number,
+): BuildingPoint[] {
+  const out: BuildingPoint[] = [];
+  const push = (p: BuildingPoint): void => {
+    if (out.length === 0 || !samePoint(out[out.length - 1], p)) out.push({ x: p.x, y: p.y, z: p.z });
+  };
+  const lerp = (a: BuildingPoint, b: BuildingPoint, t: number): BuildingPoint => ({
+    x: a.x + (b.x - a.x) * t,
+    y: a.y + (b.y - a.y) * t,
+    z: a.z + (b.z - a.z) * t,
+  });
+  for (let i = 1; i < points.length; i += 1) {
+    const a = points[i - 1];
+    const b = points[i];
+    const dy = b.y - a.y;
+    let t0 = 0;
+    let t1 = 1;
+    if (Math.abs(dy) < 1e-12) {
+      if (a.y < minY || a.y > maxY) continue;
+    } else {
+      const ta = (minY - a.y) / dy;
+      const tb = (maxY - a.y) / dy;
+      const lo = Math.min(ta, tb);
+      const hi = Math.max(ta, tb);
+      t0 = Math.max(0, lo);
+      t1 = Math.min(1, hi);
+      if (t0 > t1 + 1e-9) continue;
+    }
+    push(lerp(a, b, t0));
+    push(lerp(a, b, t1));
+  }
+  return out;
+}
+
 /** Total length of a polyline in metres. */
 export function polylineLength(points: readonly BuildingPoint[]): number {
   let total = 0;
