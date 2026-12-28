@@ -507,7 +507,7 @@ const FLOOR_1: RoomSeed[] = [
     x1: 8.6,
     x2: 13,
     ...SOUTH_BAND,
-    door: { side: 'south', offset: 0, width: DOOR_WIDTH },
+    door: { side: 'south', offset: -0.8, width: DOOR_WIDTH },
     devices: [
       { id: 'dev-archive-nas-1', name: 'Studio Archive NAS', kind: 'nas', x: 11.9, z: -5.8, description: 'Synthetic studio archive appliance.' },
     ],
@@ -675,7 +675,7 @@ const FLOOR_2: RoomSeed[] = [
     x1: 8.6,
     x2: 13,
     ...SOUTH_BAND,
-    door: { side: 'south', offset: 0, width: DOOR_WIDTH },
+    door: { side: 'south', offset: -0.8, width: DOOR_WIDTH },
     devices: [
       {
         id: 'dev-ups-controller',
@@ -987,6 +987,11 @@ export interface DeviceLookup {
 
 export function findFloor(model: BuildingModel, floorId: string): BuildingFloor | null {
   return model.floors.find((floor) => floor.id === floorId) ?? null;
+}
+
+/** True when the model stacks at least one floor above `level` (used by overview ghosting). */
+export function hasFloorAbove(model: BuildingModel, level: number): boolean {
+  return model.floors.some((floor) => floor.level > level);
 }
 
 export function findRoom(model: BuildingModel, floorId: string, roomId: string): BuildingRoom | null {

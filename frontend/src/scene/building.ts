@@ -34,6 +34,7 @@ import {
   BUILDING_MODEL,
   findFloor,
   findRoom,
+  hasFloorAbove,
   roomWorldBounds,
   type BuildingDevice,
   type BuildingFloor,
@@ -42,7 +43,7 @@ import {
 } from './buildingModel';
 import {
   DEMO_BUILDING_EVENTS,
-  clipPolylineToY,
+  clipPolylineToPieces,
   resolveEvidence,
   samplePolyline,
   type BuildingEvidenceEvent,
@@ -53,6 +54,7 @@ import {
   BUILDING_CAMERA_LIMITS,
   BUILDING_FOV,
   advanceTransitionProgress,
+  buildingOverviewFitPoints,
   evidenceCameraDirection,
   fitPose,
   fitPoseToPoints,
@@ -60,6 +62,7 @@ import {
   type BuildingBox,
   type BuildingCameraPose,
 } from './buildingCamera';
+import { buildingBufferSize } from './buildingSizing';
 import { createBuildingRoutesLayer } from '../viz/buildingRoutes';
 import type { CameraPose, CityScene, SceneStats } from './types';
 
@@ -412,25 +415,6 @@ function boxFromBuilding(model: BuildingModel): BuildingBox {
   };
 }
 
-/** Fit points for the whole-building overview: each floor's real slab corners plus tag/caption space. */
-function buildingFitPoints(model: BuildingModel): Vector3[] {
-  const points: Vector3[] = [];
-  const halfW = model.bounds.width / 2 + 0.15;
-  const halfD = model.bounds.depth / 2 + 0.15;
-  for (const floor of model.floors) {
-    for (const x of [-halfW, halfW]) {
-      for (const y of [floor.elevation - 0.35, floor.elevation + 2.3]) {
-        for (const z of [-halfD, halfD]) points.push(new Vector3(x, y, z));
-      }
-    }
-    // Reserve the right-hand side for the floor tag pill.
-    points.push(new Vector3(halfW + 1.4, floor.elevation + 0.42, 1.0));
-  }
-  const top = model.floors[model.floors.length - 1];
-  if (top) points.push(new Vector3(0, top.elevation + 3.7, 0)); // caption row above the stack
-  return points;
-}
-
 function viewKey(view: BuildingView): string {
   if (view.kind === 'building') return 'building';
   if (view.kind === 'floor') return `floor:${view.floorId}`;
@@ -453,6 +437,14 @@ function setOpacity(material: Material, opacity: number): void {
   material.depthWrite = opacity > 0.85;
 }
 
+function polylineSpan(points: readonly { x: number; y: number; z: number }[]): number {
+  let length = 0;
+  for (let i = 1; i < points.length; i += 1) {
+    length += Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y, points[i].z - points[i - 1].z);
+  }
+  return length;
+}
+
 function floorTagName(floor: BuildingFloor): string {
   const tail = floor.name.split('·')[1]?.trim().split(' ')[0] ?? floor.shortName;
   return `${floor.shortName} · ${tail}`;
@@ -463,6 +455,9 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
   const scene = new Scene();
   scene.background = new Color(BG_DARK);
   const renderer = createRenderer(canvas, { pixelRatio: 1.5 });
+  // The building scene is the single owner of its device-pixel buffer: renderer ratio stays 1
+  // and resize() feeds one already-capped device-pixel size (no double DPR scaling).
+  renderer.setPixelRatio(1);
   renderer.setClearColor(BG_DARK, 1);
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;
@@ -740,6 +735,9 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
     deviceId?: string;
     anchor: Vector3;
     px: number;
+    text: string;
+    activeText: string;
+    normalColor: string;
     normal: BuildingPill | null;
     active: BuildingPill | null;
   }
@@ -752,16 +750,30 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
   }
 
   function addLabel(
-    entry: Omit<LabelEntry, 'normal' | 'active'>,
+    entry: Omit<LabelEntry, 'normal' | 'active' | 'text' | 'activeText' | 'normalColor'>,
     text: string,
     activeText: string = text,
     normalColor: string = LABEL_NORMAL,
   ): LabelEntry {
-    const normal = makePill(text, normalColor);
-    const active = makePill(activeText, LABEL_ACCENT);
-    const full: LabelEntry = { ...entry, normal, active };
+    const full: LabelEntry = { ...entry, text, activeText, normalColor, normal: null, active: null };
     labelEntries.push(full);
     return full;
+  }
+
+  /** Pill textures/canvases are allocated only when a label is actually first shown or active. */
+  function entryPill(entry: LabelEntry, active: boolean): BuildingPill | null {
+    if (active) {
+      if (!entry.active) {
+        entry.active = makePill(entry.activeText, LABEL_ACCENT);
+        if (entry.active) entry.active.sprite.visible = false;
+      }
+      return entry.active;
+    }
+    if (!entry.normal) {
+      entry.normal = makePill(entry.text, entry.normalColor);
+      if (entry.normal) entry.normal.sprite.visible = false;
+    }
+    return entry.normal;
   }
 
   for (const floor of model.floors) {
@@ -917,7 +929,7 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
     const first = ev.hopPositions[0];
     const last = ev.hopPositions[ev.hopPositions.length - 1];
     if (view.kind === 'building') {
-      routes.showEvidence({ routeId: ev.routeId, severity: ev.severity, points: ev.points, source: first, target: last });
+      routes.showEvidence({ routeId: ev.routeId, severity: ev.severity, pieces: [ev.points], source: first, target: last });
       const top = model.floors[model.floors.length - 1];
       captionEntry.anchor.set(0, (top?.elevation ?? 0) + 3.25, -8.4);
       visibleRoute = {
@@ -946,8 +958,8 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
     }
     const minY = floor.elevation + 0.03;
     const maxY = floor.elevation + model.bounds.floorSpacing - 0.22;
-    const clipped = clipPolylineToY(ev.points, minY, maxY);
-    if (clipped.length < 2) {
+    const pieces = clipPolylineToPieces(ev.points, minY, maxY);
+    if (pieces.length === 0) {
       routes.clearEvidence();
       visibleRoute = {
         mode: 'none',
@@ -963,11 +975,12 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
     routes.showEvidence({
       routeId: ev.routeId,
       severity: ev.severity,
-      points: clipped,
+      pieces,
       source: sourceVisible ? first : null,
       target: targetVisible ? last : null,
     });
-    const mid = samplePolyline(clipped, 0.5);
+    const longest = pieces.reduce((best, piece) => (polylineSpan(piece) > polylineSpan(best) ? piece : best), pieces[0]);
+    const mid = samplePolyline(longest, 0.5);
     captionEntry.anchor.set(mid.x, mid.y + 0.85, mid.z);
     visibleRoute = {
       mode: 'floor',
@@ -980,6 +993,13 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
 
   function activeDeviceId(): string | null {
     return highlightedId ?? hoveredId;
+  }
+
+  /** True when the building overview ghosts at least one floor above the route's source floor. */
+  function showsGhostedUpperFloor(): boolean {
+    if (!evidence) return false;
+    const sourceFloor = deviceVisuals.get(evidence.hopDeviceIds[0])?.floor;
+    return Boolean(sourceFloor && hasFloorAbove(model, sourceFloor.level));
   }
 
   function evidenceHopFloors(): Map<string, BuildingFloor> {
@@ -1105,7 +1125,7 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
     const aspect = camera.aspect || 1;
     if (!focusedDeviceId && currentView.kind === 'building') {
       const direction = evidence ? evidenceCameraDirection(aspect) : undefined;
-      return fitPoseToPoints(buildingFitPoints(model), aspect, BUILDING_FOV, direction);
+      return fitPoseToPoints(buildingOverviewFitPoints(model), aspect, BUILDING_FOV, direction);
     }
     return fitPose(currentBox(), aspect, BUILDING_FOV);
   }
@@ -1424,18 +1444,20 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
         }
       }
       if (!visible) continue;
-      const pill = useActive ? entry.active : entry.normal;
+      const pill = entryPill(entry, useActive);
       if (!pill) continue;
       items.push({ key: entry.id, pill, anchor, px, priority });
     }
 
     // Caption when a visible segment of the illustrative route is on screen.
     if (evidence && visibleRoute.mode !== 'none') {
-      const buildingView = view.kind === 'building';
-      /* Building overview draws the route over ghosted upper floors: always label it x-ray. */
-      const pill = buildingView
+      /* Say x-ray only when the overview actually ghosts a floor above the route source;
+         a top-floor-only route has no upper plate over it and keeps the normal caption. */
+      const useXray = view.kind === 'building' && showsGhostedUpperFloor() && Boolean(xrayCaptionPill);
+      const baseCaption = entryPill(captionEntry, true);
+      const pill = useXray
         ? narrow ? narrowXrayCaptionPill ?? xrayCaptionPill : xrayCaptionPill
-        : narrow ? narrowCaptionPill ?? captionEntry.active : captionEntry.active;
+        : narrow ? narrowCaptionPill ?? baseCaption : baseCaption;
       const anchor = view.kind === 'room' && roomFront
         ? roomFront.clone().add(new Vector3(0, 1.95, 0))
         : anchorForView(captionEntry);
@@ -1443,7 +1465,8 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
     }
     // Out-of-view note.
     if (evidence && visibleRoute.showNote) {
-      const pill = narrow ? narrowNotePill ?? noteEntry.active : noteEntry.active;
+      const baseNote = entryPill(noteEntry, true);
+      const pill = narrow ? narrowNotePill ?? baseNote : baseNote;
       const anchor = anchorForView(noteEntry);
       if (pill && anchor) items.push({ key: 'note', pill, anchor, px: narrow ? 15.5 : 17, priority: 0.6 });
     }
@@ -1553,12 +1576,11 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
   }
 
   // Keyboard.
-  const addedTabIndex = !canvas.hasAttribute('tabindex');
-  if (addedTabIndex) canvas.tabIndex = 0;
-  const addedAriaLabel = !canvas.hasAttribute('aria-label');
-  if (addedAriaLabel) {
-    canvas.setAttribute('aria-label', '3D building view. Drag or use the arrow keys to orbit, plus and minus to zoom, Home to reset the view.');
-  }
+  const BUILDING_ARIA_LABEL = '3D building view. Drag or use the arrow keys to orbit, plus and minus to zoom, Home to reset the view.';
+  const previousTabIndex = canvas.getAttribute('tabindex');
+  if (previousTabIndex === null) canvas.tabIndex = 0;
+  const previousAriaLabel = canvas.getAttribute('aria-label');
+  if (previousAriaLabel !== BUILDING_ARIA_LABEL) canvas.setAttribute('aria-label', BUILDING_ARIA_LABEL);
   function resetView(): void {
     userAdjusted = false;
     focusedDeviceId = null;
@@ -1594,29 +1616,18 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
   function resize(): void {
     const { width, height } = viewportSize();
     if (width < 1 || height < 1) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    const MAX = 2048;
-    let bufW = Math.round(width * dpr);
-    let bufH = Math.round(height * dpr);
-    if (bufW > MAX) {
-      const s = MAX / bufW;
-      bufW = MAX;
-      bufH = Math.round(bufH * s);
-    }
-    if (bufH > MAX) {
-      const s = MAX / bufH;
-      bufH = MAX;
-      bufW = Math.round(bufW * s);
-    }
+    const buffer = buildingBufferSize(width, height, window.devicePixelRatio || 1);
     const aspect = width / height;
     const aspectChanged = Math.abs(aspect - camera.aspect) > 1e-4;
     camera.aspect = aspect;
     camera.updateProjectionMatrix();
     viewWidth = width;
     viewHeight = height;
-    renderContext.setSize(bufW, bufH);
-    routes.resize(bufW, bufH);
-    bufferSize = { width: bufW, height: bufH };
+    // Renderer pixel ratio is 1, so this size is the actual drawing buffer; composer targets
+    // and LineMaterial resolution all use the same device-pixel dimensions.
+    renderContext.setSize(buffer.width, buffer.height);
+    bufferSize = { width: canvas.width, height: canvas.height };
+    routes.resize(bufferSize.width, bufferSize.height);
     if (aspectChanged && !focusAnim && !userAdjusted) applyPose(poseForCurrentBox());
   }
   const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => resize());
@@ -1660,7 +1671,7 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderContext.setSize(w, h);
-      routes.resize(w, h);
+      routes.resize(canvas.width, canvas.height);
       viewWidth = w;
       viewHeight = h;
       updateLabels();
@@ -1679,7 +1690,7 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
       camera.aspect = prevAspect;
       camera.updateProjectionMatrix();
       renderContext.setSize(bufferSize.width, bufferSize.height);
-      routes.resize(bufferSize.width, bufferSize.height);
+      routes.resize(canvas.width, canvas.height);
       viewWidth = prevW;
       viewHeight = prevH;
       updateLabels();
@@ -1766,8 +1777,10 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
       canvas.removeEventListener('pointermove', onPointerMove);
       canvas.removeEventListener('pointerleave', onPointerLeave);
       canvas.removeEventListener('keydown', onCanvasKeyDown);
-      if (addedTabIndex) canvas.removeAttribute('tabindex');
-      if (addedAriaLabel) canvas.removeAttribute('aria-label');
+      if (previousTabIndex === null) canvas.removeAttribute('tabindex');
+      else canvas.setAttribute('tabindex', previousTabIndex);
+      if (previousAriaLabel === null) canvas.removeAttribute('aria-label');
+      else canvas.setAttribute('aria-label', previousAriaLabel);
       motionQuery?.removeEventListener?.('change', onMotionChange);
       controls.removeEventListener('start', onControlsStart);
       observer?.disconnect();
@@ -1780,6 +1793,18 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
       pickMaterial.dispose();
       focusFrameMat.dispose();
       scene.clear();
+      labelGroup.clear();
+      // Drop every scene-side reference so a retained disposed sceneApi pins no geometry,
+      // label sprites, canvases, or pick maps.
+      labelEntries.length = 0;
+      themed.length = 0;
+      roomPlates.length = 0;
+      deviceVisuals.clear();
+      devicePickByRoom.clear();
+      devicePickByFloor.clear();
+      roomVisuals.clear();
+      floorVisuals.clear();
+      roomLinks.clear();
       renderContext.dispose();
       canvas.style.cursor = '';
     },

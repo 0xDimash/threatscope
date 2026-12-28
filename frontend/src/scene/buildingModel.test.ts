@@ -10,13 +10,14 @@ import {
   findDevice,
   findFloor,
   findRoom,
+  hasFloorAbove,
   type BuildingPoint,
 } from './buildingModel';
 
 let failures = 0;
-function check(name: string, ok: boolean): void {
+function check(name: string, ok: boolean, detail = ''): void {
   if (!ok) failures += 1;
-  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}`);
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? ` — ${detail}` : ''}`);
 }
 
 function dist(a: BuildingPoint, b: BuildingPoint): number {
@@ -162,6 +163,76 @@ function dist(a: BuildingPoint, b: BuildingPoint): number {
   const anchor = deviceAnchor(m, `${BUILDING_ID_PREFIX}dev-idf-0`);
   check('deviceAnchor includes floor elevation', Boolean(anchor && Math.abs(anchor.y - (1.05 + 0.18)) < 1e-6));
   check('frozen model rejects mutation', Object.isFrozen(m) && Object.isFrozen(m.floors[0].rooms[0].devices[0]));
+  check('hasFloorAbove reflects the three-floor stack', hasFloorAbove(m, 0) && hasFloorAbove(m, 1) && !hasFloorAbove(m, 2));
+}
+
+// Room doors open onto the corridor (never into the riser), and routed cables never backtrack.
+{
+  const m = BUILDING_MODEL;
+  let doorsOnCorridor = true;
+  let cablesMonotonic = true;
+  let corridorPointOk = true;
+  const details: string[] = [];
+  for (const floor of m.floors) {
+    const corridor = floor.rooms.find((r) => r.kind === 'corridor');
+    if (!corridor) {
+      doorsOnCorridor = false;
+      continue;
+    }
+    const corridorMinX = corridor.bounds.x - corridor.bounds.width / 2;
+    const corridorMaxX = corridor.bounds.x + corridor.bounds.width / 2;
+    for (const room of floor.rooms) {
+      const door = room.door;
+      if (!door || room.kind === 'corridor') continue;
+      const thresholdX = room.bounds.x + (door.side === 'north' || door.side === 'south' ? door.offset : 0);
+      const thresholdZ = room.bounds.z + (door.side === 'east' || door.side === 'west' ? door.offset : 0);
+      if (room.kind === 'riser') {
+        // Riser opens west onto the corridor end at x = corridorMaxX, z inside the corridor.
+        if (door.side !== 'west' || Math.abs(room.bounds.x - room.bounds.width / 2 - corridorMaxX) > 1e-6 || Math.abs(thresholdZ - corridor.bounds.z) > 1e-6) {
+          doorsOnCorridor = false;
+          details.push(`riser door ${room.id}`);
+        }
+        continue;
+      }
+      if (door.side === 'north' || door.side === 'south') {
+        if (thresholdX > corridorMaxX - 0.25 || thresholdX < corridorMinX) {
+          doorsOnCorridor = false;
+          details.push(`${room.id} door x=${thresholdX}`);
+        }
+      }
+    }
+  }
+  for (const link of m.links) {
+    const to = findDevice(m, link.toDeviceId);
+    if (!to || to.device.kind !== 'switch' || !to.device.id.includes('idf-') || link.fromDeviceId === link.toDeviceId) continue;
+    const from = findDevice(m, link.fromDeviceId);
+    if (!from || from.device.kind === 'switch' || from.device.kind === 'router') continue;
+    const floorY = from.floor.elevation + 0.07;
+    const floorPoints = link.path.filter((p) => Math.abs(p.y - floorY) < 1e-6);
+    if (floorPoints.length < 3) {
+      cablesMonotonic = false;
+      details.push(`${link.id} missing floor segments`);
+      continue;
+    }
+    // After the vertical drop from the device, the horizontal route (door -> corridor -> riser)
+    // must move monotonically toward the riser at +x, never enter and exit it backwards.
+    // floorPoints[0] is under the device; from the door threshold onward the path must move
+    // monotonically toward the riser at +x (door -> corridor -> riser -> IDF), never backtrack.
+    for (let i = 2; i < floorPoints.length; i += 1) {
+      if (floorPoints[i].x < floorPoints[i - 1].x - 1e-6) {
+        cablesMonotonic = false;
+        details.push(`${link.id} backtracks at ${floorPoints[i - 1].x}->${floorPoints[i].x}`);
+      }
+    }
+    const doorPoint = floorPoints[1];
+    if (!doorPoint || doorPoint.x > 10.6 + 1e-6 || Math.abs(doorPoint.z) > 1.21) {
+      corridorPointOk = false;
+      details.push(`${link.id} corridor door ${doorPoint?.x},${doorPoint?.z}`);
+    }
+  }
+  check('every room door opens onto the corridor, not the riser', doorsOnCorridor, details.join('; '));
+  check('device-to-IDF cable paths move monotonically through the corridor into the riser', cablesMonotonic, details.join('; '));
+  check('corridor door points stay inside the corridor span', corridorPointOk, details.join('; '));
 }
 
 if (failures > 0) throw new Error(`${failures} building model test(s) failed`);

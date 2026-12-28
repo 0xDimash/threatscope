@@ -28,7 +28,8 @@ export interface StaticCableInput {
 export interface EvidenceRouteInput {
   readonly routeId: string;
   readonly severity: BuildingSeverity;
-  readonly points: readonly RoutePoint[];
+  /** One or more contiguous polyline pieces (never bridged across an off-floor gap). */
+  readonly pieces: readonly (readonly RoutePoint[])[];
   /** Present only when the source/target is part of the visible route segment. */
   readonly source?: RoutePoint | null;
   readonly target?: RoutePoint | null;
@@ -151,19 +152,23 @@ export function createBuildingRoutesLayer(): BuildingRoutesLayer {
   evidenceGroup.add(sourceRing, targetDiamond, packet);
 
   let arrows: Mesh[] = [];
-  let evidenceLine: Line2 | null = null;
-  let evidenceGeometry: LineGeometry | null = null;
+  const evidenceLines: Line2[] = [];
+  const evidenceGeometries: LineGeometry[] = [];
   let evidenceMaterial: LineMaterial | null = null;
-  let routePoints: Vector3[] = [];
-  let routeLengths: number[] = [];
+  interface PieceMetrics {
+    points: Vector3[];
+    lengths: number[];
+    total: number;
+  }
+  let routePieces: PieceMetrics[] = [];
   let routeTotal = 0;
 
   function clearEvidence(): void {
     evidenceActive = false;
-    if (evidenceLine) evidenceGroup.remove(evidenceLine);
-    evidenceLine = null;
-    evidenceGeometry?.dispose();
-    evidenceGeometry = null;
+    for (const line of evidenceLines) evidenceGroup.remove(line);
+    evidenceLines.length = 0;
+    for (const geometry of evidenceGeometries) geometry.dispose();
+    evidenceGeometries.length = 0;
     evidenceMaterial?.dispose();
     evidenceMaterial = null;
     for (const arrow of arrows) evidenceGroup.remove(arrow);
@@ -171,29 +176,41 @@ export function createBuildingRoutesLayer(): BuildingRoutesLayer {
     sourceRing.visible = false;
     targetDiamond.visible = false;
     packet.visible = false;
-    routePoints = [];
-    routeLengths = [];
+    routePieces = [];
     routeTotal = 0;
   }
 
   function placePacket(progress: number): void {
-    if (!evidenceActive || routePoints.length === 0) return;
-    const sample = sampleWithTangent(routePoints, routeLengths, routeTotal, progress * routeTotal);
-    packet.position.copy(sample.position);
+    if (!evidenceActive || routePieces.length === 0 || routeTotal <= 0) return;
+    const target = Math.min(routeTotal, Math.max(0, progress * routeTotal));
+    let walked = 0;
+    for (const piece of routePieces) {
+      if (target <= walked + piece.total || piece === routePieces[routePieces.length - 1]) {
+        const sample = sampleWithTangent(piece.points, piece.lengths, piece.total, target - walked);
+        packet.position.copy(sample.position);
+        return;
+      }
+      walked += piece.total;
+    }
   }
 
   function showEvidence(route: EvidenceRouteInput): void {
     clearEvidence();
-    if (route.points.length < 2) return;
     const style = STYLES[route.severity] ?? STYLES.info;
-    routePoints = toVectors(route.points);
-    const measured = cumulativeLengths(routePoints);
-    routeLengths = measured.lengths;
-    routeTotal = measured.total;
-    if (routeTotal <= 1e-6) return;
+    for (const rawPiece of route.pieces) {
+      if (rawPiece.length < 2) continue;
+      const points = toVectors(rawPiece);
+      const measured = cumulativeLengths(points);
+      if (measured.total <= 1e-6) continue;
+      routePieces.push({ points, lengths: measured.lengths, total: measured.total });
+      routeTotal += measured.total;
+    }
+    if (routePieces.length === 0 || routeTotal <= 1e-6) {
+      routePieces = [];
+      routeTotal = 0;
+      return;
+    }
 
-    evidenceGeometry = new LineGeometry();
-    evidenceGeometry.setPositions(routePoints.flatMap((p) => [p.x, p.y, p.z]));
     evidenceMaterial = new LineMaterial({
       color: figureMode ? ACCENT_LIGHT : ACCENT_DARK,
       linewidth: style.width,
@@ -206,25 +223,32 @@ export function createBuildingRoutesLayer(): BuildingRoutesLayer {
       depthWrite: false,
       resolution: new Vector2(resolution.width, resolution.height),
     });
-    evidenceLine = new Line2(evidenceGeometry, evidenceMaterial);
-    evidenceLine.computeLineDistances();
-    evidenceLine.renderOrder = 15;
-    evidenceLine.frustumCulled = false;
-    evidenceGroup.add(evidenceLine);
 
-    // Direction chevrons/arrows from source to target: shape, not colour alone.
-    const firstAt = Math.min(style.arrowSpacing * 0.62, routeTotal * 0.25);
-    const lastAt = routeTotal - Math.min(style.arrowSpacing * 0.45, routeTotal * 0.15);
-    for (let d = firstAt; d < lastAt; d += style.arrowSpacing) {
-      const sample = sampleWithTangent(routePoints, routeLengths, routeTotal, d);
-      const arrow = new Mesh(coneGeometry, accentMaterial);
-      arrow.position.copy(sample.position);
-      if (sample.tangent.lengthSq() > 1e-6) {
-        arrow.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), sample.tangent);
+    for (const piece of routePieces) {
+      const geometry = new LineGeometry();
+      geometry.setPositions(piece.points.flatMap((p) => [p.x, p.y, p.z]));
+      evidenceGeometries.push(geometry);
+      const line = new Line2(geometry, evidenceMaterial);
+      line.computeLineDistances();
+      line.renderOrder = 15;
+      line.frustumCulled = false;
+      evidenceLines.push(line);
+      evidenceGroup.add(line);
+
+      // Direction chevrons/arrows from source to target: shape, not colour alone.
+      const firstAt = Math.min(style.arrowSpacing * 0.62, piece.total * 0.25);
+      const lastAt = piece.total - Math.min(style.arrowSpacing * 0.45, piece.total * 0.15);
+      for (let d = firstAt; d < lastAt; d += style.arrowSpacing) {
+        const sample = sampleWithTangent(piece.points, piece.lengths, piece.total, d);
+        const arrow = new Mesh(coneGeometry, accentMaterial);
+        arrow.position.copy(sample.position);
+        if (sample.tangent.lengthSq() > 1e-6) {
+          arrow.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), sample.tangent);
+        }
+        arrow.renderOrder = 16;
+        arrows.push(arrow);
+        evidenceGroup.add(arrow);
       }
-      arrow.renderOrder = 16;
-      arrows.push(arrow);
-      evidenceGroup.add(arrow);
     }
 
     if (route.source) {

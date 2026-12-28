@@ -1,4 +1,5 @@
 import { PerspectiveCamera, Spherical, Vector3 } from 'three';
+import type { BuildingModel } from './buildingModel';
 
 export interface BuildingCameraPose {
   position: [number, number, number];
@@ -23,7 +24,8 @@ export interface ScreenMargins {
 
 export const BUILDING_CAMERA_LIMITS = {
   minDistance: 2.2,
-  maxDistance: 120,
+  // Large enough that tall portrait views (down to aspect 0.28) fit without being clamped.
+  maxDistance: 260,
   minPolar: 0.14,
   maxPolar: Math.PI * 0.48,
 } as const;
@@ -75,6 +77,25 @@ export function boxCenter(box: BuildingBox): Vector3 {
   return new Vector3((box.minX + box.maxX) / 2, (box.minY + box.maxY) / 2, (box.minZ + box.maxZ) / 2);
 }
 
+/** Fit points for the whole-building overview: each floor's slab corners plus tag/caption space. */
+export function buildingOverviewFitPoints(model: BuildingModel): Vector3[] {
+  const points: Vector3[] = [];
+  const halfW = model.bounds.width / 2 + 0.15;
+  const halfD = model.bounds.depth / 2 + 0.15;
+  for (const floor of model.floors) {
+    for (const x of [-halfW, halfW]) {
+      for (const y of [floor.elevation - 0.35, floor.elevation + 2.3]) {
+        for (const z of [-halfD, halfD]) points.push(new Vector3(x, y, z));
+      }
+    }
+    // Reserve the right-hand side for the floor tag pill.
+    points.push(new Vector3(halfW + 1.4, floor.elevation + 0.42, 1.0));
+  }
+  const top = model.floors[model.floors.length - 1];
+  if (top) points.push(new Vector3(0, top.elevation + 3.7, 0)); // caption row above the stack
+  return points;
+}
+
 export function boxCorners(box: BuildingBox): Vector3[] {
   const out: Vector3[] = [];
   for (const x of [box.minX, box.maxX]) {
@@ -121,7 +142,9 @@ export function fitPoseToPoints(
     return fitPose({ minX: -1, maxX: 1, minY: -1, maxY: 1, minZ: -1, maxZ: 1 }, aspect, fov, direction, margins);
   }
   const safeAspect = Number.isFinite(aspect) && aspect > 0.05 ? aspect : 1;
-  const camera = new PerspectiveCamera(fov, safeAspect, 0.1, 400);
+  // Generous far plane for the search only; the search bound (hi) may be farther than the
+  // fitted result, and a clipped far plane would reject valid close fits.
+  const camera = new PerspectiveCamera(fov, safeAspect, 0.1, 2000);
   const bounds = points.reduce(
     (acc, p) => ({
       minX: Math.min(acc.minX, p.x),

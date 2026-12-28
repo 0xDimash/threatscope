@@ -9,6 +9,7 @@ import {
   advanceTransitionProgress,
   buildingCameraDirection,
   buildingMargins,
+  buildingOverviewFitPoints,
   evidenceCameraDirection,
   fitPose,
   fitPoseToPoints,
@@ -16,11 +17,12 @@ import {
   type BuildingBox,
   type BuildingCameraPose,
 } from './buildingCamera';
+import { BUILDING_MODEL } from './buildingModel';
 
 let failures = 0;
-function check(name: string, ok: boolean): void {
+function check(name: string, ok: boolean, detail = ''): void {
   if (!ok) failures += 1;
-  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}`);
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? ` — ${detail}` : ''}`);
 }
 
 const buildingBox: BuildingBox = { minX: -13, maxX: 13, minY: -0.4, maxY: 10.5, minZ: -8, maxZ: 8 };
@@ -134,6 +136,59 @@ const poseInMargins = (pose: BuildingCameraPose, box: BuildingBox, aspect: numbe
   check('progress never exceeds 1 or goes negative', advanceTransitionProgress(0.99, 1, 0.6) === 1 && advanceTransitionProgress(0.2, -5, 0.6) === 0.2);
   check('non-positive duration completes immediately', advanceTransitionProgress(0, 0.016, 0) === 1);
   check('non-finite raw delta is ignored safely', advanceTransitionProgress(0.3, Number.NaN, 0.6) === 0.3);
+}
+
+{
+  // Real overview fit points on tall/narrow screens must fit INSIDE the orbit zoom limit, so
+  // OrbitControls never clamps the fitted camera and cuts off the building.
+  const points = buildingOverviewFitPoints(BUILDING_MODEL);
+  const radiusOf = (p: BuildingCameraPose): number => Math.hypot(p.position[0] - p.target[0], p.position[1] - p.target[1], p.position[2] - p.target[2]);
+  const clampPose = (p: BuildingCameraPose): BuildingCameraPose => {
+    const r = radiusOf(p);
+    if (r <= BUILDING_CAMERA_LIMITS.maxDistance) return p;
+    const k = BUILDING_CAMERA_LIMITS.maxDistance / r;
+    return {
+      position: [
+        p.target[0] + (p.position[0] - p.target[0]) * k,
+        p.target[1] + (p.position[1] - p.target[1]) * k,
+        p.target[2] + (p.position[2] - p.target[2]) * k,
+      ],
+      target: [...p.target],
+    };
+  };
+  const projectsInside = (pose: BuildingCameraPose, aspect: number, fov = BUILDING_FOV): boolean => {
+    const camera = new PerspectiveCamera(fov, aspect, 0.1, 400);
+    camera.position.set(...pose.position);
+    camera.lookAt(new Vector3(...pose.target));
+    camera.updateMatrixWorld();
+    camera.updateProjectionMatrix();
+    const margins = buildingMargins(aspect);
+    return points.every((pt) => {
+      const q = pt.clone().project(camera);
+      return Math.abs(q.x) <= margins.x + 1e-6 && Math.abs(q.y) <= margins.y + 1e-6 && q.z > -1 && q.z < 1;
+    });
+  };
+  for (const aspect of [0.32, 0.36, 0.4, 0.44, 0.462, 0.75, 1, 2.2]) {
+    const pose = fitPoseToPoints(points, aspect);
+    const fitted = radiusOf(pose);
+    const clamped = clampPose(pose);
+    check(`overview fit at aspect ${aspect} stays within orbit zoom limit`, fitted <= BUILDING_CAMERA_LIMITS.maxDistance + 1e-6, `${fitted.toFixed(1)} > ${BUILDING_CAMERA_LIMITS.maxDistance}`);
+    check(`overview points stay in margins after OrbitControls clamp at aspect ${aspect}`, projectsInside(clamped, aspect));
+  }
+  // Real floor box at 360×1000-ish width also fits within the limit after the clamp.
+  for (const aspect of [0.32, 0.36, 0.4]) {
+    const floor = BUILDING_MODEL.floors[1];
+    const floorBox: BuildingBox = {
+      minX: -floor.bounds.width / 2 - 0.15,
+      maxX: floor.bounds.width / 2 + 0.15,
+      minY: floor.elevation - 0.35,
+      maxY: floor.elevation + 2.35,
+      minZ: -floor.bounds.depth / 2 - 0.15,
+      maxZ: floor.bounds.depth / 2 + 0.15,
+    };
+    const pose = fitPose(floorBox, aspect);
+    check(`floor fit at aspect ${aspect} stays within orbit zoom limit`, radiusOf(pose) <= BUILDING_CAMERA_LIMITS.maxDistance + 1e-6, `${radiusOf(pose).toFixed(1)}`);
+  }
 }
 
 if (failures > 0) throw new Error(`${failures} building camera test(s) failed`);
