@@ -3,6 +3,7 @@ import { initSound } from './sound';
 import { DURATION, EVENTS, clock as clockText } from '../data';
 import { FACE, buildingName, lang, ui } from '../i18n/ui';
 import frames from '../stills/frames.json';
+import { overlaps, type Box } from './labels';
 import { layoutLog, paintLog } from './log';
 import type { StoryScene } from './scene';
 import { BEFORE, clockAt, nightAt, layerCount, poseAt, restAt, scrollAt, smooth, storyAt, storyVolume, type ChapterBox } from './track';
@@ -51,6 +52,7 @@ export function initStory(): void {
   const picked = $('.picked');
   const steps = [...document.querySelectorAll<HTMLElement>('.steps li')];
   const chapters = [...document.querySelectorAll<HTMLElement>('[data-chapter]')];
+  const captions = chapters.map((c) => c.querySelector<HTMLElement>('.caption')!);
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const portrait = matchMedia('(max-width: 820px) and (orientation: portrait)');
   const { tokens } = layoutLog();
@@ -171,7 +173,7 @@ export function initStory(): void {
       `blur(${5 * (1 - focus)}px) contrast(${0.72 + 0.28 * focus}) brightness(${1.14 - 0.14 * focus})`);
     stage.style.setProperty('--scrim', String(poseAt(s, portrait.matches).shift));
 
-    const timed = clock > 0 && (s < 8 || ending);
+    const timed = ending ? !pictures : clock > 0 && s < 8;
     strip.hidden = !timed;
     if (timed) {
       const text = `0:${String(Math.floor(clock)).padStart(2, '0')}`;
@@ -184,22 +186,43 @@ export function initStory(): void {
     if (exploring && Number(range.value) !== chosen) range.value = String(chosen);
     if (exploring) range.setAttribute('aria-valuetext', ui.seconds(Math.floor(chosen)));
 
-    const count = layerCount(s);
+    const count = layerCount(calm.matches ? place : s);
     steps.forEach((li, i) => li.classList.toggle('on', i < count));
 
     if (scene || pictures) {
       // Small screens name only what the visitor picked, so the city stays visible.
       const names = ending && portrait.matches ? [] : NAMED[chapter] ?? [];
-      for (const [id, tag] of tags) {
+      const kept: Box[] = [{ left: 0, top: 0, right: width, bottom: nav.offsetHeight + 4 }];
+      if (!strip.hidden) {
+        const r = strip.getBoundingClientRect();
+        kept.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+      }
+      for (const el of captions[chapter].children) {
+        const r = el.getBoundingClientRect();
+        if (r.width && r.height) kept.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+      }
+      const priority = (id: string): number => (id === chosenId ? 2 : id === hot ? 1 : 0);
+      const ordered = [...tags.keys()].sort((a, b) => priority(b) - priority(a));
+      for (const id of ordered) {
+        const tag = tags.get(id)!;
         const on = names.includes(id) || (exploring && (id === hot || id === chosenId));
-        tag.classList.toggle('on', on);
         tag.classList.toggle('chosen', exploring && id === chosenId);
-        tag.tabIndex = exploring && on ? 0 : -1;
-        if (!on) continue;
+        if (!on) { tag.classList.remove('on'); tag.tabIndex = -1; continue; }
         const at = scene ? scene.locate(id) : locateOnStill(chapter, id, portrait.matches, width, height);
-        if (!at) { tag.classList.remove('on'); continue; }
-        const half = tag.offsetWidth / 2 + 8;
-        tag.style.transform = `translate(${Math.min(width - half, Math.max(half, at.x)).toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, -100%)`;
+        const w = tag.offsetWidth;
+        const h = tag.offsetHeight;
+        if (!at || !w || !h) { tag.classList.remove('on'); tag.tabIndex = -1; continue; }
+        const cx = Math.min(width - w / 2 - 8, Math.max(w / 2 + 8, at.x));
+        const box: Box = { left: cx - w / 2, top: at.y - h, right: cx + w / 2, bottom: at.y };
+        if (kept.some((other) => overlaps(box, other, 4))) {
+          tag.classList.remove('on');
+          tag.tabIndex = -1;
+          continue;
+        }
+        kept.push(box);
+        tag.style.transform = `translate(${cx.toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, -100%)`;
+        tag.classList.add('on');
+        tag.tabIndex = exploring ? 0 : -1;
       }
     }
   }
@@ -340,6 +363,7 @@ export function initStory(): void {
     story.dataset.mode = 'flat';
     setPlaying(false);
     if (!tags.size) buildTags([...new Set(Object.values(NAMED).flat())]);
+    for (const tag of tags.values()) { tag.disabled = true; tag.tabIndex = -1; }
     $('.hint').textContent = ui.pictures;
     for (let i = 1; i <= EXPLORE; i++) new Image().src = still(i, portrait.matches);
     paintFlat();
