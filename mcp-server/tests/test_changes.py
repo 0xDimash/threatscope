@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import stat
 
 import anyio
@@ -300,3 +301,50 @@ def test_log_accepts_any_text(tmp_path):
     log = ChangeLog(tmp_path / "changes.jsonl")
     log.write({"reason": "обновил \ud800"})
     assert "обновил" in log.path.read_text("utf-8")
+
+
+def test_existing_loose_log_is_made_private_on_append(tmp_path):
+    path = tmp_path / "changes.jsonl"
+    path.write_text('{"old": true}\n', encoding="utf-8")
+    path.chmod(0o644)
+    ChangeLog(path).write({"new": True})
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    lines = [json.loads(line) for line in path.read_text("utf-8").splitlines()]
+    assert lines[0] == {"old": True}
+    assert lines[1]["new"] is True
+
+
+@pytest.mark.skipif(
+    os.name != "posix" or not hasattr(os, "O_NOFOLLOW"), reason="POSIX symlink protection"
+)
+def test_symlink_log_is_refused_without_touching_target(tmp_path):
+    target = tmp_path / "target"
+    target.write_text("keep\n", encoding="utf-8")
+    target.chmod(0o644)
+    link = tmp_path / "changes.jsonl"
+    link.symlink_to(target)
+    with pytest.raises(OSError):
+        ChangeLog(link).write({"x": 1})
+    assert target.read_text("utf-8") == "keep\n"
+    assert stat.S_IMODE(target.stat().st_mode) == 0o644
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX files")
+def test_non_regular_log_is_refused(tmp_path):
+    path = tmp_path / "changes.jsonl"
+    os.mkfifo(path)
+    with pytest.raises(OSError):
+        ChangeLog(path).write({"x": 1})
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX ownership")
+def test_log_not_owned_by_user_is_refused(tmp_path, monkeypatch):
+    path = tmp_path / "changes.jsonl"
+    path.write_text("keep\n", encoding="utf-8")
+    path.chmod(0o644)
+    current = os.geteuid()
+    monkeypatch.setattr(os, "geteuid", lambda: current + 1)
+    with pytest.raises(OSError):
+        ChangeLog(path).write({"x": 1})
+    assert path.read_text("utf-8") == "keep\n"
+    assert stat.S_IMODE(path.stat().st_mode) == 0o644
