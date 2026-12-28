@@ -76,6 +76,9 @@ check('numbered steps are not changelog items', parsed.some((r) => r.groups.some
 check('current version is the newest released one', currentVersion(parsed, '0.0.0'), '0.3.0');
 check('unreleased with items is reported', hasUnreleased(parsed), true);
 check('unreleased without items is not', hasUnreleased(parseChangelog('## Unreleased\n\nNothing yet.\n\n## 0.1.0 — 2026-11-11\n')), false);
+const emptyUnreleased = parseChangelog('## Unreleased\n\n## 0.1.0 — 2026-11-11\n');
+check('fresh empty unreleased is not reported', hasUnreleased(emptyUnreleased), false);
+check('fresh empty unreleased skips to latest release', currentVersion(emptyUnreleased, '0.0.0'), '0.1.0');
 check('empty input falls back', currentVersion(parseChangelog(''), '0.1.0'), '0.1.0');
 check('garbage input does not throw', parseChangelog('\u0000## ## ###\n- - -\n').length, 0);
 
@@ -90,11 +93,15 @@ check('inline: markup is never interpreted', inlineTokens('<img src=x onerror=al
 
 // The real file must parse into the shape the app relies on.
 const real = parseChangelog(changelogFile);
+const released = real.filter((r) => r.version !== null);
 check('real changelog starts with Unreleased', real[0]?.version, null);
+check('fresh unreleased is not reported by the real file', hasUnreleased(real), false);
 check('real changelog has a released version', /^\d+\.\d+\.\d+$/.test(currentVersion(real, '')), true);
-check('every released version has a date', real.filter((r) => r.version !== null).every((r) => r.date !== null), true);
-check('every release has at least one group', real.every((r) => r.groups.length > 0), true);
-check('versions are newest first', real.filter((r) => r.version !== null).map((r) => r.version), [...real.filter((r) => r.version !== null).map((r) => r.version as string)].sort((a, b) => b.localeCompare(a, undefined, { numeric: true })));
+check('real changelog latest version', currentVersion(real, ''), '0.4.0');
+check('real changelog latest title and date', [released[0]?.title, released[0]?.date], ['Product workspace and local evidence', '2026-12-29']);
+check('every released version has a date', released.every((r) => r.date !== null), true);
+check('every released version has at least one group', released.every((r) => r.groups.length > 0), true);
+check('versions are newest first', released.map((r) => r.version), [...released.map((r) => r.version as string)].sort((a, b) => b.localeCompare(a, undefined, { numeric: true })));
 
 if (failures > 0) {
   throw new Error(`${failures} changelog test(s) failed`);
