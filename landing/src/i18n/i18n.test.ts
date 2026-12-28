@@ -19,6 +19,7 @@ for (const lang of Object.keys(PAGES) as Translated[]) {
   for (const a of LANDMARKS) check(!!UI[lang].names[a.id], `${lang} names ${a.name}`);
   check(UI[lang].picked('X', 7, '0:26').includes('7') && UI[lang].picked('X', 7, '0:26').includes('0:26'), `${lang} result has both numbers`);
 }
+check(UI.en.seconds(1) === '1 second' && UI.en.seconds(2) === '2 seconds', 'English slider readout plural');
 let threw = false;
 try { translate(html.replace('Your turn', 'Your go'), 'ru'); } catch { threw = true; }
 check(threw, 'a changed English sentence stops the build');
