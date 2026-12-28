@@ -1,0 +1,353 @@
+[
+ {
+  "sky": "#dde2e6",
+  "wide": {
+   "asset-akimat-portal": [
+    898,
+    322
+   ],
+   "asset-egov-gateway": [
+    996,
+    265
+   ],
+   "asset-municipal-dc": [
+    950,
+    373
+   ],
+   "asset-citizen-registry-db": [
+    825,
+    438
+   ]
+  },
+  "phone": {
+   "asset-akimat-portal": [
+    175,
+    211
+   ],
+   "asset-egov-gateway": [
+    228,
+    175
+   ],
+   "asset-municipal-dc": [
+    202,
+    239
+   ],
+   "asset-citizen-registry-db": [
+    138,
+    272
+   ]
+  }
+ },
+ {
+  "sky": "#dadfe3",
+  "wide": {
+   "asset-akimat-portal": [
+    877,
+    292
+   ],
+   "asset-egov-gateway": [
+    1529,
+    336
+   ],
+   "asset-municipal-dc": [
+    751,
+    416
+   ],
+   "asset-citizen-registry-db": [
+    317,
+    437
+   ]
+  },
+  "phone": {
+   "asset-akimat-portal": [
+    161,
+    187
+   ],
+   "asset-egov-gateway": [
+    549,
+    211
+   ],
+   "asset-municipal-dc": [
+    94,
+    260
+   ],
+   "asset-citizen-registry-db": [
+    -153,
+    271
+   ]
+  }
+ },
+ {
+  "sky": "#d2d7db",
+  "wide": {
+   "asset-akimat-portal": [
+    936,
+    156
+   ],
+   "asset-egov-gateway": [
+    2207,
+    366
+   ],
+   "asset-municipal-dc": [
+    563,
+    287
+   ],
+   "asset-citizen-registry-db": [
+    186,
+    276
+   ]
+  },
+  "phone": {
+   "asset-akimat-portal": [
+    195,
+    123
+   ],
+   "asset-egov-gateway": [
+    821,
+    237
+   ],
+   "asset-municipal-dc": [
+    10,
+    198
+   ],
+   "asset-citizen-registry-db": [
+    -219,
+    183
+   ]
+  }
+ },
+ {
+  "sky": "#e0bcae",
+  "wide": {
+   "asset-akimat-portal": [
+    914,
+    282
+   ],
+   "asset-egov-gateway": [
+    1134,
+    163
+   ],
+   "asset-municipal-dc": [
+    992,
+    401
+   ],
+   "asset-citizen-registry-db": [
+    713,
+    534
+   ]
+  },
+  "phone": {
+   "asset-akimat-portal": [
+    183,
+    189
+   ],
+   "asset-egov-gateway": [
+    310,
+    112
+   ],
+   "asset-municipal-dc": [
+    224,
+    253
+   ],
+   "asset-citizen-registry-db": [
+    83,
+    320
+   ]
+  }
+ },
+ {
+  "sky": "#d5ae9d",
+  "wide": {
+   "asset-akimat-portal": [
+    952,
+    242
+   ],
+   "asset-egov-gateway": [
+    914,
+    216
+   ],
+   "asset-municipal-dc": [
+    1146,
+    305
+   ],
+   "asset-citizen-registry-db": [
+    1041,
+    440
+   ]
+  },
+  "phone": {
+   "asset-akimat-portal": [
+    204,
+    157
+   ],
+   "asset-egov-gateway": [
+    181,
+    128
+   ],
+   "asset-municipal-dc": [
+    316,
+    195
+   ],
+   "asset-citizen-registry-db": [
+    251,
+    273
+   ]
+  }
+ },
+ {
+  "sky": "#2f3d64",
+  "wide": {
+   "asset-akimat-portal": [
+    923,
+    302
+   ],
+   "asset-egov-gateway": [
+    1141,
+    229
+   ],
+   "asset-municipal-dc": [
+    930,
+    387
+   ],
+   "asset-citizen-registry-db": [
+    749,
+    431
+   ]
+  },
+  "phone": {
+   "asset-akimat-portal": [
+    189,
+    205
+   ],
+   "asset-egov-gateway": [
+    301,
+    164
+   ],
+   "asset-municipal-dc": [
+    192,
+    248
+   ],
+   "asset-citizen-registry-db": [
+    104,
+    269
+   ]
+  }
+ },
+ {
+  "sky": "#dce1e5",
+  "wide": {
+   "asset-akimat-portal": [
+    952,
+    231
+   ],
+   "asset-egov-gateway": [
+    1145,
+    212
+   ],
+   "asset-municipal-dc": [
+    1220,
+    367
+   ],
+   "asset-citizen-registry-db": [
+    690,
+    635
+   ]
+  },
+  "phone": {
+   "asset-akimat-portal": [
+    203,
+    164
+   ],
+   "asset-egov-gateway": [
+    324,
+    131
+   ],
+   "asset-municipal-dc": [
+    333,
+    238
+   ],
+   "asset-citizen-registry-db": [
+    93,
+    356
+   ]
+  }
+ },
+ {
+  "sky": "#dde2e6",
+  "wide": {
+   "asset-akimat-portal": [
+    866,
+    499
+   ],
+   "asset-egov-gateway": [
+    984,
+    385
+   ],
+   "asset-municipal-dc": [
+    948,
+    583
+   ],
+   "asset-citizen-registry-db": [
+    773,
+    704
+   ]
+  },
+  "phone": {
+   "asset-akimat-portal": [
+    152,
+    309
+   ],
+   "asset-egov-gateway": [
+    226,
+    236
+   ],
+   "asset-municipal-dc": [
+    202,
+    358
+   ],
+   "asset-citizen-registry-db": [
+    100,
+    427
+   ]
+  }
+ },
+ {
+  "sky": "#dac7c2",
+  "wide": {
+   "asset-akimat-portal": [
+    891,
+    311
+   ],
+   "asset-egov-gateway": [
+    982,
+    226
+   ],
+   "asset-municipal-dc": [
+    954,
+    372
+   ],
+   "asset-citizen-registry-db": [
+    823,
+    458
+   ]
+  },
+  "phone": {
+   "asset-akimat-portal": [
+    172,
+    208
+   ],
+   "asset-egov-gateway": [
+    220,
+    157
+   ],
+   "asset-municipal-dc": [
+    204,
+    239
+   ],
+   "asset-citizen-registry-db": [
+    140,
+    283
+   ]
+  }
+ }
+]
