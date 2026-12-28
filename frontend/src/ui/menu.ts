@@ -49,6 +49,7 @@ function spaceRow(
     edit.type = 'button';
     edit.textContent = '✎';
     edit.setAttribute('aria-label', `Edit ${space.title}`);
+    edit.title = `Edit ${space.title}`;
     edit.addEventListener('click', () => onEdit(space.id));
     item.append(edit);
 
@@ -57,7 +58,11 @@ function spaceRow(
     remove.type = 'button';
     remove.textContent = '×';
     remove.setAttribute('aria-label', `Delete ${space.title}`);
-    remove.addEventListener('click', () => onDelete(space.id));
+    remove.title = `Delete ${space.title}`;
+    remove.addEventListener('click', () => {
+      if (!window.confirm(`Delete “${space.title}”? This cannot be undone.`)) return;
+      onDelete(space.id);
+    });
     item.append(remove);
   }
 

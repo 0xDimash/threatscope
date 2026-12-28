@@ -362,6 +362,11 @@ body.figure-mode :is(.hud-panel-collapse, .hud-panel-resize, .hud-panel-tab, .hu
   color: #c8cbd0;
 }
 
+/* scene.css sets `.hud-event { display: flex }`, which otherwise overrides the hidden attribute */
+.hud-event[hidden] {
+  display: none;
+}
+
 .hud-event.is-selected {
   background: rgba(255, 255, 255, 0.12);
   box-shadow: inset 2px 0 0 #ffffff;
