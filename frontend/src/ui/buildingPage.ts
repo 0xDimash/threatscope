@@ -13,6 +13,9 @@ import {
   describeEvidenceResult,
   describePick,
   demoEventsFrom,
+  findDevice,
+  findFloor,
+  findRoom,
   floorDeviceCount,
   parseBuildingModel,
   parseBuildingView,
@@ -25,6 +28,7 @@ import {
   type EvidenceDescription,
   type PickDescription,
 } from './buildingData';
+import { mountBuildingDiscovery, type BuildingDiscoveryHandle, type BuildingSearchResult } from './buildingDiscovery';
 import { icon } from './icons';
 import { createPointerGestureGuard } from './pointerGesture';
 import {
@@ -150,6 +154,7 @@ function startBuilding(
   let currentView: BuildingView = { kind: 'building' };
   let activeEvent: number | null = null;
   let selectedPick: PickDescription | null = null;
+  let discovery: BuildingDiscoveryHandle | null = null;
 
   page.innerHTML = `
     <div class="bld">
@@ -167,6 +172,7 @@ function startBuilding(
           </div>
           <p class="bld-pick" id="bld-pick">Click a floor, room or device in the scene to inspect it.</p>
         </section>
+        <div id="bld-discovery"></div>
         <section class="bld-section" aria-labelledby="bld-view-title">
           <div class="bld-section-head">
             <h3 id="bld-view-title">View</h3>
@@ -256,13 +262,14 @@ function startBuilding(
       button.classList.toggle('is-active', active);
       button.setAttribute('aria-pressed', String(active));
     });
+    discovery?.refreshView();
   }
 
-  function changeView(view: BuildingView): void {
-    if (isDisposed() || !sceneRef) return;
+  function changeView(view: BuildingView): boolean {
+    if (isDisposed() || !sceneRef) return false;
     if (typeof sceneRef.setView !== 'function') {
       announce('View switching is not available from this scene build.');
-      return;
+      return false;
     }
     let ok = false;
     try {
@@ -270,13 +277,54 @@ function startBuilding(
     } catch {
       ok = false;
     }
-    if (!ok) {
+    const got = ok ? parseBuildingView(sceneRef.getView?.()) : null;
+    if (!ok || (typeof sceneRef.getView === 'function' && (!got || viewKey(got) !== viewKey(view)))) {
       announce(`Could not switch to ${viewLabel(view, model)}.`);
-      return;
+      return false;
     }
-    currentView = parseBuildingView(sceneRef.getView?.()) ?? view;
+    currentView = got ?? view;
     paintView();
     announce(`View: ${viewLabel(currentView, model)}.`);
+    return true;
+  }
+
+  function activateEntry(entry: BuildingSearchResult): boolean {
+    if (isDisposed() || !sceneRef) return false;
+    if (entry.kind === 'device') {
+      if (!entry.deviceId || entry.deviceId !== entry.id || entry.view.kind !== 'room') return false;
+      const { floorId, roomId } = entry.view;
+      const device = findDevice(model, entry.deviceId);
+      if (!device || !device.room || device.floor.id !== floorId || device.room.id !== roomId) return false;
+      const focusAsset = sceneRef.focusAsset;
+      if (typeof focusAsset !== 'function') return false;
+      try {
+        focusAsset.call(sceneRef, entry.deviceId);
+      } catch {
+        return false;
+      }
+      const view = parseBuildingView(sceneRef.getView?.());
+      if (!view || viewKey(view) !== viewKey(entry.view)) return false;
+      currentView = view;
+      paintView();
+      const desc = describePick({ kind: 'device', floorId, roomId, deviceId: entry.deviceId }, model);
+      paintPick(desc);
+      announce(`Selected device: ${desc.title} · ${desc.context}.`);
+      return true;
+    }
+    if (entry.view.kind === 'building') return false;
+    if (entry.view.kind === 'floor') {
+      if (!findFloor(model, entry.view.floorId)) return false;
+    } else if (!findRoom(model, entry.view.floorId, entry.view.roomId)) {
+      return false;
+    }
+    if (!changeView(entry.view)) return false;
+    const view = entry.view;
+    const desc =
+      view.kind === 'floor'
+        ? describePick({ kind: 'floor', floorId: view.floorId, roomId: null, deviceId: null }, model)
+        : describePick({ kind: 'room', floorId: view.floorId, roomId: view.roomId, deviceId: null }, model);
+    paintPick(desc);
+    return true;
   }
 
   function viewButton(view: BuildingView, label: string, meta: string, className: string): HTMLButtonElement {
@@ -489,12 +537,23 @@ function startBuilding(
   renderTree();
   renderEvents();
   paintPick(selectedPick);
+
+  const discoveryHost = page.querySelector<HTMLElement>('#bld-discovery');
+  if (discoveryHost) {
+    discovery = mountBuildingDiscovery(discoveryHost, {
+      model,
+      getView: () => currentView,
+      onActivate: activateEntry,
+    });
+  }
   announce('Synthetic office ready. Demo fixtures only.');
 
   // Track the scene on the outer handle so dispose always reaches it, even before any event.
   (page as HTMLElement & { __bldScene?: BuildingSceneLike }).__bldScene = scene;
 
   return () => {
+    discovery?.();
+    discovery = null;
     abort.abort();
     const target = sceneRef ?? (page as HTMLElement & { __bldScene?: BuildingSceneLike }).__bldScene ?? null;
     if (target) {

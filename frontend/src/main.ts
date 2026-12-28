@@ -1,6 +1,5 @@
 import './styles/scene.css';
 import './styles/menu.css';
-import { createRoomScene, type RoomComponent } from './scene/room';
 import { deviceForAsset, setRoomSpace } from './scene/roomMap';
 import {
   ApiError,
@@ -23,13 +22,12 @@ import { mountFeedControl } from './ui/feedControl';
 import { clearReplayQuery, mountReplay, type ReplayUi } from './ui/replay';
 import { createPointerGestureGuard } from './ui/pointerGesture';
 import { mountTimeline, type TimelineApi } from './ui/timeline';
-import { clearRoomArcs } from './viz/roomArcs';
-import { renderMenu } from './ui/menu';
+import { disposeMenuGuide, renderMenu } from './ui/menu';
 import { openSpaceEditor } from './ui/newSpace';
 import { showNotice, showNoticeOnce } from './ui/notice';
 import { connection, mountConnectionBanner } from './ui/connection';
 import { describeStatus } from './ui/apiMessages';
-import { findSpace, loadSpaces, type SpaceDef, type SpaceTemplate } from './ui/spaces';
+import { findSpace, loadSpaces, type SpaceDef } from './ui/spaces';
 import { openSettings, readSetting } from './ui/settings';
 import { createFigureTools, downloadBlob, figureFileName } from './ui/figures';
 import { indexAssets, severityBucket } from './ui/assetInfo';
@@ -66,14 +64,7 @@ const { backBtn, mapBtn } = header;
 /** Room canvas gesture guard: drags orbit, they must not also select a device on the trailing click. */
 const roomGestures = createPointerGestureGuard();
 
-type SceneFactory = (
-  canvas: HTMLCanvasElement,
-  options: { bloom: boolean; labels: boolean; layout?: RoomComponent[] },
-) => CityScene;
-
-const FACTORIES: Record<SpaceTemplate, SceneFactory> = {
-  room: (target, options) => createRoomScene(target, options),
-};
+type RoomSceneModule = typeof import('./scene/room');
 
 let active: CityScene | null = null;
 let activeHud: HudApi | null = null;
@@ -238,9 +229,11 @@ function disposeActive(): void {
 let stopPage: Cleanup = () => {};
 let currentRoute: ShellRoute | null = null;
 let routeSeq = 0;
+let openSpaceSeq = 0;
 let spacesSettled = false;
 
 function disposePage(): void {
+  disposeMenuGuide();
   try {
     stopPage();
   } catch {
@@ -295,15 +288,16 @@ function showMenu(options: { pending?: boolean } = {}): void {
   renderMenu(menuRoot, callbacks, options);
 }
 
-function openSpace(spaceId: string): void {
+async function openSpace(spaceId: string): Promise<void> {
   const space = findSpace(spaceId);
-  const factory = space ? FACTORIES[space.template] : null;
-  if (!factory || !space || !space.available) {
+  if (!space || !space.available || space.template !== 'room') {
     showNotice('That space is not available. Back to the workspace.');
     if (window.location.hash !== '#/') window.location.hash = '#/';
     else showMenu();
     return;
   }
+  const seq = routeSeq;
+  const token = ++openSpaceSeq;
   disposeActive();
   disposePage();
   document.body.dataset.route = 'room';
@@ -320,6 +314,17 @@ function openSpace(spaceId: string): void {
     },
   );
   document.title = routeTitle({ name: 'space', id: spaceId }, space.title);
+
+  let room: RoomSceneModule;
+  try {
+    room = await import('./scene/room');
+  } catch (error) {
+    if (token !== openSpaceSeq || seq !== routeSeq || currentRoute?.name !== 'space' || currentRoute.id !== spaceId) return;
+    showRoomUnavailable(spaceId, space, error);
+    return;
+  }
+  if (token !== openSpaceSeq || seq !== routeSeq || currentRoute?.name !== 'space' || currentRoute.id !== spaceId) return;
+
   activeSpace = space;
   activeSpaceId = spaceId;
   // Bindings drive both the arcs and the HUD focus; set them before the scene is built.
@@ -327,7 +332,7 @@ function openSpace(spaceId: string): void {
   let scene: CityScene | null = null;
   let sceneError: unknown = null;
   try {
-    scene = factory(canvas, { ...settingsOptions(), layout: space.components });
+    scene = room.createRoomScene(canvas, { ...settingsOptions(), layout: space.components });
     scene.start();
   } catch (error) {
     sceneError = error;
@@ -403,7 +408,7 @@ function openSpace(spaceId: string): void {
         applyEvent: showEvent,
         applyState: (state) => hud.setState(state),
         clear(): void {
-          clearRoomArcs();
+          room.clearRoomArcs();
           hud.reset();
         },
         setClock: (clock) => hud.setClock(clock),
@@ -533,7 +538,7 @@ function openSettingsModal(): void {
         applyUiMode();
         // Rebuild the live space so the new look applies immediately.
         if (activeSpaceId) {
-          openSpace(activeSpaceId);
+          void openSpace(activeSpaceId);
         } else if (currentRoute?.name === 'building') {
           showPage(currentRoute);
         }
@@ -584,8 +589,8 @@ async function route(): Promise<void> {
     spacesSettled = true;
     if (seq !== routeSeq) return;
     removeBoot();
-    openSpace(next.id);
-    if (cameFrom === 'workspace') backBtn.focus({ preventScroll: true });
+    await openSpace(next.id);
+    if (seq === routeSeq && cameFrom === 'workspace') backBtn.focus({ preventScroll: true });
     return;
   }
 
