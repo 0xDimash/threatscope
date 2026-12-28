@@ -18,7 +18,9 @@ export const CAMERA_LIMITS = { minDistance: 3, maxDistance: 40, minPolar: 0.25, 
 
 const NARROW_TARGET: [number, number, number] = [0, 0.8, 0];
 const NARROW_DIRECTION = new Vector3(0, 11, 12).normalize();
-const NARROW_MARGIN = { x: 0.88, y: 0.84 };
+// Narrow views keep the top 15% clear so the external-origin caption and tall stack labels sit
+// below the desktop banner/top bar when the canvas spans the window (e.g. a 1024×768 room).
+const NARROW_MARGIN = { x: 0.88, y: 0.7 };
 
 function deviceCorners(devices: readonly DeviceBounds[]): Vector3[] {
   const corners: Vector3[] = [];
