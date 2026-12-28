@@ -17,7 +17,7 @@ const en: Ui = {
   names: {},
   play: 'Play the attack',
   pause: 'Pause',
-  seconds: (n) => `${n} seconds`,
+  seconds: (n) => `${n} ${n === 1 ? 'second' : 'seconds'}`,
   picked: (name, hits, first) => (hits ? `${name} is hit ${hits === 1 ? 'once' : `${hits} times`}, first at ${first}.` : `${name} is never hit.`),
   pictures: 'This browser cannot draw the 3D city, so you are seeing still pictures of it. Where WebGL works, you can turn the city and move to any second.',
   facts: [['What', 'Password attack'], ['How serious', 'High'], ['Where', 'Egov Portal']],
