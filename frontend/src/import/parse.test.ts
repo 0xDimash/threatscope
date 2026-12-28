@@ -386,6 +386,11 @@ const zeekGateOk: Array<{ name: string; text: string; rows: number[] }> = [
     ].join('\n'),
     rows: [6],
   },
+  {
+    name: 'Zeek implicit tab then late identical tab separator accepted',
+    text: ['#path\tnotice', '#fields\tts\tnote', gateRowA, '#separator \\x09'].join('\n'),
+    rows: [3],
+  },
 ];
 for (const testCase of zeekGateOk) {
   const result = mustOk(parseImportText(testCase.text, opts));
@@ -424,6 +429,16 @@ const zeekGateFail: Array<{ name: string; text: string; message: string; secret?
     ].join('\n'),
     message: '#separator',
     secret: 'SECRET_GATE_CSV',
+  },
+  {
+    name: 'Zeek implicit tab then late comma separator rejected',
+    text: [
+      '#path\tnotice', '#fields\tts\tnote', gateRowA,
+      '#separator ,', '#fields ts,note',
+      '1700000001,SECRET_GATE_IMPLICIT_CSV',
+    ].join('\n'),
+    message: '#separator',
+    secret: 'SECRET_GATE_IMPLICIT_CSV',
   },
   {
     name: 'Zeek changed path between logs rejected',

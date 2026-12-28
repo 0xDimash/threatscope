@@ -523,7 +523,10 @@ function parseZeekInput(content: string, ctx: ParserContext): ImportSuccess | Im
         if (!decoded || decoded === '\n' || decoded === '\r') {
           return fail('unsupported', 'The Zeek #separator directive is not valid. Nothing was imported.');
         }
-        if (declaredSeparator !== null && declaredSeparator !== decoded) {
+        if (
+          (declaredSeparator !== null && declaredSeparator !== decoded) ||
+          (fieldNames !== null && decoded !== separator)
+        ) {
           return fail(
             'unsupported',
             'The Zeek file changes #separator between concatenated logs. Nothing was imported.',
