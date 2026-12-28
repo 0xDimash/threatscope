@@ -244,6 +244,17 @@ check(
     BACKEND_COMMAND === 'AI_ANALYSIS=false make backend',
 );
 check(
+  'prerequisites require existing private local INGEST_TOKEN auth by default',
+  PREREQUISITES.join(' ').includes('Existing private local INGEST_TOKEN auth configuration') &&
+    PREREQUISITES.join(' ').includes('startup requires it by default') &&
+    !/DEMO_FEED|ALLOW_UNAUTHENTICATED_INGEST|generate|bypass/i.test(PREREQUISITES.join(' ')),
+);
+check(
+  'prerequisites require a separate local synthetic/demo-only DATABASE_URL, never production or real records',
+  PREREQUISITES.join(' ').includes('separate local synthetic/demo-only database configured via DATABASE_URL') &&
+    PREREQUISITES.join(' ').includes('never production or real records'),
+);
+check(
   'skill install commands target documented folders, include OpenCode and quote the placeholder path',
   SKILL_INSTALL_SNIPPETS.length === 2 &&
     SKILL_INSTALL_SNIPPETS.some((snippet) => snippet.text.includes('~/.claude/skills/')) &&

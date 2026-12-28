@@ -161,7 +161,8 @@ export const BACKEND_COMMAND = 'AI_ANALYSIS=false make backend';
 export const PREREQUISITES: readonly string[] = [
   'uv installed and on PATH; it finds or downloads Python 3.11+ on first start.',
   'Python 3.11+ available. If needed, add --python 3.12 to the uv run command.',
-  'A local ThreatScope backend running on loopback, started from the repository root with AI_ANALYSIS=false make backend. This disables optional backend AI analysis for this setup; it is not a live connection.',
+  'Existing private local INGEST_TOKEN auth configuration for the backend; startup requires it by default.',
+  'A separate local synthetic/demo-only database configured via DATABASE_URL, never production or real records. Start the local backend from the repository root with AI_ANALYSIS=false make backend. This disables optional backend AI analysis for this setup; it is not a live connection.',
 ];
 
 export const DISABLED_CHANGE_TOOLS: readonly ToolInfo[] = [
