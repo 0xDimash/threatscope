@@ -76,6 +76,9 @@ export function traceLinkRoute(
   if (!Array.isArray(linkIds) || linkIds.length === 0) {
     return { ok: false, reason: 'route has no explicit cable links', hopDeviceIds: [], points: [] };
   }
+  if (sourceDeviceId === targetDeviceId) {
+    return { ok: false, reason: 'route source and target are the same device', hopDeviceIds: [], points: [] };
+  }
   const linksById = new Map<string, BuildingLink>(model.links.map((link) => [link.id, link]));
   const sourceAnchor = deviceAnchor(model, sourceDeviceId);
   const targetAnchor = deviceAnchor(model, targetDeviceId);
@@ -101,6 +104,26 @@ export function traceLinkRoute(
       next = link.fromDeviceId;
     } else {
       return { ok: false, reason: `cable link ${linkId} does not continue from ${current}`, hopDeviceIds: [], points: [] };
+    }
+    if (hops.includes(next)) {
+      return { ok: false, reason: `cable link ${linkId} revisits ${next}`, hopDeviceIds: [], points: [] };
+    }
+    // Every link must actually start and end on the device anchors it claims. This catches a
+    // corrupted intermediate link path even when the outer source/target anchors still match.
+    const segmentStart = segment[0];
+    const segmentEnd = segment[segment.length - 1];
+    const fromAnchor = deviceAnchor(model, current);
+    const toAnchor = deviceAnchor(model, next);
+    if (!fromAnchor || !toAnchor) {
+      return { ok: false, reason: `cable link ${linkId} references a missing device anchor`, hopDeviceIds: [], points: [] };
+    }
+    for (const p of segment) {
+      if (![p.x, p.y, p.z].every(Number.isFinite)) {
+        return { ok: false, reason: `cable link ${linkId} has a non-finite anchor`, hopDeviceIds: [], points: [] };
+      }
+    }
+    if (!samePoint(segmentStart, fromAnchor) || !samePoint(segmentEnd, toAnchor)) {
+      return { ok: false, reason: `cable link ${linkId} anchors do not match its declared devices`, hopDeviceIds: [], points: [] };
     }
     for (const p of segment) {
       if (points.length === 0 || !samePoint(points[points.length - 1], p)) points.push({ x: p.x, y: p.y, z: p.z });
@@ -285,17 +308,23 @@ export function resolveEvidence(
 }
 
 /**
- * Clips a polyline to the inclusive world-y band [minY, maxY]. Used to show only the part of an
- * illustrative cross-floor route that belongs to the floor currently in view. Order is preserved.
+ * Clips a polyline to the inclusive world-y band [minY, maxY], returning separate contiguous
+ * pieces. A route that leaves the band and re-enters yields two pieces, never a fabricated bridge
+ * across the gap. Used to show only the part of a cross-floor route on the floor in view.
  */
-export function clipPolylineToY(
+export function clipPolylineToPieces(
   points: readonly BuildingPoint[],
   minY: number,
   maxY: number,
-): BuildingPoint[] {
-  const out: BuildingPoint[] = [];
-  const push = (p: BuildingPoint): void => {
-    if (out.length === 0 || !samePoint(out[out.length - 1], p)) out.push({ x: p.x, y: p.y, z: p.z });
+): BuildingPoint[][] {
+  const pieces: BuildingPoint[][] = [];
+  let current: BuildingPoint[] = [];
+  const flush = (): void => {
+    if (current.length >= 2) pieces.push(current);
+    current = [];
+  };
+  const append = (p: BuildingPoint): void => {
+    if (current.length === 0 || !samePoint(current[current.length - 1], p)) current.push({ x: p.x, y: p.y, z: p.z });
   };
   const lerp = (a: BuildingPoint, b: BuildingPoint, t: number): BuildingPoint => ({
     x: a.x + (b.x - a.x) * t,
@@ -305,11 +334,18 @@ export function clipPolylineToY(
   for (let i = 1; i < points.length; i += 1) {
     const a = points[i - 1];
     const b = points[i];
+    if (![a.x, a.y, a.z, b.x, b.y, b.z].every(Number.isFinite)) {
+      flush();
+      continue;
+    }
     const dy = b.y - a.y;
     let t0 = 0;
     let t1 = 1;
     if (Math.abs(dy) < 1e-12) {
-      if (a.y < minY || a.y > maxY) continue;
+      if (a.y < minY || a.y > maxY) {
+        flush();
+        continue;
+      }
     } else {
       const ta = (minY - a.y) / dy;
       const tb = (maxY - a.y) / dy;
@@ -317,12 +353,22 @@ export function clipPolylineToY(
       const hi = Math.max(ta, tb);
       t0 = Math.max(0, lo);
       t1 = Math.min(1, hi);
-      if (t0 > t1 + 1e-9) continue;
+      if (t0 > t1 + 1e-9) {
+        flush();
+        continue;
+      }
     }
-    push(lerp(a, b, t0));
-    push(lerp(a, b, t1));
+    const p0 = lerp(a, b, t0);
+    const p1 = lerp(a, b, t1);
+    // The segment starts outside the band: whatever came before is a separate piece.
+    if (t0 > 1e-9) flush();
+    append(p0);
+    append(p1);
+    // The segment leaves the band: close the piece so a later re-entry cannot be bridged.
+    if (t1 < 1 - 1e-9) flush();
   }
-  return out;
+  flush();
+  return pieces;
 }
 
 /** Total length of a polyline in metres. */

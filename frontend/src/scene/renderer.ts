@@ -67,7 +67,8 @@ export function createRenderContext(
 
   const fxaa = new ShaderPass(FXAAShader);
   composer.addPass(fxaa);
-  composer.addPass(new OutputPass());
+  const output = new OutputPass();
+  composer.addPass(output);
 
   const context: RenderContext = {
     renderer,
@@ -84,6 +85,7 @@ export function createRenderContext(
       fxaa.material.uniforms.resolution.value.set(1 / (width * ratio), 1 / (height * ratio));
     },
     dispose(): void {
+      output.dispose();
       composer.dispose();
       fxaa.dispose();
       bloom?.dispose();

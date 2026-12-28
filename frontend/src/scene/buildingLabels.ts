@@ -101,13 +101,22 @@ export class BuildingLabelFactory {
   release(pill: BuildingPill | null): void {
     if (!pill) return;
     pill.sprite.removeFromParent();
-    if (this.materials.delete(pill.sprite.material)) pill.sprite.material.dispose();
+    const material = pill.sprite.material;
+    material.map = null;
+    if (this.materials.delete(material)) material.dispose();
   }
 
   dispose(): void {
-    this.materials.forEach((material) => material.dispose());
+    this.materials.forEach((material) => {
+      material.map = null;
+      material.dispose();
+    });
     this.materials.clear();
-    this.cache.forEach((entry) => entry.texture.dispose());
+    this.cache.forEach((entry) => {
+      entry.texture.dispose();
+      // Drop the backing canvas so a retained disposed scene cannot pin the label bitmaps.
+      (entry.texture as unknown as { image: unknown }).image = null;
+    });
     this.cache.clear();
   }
 }

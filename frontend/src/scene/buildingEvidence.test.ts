@@ -10,7 +10,7 @@ import {
   type BuildingPoint,
 } from './buildingModel';
 import {
-  clipPolylineToY,
+  clipPolylineToPieces,
   getDemoEvents,
   polylineLength,
   resolveEvidence,
@@ -20,9 +20,9 @@ import {
 } from './buildingEvidence';
 
 let failures = 0;
-function check(name: string, ok: boolean): void {
+function check(name: string, ok: boolean, detail = ''): void {
   if (!ok) failures += 1;
-  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}`);
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? ` — ${detail}` : ''}`);
 }
 
 const p = (x: number, y: number, z: number): BuildingPoint => ({ x, y, z });
@@ -168,6 +168,41 @@ const catalog = getDemoEvents();
   check('wrong target is rejected', !traceLinkRoute(BUILDING_MODEL, ['demo-building-link-ws1-2-to-idf-1'], 'demo-building-dev-ws1-2', 'demo-building-dev-file-server').ok);
   const fresh = buildBuildingModel();
   check('custom model instance resolves the same catalog', resolveEvidence(catalog[0], fresh).result.status === 'shown');
+
+  // Integrity hardening: every link in the chain must meet the anchors of the devices it joins.
+  const corrupted = JSON.parse(JSON.stringify(BUILDING_MODEL)) as BuildingModel;
+  const movedJunction = p(11.8, 1.98, 0.5);
+  const linkA = corrupted.links.find((l) => l.id === 'demo-building-link-ws0-2-to-idf-0');
+  const linkB = corrupted.links.find((l) => l.id === 'demo-building-link-archive-nas-to-idf-0');
+  check('corruption fixture links exist', Boolean(linkA && linkB));
+  if (linkA && linkB) {
+    (linkA.path as BuildingPoint[])[linkA.path.length - 1] = movedJunction;
+    (linkB.path as BuildingPoint[])[linkB.path.length - 1] = movedJunction;
+  }
+  const corruptedResolve = resolveEvidence(catalog[1], corrupted);
+  check('corrupted intermediate link junction is rejected as unmapped with no points', corruptedResolve.result.status === 'unmapped' && corruptedResolve.points === undefined, corruptedResolve.result.message);
+  const directCorrupt = traceLinkRoute(
+    corrupted,
+    ['demo-building-link-ws0-2-to-idf-0', 'demo-building-link-archive-nas-to-idf-0'],
+    'demo-building-dev-ws0-2',
+    'demo-building-dev-archive-nas',
+  );
+  check('traceLinkRoute checks each link segment against hop device anchors', !directCorrupt.ok && directCorrupt.points.length === 0);
+
+  // Non-finite anchors, cyclic/repeated hops and duplicate endpoints are rejected.
+  const nanModel = JSON.parse(JSON.stringify(BUILDING_MODEL)) as BuildingModel;
+  const nanLink = nanModel.links.find((l) => l.id === 'demo-building-link-ws1-2-to-idf-1');
+  if (nanLink) (nanLink.path as BuildingPoint[])[2] = p(Number.NaN, 1, 0);
+  const nanResolve = resolveEvidence(catalog[2], nanModel);
+  check('non-finite route anchor is rejected', nanResolve.result.status === 'unmapped' && nanResolve.points === undefined);
+  check('cyclic link chain is rejected', !traceLinkRoute(BUILDING_MODEL, ['demo-building-link-ws0-2-to-idf-0', 'demo-building-link-ws0-2-to-idf-0'], 'demo-building-dev-ws0-2', 'demo-building-dev-ws0-2').ok);
+  check('same source and target are rejected', !traceLinkRoute(BUILDING_MODEL, ['demo-building-link-router-to-core'], 'demo-building-dev-core-router', 'demo-building-dev-core-router').ok);
+  check('repeated hop device along a chain is rejected', !traceLinkRoute(
+    BUILDING_MODEL,
+    ['demo-building-link-ws0-2-to-idf-0', 'demo-building-link-archive-nas-to-idf-0', 'demo-building-link-archive-nas-to-idf-0'],
+    'demo-building-dev-ws0-2',
+    'demo-building-dev-ws0-2',
+  ).ok);
 }
 
 // Floor-band clipping for cross-floor routes shown in a single floor / room view
@@ -176,21 +211,35 @@ const catalog = getDemoEvents();
   const points = resolved.points ?? [];
   const l1 = BUILDING_MODEL.floors[1].elevation;
   const l2 = BUILDING_MODEL.floors[2].elevation;
-  const band1 = clipPolylineToY(points, l1 + 0.02, l2 - 0.2);
-  check('clipping to floor 1 keeps a non-empty route piece', band1.length >= 2);
-  check('floor 1 piece stays inside the floor 1 band', band1.every((p) => p.y >= l1 + 0.02 - 1e-6 && p.y <= l2 - 0.2 + 1e-6));
+  const pieces1 = clipPolylineToPieces(points, l1 + 0.02, l2 - 0.2);
+  check('clipping to floor 1 yields exactly one route piece', pieces1.length === 1);
+  const band1 = pieces1[0] ?? [];
+  check('floor 1 piece stays inside the floor 1 band', band1.length >= 2 && band1.every((pt) => pt.y >= l1 + 0.02 - 1e-6 && pt.y <= l2 - 0.2 + 1e-6));
   check('floor 1 piece starts on the floor 1 source anchor', band1.length > 0 && dist(band1[0], deviceAnchor(BUILDING_MODEL, 'demo-building-dev-ws1-2')!) < 1e-6);
   check('floor 1 piece ends at the riser before climbing to L2', band1.length > 0 && Math.abs(band1[band1.length - 1].y - (l2 - 0.2)) < 1e-6 && Math.abs(band1[band1.length - 1].x - 12.4) < 1e-6);
-  const band2 = clipPolylineToY(points, l2 + 0.02, l2 + BUILDING_MODEL.bounds.floorSpacing);
+  const pieces2 = clipPolylineToPieces(points, l2 + 0.02, l2 + BUILDING_MODEL.bounds.floorSpacing);
+  check('clipping to floor 2 yields one piece', pieces2.length === 1);
+  const band2 = pieces2[0] ?? [];
   check('floor 2 piece starts below at the riser and ends at the file server anchor', band2.length >= 2 && Math.abs(band2[0].x - 12.4) < 1e-6 && dist(band2[band2.length - 1], deviceAnchor(BUILDING_MODEL, 'demo-building-dev-file-server')!) < 1e-6);
-  check('floor 0 has no part of the L1-to-L2 route', clipPolylineToY(points, 0.02, l1 - 0.2).length === 0);
+  check('floor 0 has no part of the L1-to-L2 route', clipPolylineToPieces(points, 0.02, l1 - 0.2).length === 0);
   const horizontal = [p(0, 1, 0), p(4, 1, 0)];
-  check('horizontal segment inside the band is preserved', clipPolylineToY(horizontal, 0, 2).length === 2);
-  check('horizontal segment outside the band is dropped', clipPolylineToY(horizontal, 5, 7).length === 0);
+  check('horizontal segment inside the band is preserved', (clipPolylineToPieces(horizontal, 0, 2)[0] ?? []).length === 2);
+  check('horizontal segment outside the band is dropped', clipPolylineToPieces(horizontal, 5, 7).length === 0);
   const crossing = [p(0, 0, 0), p(0, 10, 0)];
-  const clipped = clipPolylineToY(crossing, 2, 4);
-  check('vertical crossing is clipped to exact band bounds', clipped.length === 2 && clipped[0].y === 2 && clipped[1].y === 4);
-  check('degenerate band yields nothing', clipPolylineToY([], 0, 1).length === 0);
+  const crossingPieces = clipPolylineToPieces(crossing, 2, 4);
+  const clipped = crossingPieces[0] ?? [];
+  check('vertical crossing is clipped to exact band bounds', crossingPieces.length === 1 && clipped.length === 2 && clipped[0].y === 2 && clipped[1].y === 4);
+  check('degenerate input yields nothing', clipPolylineToPieces([], 0, 1).length === 0);
+
+  // Detour leaving and re-entering the band must become two pieces, never a fabricated bridge.
+  const detour = [p(0, 1, 0), p(1, 1, 0), p(2, 9, 0), p(3, 1, 0), p(4, 1, 0)];
+  const split = clipPolylineToPieces(detour, 0, 2);
+  check('out-of-band detour splits into two pieces', split.length === 2, JSON.stringify(split));
+  check('first detour piece stays before the gap', JSON.stringify(split[0]) === JSON.stringify([p(0, 1, 0), p(1, 1, 0), p(1.125, 2, 0)]));
+  check('second detour piece starts after re-entry with no bridge', JSON.stringify(split[1]) === JSON.stringify([p(2.875, 2, 0), p(3, 1, 0), p(4, 1, 0)]));
+  const bridgeExists = split.some((piece) => piece.some((pt, i) => i > 0 && pt.x > 1.2 && pt.x < 2.8 && Math.abs(pt.y - 2) < 1e-6 && piece[i - 1].x < 1.2));
+  check('no synthetic segment connects the two pieces across the gap', !bridgeExists);
+  check('non-finite anchors are dropped rather than producing NaN geometry', clipPolylineToPieces([p(0, 1, 0), p(Number.NaN, 1, 0), p(2, 1, 0)], 0, 2).length === 0);
 }
 
 // Polyline helpers
