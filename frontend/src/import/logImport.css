@@ -1,0 +1,1024 @@
+/* Scoped styles for the local log import route. Every selector lives under .ts-import so the
+   module can be mounted inside the existing dark, monochrome ThreatScope shell. */
+
+.ts-import {
+  --tsi-bg: var(--bg, #0a0b0d);
+  --tsi-bg-deep: var(--bg-deep, #07080a);
+  --tsi-surface: var(--surface-1, #111318);
+  --tsi-surface-raised: var(--surface-2, #171a21);
+  --tsi-line: var(--border, #252a33);
+  --tsi-line-strong: var(--border-strong, #3b4352);
+  --tsi-text: var(--text, #eceef2);
+  --tsi-muted: var(--text-2, #b8bec8);
+  --tsi-dim: var(--text-3, #9098a4);
+  --tsi-accent: var(--accent, #8cc2ff);
+  --tsi-danger: var(--danger, #ff9a9a);
+  --tsi-mono: var(--font-mono, 'SF Mono', ui-monospace, 'JetBrains Mono', Consolas, Menlo, monospace);
+  --tsi-sans: var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: clamp(18px, 3.2vw, 36px) clamp(14px, 3vw, 32px) calc(40px + env(safe-area-inset-bottom, 0px));
+  color: var(--tsi-text);
+  background: var(--tsi-bg);
+  color-scheme: dark;
+  font-family: var(--tsi-sans);
+  font-size: 13.5px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+.ts-import *,
+.ts-import *::before,
+.ts-import *::after {
+  box-sizing: border-box;
+}
+
+.ts-import :is(button, input, select, summary):focus-visible {
+  outline: 2px solid var(--tsi-accent);
+  outline-offset: 2px;
+}
+
+.ts-import [hidden] {
+  display: none !important;
+}
+
+/* ---------- heading ---------- */
+
+.ts-import-head {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 18px;
+}
+
+.ts-import-eyebrow {
+  margin: 0;
+  color: var(--tsi-muted);
+  font-family: var(--tsi-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.ts-import-title {
+  margin: 0;
+  color: var(--tsi-text);
+  font-size: clamp(25px, 3.4vw, 34px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.08;
+}
+
+.ts-import-lede {
+  margin: 0;
+  max-width: 78ch;
+  color: var(--tsi-muted);
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+
+/* ---------- layout ---------- */
+
+.ts-import-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(280px, 0.85fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.ts-import-card,
+.ts-import-guide {
+  min-width: 0;
+  border: 1px solid var(--tsi-line);
+  border-radius: 12px;
+  background: var(--tsi-surface);
+}
+
+.ts-import-card {
+  padding: 16px;
+  background: linear-gradient(180deg, var(--tsi-surface) 0%, var(--tsi-bg-deep) 100%);
+}
+
+.ts-import-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.ts-import-card-title {
+  margin: 0;
+  color: var(--tsi-text);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.ts-import-badge {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  padding: 3px 9px;
+  border: 1px solid var(--tsi-line-strong);
+  border-radius: 999px;
+  color: var(--tsi-text);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.ts-import-badge.is-synthetic {
+  border-style: dashed;
+}
+
+/* ---------- source picker ---------- */
+
+.ts-import-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ts-import-field-label,
+.ts-import-filter-label {
+  color: var(--tsi-muted);
+  font-family: var(--tsi-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.ts-import-fileinput {
+  width: 100%;
+  max-width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--tsi-line-strong);
+  border-radius: 8px;
+  background: var(--tsi-bg-deep);
+  color: var(--tsi-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.ts-import-fileinput:hover {
+  border-color: var(--tsi-accent);
+}
+
+.ts-import-fileinput::file-selector-button {
+  margin-right: 12px;
+  padding: 9px 14px;
+  border: 1px solid var(--tsi-line-strong);
+  border-radius: 6px;
+  background: var(--tsi-surface-raised);
+  color: var(--tsi-text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.ts-import-fileinput::file-selector-button:hover {
+  background: var(--tsi-surface-raised);
+  border-color: var(--tsi-accent);
+}
+
+.ts-import-hint {
+  margin: 0;
+  color: var(--tsi-dim);
+  font-size: 10.5px;
+  line-height: 1.55;
+}
+
+.ts-import-field > .ts-import-hint {
+  margin-top: 7px;
+}
+
+.ts-import-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.ts-import-format-field {
+  flex: 1 1 200px;
+}
+
+.ts-import-select {
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid var(--tsi-line-strong);
+  border-radius: 8px;
+  background-color: var(--tsi-bg-deep);
+  color: var(--tsi-text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+
+.ts-import-select:hover:not(:disabled) {
+  border-color: var(--tsi-accent);
+}
+
+.ts-import-select:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ts-import-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 8px 14px;
+  border: 1px solid var(--tsi-line-strong);
+  border-radius: 8px;
+  background: var(--tsi-surface-raised);
+  color: var(--tsi-text);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.ts-import-btn:hover:not(:disabled) {
+  border-color: var(--tsi-accent);
+  background: var(--tsi-surface-raised);
+  color: var(--tsi-text);
+}
+
+.ts-import-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.ts-import-btn-quiet {
+  background: transparent;
+  color: var(--tsi-muted);
+}
+
+.ts-import-btn-quiet:hover:not(:disabled) {
+  background: var(--tsi-surface-raised);
+}
+
+.ts-import-secondary-actions {
+  align-items: center;
+  margin-top: 10px;
+}
+
+.ts-import-reset-hint {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.ts-import-status {
+  margin: 12px 0 0;
+  padding: 8px 10px;
+  border-left: 2px solid var(--tsi-line-strong);
+  background: rgba(255, 255, 255, 0.025);
+  color: var(--tsi-muted);
+  font-size: 11px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.ts-import[aria-busy='true'] .ts-import-status {
+  border-left-color: var(--tsi-accent);
+  color: var(--tsi-text);
+}
+
+/* ---------- guide ---------- */
+
+.ts-import-guide {
+  overflow: hidden;
+}
+
+.ts-import-guide summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 46px;
+  padding: 12px 16px;
+  color: var(--tsi-text);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.ts-import-guide summary::-webkit-details-marker {
+  display: none;
+}
+
+.ts-import-guide summary::after {
+  content: '+';
+  flex: none;
+  color: var(--tsi-muted);
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.ts-import-guide[open] summary::after {
+  content: '−';
+}
+
+.ts-import-guide summary:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.ts-import-guide-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px 16px;
+  border-top: 1px solid var(--tsi-line);
+}
+
+.ts-import-guide-item + .ts-import-guide-item {
+  padding-top: 12px;
+  border-top: 1px solid var(--tsi-surface-raised);
+}
+
+.ts-import-guide-item h3 {
+  margin: 0 0 3px;
+  color: var(--tsi-text);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.ts-import-guide-item p {
+  margin: 0;
+  color: var(--tsi-muted);
+  font-size: 10.8px;
+  line-height: 1.6;
+}
+
+.ts-import-guide-note {
+  margin: 0;
+  padding: 10px 11px;
+  border: 1px solid var(--tsi-line);
+  border-radius: 8px;
+  background: var(--tsi-bg-deep);
+  color: var(--tsi-muted);
+  font-size: 10.5px;
+  line-height: 1.6;
+}
+
+/* ---------- review ---------- */
+
+.ts-import-results {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 22px;
+  min-width: 0;
+}
+
+.ts-import-result-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ts-import-result-title {
+  margin: 0;
+  color: var(--tsi-text);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.ts-import-provenance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-top: 7px;
+  color: var(--tsi-muted);
+  font-size: 10.8px;
+}
+
+.ts-import-scope {
+  margin: 0;
+  max-width: 84ch;
+  color: var(--tsi-muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.ts-import-error {
+  padding: 16px;
+  border: 1px solid var(--tsi-line-strong);
+  border-left: 3px solid var(--tsi-danger);
+  border-radius: 10px;
+  background: var(--tsi-bg-deep);
+}
+
+.ts-import-error h3 {
+  margin: 0 0 6px;
+  color: var(--tsi-text);
+  font-size: 13px;
+}
+
+.ts-import-error p {
+  margin: 0;
+  color: var(--tsi-text);
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.ts-import-error .ts-import-error-guidance {
+  margin-top: 6px;
+  color: var(--tsi-muted);
+  font-size: 11px;
+}
+
+.ts-import-success {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.ts-import-summary {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.ts-import-stat {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--tsi-line);
+  border-radius: 10px;
+  background: var(--tsi-surface);
+}
+
+.ts-import-stat dt {
+  color: var(--tsi-muted);
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  line-height: 1.35;
+  text-transform: uppercase;
+}
+
+.ts-import-stat dd {
+  margin: 5px 0 0;
+  color: var(--tsi-text);
+  font-size: 21px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.ts-import-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 12px;
+  border: 1px solid var(--tsi-line);
+  border-radius: 8px;
+  background: var(--tsi-surface);
+  color: var(--tsi-muted);
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.ts-import-note {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ts-import-note strong {
+  color: var(--tsi-text);
+  font-weight: 600;
+}
+
+.ts-import-issues {
+  padding: 12px;
+  border: 1px solid var(--tsi-line-strong);
+  border-radius: 10px;
+  background: var(--tsi-bg-deep);
+  min-width: 0;
+}
+
+.ts-import-issues h3 {
+  margin: 0 0 8px;
+  color: var(--tsi-text);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.ts-import-issue-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 190px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  color: var(--tsi-text);
+  font-size: 11px;
+  line-height: 1.5;
+  list-style: none;
+}
+
+.ts-import-issue-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ts-import-issue-row {
+  flex: none;
+  color: var(--tsi-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.ts-import-issue-list li > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ts-import-issue-more {
+  color: var(--tsi-muted);
+}
+
+/* ---------- filters ---------- */
+
+.ts-import-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--tsi-line);
+  border-radius: 10px;
+  background: var(--tsi-surface);
+}
+
+.ts-import-filter {
+  display: flex;
+  flex: 1 1 150px;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.ts-import-filter .ts-import-select {
+  min-height: 36px;
+  font-size: 11.5px;
+}
+
+.ts-import-filter-meta {
+  align-self: center;
+  margin-left: auto;
+  color: var(--tsi-muted);
+  font-size: 10.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.ts-import-clear {
+  min-height: 36px;
+  padding: 7px 11px;
+  font-size: 11px;
+}
+
+/* ---------- record table ---------- */
+
+.ts-import-tablewrap {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  border: 1px solid var(--tsi-line);
+  border-radius: 10px;
+  background: var(--tsi-surface);
+  -webkit-overflow-scrolling: touch;
+}
+
+.ts-import-tablewrap:focus {
+  outline: none;
+}
+
+.ts-import-tablewrap:focus-visible {
+  outline: 2px solid var(--tsi-accent);
+  outline-offset: 2px;
+}
+
+.ts-import-table {
+  width: 100%;
+  min-width: 820px;
+  border-collapse: collapse;
+}
+
+.ts-import-table caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.ts-import-table th {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--tsi-line-strong);
+  background: var(--tsi-surface);
+  color: var(--tsi-muted);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.ts-import-table td {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--tsi-line);
+  color: var(--tsi-text);
+  font-family: var(--tsi-mono);
+  font-size: 11.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+
+.ts-import-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.ts-import-table tbody tr:hover {
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.ts-row-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ts-row-num {
+  color: var(--tsi-text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ts-format-tag {
+  display: inline-flex;
+  padding: 2px 6px;
+  border: 1px solid var(--tsi-line-strong);
+  border-radius: 4px;
+  color: var(--tsi-muted);
+  font-size: 9px;
+  letter-spacing: 0.03em;
+  line-height: 1.4;
+}
+
+.ts-import-sub {
+  display: block;
+  margin-top: 3px;
+  color: var(--tsi-muted);
+  font-size: 10px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.ts-row-meta .ts-import-sub {
+  margin-top: 0;
+}
+
+.ts-time {
+  color: var(--tsi-text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ts-type {
+  display: block;
+  color: var(--tsi-text);
+  font-weight: 600;
+}
+
+.ts-sev {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border: 1px solid var(--tsi-line-strong);
+  border-radius: 999px;
+  color: var(--tsi-text);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 1.45;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.ts-sev::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.ts-sev.is-critical {
+  border-color: var(--tsi-text);
+  background: var(--tsi-text);
+  color: var(--tsi-bg);
+}
+
+.ts-sev.is-high {
+  border-color: var(--tsi-text);
+  color: var(--tsi-text);
+}
+
+.ts-sev.is-medium {
+  border-color: var(--tsi-muted);
+  color: var(--tsi-text);
+}
+
+.ts-sev.is-low {
+  border-color: var(--tsi-line-strong);
+  color: var(--tsi-muted);
+}
+
+.ts-sev.is-info {
+  border-color: var(--tsi-line);
+  color: var(--tsi-muted);
+}
+
+.ts-asset-name {
+  display: block;
+  color: var(--tsi-text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ts-asset-state {
+  display: inline-flex;
+  padding: 2px 7px;
+  border: 1px dashed var(--tsi-line-strong);
+  border-radius: 4px;
+  color: var(--tsi-muted);
+  font-size: 10px;
+  letter-spacing: 0.03em;
+  line-height: 1.4;
+}
+
+.ts-asset-state.is-ambiguous {
+  border-color: var(--tsi-text);
+  color: var(--tsi-text);
+}
+
+.ts-asset-state.is-unmapped {
+  border-color: var(--tsi-line);
+  color: var(--tsi-muted);
+}
+
+/* ---------- empty and pagination ---------- */
+
+.ts-import-empty {
+  padding: 26px 18px;
+  border: 1px solid var(--tsi-line);
+  border-radius: 10px;
+  background: var(--tsi-surface);
+  text-align: center;
+}
+
+.ts-import-empty h3 {
+  margin: 0 0 6px;
+  color: var(--tsi-text);
+  font-size: 13px;
+}
+
+.ts-import-empty p {
+  max-width: 48ch;
+  margin: 0 auto 12px;
+  color: var(--tsi-muted);
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+
+.ts-import-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 12px;
+  padding-top: 2px;
+}
+
+.ts-import-more .ts-import-hint {
+  text-align: center;
+}
+
+/* ---------- footer ---------- */
+
+.ts-import-foot {
+  margin-top: 22px;
+  padding-top: 12px;
+  border-top: 1px solid var(--tsi-line);
+  color: var(--tsi-dim);
+  font-size: 10.5px;
+  line-height: 1.6;
+}
+
+/* ---------- responsive ---------- */
+
+@media (max-width: 899px), (max-height: 500px) and (max-width: 950px) {
+  .ts-import-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ts-import-fileinput {
+    min-height: 44px;
+    font-size: 13px;
+  }
+
+  .ts-import-fileinput::file-selector-button {
+    padding: 10px 14px;
+    font-size: 13px;
+  }
+
+  .ts-import-btn,
+  .ts-import-select,
+  .ts-import-filter .ts-import-select,
+  .ts-import-clear {
+    min-height: 44px;
+    font-size: 13px;
+  }
+
+  .ts-import-guide summary {
+    min-height: 48px;
+    font-size: 13px;
+  }
+
+  .ts-import-filter {
+    flex-basis: 100%;
+  }
+
+  .ts-import-tablewrap {
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .ts-import-table {
+    display: block;
+    min-width: 0;
+  }
+
+  .ts-import-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .ts-import-table tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .ts-import-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 11px 12px;
+    padding: 12px;
+    border: 1px solid var(--tsi-line);
+    border-radius: 10px;
+    background: var(--tsi-surface);
+  }
+
+  .ts-import-table td {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    font-size: 12px;
+  }
+
+  .ts-import-table td::before {
+    content: attr(data-label);
+    color: var(--tsi-muted);
+    font-family: var(--tsi-sans);
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    line-height: 1.4;
+    text-transform: uppercase;
+  }
+
+  .ts-import-table td[data-label='Record'],
+  .ts-import-table td[data-label='Time (UTC)'],
+  .ts-import-table td[data-label='Source asset'],
+  .ts-import-table td[data-label='Destination asset'] {
+    grid-column: 1 / -1;
+  }
+
+  .ts-import-table .ts-row-meta {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+  }
+
+  .ts-import-table .ts-row-meta .ts-import-sub {
+    flex: 1 1 100%;
+  }
+
+  .ts-import-table .ts-time {
+    white-space: normal;
+  }
+}
+
+@media (max-width: 860px) {
+  .ts-import-summary {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .ts-import {
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+
+  .ts-import-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ts-import-filter-meta {
+    flex: 1 1 100%;
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 460px) {
+  .ts-import-actions .ts-import-btn {
+    width: 100%;
+  }
+
+  .ts-import-secondary-actions {
+    align-items: stretch;
+  }
+
+  .ts-import-secondary-actions .ts-import-reset-hint {
+    flex-basis: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ts-import *,
+  .ts-import *::before,
+  .ts-import *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

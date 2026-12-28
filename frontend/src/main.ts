@@ -20,7 +20,8 @@ import type { RiskState, SecurityEvent } from './types/contract';
 import type { FeedStatus } from './data';
 import { createHud, type HudApi } from './ui/hud';
 import { mountFeedControl } from './ui/feedControl';
-import { mountReplay, type ReplayUi } from './ui/replay';
+import { clearReplayQuery, mountReplay, type ReplayUi } from './ui/replay';
+import { createPointerGestureGuard } from './ui/pointerGesture';
 import { mountTimeline, type TimelineApi } from './ui/timeline';
 import { clearRoomArcs } from './viz/roomArcs';
 import { renderMenu } from './ui/menu';
@@ -39,6 +40,12 @@ import { openNetworkMap } from './ui/networkMap';
 import { collectPages } from './ui/replayMath';
 import { mountUiMode, applyUiMode } from './ui/uiMode';
 import { mountDockSync } from './ui/dock';
+import { mountShellHeader } from './ui/shellHeader';
+import { pageContext, parseRoute, routeTitle, type ShellRoute } from './ui/shellRoutes';
+import { mountAiPage, mountLogsPage, mountNotFoundPage, mountRenderUnavailable } from './ui/modulePages';
+import { mountBuildingPage } from './ui/buildingPage';
+import type { Cleanup } from './ui/shellModules';
+import './styles/shell.css';
 import './styles/mobile.css'; // last on purpose: phone overrides must win over every other stylesheet
 
 function requireElement<T extends HTMLElement>(selector: string, name: string): T {
@@ -51,12 +58,13 @@ function requireElement<T extends HTMLElement>(selector: string, name: string): 
 
 const canvas = requireElement<HTMLCanvasElement>('#scene', '#scene canvas');
 const menuRoot = requireElement<HTMLElement>('#menu', '#menu');
+const pageRoot = requireElement<HTMLElement>('#page', '#page');
 const topbar = requireElement<HTMLElement>('#topbar', '#topbar');
-const spaceTitle = requireElement<HTMLElement>('#space-title', '#space-title');
-const backBtn = requireElement<HTMLButtonElement>('#back-btn', '#back-btn');
-const mapBtn = requireElement<HTMLButtonElement>('#map-btn', '#map-btn');
-const settingsBtn = requireElement<HTMLButtonElement>('#settings-btn', '#settings-btn');
 const modalRoot = requireElement<HTMLElement>('#modal-root', '#modal-root');
+const header = mountShellHeader(topbar, { onSettings: () => openSettingsModal() });
+const { backBtn, mapBtn } = header;
+/** Room canvas gesture guard: drags orbit, they must not also select a device on the trailing click. */
+const roomGestures = createPointerGestureGuard();
 
 type SceneFactory = (
   canvas: HTMLCanvasElement,
@@ -204,23 +212,61 @@ function disposeActive(): void {
   activeReplay = null;
   activeTimeline?.dispose();
   activeTimeline = null;
-  active?.dispose();
-  active = null;
+  if (active) {
+    const previous = active;
+    active = null;
+    try {
+      previous.stop();
+      previous.dispose();
+    } catch {
+      /* a partially built scene must not block leaving the room */
+    }
+  }
+  delete (window as Window & { __threatscope?: CityScene }).__threatscope;
   activeHud?.dispose();
   activeHud = null;
-  document.querySelector('#hud .dock-bar')?.remove();
+  roomGestures.reset();
+  // The HUD host survives space rebuilds; clear any leftover controls so nothing sits behind Home.
+  document.querySelector('#hud')?.replaceChildren();
   replayEvents = null;
   activeSpaceId = null;
   activeSpace = null;
   activeRisk = new Map();
 }
 
-function showMenu(): void {
+/** Shell page lifecycle (building, logs, AI, not found). */
+let stopPage: Cleanup = () => {};
+let currentRoute: ShellRoute | null = null;
+let routeSeq = 0;
+let spacesSettled = false;
+
+function disposePage(): void {
+  try {
+    stopPage();
+  } catch {
+    /* a failing worker cleanup must not block navigation */
+  }
+  stopPage = () => {};
+  pageRoot.replaceChildren();
+  pageRoot.className = '';
+  pageRoot.hidden = true;
+}
+
+/** "Built-in · 8 devices" without the shared/local tail; used as header meta. */
+function headerMetaFor(space: SpaceDef): string {
+  return space.meta.replace(/\s*·\s*(shared|local)$/i, '');
+}
+
+function showMenu(options: { pending?: boolean } = {}): void {
   disposeActive();
+  disposePage();
   figures.setFigureMode(false);
+  document.body.dataset.route = 'workspace';
   menuRoot.hidden = false;
   topbar.hidden = true;
-  renderMenu(menuRoot, {
+  pageRoot.hidden = true;
+  document.title = routeTitle({ name: 'workspace' });
+  const callbacks = {
     onOpen(spaceId: string): void {
       window.location.hash = `#/space/${spaceId}`;
     },
@@ -245,29 +291,59 @@ function showMenu(): void {
     onSettings(): void {
       openSettingsModal();
     },
-  });
+  };
+  renderMenu(menuRoot, callbacks, options);
 }
 
 function openSpace(spaceId: string): void {
   const space = findSpace(spaceId);
   const factory = space ? FACTORIES[space.template] : null;
   if (!factory || !space || !space.available) {
-    showNotice('That space is not available. Back to the menu.');
-    window.location.hash = '#/';
+    showNotice('That space is not available. Back to the workspace.');
+    if (window.location.hash !== '#/') window.location.hash = '#/';
+    else showMenu();
     return;
   }
   disposeActive();
+  disposePage();
+  document.body.dataset.route = 'room';
   menuRoot.hidden = true;
   topbar.hidden = false;
-  spaceTitle.textContent = space.title;
-  spaceTitle.title = space.title;
-  document.title = `${space.title} · ThreatScope 3D`;
+  pageRoot.hidden = true;
+  header.setRoute(
+    { name: 'space', id: spaceId },
+    {
+      kind: space.badge || 'Room',
+      title: space.title,
+      meta: headerMetaFor(space),
+      provenance: 'connection',
+    },
+  );
+  document.title = routeTitle({ name: 'space', id: spaceId }, space.title);
   activeSpace = space;
   activeSpaceId = spaceId;
   // Bindings drive both the arcs and the HUD focus; set them before the scene is built.
   setRoomSpace(space);
-  const scene = factory(canvas, { ...settingsOptions(), layout: space.components });
-  scene.start();
+  let scene: CityScene | null = null;
+  let sceneError: unknown = null;
+  try {
+    scene = factory(canvas, { ...settingsOptions(), layout: space.components });
+    scene.start();
+  } catch (error) {
+    sceneError = error;
+    // Clean up a partially created scene/renderer before showing the recovery view.
+    try {
+      scene?.stop?.();
+      scene?.dispose?.();
+    } catch {
+      /* ignore partial cleanup failure */
+    }
+    scene = null;
+  }
+  if (!scene) {
+    showRoomUnavailable(spaceId, space, sceneError);
+    return;
+  }
   active = scene;
   figures.setFigureMode(figures.isFigureMode());
   (window as Window & { __threatscope?: CityScene }).__threatscope = scene;
@@ -397,6 +473,58 @@ function openSpace(spaceId: string): void {
   }
 }
 
+/**
+ * A room whose WebGL scene cannot be created or started gets an honest recovery view instead of
+ * a blank page. The room route and header stay real; only 3D rendering is unavailable.
+ */
+function showRoomUnavailable(spaceId: string, space: SpaceDef, error: unknown): void {
+  disposeActive();
+  disposePage();
+  figures.setFigureMode(false);
+  document.body.dataset.route = 'room-unavailable';
+  menuRoot.hidden = true;
+  topbar.hidden = false;
+  pageRoot.hidden = false;
+  header.setRoute(
+    { name: 'space', id: spaceId },
+    {
+      kind: space.badge || 'Room',
+      title: space.title,
+      meta: headerMetaFor(space),
+      provenance: 'connection',
+    },
+  );
+  document.title = routeTitle({ name: 'space', id: spaceId }, space.title);
+  const detail = error instanceof Error && error.message ? error.message : undefined;
+  stopPage = mountRenderUnavailable(pageRoot, detail);
+}
+
+function showPage(route: ShellRoute): void {
+  disposeActive();
+  disposePage();
+  figures.setFigureMode(false);
+  document.body.dataset.route = route.name;
+  menuRoot.hidden = true;
+  topbar.hidden = false;
+  pageRoot.hidden = false;
+  header.setRoute(route, pageContext(route));
+  document.title = routeTitle(route);
+  pageRoot.scrollTop = 0;
+  pageRoot.className = '';
+  pageRoot.replaceChildren();
+  if (route.name === 'building') {
+    stopPage = mountBuildingPage(pageRoot, { getSettings: settingsOptions });
+  } else if (route.name === 'logs') {
+    // Privacy gate: no backend request here. Asset matching reads only the inventory already
+    // cached by an opened Room (possibly empty until then); nothing is uploaded by the shell.
+    stopPage = mountLogsPage(pageRoot, () => inventory.assets);
+  } else if (route.name === 'ai') {
+    stopPage = mountAiPage(pageRoot);
+  } else {
+    stopPage = mountNotFoundPage(pageRoot, route.name === 'unknown' ? route.path : '');
+  }
+}
+
 function openSettingsModal(): void {
   openSettings(
     modalRoot,
@@ -406,6 +534,8 @@ function openSettingsModal(): void {
         // Rebuild the live space so the new look applies immediately.
         if (activeSpaceId) {
           openSpace(activeSpaceId);
+        } else if (currentRoute?.name === 'building') {
+          showPage(currentRoute);
         }
       },
       onClose(): void {
@@ -417,28 +547,66 @@ function openSettingsModal(): void {
   );
 }
 
-async function route(): Promise<void> {
-  const cameFromMenu = !menuRoot.hidden;
-  const cameFromSpace = !topbar.hidden;
-  // The backend list decides what exists; await it so a space from another browser opens.
-  await loadSpaces();
+function removeBoot(): void {
   document.getElementById('boot')?.remove();
-  const match = /^#\/space\/([\w-]+)$/.exec(window.location.hash);
-  if (match) {
-    openSpace(match[1]);
-    if (cameFromMenu) backBtn.focus({ preventScroll: true });
-  } else {
-    showMenu();
-    document.title = 'ThreatScope 3D';
-    if (cameFromSpace) menuRoot.querySelector<HTMLElement>('.menu-row')?.focus({ preventScroll: true });
-  }
 }
 
+async function route(): Promise<void> {
+  const seq = ++routeSeq;
+  const next = parseRoute(window.location.hash);
+  const cameFrom = currentRoute?.name ?? null;
+  currentRoute = next;
+  // Every route starts at the top of its page scroll container (Logs -> AI after deep scrolling).
+  pageRoot.scrollTop = 0;
+  syncConnectionScope(next);
+
+  if (next.name === 'workspace') {
+    // Home is not a replay page: keep the address bar clean after a defence deep link.
+    clearReplayQuery();
+    removeBoot();
+    showMenu(spacesSettled ? {} : { pending: true });
+    if (cameFrom && cameFrom !== 'workspace') {
+      (menuRoot.querySelector<HTMLElement>('.menu-row') ?? menuRoot.querySelector<HTMLElement>('.wk-nav-item'))?.focus({ preventScroll: true });
+    }
+    if (!spacesSettled) {
+      void loadSpaces().then(() => {
+        spacesSettled = true;
+        if (seq !== routeSeq || currentRoute?.name !== 'workspace') return;
+        // Replace the pending view once the backend (or offline cache) has answered.
+        showMenu();
+      });
+    }
+    return;
+  }
+
+  if (next.name === 'space') {
+    await loadSpaces();
+    spacesSettled = true;
+    if (seq !== routeSeq) return;
+    removeBoot();
+    openSpace(next.id);
+    if (cameFrom === 'workspace') backBtn.focus({ preventScroll: true });
+    return;
+  }
+
+  // building / logs / ai / unknown render immediately; they never wait for the backend list.
+  clearReplayQuery();
+  removeBoot();
+  showPage(next);
+  // Moving from the home screen (or a first load) into a page: put focus on its heading.
+  if (cameFrom === 'workspace' || cameFrom === null) header.spaceTitle.focus({ preventScroll: true });
+}
+
+// Keep the workspace link/keyboard shortcut state honest on every hash change.
 backBtn.addEventListener('click', () => {
   window.location.hash = '#/';
 });
+canvas.addEventListener('pointerdown', (event) => roomGestures.pointerDown(event));
+canvas.addEventListener('pointerup', (event) => roomGestures.pointerUp(event));
+canvas.addEventListener('pointercancel', () => roomGestures.pointerCancel());
 canvas.addEventListener('click', (event: MouseEvent) => {
   if (!active) return;
+  if (!roomGestures.shouldPick()) return;
   const id = active.pick(event.clientX, event.clientY);
   if (!id) return;
   const spaceId = activeSpaceId;
@@ -462,10 +630,19 @@ canvas.addEventListener('click', (event: MouseEvent) => {
   void refreshActiveRisk().then(show);
 });
 mountUiMode();
-settingsBtn.addEventListener('click', openSettingsModal);
 mapBtn.addEventListener('click', () => openMap());
-window.addEventListener('hashchange', () => void route());
-void route();
+
+// Fragments fire hashchange; a history entry whose query and hash both changed (for example a
+// ?replay=demo deep link back from Home) fires only popstate. Listen to both and route each URL once.
+let routedHref: string | null = null;
+function scheduleRoute(): void {
+  const href = window.location.href;
+  if (href === routedHref) return;
+  routedHref = href;
+  void route();
+}
+window.addEventListener('hashchange', scheduleRoute);
+window.addEventListener('popstate', scheduleRoute);
 
 /** Live snapshot exposed as `window.__threatscopeLive` for manual verification. */
 const live = {
@@ -483,30 +660,57 @@ declare global {
 
 window.__threatscopeLive = live;
 
-const stopFeed = connectFeed({
-  onStatus(status: FeedStatus, detail?: string): void {
-    live.feed = status;
-    connection.reportFeed(status);
-    console.info(`[threatscope] live feed ${status}${detail ? ` (${detail})` : ''}`);
-  },
-  onFrame(frame): void {
-    if (activeReplay && !activeReplay.isLive()) return;
-    if (frame.kind === 'event') {
-      live.events += 1;
-      live.lastEvent = frame.data;
-      // A room draws its own arcs from the feed opened in openSpace(); spawning here too drew every
-      // arc twice. Other templates have no feed of their own, so they still draw from this one.
-      if (activeSpace?.template !== 'room') active?.spawnArc?.(frame.data);
-    } else if (frame.kind === 'state') {
-      live.state = frame.data;
+let stopGlobalFeed: (() => void) | null = null;
+let stopGlobalBanner: (() => void) | null = null;
+
+/**
+ * The app-wide feed is only opened on the workspace and room routes. Local-only pages (building,
+ * logs, AI, not-found) close it, pause connection probing and remove the offline banner.
+ */
+function syncConnectionScope(next: ShellRoute): void {
+  const wantsFeed = next.name === 'workspace' || next.name === 'space';
+  if (wantsFeed) {
+    connection.setSuspended(false);
+    if (!stopGlobalFeed) {
+      stopGlobalFeed = connectFeed({
+        onStatus(status: FeedStatus, detail?: string): void {
+          live.feed = status;
+          connection.reportFeed(status);
+          console.info(`[threatscope] live feed ${status}${detail ? ` (${detail})` : ''}`);
+        },
+        onFrame(frame): void {
+          if (activeReplay && !activeReplay.isLive()) return;
+          if (frame.kind === 'event') {
+            live.events += 1;
+            live.lastEvent = frame.data;
+            // A room draws its own arcs from the feed opened in openSpace(); spawning here too drew
+            // every arc twice. Other templates have no feed of their own, so they still draw here.
+            if (activeSpace?.template !== 'room') active?.spawnArc?.(frame.data);
+          } else if (frame.kind === 'state') {
+            live.state = frame.data;
+          }
+        },
+      });
     }
-  },
-});
+    if (!stopGlobalBanner) stopGlobalBanner = mountConnectionBanner();
+    return;
+  }
+  if (stopGlobalFeed) {
+    stopGlobalFeed();
+    stopGlobalFeed = null;
+    live.feed = 'closed';
+  }
+  if (stopGlobalBanner) {
+    stopGlobalBanner();
+    stopGlobalBanner = null;
+  }
+  connection.setSuspended(true);
+}
 
-window.addEventListener('beforeunload', stopFeed, { once: true });
-
-// Offline banner (API unreachable) lives for the whole session; the chip lives in each room's HUD.
-mountConnectionBanner();
+window.addEventListener('beforeunload', () => {
+  stopGlobalFeed?.();
+  stopGlobalFeed = null;
+}, { once: true });
 
 // When the feed comes back after an outage, refetch what the frozen screen missed.
 connection.onRecovered(() => {
@@ -519,3 +723,5 @@ connection.onRecovered(() => {
   void refreshActiveRisk();
   void refreshInventory();
 });
+
+scheduleRoute();

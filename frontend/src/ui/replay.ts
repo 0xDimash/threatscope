@@ -17,6 +17,7 @@ import {
 import demoScenario from './demoScenario.json';
 import { isCompact } from './compact';
 import { addToDock, announceOpen, closeWhenOtherOpens } from './dock';
+import { parseReplayLink, withoutReplayLink } from './replayLink';
 
 export type ReplayMode = 'live' | 'demo' | 'history';
 
@@ -64,11 +65,16 @@ const PAGE_SIZE = 500;
 const MAX_EVENTS = 3000;
 const TICK_MS = 50;
 
-/** Seconds from `?at=`, or null when absent or not a number. */
-function startAt(): number | null {
-  const raw = new URLSearchParams(window.location.search).get('at');
-  const value = raw === null ? NaN : Number(raw);
-  return Number.isFinite(value) && value >= 0 ? value : null;
+/** Remove the one-time deep-link parameters from the address bar without adding a history entry. */
+function dropReplayQuery(): void {
+  const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  const next = withoutReplayLink(window.location.href);
+  if (next !== current) window.history.replaceState(window.history.state, '', next);
+}
+
+/** Called when leaving a room or opening the workspace: Home must not keep `?replay=demo`. */
+export function clearReplayQuery(): void {
+  dropReplayQuery();
 }
 
 function node<K extends keyof HTMLElementTagNameMap>(
@@ -90,6 +96,9 @@ function button(className: string, text: string, label?: string): HTMLButtonElem
 export function mountReplay(hudHost: HTMLElement, host: ReplayHost): ReplayUi {
   hudHost.querySelector('.replay')?.remove();
   hudHost.querySelector('.replay-toggle')?.remove();
+  // Read the defence link once when the room opens; later Demo clicks start normally from 0.
+  const deepLink = parseReplayLink(window.location.search);
+  let initialAt: number | null = deepLink.demo ? deepLink.at : null;
 
   const root = node('section', 'replay');
   root.setAttribute('aria-label', 'Replay controls');
@@ -232,10 +241,12 @@ export function mountReplay(hudHost: HTMLElement, host: ReplayHost): ReplayUi {
     note.textContent = [noteStatus, progress].filter(Boolean).join(' · ');
   }
 
-  async function enter(next: ReplayMode): Promise<void> {
+  async function enter(next: ReplayMode, fromDeepLink = false): Promise<void> {
     loadToken += 1;
     const token = loadToken;
     mode = next;
+    // Only the initial auto-start keeps the defence-link query; any later choice cleans the URL.
+    if (next !== 'demo' || !fromDeepLink) dropReplayQuery();
     host.onMode?.(next);
     if (next !== 'live' && folded) {
       folded = false; // they asked for a replay: show its controls, they can close them again
@@ -257,7 +268,9 @@ export function mountReplay(hudHost: HTMLElement, host: ReplayHost): ReplayUi {
       host.onHint?.(events.length === 0 ? replayEmptyText('demo') : REPLAY_PENDING_TEXT);
       host.onLoad?.({ events, source: 'demo', truncated: false });
       replay.load(events);
-      const at = startAt();
+      // Only the initial `?replay=demo&at=32` seek uses `at`; it is consumed once.
+      const at = initialAt;
+      initialAt = null;
       if (at === null) {
         replay.play();
       } else {
@@ -347,8 +360,8 @@ export function mountReplay(hudHost: HTMLElement, host: ReplayHost): ReplayUi {
   }, TICK_MS);
 
   paint();
-  // `?replay=demo` opens the recorded scenario straight away: one URL for the defence.
-  if (new URLSearchParams(window.location.search).get('replay') === 'demo') void enter('demo');
+  // `?replay=demo` opens the recorded scenario straight away on this intentional room URL.
+  if (deepLink.demo) void enter('demo', true);
 
   return {
     isLive: () => mode === 'live',

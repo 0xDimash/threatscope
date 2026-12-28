@@ -37,11 +37,12 @@
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body>
-    <a class="skip" href="#who">Skip the animated story</a>
+    <a class="skip" href="#overview">Skip the animated story</a>
 
     <header class="nav solid">
       <a class="brand" href="#top" aria-label="ThreatScope, back to top"><svg class="logo" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M16 2.8 27.4 9.4v13.2L16 29.2 4.6 22.6V9.4z" /><path d="M4.6 9.4 11 13.1M27.4 9.4 21 13.1M16 29.2v-7.4" /><circle cx="16" cy="16" r="5.6" /><circle cx="16" cy="16" r="1.9" fill="currentColor" stroke="none" /></svg><span>ThreatScope</span></a>
       <nav aria-label="Main">
+        <a href="#overview">Overview</a>
         <a href="#how">How it works</a>
         <a href="#explore">Try it here</a>
         <a href="https://github.com/0xDimash/threatscope">GitHub</a>
@@ -83,7 +84,29 @@
           <section class="chapter open" data-chapter>
             <div class="caption">
               <h1><span>There is an attack</span> <span>in here.</span></h1>
-              <p><span>This is a security log, one line for everything a city&rsquo;s computers do. ThreatScope turns it into a 3D city, so anyone can see an attack happen.</span></p>
+              <p class="story-intro"><span>This is a security log, one line for everything a city&rsquo;s computers do. ThreatScope turns it into a 3D city, so anyone can see an attack happen.</span></p>
+              <div class="brief">
+                <p class="brief-intro">ThreatScope is a defensive security workspace for simulated incident replay, a fictional office, browser-local log preview and local MCP and Skills guidance.</p>
+                <nav class="entries" aria-label="Open app sections">
+                  <a href="https://app.threatscope.dpdns.org/#/building">
+                    <span class="entry-name">Fictional office</span>
+                    <span class="entry-note">Simulated multi-floor model</span>
+                  </a>
+                  <a href="https://app.threatscope.dpdns.org/?replay=demo#/space/room">
+                    <span class="entry-name">Room replay</span>
+                    <span class="entry-note">Recorded fictional demo incident</span>
+                  </a>
+                  <a href="https://app.threatscope.dpdns.org/#/logs">
+                    <span class="entry-name">Log preview</span>
+                    <span class="entry-note">Preview on this device; not uploaded</span>
+                  </a>
+                  <a href="https://app.threatscope.dpdns.org/#/ai">
+                    <span class="entry-name">AI workspace</span>
+                    <span class="entry-note">Local MCP and Skills guidance; no cloud access</span>
+                  </a>
+                </nav>
+                <p class="brief-more"><a class="link" href="#overview">Product overview</a></p>
+              </div>
               <p class="cue" aria-hidden="true"><span>Scroll to find it</span></p>
             </div>
           </section>
@@ -171,6 +194,45 @@
       </div>
 
       <div class="ground">
+        <section class="overview" id="overview" tabindex="-1" aria-labelledby="overview-title">
+          <div class="overview-head">
+            <h2 id="overview-title">What you can do in ThreatScope</h2>
+          </div>
+          <div class="overview-body">
+            <p class="overview-intro">ThreatScope is a defensive security workspace. It turns security events into a 3D view of a fictional network so you can replay an incident, inspect modeled links and preview logs locally.</p>
+            <ol class="workflow">
+              <li>
+                <div>
+                  <h3>Explore the fictional office</h3>
+                  <p>See the whole multi-floor office as a simulated 3D model. Lines in the 3D views represent modeled network links, not guaranteed physical cable routes.</p>
+                  <a class="link flow-link" href="https://app.threatscope.dpdns.org/#/building">Open the office</a>
+                </div>
+              </li>
+              <li>
+                <div>
+                  <h3>Replay the demo incident</h3>
+                  <p>Open the recorded demo in the room view, move through the incident and read each event beside the scene. The devices and incident are fictional and simulated.</p>
+                  <a class="link flow-link" href="https://app.threatscope.dpdns.org/?replay=demo#/space/room">Replay the demo room</a>
+                </div>
+              </li>
+              <li>
+                <div>
+                  <h3>Preview your log file locally</h3>
+                  <p>Choose a log file in the browser to preview its events on this device. This is a browser-local preview, not a public upload or ingestion.</p>
+                  <a class="link flow-link" href="https://app.threatscope.dpdns.org/#/logs">Open log preview</a>
+                </div>
+              </li>
+              <li>
+                <div>
+                  <h3>Use local AI guidance</h3>
+                  <p>Read local guidance for MCP servers and Skills. The AI workspace offers local MCP and Skills guidance and has no connected cloud access.</p>
+                  <a class="link flow-link" href="https://app.threatscope.dpdns.org/#/ai">Open AI workspace</a>
+                </div>
+              </li>
+            </ol>
+          </div>
+        </section>
+
         <section class="who" id="who" tabindex="-1" aria-labelledby="who-title">
           <h2 id="who-title">Who it helps</h2>
           <dl>
@@ -186,12 +248,15 @@
             <p>The city on this page is an illustration. The app shows the same incident as a room of devices, in black and white, with every event listed beside it.</p>
             <p><a class="link" href="https://app.threatscope.dpdns.org/?replay=demo&amp;at=40#/space/room">Open this moment in the app</a></p>
           </div>
-          <a class="shot" href="https://app.threatscope.dpdns.org/?replay=demo&amp;at=40#/space/room" tabindex="-1" aria-hidden="true">
-            <picture>
-              <source media="(max-width: 700px)" srcset="/src/captures/room-40-crop.webp" width="780" height="849" />
-              <img src="/src/captures/room-40.webp" width="1600" height="1000" loading="lazy" decoding="async" alt="" />
-            </picture>
-          </a>
+          <figure class="shot">
+            <a href="https://app.threatscope.dpdns.org/?replay=demo&amp;at=40#/space/room" tabindex="-1" aria-hidden="true">
+              <picture>
+                <source media="(max-width: 700px)" srcset="/src/captures/room-40-crop.webp" width="780" height="849" />
+                <img src="/src/captures/room-40.webp" width="1600" height="1000" loading="lazy" decoding="async" alt="" />
+              </picture>
+            </a>
+            <figcaption>Room view of the recorded demo incident, not the multi-floor office.</figcaption>
+          </figure>
         </section>
 
         <section class="under" aria-labelledby="under-title">

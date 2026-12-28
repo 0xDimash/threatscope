@@ -73,7 +73,8 @@ export function eventRowLabel(
   event: Pick<SecurityEvent, 'type' | 'severity' | 'dst'>,
   index: AssetIndex,
 ): string {
-  return `${eventTypeLabel(event.type)} · ${severityLabel(event.severity)} · ${dstLabel(event.dst, index)}`;
+  // Same order as the visible row: type, destination, severity (hud.ts appends the time).
+  return `${eventTypeLabel(event.type)} · ${dstLabel(event.dst, index)} · ${severityLabel(event.severity)}`;
 }
 
 /** Event-row target label: mapped asset name, else host, else ip, else `—`. */
