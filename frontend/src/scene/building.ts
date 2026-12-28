@@ -99,6 +99,37 @@ export interface BuildingSceneOptions {
   onViewChange?: (view: BuildingView) => void;
 }
 
+export type BuildingOverviewStyle = 'cutaway' | 'tower';
+
+/**
+ * Trusted, synthetic profile for a building scene. `model` and `demoEvents` must be static
+ * fictional fixtures; evidence resolution still validates every requested route against them.
+ */
+export interface BuildingSceneProfile {
+  model: BuildingModel;
+  demoEvents: readonly BuildingEvidenceEvent[];
+  overviewStyle?: BuildingOverviewStyle;
+  initialView?: BuildingView;
+}
+
+/** Validates a requested starting view against the model; anything unknown falls back safely. */
+export function resolveInitialView(model: BuildingModel, view: BuildingView | undefined): BuildingView {
+  if (!view || typeof view !== 'object') return { kind: 'building' };
+  if (view.kind === 'building') return { kind: 'building' };
+  if (view.kind === 'floor' && typeof view.floorId === 'string' && findFloor(model, view.floorId)) {
+    return { kind: 'floor', floorId: view.floorId };
+  }
+  if (
+    view.kind === 'room' &&
+    typeof view.floorId === 'string' &&
+    typeof view.roomId === 'string' &&
+    findRoom(model, view.floorId, view.roomId)
+  ) {
+    return { kind: 'room', floorId: view.floorId, roomId: view.roomId };
+  }
+  return { kind: 'building' };
+}
+
 const BG_DARK = 0x121a23;
 const BG_LIGHT = 0xf3f1ec;
 const ACCENT_DARK = 0x9fe9f7;
@@ -450,8 +481,14 @@ function floorTagName(floor: BuildingFloor): string {
   return `${floor.shortName} · ${tail}`;
 }
 
-export function createBuildingScene(canvas: HTMLCanvasElement, options: BuildingSceneOptions = {}): BuildingScene {
-  const model = BUILDING_MODEL;
+export function createBuildingSceneWithProfile(
+  canvas: HTMLCanvasElement,
+  options: BuildingSceneOptions,
+  profile: BuildingSceneProfile,
+): BuildingScene {
+  const model = profile.model;
+  const demoEvents = profile.demoEvents;
+  const initialView = resolveInitialView(model, profile.initialView);
   const scene = new Scene();
   scene.background = new Color(BG_DARK);
   const renderer = createRenderer(canvas, { pixelRatio: 1.5 });
@@ -691,7 +728,7 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
   const renderContext: RenderContext = createRenderContext(renderer, scene, camera, { bloom: false });
   const composerRatio = renderer.getPixelRatio();
 
-  let currentView: BuildingView = { kind: 'building' };
+  let currentView: BuildingView = cloneView(initialView);
   let highlightedId: string | null = null;
   let hoveredId: string | null = null;
   let focusedDeviceId: string | null = null;
@@ -1541,7 +1578,7 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
   }
 
   function showEvidence(event: BuildingEvidenceEvent | null): BuildingEvidenceResult {
-    const resolved = resolveEvidence(event, model);
+    const resolved = resolveEvidence(event, model, demoEvents);
     if (
       resolved.result.status === 'shown' &&
       resolved.routeId &&
@@ -1877,7 +1914,7 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
       return model;
     },
     getDemoEvents(): readonly BuildingEvidenceEvent[] {
-      return DEMO_BUILDING_EVENTS;
+      return demoEvents;
     },
     showEvidence,
     captureFrame,
@@ -1893,4 +1930,13 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
   };
 
   return sceneApi;
+}
+
+/** Default Meridian House scene: three-floor cutaway with the predefined synthetic demo catalog. */
+export function createBuildingScene(canvas: HTMLCanvasElement, options: BuildingSceneOptions = {}): BuildingScene {
+  return createBuildingSceneWithProfile(canvas, options, {
+    model: BUILDING_MODEL,
+    demoEvents: DEMO_BUILDING_EVENTS,
+    overviewStyle: 'cutaway',
+  });
 }

@@ -6,9 +6,11 @@ import {
   BUILDING_MODEL,
   buildBuildingModel,
   deviceAnchor,
+  type BuildingFloor,
   type BuildingModel,
   type BuildingPoint,
 } from './buildingModel';
+import { resolveInitialView, type BuildingSceneProfile } from './building';
 import {
   clipPolylineToPieces,
   getDemoEvents,
@@ -254,6 +256,120 @@ const catalog = getDemoEvents();
   const outOfRange = samplePolyline(pts, 4);
   check('samplePolyline clamps out-of-range progress', dist(outOfRange, p(3, 4, 0)) < 1e-9);
   check('samplePolyline handles degenerate input', samplePolyline([], 0.5).x === 0 && dist(samplePolyline([p(1, 2, 3)], 0.5), p(1, 2, 3)) < 1e-9);
+}
+
+// Separate synthetic fixture: a trusted profile model + catalog must resolve only its own routes.
+{
+  const floorIds = ['demo-tower-test-floor-0', 'demo-tower-test-floor-1'];
+  const roomIds = ['demo-tower-test-room-0', 'demo-tower-test-room-1'];
+  const deviceIds = ['demo-tower-test-dev-a', 'demo-tower-test-dev-b'];
+  const linkId = 'demo-tower-test-link-a-b';
+  const floors: BuildingFloor[] = [0, 1].map((level) => ({
+    id: floorIds[level],
+    name: `T${level} · Synthetic Test`,
+    shortName: `T${level}`,
+    level,
+    elevation: level * 3.8,
+    bounds: { x: 0, z: 0, width: 14, depth: 10 },
+    rooms: [
+      {
+        id: roomIds[level],
+        name: `Synthetic Room ${level}`,
+        kind: 'office',
+        floorId: floorIds[level],
+        bounds: { x: 0, z: 0, width: 14, depth: 10 },
+        door: null,
+        devices: [
+          {
+            id: deviceIds[level],
+            name: `Synthetic Device ${level}`,
+            kind: 'workstation',
+            floorId: floorIds[level],
+            roomId: roomIds[level],
+            position: { x: 0, y: 0, z: 0 },
+            size: { x: 1, y: 1, z: 1 },
+            description: 'Synthetic test-only device.',
+          },
+        ],
+      },
+    ],
+  }));
+  const model: BuildingModel = {
+    id: 'demo-tower-test',
+    name: 'Synthetic Test Tower',
+    title: 'Synthetic Test Tower — fixture',
+    note: 'Fictional test fixture, not a real building.',
+    bounds: { width: 14, depth: 10, slabThickness: 0.25, wallHeight: 0.8, floorSpacing: 3.8 },
+    riser: { x: 5, z: 0, width: 1, depth: 1 },
+    floors,
+    links: [
+      {
+        id: linkId,
+        name: 'Synthetic test riser cable',
+        fromDeviceId: deviceIds[0],
+        toDeviceId: deviceIds[1],
+        riser: true,
+        path: [p(0, 1, 0), p(0, 4.8, 0)],
+      },
+    ],
+  };
+  const event: BuildingEvidenceEvent = {
+    id: 'demo-tower-test-event-a-b',
+    title: 'Synthetic demo · test fixture link',
+    source: 'demo',
+    sourceDeviceId: deviceIds[0],
+    targetDeviceId: deviceIds[1],
+    summary: 'Fictional test-only event, not observed telemetry.',
+    severity: 'medium',
+    route: { routeId: 'demo-tower-test-route-a-b', linkIds: [linkId], hopDeviceIds: [deviceIds[0], deviceIds[1]] },
+  };
+  const fixtureCatalog = Object.freeze([event]);
+
+  const resolved = resolveEvidence(event, model, fixtureCatalog);
+  check(
+    'separate profile model and catalog resolve their own explicit route',
+    resolved.result.status === 'shown' &&
+      resolved.result.routeId === 'demo-tower-test-route-a-b' &&
+      JSON.stringify(resolved.hopDeviceIds) === JSON.stringify(deviceIds) &&
+      (resolved.points ?? []).length === 2 &&
+      dist(resolved.points![0], p(0, 1, 0)) < 1e-9 &&
+      dist(resolved.points![1], p(0, 4.8, 0)) < 1e-9,
+  );
+  check('separate fixture model id and event metadata stay synthetic demo-prefixed', model.id.startsWith('demo-') && event.id.startsWith('demo-') && /fictional|synthetic/i.test(model.note) && /Synthetic/i.test(event.title));
+  check('default Meridian catalog does not resolve a separate-model event', resolveEvidence(event, model).result.status === 'unmapped' && resolveEvidence(event, model).points === undefined);
+  check('separate catalog does not resolve a Meridian event', resolveEvidence(catalog[0], model, fixtureCatalog).result.status === 'unmapped');
+  check('separate catalog does not resolve a Meridian event on the Meridian model', resolveEvidence(catalog[0], BUILDING_MODEL, fixtureCatalog).result.status === 'unmapped');
+  check('separate catalog route fails on the Meridian model', resolveEvidence(event, BUILDING_MODEL, fixtureCatalog).result.status === 'unmapped');
+
+  const forged = { ...event, targetDeviceId: deviceIds[0], sourceDeviceId: deviceIds[1] };
+  check('forged endpoints in a profile event are rejected', resolveEvidence(forged, model, fixtureCatalog).result.status === 'unmapped');
+  const importedSeparate = { ...event, source: 'imported' as const };
+  check('imported profile event is rejected even with a matching catalog', resolveEvidence(importedSeparate, model, fixtureCatalog).result.status === 'unmapped');
+  const missingRoute = { ...event, route: undefined };
+  check('profile catalog entry without explicit route metadata is rejected', resolveEvidence(event, model, [missingRoute]).result.status === 'unmapped');
+  const unknownSeparate = { ...event, id: 'demo-tower-test-event-missing' };
+  check('unknown profile event id is rejected', resolveEvidence(unknownSeparate, model, fixtureCatalog).result.status === 'unmapped');
+  const malformedCatalog = resolveEvidence(event, model, null as unknown as readonly BuildingEvidenceEvent[]);
+  check('malformed catalog is rejected safely', malformedCatalog.result.status === 'unmapped' && malformedCatalog.points === undefined);
+  const goodSeed = { ...event, source: 'demo' as const };
+  const badCatalogEvent = { ...event, source: 'imported' as const };
+  check('catalog entry not marked demo is rejected even if the request claims demo', resolveEvidence(goodSeed, model, [badCatalogEvent]).result.status === 'unmapped');
+  check('clearing with a profile catalog still clears', resolveEvidence(null, model, fixtureCatalog).result.status === 'clear');
+
+  const profile: BuildingSceneProfile = {
+    model,
+    demoEvents: fixtureCatalog,
+    overviewStyle: 'tower',
+    initialView: { kind: 'floor', floorId: floorIds[1] },
+  };
+  const initial = resolveInitialView(profile.model, profile.initialView);
+  check('profile initial floor view is validated deterministically', initial.kind === 'floor' && initial.floorId === floorIds[1] && JSON.stringify(initial) === JSON.stringify(resolveInitialView(profile.model, profile.initialView)));
+  const initialRoom = resolveInitialView(profile.model, { kind: 'room', floorId: floorIds[0], roomId: roomIds[0] });
+  check('profile initial room view is validated', initialRoom.kind === 'room' && initialRoom.floorId === floorIds[0] && initialRoom.roomId === roomIds[0]);
+  check('unknown initial floor falls back to building overview', resolveInitialView(profile.model, { kind: 'floor', floorId: 'demo-tower-test-floor-99' }).kind === 'building');
+  check('mismatched initial room falls back to building overview', resolveInitialView(profile.model, { kind: 'room', floorId: floorIds[0], roomId: roomIds[1] }).kind === 'building');
+  check('malformed or missing initial view falls back safely', resolveInitialView(profile.model, { kind: 'floor', floorId: 7 } as unknown as { kind: 'building' }).kind === 'building' && resolveInitialView(profile.model, undefined).kind === 'building');
+  check('Meridian initial view validation still accepts its own floors and rejects others', resolveInitialView(BUILDING_MODEL, { kind: 'floor', floorId: 'demo-building-floor-2' }).kind === 'floor' && resolveInitialView(BUILDING_MODEL, { kind: 'floor', floorId: floorIds[0] }).kind === 'building');
 }
 
 if (failures > 0) throw new Error(`${failures} building evidence test(s) failed`);
