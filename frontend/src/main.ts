@@ -17,11 +17,11 @@ import {
 import type { CityScene } from './scene/types';
 import type { RiskState, SecurityEvent } from './types/contract';
 import type { FeedStatus } from './data';
-import { createHud, type HudApi } from './ui/hud';
-import { mountFeedControl } from './ui/feedControl';
-import { clearReplayQuery, mountReplay, type ReplayUi } from './ui/replay';
+import type { HudApi } from './ui/hud';
 import { createPointerGestureGuard } from './ui/pointerGesture';
-import { mountTimeline, type TimelineApi } from './ui/timeline';
+import type { ReplayUi } from './ui/replay';
+import { clearReplayQuery } from './ui/replayLink';
+import type { TimelineApi } from './ui/timeline';
 import { disposeMenuGuide, renderMenu } from './ui/menu';
 import { openSpaceEditor } from './ui/newSpace';
 import { showNotice, showNoticeOnce } from './ui/notice';
@@ -29,15 +29,10 @@ import { connection, mountConnectionBanner } from './ui/connection';
 import { describeStatus } from './ui/apiMessages';
 import { findSpace, loadSpaces, type SpaceDef } from './ui/spaces';
 import { openSettings, readSetting } from './ui/settings';
-import { createFigureTools, downloadBlob, figureFileName } from './ui/figures';
+import type { FigureTools } from './ui/figures';
 import { indexAssets, severityBucket } from './ui/assetInfo';
-import { openDeviceDetails } from './ui/deviceDetails';
-import { eventsToCsv } from './ui/eventExport';
 import type { ExposureIndex } from './ui/exposure';
-import { openNetworkMap } from './ui/networkMap';
-import { collectPages } from './ui/replayMath';
 import { mountUiMode, applyUiMode } from './ui/uiMode';
-import { mountDockSync } from './ui/dock';
 import { mountShellHeader } from './ui/shellHeader';
 import { pageContext, parseRoute, routeTitle, type ShellRoute } from './ui/shellRoutes';
 import { mountAiPage, mountLogsPage, mountNotFoundPage, mountRenderUnavailable } from './ui/modulePages';
@@ -65,6 +60,16 @@ const { backBtn, mapBtn } = header;
 const roomGestures = createPointerGestureGuard();
 
 type RoomSceneModule = typeof import('./scene/room');
+type RoomWorkspaceModule = typeof import('./ui/roomWorkspace');
+
+let roomWorkspacePromise: Promise<RoomWorkspaceModule> | null = null;
+function loadRoomWorkspace(): Promise<RoomWorkspaceModule> {
+  roomWorkspacePromise ??= import('./ui/roomWorkspace').catch((error) => {
+    roomWorkspacePromise = null;
+    throw error;
+  });
+  return roomWorkspacePromise;
+}
 
 let active: CityScene | null = null;
 let activeHud: HudApi | null = null;
@@ -123,33 +128,61 @@ async function refreshInventory(): Promise<void> {
   }
 }
 
-function openDevice(assetId: string, onChanged?: () => void): void {
+function openDevice(assetId: string, onChanged?: () => void, ws?: RoomWorkspaceModule): void {
   const asset = inventory.assets.find((candidate) => candidate.id === assetId);
   if (!asset) return;
-  openDeviceDetails(modalRoot, asset, async () => {
-    await refreshInventory();
-    onChanged?.();
-  });
+  const show = (mod: RoomWorkspaceModule): void => {
+    mod.openDeviceDetails(modalRoot, asset, async () => {
+      await refreshInventory();
+      onChanged?.();
+    });
+  };
+  if (ws) {
+    show(ws);
+    return;
+  }
+  void loadRoomWorkspace().then(show, () => showNotice('Device details could not be loaded.'));
 }
 
-function openMap(options: { event?: SecurityEvent; assetId?: string } = {}): void {
-  if (options.event) activeReplay?.pause(); // hold the replay where the question came up
-  openNetworkMap(modalRoot, {
-    ...options, inventory: () => inventory, exposure: () => exposure, openDevice, refresh: refreshInventory,
-  });
+function openMap(options: { event?: SecurityEvent; assetId?: string } = {}, ws?: RoomWorkspaceModule): void {
+  const show = (mod: RoomWorkspaceModule): void => {
+    if (options.event) activeReplay?.pause(); // hold the replay where the question came up
+    mod.openNetworkMap(modalRoot, {
+      ...options,
+      inventory: () => inventory,
+      exposure: () => exposure,
+      openDevice: (assetId, onChanged) => openDevice(assetId, onChanged, mod),
+      refresh: refreshInventory,
+    });
+  };
+  if (ws) {
+    show(ws);
+    return;
+  }
+  const seq = routeSeq;
+  void loadRoomWorkspace().then(
+    (mod) => {
+      if (seq !== routeSeq || currentRoute?.name !== 'space') return;
+      show(mod);
+    },
+    () => showNotice('The network map could not be loaded.'),
+  );
 }
 
 const EXPORT_LIMIT = 10_000;
 
 /** Live: every stored event. Replay: the loaded recording. Both keep the severity filter. */
 async function exportEvents(format: 'csv' | 'json'): Promise<void> {
-  if (!activeHud) return;
-  const { events: onScreen, severities } = activeHud.shown();
+  const hud = activeHud;
+  if (!hud) return;
+  const ws = await loadRoomWorkspace();
+  if (activeHud !== hud) return;
+  const { events: onScreen, severities } = hud.shown();
   let events: readonly SecurityEvent[] = replayEvents ?? [];
   let note = '';
   if (!replayEvents) {
     try {
-      const stored = await collectPages((cursor) => fetchEvents({ limit: 500, cursor }), EXPORT_LIMIT);
+      const stored = await ws.collectPages((cursor) => fetchEvents({ limit: 500, cursor }), EXPORT_LIMIT);
       events = stored.events;
       if (stored.truncated) note = ` Only the newest ${events.length} events were read.`;
     } catch {
@@ -163,10 +196,10 @@ async function exportEvents(format: 'csv' | 'json'): Promise<void> {
     return;
   }
   const body = format === 'csv'
-    ? eventsToCsv(chosen, indexAssets(inventory.assets), exposure)
+    ? ws.eventsToCsv(chosen, indexAssets(inventory.assets), exposure)
     : `${JSON.stringify(chosen, null, 2)}\n`;
-  const fileName = figureFileName(activeSpaceId ?? 'space', 'events', format);
-  downloadBlob(new Blob([body], { type: format === 'csv' ? 'text/csv' : 'application/json' }), fileName);
+  const fileName = ws.figureFileName(activeSpaceId ?? 'space', 'events', format);
+  ws.downloadBlob(new Blob([body], { type: format === 'csv' ? 'text/csv' : 'application/json' }), fileName);
   showNotice(`Saved ${chosen.length} events to ${fileName}.${note}`);
 }
 
@@ -174,13 +207,8 @@ let activeReplay: ReplayUi | null = null;
 let activeTimeline: TimelineApi | null = null;
 let stopConnectionView: (() => void) | null = null;
 
-// Thesis figure export. Figure mode belongs to the room view and is re-applied whenever a scene is built.
-const figures = createFigureTools({
-  getScene: () => active,
-  getSpaceId: () => activeSpaceId,
-  getHudHost: () => document.querySelector<HTMLElement>('#hud'),
-  getSelectedAssetId: () => activeHud?.selectedId() ?? null,
-});
+// Thesis figure export. Figure mode belongs to the room view; tools load with the room UI cluster.
+let figures: FigureTools | null = null;
 
 function settingsOptions(): { bloom: boolean; labels: boolean } {
   const bloom = readSetting('bloom', true) && !/[?&]nobloom/.test(window.location.search);
@@ -253,7 +281,7 @@ function headerMetaFor(space: SpaceDef): string {
 function showMenu(options: { pending?: boolean } = {}): void {
   disposeActive();
   disposePage();
-  figures.setFigureMode(false);
+  figures?.setFigureMode(false);
   document.body.dataset.route = 'workspace';
   menuRoot.hidden = false;
   topbar.hidden = true;
@@ -316,8 +344,9 @@ async function openSpace(spaceId: string): Promise<void> {
   document.title = routeTitle({ name: 'space', id: spaceId }, space.title);
 
   let room: RoomSceneModule;
+  let ws: RoomWorkspaceModule;
   try {
-    room = await import('./scene/room');
+    [room, ws] = await Promise.all([import('./scene/room'), loadRoomWorkspace()]);
   } catch (error) {
     if (token !== openSpaceSeq || seq !== routeSeq || currentRoute?.name !== 'space' || currentRoute.id !== spaceId) return;
     showRoomUnavailable(spaceId, space, error);
@@ -350,25 +379,31 @@ async function openSpace(spaceId: string): Promise<void> {
     return;
   }
   active = scene;
-  figures.setFigureMode(figures.isFigureMode());
+  const figureTools = figures ?? (figures = ws.createFigureTools({
+    getScene: () => active,
+    getSpaceId: () => activeSpaceId,
+    getHudHost: () => document.querySelector<HTMLElement>('#hud'),
+    getSelectedAssetId: () => activeHud?.selectedId() ?? null,
+  }));
+  figureTools.setFigureMode(figureTools.isFigureMode());
   (window as Window & { __threatscope?: CityScene }).__threatscope = scene;
 
   if (space.template === 'room') {
     const hudHost = document.querySelector<HTMLElement>('#hud');
     if (hudHost) {
-      const hud = createHud(hudHost, {
-        investigate: (event) => openMap({ event }),
-        openDevice: (assetId) => openDevice(assetId),
-        showOnMap: (assetId) => openMap({ assetId }),
+      const hud = ws.createHud(hudHost, {
+        investigate: (event) => openMap({ event }, ws),
+        openDevice: (assetId) => openDevice(assetId, undefined, ws),
+        showOnMap: (assetId) => openMap({ assetId }, ws),
         exportEvents,
       });
       activeHud = hud;
-      stopDockSync = mountDockSync(hudHost);
-      mountFeedControl(hudHost);
+      stopDockSync = ws.mountDockSync(hudHost);
+      ws.mountFeedControl(hudHost);
       const deviceCounts = new Map<string, number>();
       // The replay is created below; the timeline's callbacks reach it through this holder.
       const replayRef: { current: ReplayUi | null } = { current: null };
-      const timeline = mountTimeline(hudHost, {
+      const timeline = ws.mountTimeline(hudHost, {
         seek: (positionMs) => replayRef.current?.seek(positionMs),
         hold: (on) => replayRef.current?.hold(on),
         toggle: () => replayRef.current?.toggle(),
@@ -404,7 +439,7 @@ async function openSpace(spaceId: string): Promise<void> {
       };
 
       // Replay / time controls. While a replay is on, the live feed is ignored.
-      const replayUi = mountReplay(hudHost, {
+      const replayUi = ws.mountReplay(hudHost, {
         applyEvent: showEvent,
         applyState: (state) => hud.setState(state),
         clear(): void {
@@ -485,7 +520,7 @@ async function openSpace(spaceId: string): Promise<void> {
 function showRoomUnavailable(spaceId: string, space: SpaceDef, error: unknown): void {
   disposeActive();
   disposePage();
-  figures.setFigureMode(false);
+  figures?.setFigureMode(false);
   document.body.dataset.route = 'room-unavailable';
   menuRoot.hidden = true;
   topbar.hidden = false;
@@ -507,7 +542,7 @@ function showRoomUnavailable(spaceId: string, space: SpaceDef, error: unknown): 
 function showPage(route: ShellRoute): void {
   disposeActive();
   disposePage();
-  figures.setFigureMode(false);
+  figures?.setFigureMode(false);
   document.body.dataset.route = route.name;
   menuRoot.hidden = true;
   topbar.hidden = false;
@@ -548,7 +583,7 @@ function openSettingsModal(): void {
       },
     },
     // Figures only make sense with a room on screen, not from the landing page.
-    active ? figures : undefined,
+    active ? figures ?? undefined : undefined,
   );
 }
 
