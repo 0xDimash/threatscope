@@ -368,6 +368,125 @@ mustFail(parseImportText(zeekNoNote.join('\n'), opts), 'unsupported');
 const zeekNoFields = ['#separator \\x09', '#path\tnotice', '1700000000\tC1'];
 mustFail(parseImportText(zeekNoFields.join('\n'), opts), 'unsupported');
 
+// concatenated/rotated Zeek logs must keep one schema/path/separator and no data before #fields
+const gateHeader = ['#separator \\x09', '#path\tnotice', '#fields\tts\tnote'];
+const gateRowA = '1700000000\tScan::Port_Scan';
+const gateRowB = '1700000001\tSSH::Password_Guessing';
+const zeekGateOk: Array<{ name: string; text: string; rows: number[] }> = [
+  {
+    name: 'Zeek repeated identical header accepted',
+    text: [...gateHeader, gateRowA, ...gateHeader, gateRowB].join('\n'),
+    rows: [4, 8],
+  },
+  {
+    name: 'Zeek repeated identical separator and path accepted',
+    text: [
+      '#separator \\x09', '#path\tnotice', '#separator \\x09', '#path\tnotice',
+      '#fields\tts\tnote', gateRowA,
+    ].join('\n'),
+    rows: [6],
+  },
+];
+for (const testCase of zeekGateOk) {
+  const result = mustOk(parseImportText(testCase.text, opts));
+  check(testCase.name, [result.records.length, result.records.map((r) => r.row), result.invalid], [
+    testCase.rows.length, testCase.rows, 0,
+  ]);
+  checkTrue(`${testCase.name} keeps privacy-safe evidence`, !JSON.stringify(result).includes('SECRET_GATE'));
+}
+const zeekGateFail: Array<{ name: string; text: string; message: string; secret?: string }> = [
+  {
+    name: 'Zeek changed #fields column rejected',
+    text: [
+      ...gateHeader, gateRowA,
+      '#separator \\x09', '#path\tnotice', '#fields\tts\tuid\tnote',
+      '1700000001\tSECRET_GATE_UID\tSSH::Password_Guessing',
+    ].join('\n'),
+    message: '#fields',
+    secret: 'SECRET_GATE_UID',
+  },
+  {
+    name: 'Zeek reordered #fields columns rejected',
+    text: [
+      ...gateHeader, gateRowA,
+      '#separator \\x09', '#path\tnotice', '#fields\tnote\tts',
+      'SECRET_GATE_NOTE\t1700000001',
+    ].join('\n'),
+    message: '#fields',
+    secret: 'SECRET_GATE_NOTE',
+  },
+  {
+    name: 'Zeek changed separator between logs rejected',
+    text: [
+      ...gateHeader, gateRowA,
+      '#separator ,', '#path\tnotice', '#fields ts,note',
+      '1700000001,SECRET_GATE_CSV',
+    ].join('\n'),
+    message: '#separator',
+    secret: 'SECRET_GATE_CSV',
+  },
+  {
+    name: 'Zeek changed path between logs rejected',
+    text: [
+      ...gateHeader, gateRowA,
+      '#separator \\x09', '#path\tconn', '#fields\tts\tnote',
+      '1700000001\tSECRET_GATE_PATH',
+    ].join('\n'),
+    message: '#path',
+    secret: 'SECRET_GATE_PATH',
+  },
+  {
+    name: 'Zeek duplicate ts field rejected',
+    text: [`#separator \\x09`, '#path\tnotice', '#fields\tts\tnote\tts', '1700000000\tSECRET_GATE_DUP_TS\t1700000001'].join('\n'),
+    message: 'duplicate',
+    secret: 'SECRET_GATE_DUP_TS',
+  },
+  {
+    name: 'Zeek duplicate note field rejected',
+    text: [`#separator \\x09`, '#path\tnotice', '#fields\tts\tnote\tnote', '1700000000\tSECRET_GATE_DUP_NOTE\tSECRET_GATE_DUP_NOTE2'].join('\n'),
+    message: 'duplicate',
+    secret: 'SECRET_GATE_DUP_NOTE',
+  },
+  {
+    name: 'Zeek row before #fields rejected',
+    text: ['1700000000\tSECRET_GATE_EARLY', ...gateHeader, gateRowA].join('\n'),
+    message: 'before a valid #fields header',
+    secret: 'SECRET_GATE_EARLY',
+  },
+  {
+    name: 'Zeek row between rotated headers before #fields rejected',
+    text: ['#separator \\x09', '1700000000\tSECRET_GATE_EARLY2', ...gateHeader, gateRowA].join('\n'),
+    message: 'before a valid #fields header',
+    secret: 'SECRET_GATE_EARLY2',
+  },
+];
+for (const testCase of zeekGateFail) {
+  const result = mustFail(parseImportText(testCase.text, { ...opts, format: 'zeek' }), 'unsupported');
+  checkTrue(`${testCase.name} message is precise`, result.message.includes(testCase.message));
+  checkTrue(`${testCase.name} message never echoes raw field values`,
+    !result.message.includes('SECRET_GATE') && (!testCase.secret || !result.message.includes(testCase.secret)));
+  checkTrue(`${testCase.name} says nothing imported`, result.message.includes('Nothing was imported'));
+}
+const zeekPrefixDirectives = [
+  '#separatorExtra\t,',
+  '#fieldsExtra\tbogus\tcolumns',
+  '#pathExtra\tconn',
+  '#separator \\x09',
+  '#path\tnotice',
+  '#fields\tts\tnote',
+  gateRowA,
+];
+const zeekPrefixResult = mustOk(parseImportText(zeekPrefixDirectives.join('\n'), { ...opts, format: 'zeek' }));
+check('Zeek directives match exact names, not prefixes', [
+  zeekPrefixResult.records.length, zeekPrefixResult.records[0].row, zeekPrefixResult.records[0].type,
+], [1, 7, 'port_scan']);
+const zeekPrefixOnly = mustFail(
+  parseImportText('#fieldsExtra\tts\tnote\n1700000000\tSECRET_GATE_PREFIX', { ...opts, format: 'zeek' }),
+  'unsupported',
+);
+checkTrue('Zeek prefix-only header is not treated as #fields',
+  zeekPrefixOnly.message.includes('#fields') && !zeekPrefixOnly.message.includes('SECRET_GATE'));
+
 // ---- Syslog RFC 5424 ----
 
 const syslogLines = [

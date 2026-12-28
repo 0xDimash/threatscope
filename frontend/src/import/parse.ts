@@ -496,9 +496,17 @@ function classifyZeekNotice(note: string | null): { type: EventType; severity: S
   return null;
 }
 
+function isZeekDirective(body: string, name: string): boolean {
+  if (!body.startsWith(name)) return false;
+  if (body.length === name.length) return true;
+  const next = body[name.length];
+  return next === ' ' || next === '\t';
+}
+
 function parseZeekInput(content: string, ctx: ParserContext): ImportSuccess | ImportFailure {
   const lines = content.split('\n');
   let separator = '\t';
+  let declaredSeparator: string | null = null;
   let fieldNames: string[] | null = null;
   let path: string | null = null;
   const dataLines: Array<{ row: number; line: string }> = [];
@@ -508,23 +516,62 @@ function parseZeekInput(content: string, ctx: ParserContext): ImportSuccess | Im
     if (!line.trim()) continue;
     if (line.startsWith('#')) {
       const body = line.slice(1);
-      if (body.startsWith('separator')) {
+      if (isZeekDirective(body, 'separator')) {
         const raw = body.slice('separator'.length);
         const value = raw.replace(/^[ \t]/, '');
         const decoded = decodeZeekSeparator(value);
         if (!decoded || decoded === '\n' || decoded === '\r') {
           return fail('unsupported', 'The Zeek #separator directive is not valid. Nothing was imported.');
         }
+        if (declaredSeparator !== null && declaredSeparator !== decoded) {
+          return fail(
+            'unsupported',
+            'The Zeek file changes #separator between concatenated logs. Nothing was imported.',
+          );
+        }
+        declaredSeparator = decoded;
         separator = decoded;
-      } else if (body.startsWith('fields')) {
+      } else if (isZeekDirective(body, 'fields')) {
         let raw = body.slice('fields'.length);
         if (raw.startsWith(' ') || raw.startsWith('\t')) raw = raw.slice(1);
         if (separator !== '\t' && raw.startsWith(separator)) raw = raw.slice(separator.length);
-        fieldNames = raw ? raw.split(separator) : [];
-      } else if (body.startsWith('path')) {
-        path = body.slice('path'.length).replace(/^[ \t]/, '').trim();
+        const names = raw ? raw.split(separator) : [];
+        if (new Set(names).size !== names.length) {
+          return fail(
+            'unsupported',
+            'The Zeek #fields header contains duplicate field names. Nothing was imported.',
+          );
+        }
+        if (fieldNames !== null) {
+          const previous = fieldNames;
+          const changed =
+            names.length !== previous.length ||
+            names.some((name, position) => name !== previous[position]);
+          if (changed) {
+            return fail(
+              'unsupported',
+              'The Zeek file changes #fields between concatenated logs. Nothing was imported.',
+            );
+          }
+        }
+        fieldNames = names;
+      } else if (isZeekDirective(body, 'path')) {
+        const nextPath = body.slice('path'.length).replace(/^[ \t]/, '').trim();
+        if (path !== null && path !== nextPath) {
+          return fail(
+            'unsupported',
+            'The Zeek file changes #path between concatenated logs. Nothing was imported.',
+          );
+        }
+        path = nextPath;
       }
       continue;
+    }
+    if (!fieldNames || fieldNames.length === 0) {
+      return fail(
+        'unsupported',
+        'The Zeek file contains data before a valid #fields header. Nothing was imported.',
+      );
     }
     dataLines.push({ row: index + 1, line });
   }
