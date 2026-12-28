@@ -69,7 +69,11 @@ function spaceRow(
   return item;
 }
 
+let stopMenuStatus: (() => void) | null = null;
+
 export function renderMenu(root: HTMLElement, callbacks: MenuCallbacks): void {
+  stopMenuStatus?.();
+  stopMenuStatus = null;
   root.innerHTML = '';
 
   const layout = document.createElement('div');
@@ -392,14 +396,7 @@ function startPixelMap(canvas: HTMLCanvasElement): void {
 /** Backend status line, driven by the app-wide connection monitor (no polling or fetch of its own). */
 function startConnectionStatus(root: HTMLElement): void {
   const text = root.querySelector<HTMLElement>('.menu-status-text');
-  let first = true; // the listener runs once before the menu is attached to the page
-  let stop = (): void => {};
-  stop = connection.subscribe(({ link, connectedBefore }) => {
-    if (!first && !root.isConnected) {
-      stop();
-      return;
-    }
-    first = false;
+  stopMenuStatus = connection.subscribe(({ link, connectedBefore }) => {
     root.classList.toggle('menu-status-ok', link === 'live');
     root.classList.toggle('menu-status-bad', link !== 'live');
     if (text) {
