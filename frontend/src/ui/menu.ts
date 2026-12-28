@@ -5,6 +5,7 @@ import { chipFor } from './connectionState';
 import { appVersion } from './whatsNew';
 import { brandMark, icon } from './icons';
 import { NAV_ITEMS, type NavKey } from './shellRoutes';
+import { mountProductGuide } from './productGuide';
 
 export interface MenuCallbacks {
   onOpen(spaceId: string): void;
@@ -119,10 +120,31 @@ function spaceRow(
 }
 
 let stopMenuStatus: (() => void) | null = null;
+let stopMenuGuide: (() => void) | null = null;
+
+/** Tear down the optional guide's listeners before a re-render or when leaving the workspace. */
+export function disposeMenuGuide(): void {
+  stopMenuGuide?.();
+  stopMenuGuide = null;
+}
+
+function mountGuide(head: HTMLElement, newButton: HTMLButtonElement): HTMLElement {
+  const actions = document.createElement('div');
+  actions.className = 'pg-head-actions';
+  const triggerHost = document.createElement('div');
+  triggerHost.className = 'pg-slot';
+  const panelHost = document.createElement('div');
+  panelHost.className = 'pg-panel-host';
+  actions.append(triggerHost, newButton);
+  head.append(actions);
+  stopMenuGuide = mountProductGuide(triggerHost, panelHost);
+  return panelHost;
+}
 
 export function renderMenu(root: HTMLElement, callbacks: MenuCallbacks, options: { pending?: boolean } = {}): void {
   stopMenuStatus?.();
   stopMenuStatus = null;
+  disposeMenuGuide();
   const previouslyFocused = document.activeElement instanceof HTMLElement && root.contains(document.activeElement)
     ? document.activeElement.dataset.focusKey ?? null
     : null;
@@ -206,7 +228,8 @@ export function renderMenu(root: HTMLElement, callbacks: MenuCallbacks, options:
   newButton.dataset.focusKey = 'new-space';
   newButton.innerHTML = `${icon('plus', 16)}<span>New space</span>`;
   newButton.addEventListener('click', callbacks.onNewSpace);
-  head.append(heading, newButton);
+  head.append(heading);
+  const guidePanelHost = mountGuide(head, newButton);
 
   const roomsSection = document.createElement('section');
   roomsSection.className = 'wk-section';
@@ -244,7 +267,7 @@ export function renderMenu(root: HTMLElement, callbacks: MenuCallbacks, options:
     toolsPendingGrid.className = 'wk-tools';
     toolsPendingGrid.append(toolCard('building'), toolCard('logs'), toolCard('ai'));
     toolsPending.append(toolsHeadPending, toolsPendingGrid);
-    main.append(head, roomsSection, toolsPending);
+    main.append(head, guidePanelHost, roomsSection, toolsPending);
     layout.append(side, main);
     root.append(layout);
     restoreMenuFocus(root, previouslyFocused);
@@ -307,7 +330,7 @@ export function renderMenu(root: HTMLElement, callbacks: MenuCallbacks, options:
     </ul>
   `;
 
-  main.append(head, roomsSection, toolsSection, provenanceSection);
+  main.append(head, guidePanelHost, roomsSection, toolsSection, provenanceSection);
   layout.append(side, main);
   root.append(layout);
 

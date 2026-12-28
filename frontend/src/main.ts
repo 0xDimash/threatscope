@@ -24,7 +24,7 @@ import { clearReplayQuery, mountReplay, type ReplayUi } from './ui/replay';
 import { createPointerGestureGuard } from './ui/pointerGesture';
 import { mountTimeline, type TimelineApi } from './ui/timeline';
 import { clearRoomArcs } from './viz/roomArcs';
-import { renderMenu } from './ui/menu';
+import { disposeMenuGuide, renderMenu } from './ui/menu';
 import { openSpaceEditor } from './ui/newSpace';
 import { showNotice, showNoticeOnce } from './ui/notice';
 import { connection, mountConnectionBanner } from './ui/connection';
@@ -241,6 +241,7 @@ let routeSeq = 0;
 let spacesSettled = false;
 
 function disposePage(): void {
+  disposeMenuGuide();
   try {
     stopPage();
   } catch {

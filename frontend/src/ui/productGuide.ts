@@ -1,6 +1,6 @@
 /**
- * Optional first-run investigation guide. Mounted into any host element; adds a compact
- * "Guide" trigger and a non-modal help panel that is closed until the user opens it.
+ * Optional first-run investigation guide. Mounts a native "Guide" button into the workspace
+ * header and a non-modal inline panel below it, closed until the user opens it.
  *
  * The guide only links to existing routes and explains their provenance and recovery paths.
  * It makes no network, storage, telemetry or AI calls, starts no timers, and saves nothing.
@@ -51,7 +51,7 @@ function section(title: string, open = false): { details: HTMLDetailsElement; bo
   return { details, body };
 }
 
-export function mountProductGuide(host: HTMLElement): () => void {
+export function mountProductGuide(host: HTMLElement, panelHost: HTMLElement = host): () => void {
   mountCount += 1;
   const uid = `pg-${mountCount}`;
   const titleId = `${uid}-title`;
@@ -71,6 +71,7 @@ export function mountProductGuide(host: HTMLElement): () => void {
   trigger.setAttribute('aria-controls', panelId);
   trigger.setAttribute('aria-haspopup', 'dialog');
   trigger.setAttribute('aria-label', 'Open investigation guide');
+  trigger.dataset.focusKey = 'guide';
 
   const panel = el('section', 'pg-panel');
   panel.id = panelId;
@@ -160,7 +161,7 @@ export function mountProductGuide(host: HTMLElement): () => void {
     ),
     paragraph(
       'pg-fine',
-      'Previewed in browser memory only: nothing is sent or uploaded, records are not saved, and the scene and risk scores stay unchanged. Preview records are not live risk or confirmed detections.',
+      'Previewed in browser memory only: nothing is sent or uploaded, records are not saved, and the scene and risk scores stay unchanged. Asset matching uses only the inventory already loaded in this session (open a Room first to load it); opening Logs makes no backend request. Preview records are not live risk or confirmed detections.',
     ),
     linkRow({ href: '#/logs', label: 'Open local log preview', snippet: '#/logs' }, signal, closeForNavigation),
     el('code', 'pg-snippet', 'normalized JSON · suricata eve.json · zeek notice.log · syslog RFC 5424'),
@@ -175,7 +176,7 @@ export function mountProductGuide(host: HTMLElement): () => void {
     ),
     paragraph(
       'pg-fine',
-      'Keep write tools disabled; external AI may forward data or cost money only when optional backend analysis is enabled. Recorded replay events are not stored, so MCP lookups cannot find them.',
+      'Keep write tools disabled. An external AI client may have independent pricing and data policies regardless of optional backend analysis, and data it reads can leave this computer. Optional backend analysis only controls calls made by the local backend. Recorded replay events are not stored, so MCP lookups cannot find them.',
     ),
     linkRow({ href: '#/ai', label: 'Open AI & MCP guide', snippet: '#/ai' }, signal, closeForNavigation),
     el('code', 'pg-snippet', 'THREATSCOPE_ALLOW_CHANGES=false'),
@@ -211,7 +212,8 @@ export function mountProductGuide(host: HTMLElement): () => void {
 
   body.append(office.details, replay.details, logs.details, ai.details, recovery.details);
   panel.append(head, body);
-  root.append(trigger, panel);
+  root.append(trigger);
+  panelHost.append(panel);
 
   trigger.addEventListener(
     'click',
@@ -226,7 +228,8 @@ export function mountProductGuide(host: HTMLElement): () => void {
     'keydown',
     (event) => {
       if (!open || event.key !== 'Escape') return;
-      if (!root.contains(document.activeElement)) return;
+      const active = document.activeElement;
+      if (!root.contains(active) && !panel.contains(active)) return;
       event.preventDefault();
       setOpen(false, 'trigger');
     },
@@ -240,5 +243,6 @@ export function mountProductGuide(host: HTMLElement): () => void {
     disposed = true;
     controller.abort();
     root.remove();
+    panel.remove();
   };
 }

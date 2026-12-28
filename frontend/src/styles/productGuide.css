@@ -1,15 +1,24 @@
-/* Optional first-run investigation guide. Restrained shell tokens only; sans UI, mono snippets. */
+/* Optional first-run investigation guide. Inline in the workspace flow; restrained shell tokens only. */
 
 .pg {
+  display: flex;
   font-family: var(--font-ui);
   color: var(--text);
 }
 
+.pg-head-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex: none;
+}
+
+.pg-slot {
+  display: flex;
+}
+
 .pg-trigger {
-  position: fixed;
-  left: 14px;
-  bottom: 14px;
-  z-index: 23;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -17,15 +26,22 @@
   min-height: 44px;
   padding: 0 14px;
   border: 1px solid var(--border-strong);
-  border-radius: 999px;
+  border-radius: var(--radius);
   background: var(--surface-1);
-  color: var(--text);
+  color: var(--text-2);
   font: 600 12.5px/1 var(--font-ui);
+  white-space: nowrap;
   cursor: pointer;
   transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
 }
 
 .pg-trigger:hover {
+  border-color: var(--accent);
+  background: var(--surface-2);
+  color: var(--accent-strong);
+}
+
+.pg-trigger[aria-expanded='true'] {
   border-color: var(--accent);
   background: var(--surface-2);
   color: var(--accent-strong);
@@ -40,14 +56,10 @@
 }
 
 .pg-panel {
-  position: fixed;
-  left: 14px;
-  bottom: 68px;
-  z-index: 23;
   display: flex;
   flex-direction: column;
-  width: min(392px, calc(100vw - 28px));
-  max-height: min(72dvh, 660px);
+  width: 100%;
+  margin-bottom: 28px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
   background: var(--bg-deep);
@@ -115,9 +127,7 @@
 }
 
 .pg-body {
-  padding: 10px 12px 12px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  padding: 10px 14px 12px;
 }
 
 .pg-note {
@@ -272,18 +282,17 @@
 }
 
 @media (max-width: 899px), (max-height: 500px) and (max-width: 950px) {
+  .pg-head-actions {
+    align-self: stretch;
+  }
+
   .pg-trigger {
-    left: auto;
-    right: 10px;
-    bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+    padding: 0 14px;
+    font-size: 13px;
   }
 
   .pg-panel {
-    left: 8px;
-    right: 8px;
-    bottom: calc(120px + env(safe-area-inset-bottom, 0px));
-    width: auto;
-    max-height: min(56dvh, 560px);
+    margin-bottom: 20px;
   }
 }
 
@@ -295,6 +304,7 @@
   }
 }
 
-body.figure-mode .pg {
+body.figure-mode .pg,
+body.figure-mode .pg-panel {
   display: none;
 }

@@ -13,6 +13,8 @@ const fs = (await import('node:' + 'fs')) as Fs;
 const cwd = (globalThis as unknown as { process: { cwd(): string } }).process.cwd();
 const source = fs.readFileSync(`${cwd}/src/ui/productGuide.ts`, 'utf8');
 const css = fs.readFileSync(`${cwd}/src/styles/productGuide.css`, 'utf8');
+const menuSource = fs.readFileSync(`${cwd}/src/ui/menu.ts`, 'utf8');
+const mainSource = fs.readFileSync(`${cwd}/src/main.ts`, 'utf8');
 
 let failures = 0;
 function check(name: string, ok: boolean, detail?: string): void {
@@ -26,8 +28,8 @@ function check(name: string, ok: boolean, detail?: string): void {
 
 // ---- public API and real route integration
 check(
-  'exports mountProductGuide(host): cleanup',
-  /export function mountProductGuide\(host: HTMLElement\): \(\) => void/.test(source),
+  'exports mountProductGuide(host, panelHost?): cleanup',
+  /export function mountProductGuide\(host: HTMLElement, panelHost: HTMLElement = host\): \(\) => void/.test(source),
 );
 check('imports its stylesheet', source.includes("import '../styles/productGuide.css';"));
 check('links to the synthetic office route', source.includes("href: '#/building'") && source.includes("snippet: '#/building'"));
@@ -63,10 +65,16 @@ const requiredCopy: ReadonlyArray<readonly [string, RegExp]> = [
   ['Syslog RFC 5424 format', /Syslog RFC 5424/],
   ['log preview is not sent', /nothing is sent or uploaded/i],
   ['log preview is not live risk', /not live risk or confirmed detections/i],
+  ['logs use cached session inventory only', /inventory already loaded in this session/i],
+  ['logs direct route makes no backend request', /opening Logs makes no backend request/i],
   ['AI/MCP read-only guidance', /read-only setup guidance/i],
   ['external client', /external client/i],
   ['write tools disabled', /write tools disabled/i],
   ['read-only env snippet', /THREATSCOPE_ALLOW_CHANGES=false/],
+  [
+    'external AI pricing and data policies are independent of backend analysis',
+    /independent pricing and data policies regardless of optional backend analysis/i,
+  ],
   ['provenance explanation', /Provenance[\s\S]*synthetic fixtures/i],
   ['empty list recovery', /Empty lists[\s\S]*longer window or Demo/i],
   ['offline recovery', /Offline[\s\S]*plays offline[\s\S]*retry/i],
@@ -93,7 +101,8 @@ const forbidden: ReadonlyArray<readonly [string, RegExp]> = [
   ['window.open', /window\.open/],
   ['timers', /\bset(?:Timeout|Interval)\s*\(/],
   ['telemetry APIs', /analytics|\bgtag\b|trackEvent|reportEvent/i],
-  ['marketing copy', /upgrade|pricing|subscribe|newsletter|limited offer/i],
+  ['marketing copy', /upgrade|subscribe|newsletter|limited offer/i],
+  ['misleading cost caveat', /cost money only when optional backend analysis|only when optional backend analysis is enabled/i],
   ['fake progress UI', /progressbar|role="progress"|Step \d+ of/i],
 ];
 for (const [name, pattern] of forbidden) {
@@ -114,7 +123,9 @@ const accessibility: ReadonlyArray<readonly [string, RegExp]> = [
   ['focus moves into panel', /panel\.focus\(\)/],
   ['focus returns to trigger', /trigger\.focus\(\)/],
   ['cleanup aborts listeners', /controller\.abort\(\)/],
-  ['cleanup removes root', /root\.remove\(\)/],
+  ['cleanup removes trigger root', /root\.remove\(\)/],
+  ['cleanup removes panel', /panel\.remove\(\)/],
+  ['Escape checks trigger and panel containment', /!root\.contains\(active\) && !panel\.contains\(active\)/],
 ];
 for (const [name, pattern] of accessibility) {
   check(`has ${name}`, pattern.test(source));
@@ -122,6 +133,9 @@ for (const [name, pattern] of accessibility) {
 
 // ---- visual contract: shell tokens, system sans + mono snippets, 44px targets, mobile/desktop
 check('uses system sans UI font token', css.includes('font-family: var(--font-ui)'));
+check('is inline, not a fixed floating overlay', !/position:\s*fixed/.test(css));
+check('header actions wrap beside the existing New space control', /\.pg-head-actions\s*\{[\s\S]*?flex-wrap: wrap;/.test(css));
+check('panel flows inline at full content width', /\.pg-panel\s*\{[\s\S]*?width: 100%;/.test(css));
 check('uses mono token for evidence snippets', /\.pg-snippet\s*\{[\s\S]*?font-family: var\(--font-mono\)/.test(css));
 check('uses restrained shell color tokens', /var\(--surface-1\)/.test(css) && /var\(--text-3\)/.test(css) && /var\(--accent\)/.test(css));
 check('contains no hard-coded CSS colors', !/#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/.test(css));
@@ -130,19 +144,40 @@ check('close target is 44px square', /\.pg-close\s*\{[\s\S]*?width: 44px;[\s\S]*
 check('link targets are at least 44px', /\.pg-link\s*\{[\s\S]*?min-height: 44px;/.test(css));
 check('section summaries are at least 44px', /\.pg-section > summary\s*\{[\s\S]*?min-height: 44px;/.test(css));
 check('panel hidden state is explicit', /\.pg-panel\[hidden\]\s*\{\s*display: none;/.test(css));
-check('desktop panel is clamped to the viewport', css.includes('width: min(392px, calc(100vw - 28px));'));
 check('uses the shared compact query', css.includes(`@media ${COMPACT_QUERY}`));
 const compactCss = css.slice(css.indexOf(`@media ${COMPACT_QUERY}`));
 check(
-  'compact layout anchors the guide safely',
-  compactCss.includes('.pg-panel') &&
-    compactCss.includes('left: 8px;') &&
-    compactCss.includes('right: 8px;') &&
-    compactCss.includes('width: auto;') &&
-    compactCss.includes('safe-area-inset-bottom'),
+  'compact layout keeps the grid/header actions and panel in flow',
+  compactCss.includes('.pg-head-actions') &&
+    compactCss.includes('align-self: stretch;') &&
+    compactCss.includes('.pg-panel') &&
+    compactCss.includes('margin-bottom: 20px;'),
 );
 check('respects reduced motion', css.includes('@media (prefers-reduced-motion: reduce)'));
-check('hides in figure mode', css.includes('body.figure-mode .pg'));
+check('hides in figure mode', css.includes('body.figure-mode .pg') && css.includes('body.figure-mode .pg-panel'));
+
+// ---- workspace mount and route lifecycle
+check(
+  'mounts trigger inside Workspace header actions beside New space',
+  menuSource.includes("import { mountProductGuide } from './productGuide'") &&
+    menuSource.includes("actions.className = 'pg-head-actions'") &&
+    menuSource.includes('actions.append(triggerHost, newButton)') &&
+    menuSource.includes('mountProductGuide(triggerHost, panelHost)'),
+);
+check(
+  'panel is placed inline after the Workspace header in pending and final views',
+  menuSource.includes('main.append(head, guidePanelHost, roomsSection, toolsPending)') &&
+    menuSource.includes('main.append(head, guidePanelHost, roomsSection, toolsSection, provenanceSection)'),
+);
+check(
+  're-render tears down the previous guide before clearing the root',
+  /export function renderMenu\([\s\S]*?disposeMenuGuide\(\);\s*const previouslyFocused[\s\S]*?root\.innerHTML = ''/.test(menuSource),
+);
+check(
+  'route lifecycle disposes the guide with the page',
+  mainSource.includes('import { disposeMenuGuide, renderMenu }') &&
+    /function disposePage\(\): void \{\s*disposeMenuGuide\(\);/.test(mainSource),
+);
 
 if (failures > 0) throw new Error(`${failures} product guide check(s) failed`);
 console.log('productGuide: ok');
