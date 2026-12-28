@@ -494,6 +494,50 @@
   line-height: 1;
 }
 
+.ts-import-export {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--tsi-line);
+  border-radius: 10px;
+  background: var(--tsi-bg-deep);
+}
+
+.ts-import-export-title {
+  margin: 0;
+  color: var(--tsi-text);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.ts-import-export-copy {
+  margin: 0;
+  max-width: 78ch;
+  color: var(--tsi-muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.ts-import-export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  max-width: 100%;
+  min-width: 0;
+  margin-top: 2px;
+}
+
+.ts-import-export-actions .ts-import-hint {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .ts-import-notes {
   display: flex;
   flex-direction: column;
@@ -999,6 +1043,15 @@
 }
 
 @media (max-width: 460px) {
+  .ts-import-export-actions {
+    align-items: stretch;
+    width: 100%;
+  }
+
+  .ts-import-export-actions .ts-import-btn {
+    width: 100%;
+    white-space: normal;
+  }
   .ts-import-actions .ts-import-btn {
     width: 100%;
   }
