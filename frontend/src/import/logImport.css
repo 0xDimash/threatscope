@@ -2,15 +2,19 @@
    module can be mounted inside the existing dark, monochrome ThreatScope shell. */
 
 .ts-import {
-  --tsi-bg: #000000;
-  --tsi-surface: #080808;
-  --tsi-surface-raised: #0d0d0d;
-  --tsi-line: #1e1e1e;
-  --tsi-line-strong: #363636;
-  --tsi-text: #eceef1;
-  --tsi-muted: #a4a8ae;
-  --tsi-dim: #858990;
-  --tsi-mono: 'SF Mono', Consolas, 'JetBrains Mono', Menlo, monospace;
+  --tsi-bg: var(--bg, #0a0b0d);
+  --tsi-bg-deep: var(--bg-deep, #07080a);
+  --tsi-surface: var(--surface-1, #111318);
+  --tsi-surface-raised: var(--surface-2, #171a21);
+  --tsi-line: var(--border, #252a33);
+  --tsi-line-strong: var(--border-strong, #3b4352);
+  --tsi-text: var(--text, #eceef2);
+  --tsi-muted: var(--text-2, #b8bec8);
+  --tsi-dim: var(--text-3, #9098a4);
+  --tsi-accent: var(--accent, #8cc2ff);
+  --tsi-danger: var(--danger, #ff9a9a);
+  --tsi-mono: var(--font-mono, 'SF Mono', ui-monospace, 'JetBrains Mono', Consolas, Menlo, monospace);
+  --tsi-sans: var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif);
   box-sizing: border-box;
   width: 100%;
   max-width: 1180px;
@@ -19,8 +23,8 @@
   color: var(--tsi-text);
   background: var(--tsi-bg);
   color-scheme: dark;
-  font-family: var(--tsi-mono);
-  font-size: 13px;
+  font-family: var(--tsi-sans);
+  font-size: 13.5px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
@@ -32,7 +36,7 @@
 }
 
 .ts-import :is(button, input, select, summary):focus-visible {
-  outline: 2px solid #ffffff;
+  outline: 2px solid var(--tsi-accent);
   outline-offset: 2px;
 }
 
@@ -52,6 +56,7 @@
 .ts-import-eyebrow {
   margin: 0;
   color: var(--tsi-muted);
+  font-family: var(--tsi-mono);
   font-size: 10.5px;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -59,7 +64,7 @@
 
 .ts-import-title {
   margin: 0;
-  color: #ffffff;
+  color: var(--tsi-text);
   font-size: clamp(25px, 3.4vw, 34px);
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -93,7 +98,7 @@
 
 .ts-import-card {
   padding: 16px;
-  background: linear-gradient(180deg, #0b0b0b 0%, #070707 100%);
+  background: linear-gradient(180deg, var(--tsi-surface) 0%, var(--tsi-bg-deep) 100%);
 }
 
 .ts-import-card-head {
@@ -106,7 +111,7 @@
 
 .ts-import-card-title {
   margin: 0;
-  color: #ffffff;
+  color: var(--tsi-text);
   font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -119,7 +124,7 @@
   padding: 3px 9px;
   border: 1px solid var(--tsi-line-strong);
   border-radius: 999px;
-  color: #ffffff;
+  color: var(--tsi-text);
   font-size: 9.5px;
   font-weight: 600;
   letter-spacing: 0.1em;
@@ -144,6 +149,7 @@
 .ts-import-field-label,
 .ts-import-filter-label {
   color: var(--tsi-muted);
+  font-family: var(--tsi-mono);
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.12em;
@@ -156,7 +162,7 @@
   padding: 8px 10px;
   border: 1px solid var(--tsi-line-strong);
   border-radius: 8px;
-  background: #050505;
+  background: var(--tsi-bg-deep);
   color: var(--tsi-muted);
   font: inherit;
   font-size: 12px;
@@ -165,16 +171,16 @@
 }
 
 .ts-import-fileinput:hover {
-  border-color: #6a6d73;
+  border-color: var(--tsi-accent);
 }
 
 .ts-import-fileinput::file-selector-button {
   margin-right: 12px;
   padding: 9px 14px;
-  border: 1px solid #ffffff;
+  border: 1px solid var(--tsi-line-strong);
   border-radius: 6px;
-  background: #ffffff;
-  color: #000000;
+  background: var(--tsi-surface-raised);
+  color: var(--tsi-text);
   font: inherit;
   font-size: 12px;
   font-weight: 600;
@@ -183,8 +189,8 @@
 }
 
 .ts-import-fileinput::file-selector-button:hover {
-  background: #d9dce1;
-  border-color: #d9dce1;
+  background: var(--tsi-surface-raised);
+  border-color: var(--tsi-accent);
 }
 
 .ts-import-hint {
@@ -216,7 +222,7 @@
   padding: 8px 10px;
   border: 1px solid var(--tsi-line-strong);
   border-radius: 8px;
-  background-color: #050505;
+  background-color: var(--tsi-bg-deep);
   color: var(--tsi-text);
   font: inherit;
   font-size: 12px;
@@ -225,7 +231,7 @@
 }
 
 .ts-import-select:hover:not(:disabled) {
-  border-color: #6a6d73;
+  border-color: var(--tsi-accent);
 }
 
 .ts-import-select:disabled {
@@ -241,7 +247,7 @@
   padding: 8px 14px;
   border: 1px solid var(--tsi-line-strong);
   border-radius: 8px;
-  background: #0d0d0d;
+  background: var(--tsi-surface-raised);
   color: var(--tsi-text);
   font: inherit;
   font-size: 11.5px;
@@ -254,9 +260,9 @@
 }
 
 .ts-import-btn:hover:not(:disabled) {
-  border-color: #ffffff;
-  background: #141414;
-  color: #ffffff;
+  border-color: var(--tsi-accent);
+  background: var(--tsi-surface-raised);
+  color: var(--tsi-text);
 }
 
 .ts-import-btn:disabled {
@@ -270,7 +276,7 @@
 }
 
 .ts-import-btn-quiet:hover:not(:disabled) {
-  background: #111111;
+  background: var(--tsi-surface-raised);
 }
 
 .ts-import-secondary-actions {
@@ -295,8 +301,8 @@
 }
 
 .ts-import[aria-busy='true'] .ts-import-status {
-  border-left-color: #ffffff;
-  color: #ffffff;
+  border-left-color: var(--tsi-accent);
+  color: var(--tsi-text);
 }
 
 /* ---------- guide ---------- */
@@ -312,7 +318,7 @@
   gap: 10px;
   min-height: 46px;
   padding: 12px 16px;
-  color: #ffffff;
+  color: var(--tsi-text);
   font-size: 11.5px;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -352,12 +358,12 @@
 
 .ts-import-guide-item + .ts-import-guide-item {
   padding-top: 12px;
-  border-top: 1px solid #141414;
+  border-top: 1px solid var(--tsi-surface-raised);
 }
 
 .ts-import-guide-item h3 {
   margin: 0 0 3px;
-  color: #ffffff;
+  color: var(--tsi-text);
   font-size: 11.5px;
   font-weight: 600;
 }
@@ -374,7 +380,7 @@
   padding: 10px 11px;
   border: 1px solid var(--tsi-line);
   border-radius: 8px;
-  background: #050505;
+  background: var(--tsi-bg-deep);
   color: var(--tsi-muted);
   font-size: 10.5px;
   line-height: 1.6;
@@ -398,7 +404,7 @@
 
 .ts-import-result-title {
   margin: 0;
-  color: #ffffff;
+  color: var(--tsi-text);
   font-size: 17px;
   font-weight: 600;
   letter-spacing: -0.01em;
@@ -424,21 +430,21 @@
 
 .ts-import-error {
   padding: 16px;
-  border: 1px solid #4a3030;
-  border-left: 3px solid #ff9a9a;
+  border: 1px solid var(--tsi-line-strong);
+  border-left: 3px solid var(--tsi-danger);
   border-radius: 10px;
-  background: #100b0b;
+  background: var(--tsi-bg-deep);
 }
 
 .ts-import-error h3 {
   margin: 0 0 6px;
-  color: #ffffff;
+  color: var(--tsi-text);
   font-size: 13px;
 }
 
 .ts-import-error p {
   margin: 0;
-  color: #ead4d4;
+  color: var(--tsi-text);
   font-size: 12px;
   line-height: 1.6;
   overflow-wrap: anywhere;
@@ -482,7 +488,7 @@
 
 .ts-import-stat dd {
   margin: 5px 0 0;
-  color: #ffffff;
+  color: var(--tsi-text);
   font-size: 21px;
   font-variant-numeric: tabular-nums;
   line-height: 1;
@@ -507,21 +513,21 @@
 }
 
 .ts-import-note strong {
-  color: #ffffff;
+  color: var(--tsi-text);
   font-weight: 600;
 }
 
 .ts-import-issues {
   padding: 12px;
-  border: 1px solid #3a2c2c;
+  border: 1px solid var(--tsi-line-strong);
   border-radius: 10px;
-  background: #0b0909;
+  background: var(--tsi-bg-deep);
   min-width: 0;
 }
 
 .ts-import-issues h3 {
   margin: 0 0 8px;
-  color: #ffffff;
+  color: var(--tsi-text);
   font-size: 10.5px;
   font-weight: 600;
   letter-spacing: 0.1em;
@@ -536,7 +542,7 @@
   margin: 0;
   padding: 0;
   overflow: auto;
-  color: #dccdcd;
+  color: var(--tsi-text);
   font-size: 11px;
   line-height: 1.5;
   list-style: none;
@@ -551,7 +557,7 @@
 
 .ts-import-issue-row {
   flex: none;
-  color: #ffffff;
+  color: var(--tsi-text);
   font-variant-numeric: tabular-nums;
 }
 
@@ -613,7 +619,7 @@
   overflow-x: auto;
   border: 1px solid var(--tsi-line);
   border-radius: 10px;
-  background: #070707;
+  background: var(--tsi-surface);
   -webkit-overflow-scrolling: touch;
 }
 
@@ -622,7 +628,7 @@
 }
 
 .ts-import-tablewrap:focus-visible {
-  outline: 2px solid #ffffff;
+  outline: 2px solid var(--tsi-accent);
   outline-offset: 2px;
 }
 
@@ -647,7 +653,7 @@
 .ts-import-table th {
   padding: 10px 12px;
   border-bottom: 1px solid var(--tsi-line-strong);
-  background: #0a0a0a;
+  background: var(--tsi-surface);
   color: var(--tsi-muted);
   font-size: 9.5px;
   font-weight: 600;
@@ -659,8 +665,9 @@
 
 .ts-import-table td {
   padding: 11px 12px;
-  border-bottom: 1px solid #161616;
+  border-bottom: 1px solid var(--tsi-line);
   color: var(--tsi-text);
+  font-family: var(--tsi-mono);
   font-size: 11.5px;
   line-height: 1.5;
   overflow-wrap: anywhere;
@@ -684,7 +691,7 @@
 }
 
 .ts-row-num {
-  color: #ffffff;
+  color: var(--tsi-text);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -714,14 +721,14 @@
 }
 
 .ts-time {
-  color: #e1e4e8;
+  color: var(--tsi-text);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .ts-type {
   display: block;
-  color: #ffffff;
+  color: var(--tsi-text);
   font-weight: 600;
 }
 
@@ -732,7 +739,7 @@
   padding: 2px 8px;
   border: 1px solid var(--tsi-line-strong);
   border-radius: 999px;
-  color: #ffffff;
+  color: var(--tsi-text);
   font-size: 9.5px;
   font-weight: 600;
   letter-spacing: 0.08em;
@@ -750,34 +757,34 @@
 }
 
 .ts-sev.is-critical {
-  border-color: #ffffff;
-  background: #ffffff;
-  color: #000000;
+  border-color: var(--tsi-text);
+  background: var(--tsi-text);
+  color: var(--tsi-bg);
 }
 
 .ts-sev.is-high {
-  border-color: #ffffff;
-  color: #ffffff;
+  border-color: var(--tsi-text);
+  color: var(--tsi-text);
 }
 
 .ts-sev.is-medium {
-  border-color: #9a9ea6;
-  color: #e8eaed;
+  border-color: var(--tsi-muted);
+  color: var(--tsi-text);
 }
 
 .ts-sev.is-low {
-  border-color: #555555;
-  color: #c3c6cb;
+  border-color: var(--tsi-line-strong);
+  color: var(--tsi-muted);
 }
 
 .ts-sev.is-info {
-  border-color: #383838;
-  color: #a4a8ae;
+  border-color: var(--tsi-line);
+  color: var(--tsi-muted);
 }
 
 .ts-asset-name {
   display: block;
-  color: #ffffff;
+  color: var(--tsi-text);
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -787,19 +794,19 @@
   padding: 2px 7px;
   border: 1px dashed var(--tsi-line-strong);
   border-radius: 4px;
-  color: #d5d8dd;
+  color: var(--tsi-muted);
   font-size: 10px;
   letter-spacing: 0.03em;
   line-height: 1.4;
 }
 
 .ts-asset-state.is-ambiguous {
-  border-color: #ffffff;
-  color: #ffffff;
+  border-color: var(--tsi-text);
+  color: var(--tsi-text);
 }
 
 .ts-asset-state.is-unmapped {
-  border-color: #3a3a3a;
+  border-color: var(--tsi-line);
   color: var(--tsi-muted);
 }
 
@@ -815,7 +822,7 @@
 
 .ts-import-empty h3 {
   margin: 0 0 6px;
-  color: #ffffff;
+  color: var(--tsi-text);
   font-size: 13px;
 }
 
@@ -853,29 +860,19 @@
 
 /* ---------- responsive ---------- */
 
-@media (max-width: 860px) {
+@media (max-width: 899px), (max-height: 500px) and (max-width: 950px) {
   .ts-import-layout {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .ts-import-summary {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 720px) {
-  .ts-import {
-    padding-right: 14px;
-    padding-left: 14px;
-  }
-
   .ts-import-fileinput {
     min-height: 44px;
-    padding: 7px 9px;
+    font-size: 13px;
   }
 
   .ts-import-fileinput::file-selector-button {
     padding: 10px 14px;
+    font-size: 13px;
   }
 
   .ts-import-btn,
@@ -883,23 +880,16 @@
   .ts-import-filter .ts-import-select,
   .ts-import-clear {
     min-height: 44px;
+    font-size: 13px;
   }
 
   .ts-import-guide summary {
     min-height: 48px;
-  }
-
-  .ts-import-summary {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    font-size: 13px;
   }
 
   .ts-import-filter {
     flex-basis: 100%;
-  }
-
-  .ts-import-filter-meta {
-    flex: 1 1 100%;
-    margin-left: 0;
   }
 
   .ts-import-tablewrap {
@@ -949,13 +939,14 @@
     min-width: 0;
     padding: 0;
     border: 0;
-    font-size: 11.5px;
+    font-size: 12px;
   }
 
   .ts-import-table td::before {
     content: attr(data-label);
     color: var(--tsi-muted);
-    font-size: 9px;
+    font-family: var(--tsi-sans);
+    font-size: 9.5px;
     font-weight: 600;
     letter-spacing: 0.1em;
     line-height: 1.4;
@@ -982,6 +973,28 @@
 
   .ts-import-table .ts-time {
     white-space: normal;
+  }
+}
+
+@media (max-width: 860px) {
+  .ts-import-summary {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .ts-import {
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+
+  .ts-import-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ts-import-filter-meta {
+    flex: 1 1 100%;
+    margin-left: 0;
   }
 }
 

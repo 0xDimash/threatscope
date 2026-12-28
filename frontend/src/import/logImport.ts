@@ -1,5 +1,6 @@
 import type { Asset } from '../types/contract';
 import { eventTypeLabel } from '../ui/assetInfo';
+import { COMPACT_QUERY } from '../ui/compact';
 import { ALL_FILTERS, filterRecords, type RecordFilters } from './filters';
 import { SYNTHETIC_SAMPLE } from './fixtures';
 import { MAX_FILE_BYTES, MAX_LINE_CHARS, MAX_RECORDS, parseImportBytes } from './parse';
@@ -164,6 +165,7 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
 
   const listenerController = new AbortController();
   const signal = listenerController.signal;
+  const compactQuery = window.matchMedia(COMPACT_QUERY);
 
   const state = {
     result: null as ImportSuccess | null,
@@ -340,8 +342,13 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
   filtersBar.append(severityFilterField.label, formatFilterField.label, matchFilterField.label, filterCountEl, clearFiltersBtn);
 
   const tableWrap = el('div', 'ts-import-tablewrap');
-  tableWrap.tabIndex = -1;
+  tableWrap.tabIndex = compactQuery.matches ? -1 : 0;
+  tableWrap.setAttribute('role', 'region');
+  tableWrap.setAttribute('aria-label', 'Imported records with local asset links');
   tableWrap.hidden = true;
+  compactQuery.addEventListener('change', () => {
+    tableWrap.tabIndex = compactQuery.matches ? -1 : 0;
+  }, { signal });
   const table = el('table', 'ts-import-table');
   const caption = el('caption', '', 'Unique imported records with local asset links');
   const thead = el('thead');
