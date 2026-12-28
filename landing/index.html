@@ -54,7 +54,7 @@
         </svg>
       </button>
       <details class="lang">
-        <summary aria-label="Language">ENG</summary>
+        <summary><span class="sr-only">Language </span>ENG</summary>
         <div>
           <a href="/" hreflang="en" lang="en" aria-current="page">English</a>
           <a href="/ru/" hreflang="ru" lang="ru">Русский</a>
@@ -73,7 +73,7 @@
           <div class="scrim" aria-hidden="true"></div>
           <div class="tags"></div>
           <div class="strip" role="group" aria-label="Incident time" hidden>
-            <output class="strip-time">0:00</output>
+            <span class="strip-time" aria-hidden="true">0:00</span>
             <div class="strip-ticks" aria-hidden="true"></div>
             <input class="strip-range" type="range" min="0" max="59" step="0.1" value="30" disabled aria-label="Second of the incident" />
           </div>
@@ -171,7 +171,7 @@
       </div>
 
       <div class="ground">
-        <section class="who" id="who" aria-labelledby="who-title">
+        <section class="who" id="who" tabindex="-1" aria-labelledby="who-title">
           <h2 id="who-title">Who it helps</h2>
           <dl>
             <div><dt>People on watch</dt><dd>see which device is in trouble first, without reading every line.</dd></div>
