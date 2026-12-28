@@ -26,8 +26,8 @@ Each version has the same four headings, and a heading is left out when it is em
 
 1. Rename the `Unreleased` heading to the new version and date, and open a fresh `Unreleased` above it.
 2. Set the same number in `frontend/package.json`, `backend/pyproject.toml` and the `version=` in
-   `backend/app/main.py`. All three say `0.6.0`.
-3. Tag the merge commit: `git tag -a v0.6.0 -m "0.6.0" <commit> && git push origin v0.6.0`.
+   `backend/app/main.py`. All three say `0.6.1`.
+3. Tag the merge commit: `git tag -a v0.6.1 -m "0.6.1" <commit> && git push origin v0.6.1`.
 
 Versions 0.1.0 to 0.3.0 below were assigned afterwards, one per sprint. They are not git tags yet;
 earlier headings give the commit to tag. 0.4.0 and later are tagged normally on their merge
@@ -36,6 +36,36 @@ commits after merge, not retroactively assigned.
 ---
 
 ## Unreleased
+
+---
+
+## 0.6.1 — 2026-12-29
+
+**Warm graphite visual polish**
+
+### Changed
+
+- **Warm graphite and jade semantic tokens.** Surfaces, borders and text use restrained
+  warm-charcoal tones; jade marks current and selected state, cream is reserved for primary
+  actions, and severity and provenance keep shape and text labels alongside colour.
+- **Flatter typographic shell and tool pages.** Navigation, workspace rows, cards and dividers
+  rely on type hierarchy and hairline rules across the shell header, dialogs and room HUD, and
+  Logs, AI and Building pages share the same flat cards, tabs, rules and focus treatment.
+- **Hosted metrics versus local log import clarification.** Documentation now states that local
+  log import and the redacted summary never send files or records, while the hosted site may
+  separately load static assets and emit hosting-platform page performance metrics; it no
+  longer implies the hosted page makes zero network requests.
+
+### Fixed
+
+- **Compact and landscape accessibility.** Compact and landscape layouts use 44 px tap targets
+  for visible controls (the documented 36 px room-builder grid cells remain above the 24 px
+  minimum), keep top-rail focus rings inside their bounds, trap and restore dialog focus, avoid
+  horizontal overflow, and disable transitions and animations under reduced motion.
+- **Contrast and readability.** Core token pairs and 31 rendered views pass contrast checks
+  (lowest rendered text 6.10:1, no text samples below 4.5:1), read-only AI code blocks and
+  What's-new summary rows reach 44 px in compact layouts, and the mobile modal footer contrast
+  reaches 7:1. Verified in `frontend/ART-DIRECTION-20261229.md`.
 
 ---
 
