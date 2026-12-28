@@ -29,6 +29,7 @@ import {
   type PickDescription,
 } from './buildingData';
 import { mountBuildingDiscovery, type BuildingDiscoveryHandle, type BuildingSearchResult } from './buildingDiscovery';
+import { mountBuildingFloorPicker, type BuildingFloorPickerHandle } from './buildingFloorPicker';
 import { icon } from './icons';
 import { createPointerGestureGuard } from './pointerGesture';
 import {
@@ -155,6 +156,7 @@ function startBuilding(
   let activeEvent: number | null = null;
   let selectedPick: PickDescription | null = null;
   let discovery: BuildingDiscoveryHandle | null = null;
+  let floorPicker: BuildingFloorPickerHandle | null = null;
 
   page.innerHTML = `
     <div class="bld">
@@ -189,9 +191,12 @@ function startBuilding(
           <button type="button" class="bld-clear" id="bld-clear-evidence" hidden>Clear evidence</button>
         </section>
       </aside>
-      <div class="bld-stage">
-        <canvas id="building-canvas" class="bld-canvas" role="img" aria-label="3D office building demonstration"></canvas>
-        <div class="bld-stage-tag" aria-hidden="true">Synthetic office · demo fixtures</div>
+      <div class="bld-stage bld-stage--picker">
+        <div class="bld-stage-canvas">
+          <canvas id="building-canvas" class="bld-canvas" role="img" aria-label="3D office building demonstration"></canvas>
+          <div class="bld-stage-tag" aria-hidden="true">Synthetic office · demo fixtures</div>
+        </div>
+        <div id="bld-floor-picker" class="bld-floor-picker-host"></div>
       </div>
     </div>
   `;
@@ -263,6 +268,7 @@ function startBuilding(
       button.setAttribute('aria-pressed', String(active));
     });
     discovery?.refreshView();
+    floorPicker?.refreshView();
   }
 
   function changeView(view: BuildingView): boolean {
@@ -546,12 +552,22 @@ function startBuilding(
       onActivate: activateEntry,
     });
   }
+  const floorPickerHost = page.querySelector<HTMLElement>('#bld-floor-picker');
+  if (floorPickerHost) {
+    floorPicker = mountBuildingFloorPicker(floorPickerHost, {
+      model,
+      getView: () => currentView,
+      onActivate: changeView,
+    });
+  }
   announce('Synthetic office ready. Demo fixtures only.');
 
   // Track the scene on the outer handle so dispose always reaches it, even before any event.
   (page as HTMLElement & { __bldScene?: BuildingSceneLike }).__bldScene = scene;
 
   return () => {
+    floorPicker?.();
+    floorPicker = null;
     discovery?.();
     discovery = null;
     abort.abort();

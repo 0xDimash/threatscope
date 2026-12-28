@@ -357,3 +357,102 @@
     transition: none;
   }
 }
+
+/* ----- Integrated building-page stage layout: picker is a reserved sibling of the canvas -----
+   The host only supplies placement; the canvas gets its own sized wrapper so the scene resizes
+   to the remaining area and never renders underneath the picker or the synthetic stage tag. */
+
+.bld-stage.bld-stage--picker {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+}
+
+.bld-stage--picker .bld-stage-canvas {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.bld-stage--picker .bld-stage-canvas .bld-canvas {
+  width: 100%;
+  height: 100%;
+}
+
+.bld-stage--picker .bld-floor-picker-host {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  width: 208px;
+  min-height: 0;
+  border-left: 1px solid var(--border, #252a33);
+  background: var(--surface-1, #111318);
+}
+
+.bld-stage--picker .bld-floor-picker-host .bfp {
+  position: static;
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: none;
+  max-height: none;
+  min-height: 0;
+  padding: 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow-y: auto;
+}
+
+/* Mobile / coarse pointer / short landscape: compact toolbar above the canvas, canvas keeps its
+   ~42svh (230px floor) height so the scene stays usable and the picker stays in the first view. */
+@media (max-width: 899px), (pointer: coarse), (max-height: 500px) and (max-width: 950px) {
+  .bld-stage.bld-stage--picker {
+    flex-direction: column;
+    height: auto;
+    min-height: 0;
+  }
+
+  .bld-stage--picker .bld-floor-picker-host {
+    order: 1;
+    width: auto;
+    border-left: 0;
+    border-bottom: 1px solid var(--border, #252a33);
+  }
+
+  .bld-stage--picker .bld-stage-canvas {
+    order: 2;
+    flex: none;
+    width: 100%;
+    height: 42dvh;
+    height: 42svh;
+    min-height: 230px;
+  }
+
+  .bld-stage--picker .bld-floor-picker-host .bfp {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      'overview elevator'
+      'select select';
+    gap: 6px;
+    width: 100%;
+    max-height: none;
+    padding: 8px 10px;
+    overflow-y: visible;
+  }
+}
+
+/* Wide coarse-pointer screens (tablets/laptops) keep the stage height and let the canvas flex. */
+@media (pointer: coarse) and (min-width: 900px) and (min-height: 501px) {
+  .bld-stage.bld-stage--picker {
+    height: calc(100dvh - var(--topbar-h));
+  }
+
+  .bld-stage--picker .bld-stage-canvas {
+    flex: 1 1 auto;
+    height: auto;
+  }
+}
