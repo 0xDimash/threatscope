@@ -24,7 +24,8 @@ function check(name: string, ok: boolean): void {
 }
 
 check('log table wrap is a labelled region', logTs.includes("tableWrap.setAttribute('role', 'region')") && logTs.includes("tableWrap.setAttribute('aria-label'"));
-check('log pager has labelled previous/next controls', logTs.includes('ts-import-page-prev') && logTs.includes('ts-import-page-next') && logTs.includes("setAttribute('aria-label', 'Previous page')") && logTs.includes("setAttribute('aria-label', 'Next page')"));
+check('log pager has named top/bottom groups with unique control labels', logTs.includes("createPager('Pagination top', 'top', true)") && logTs.includes("createPager('Pagination bottom', 'bottom', false)") && logTs.includes('`Previous page (${side})`') && logTs.includes('`Next page (${side})`') && logTs.includes("wrap.setAttribute('role', 'group')"));
+check('only top pager note is a live status', logTs.includes("if (live) {") && logTs.includes("note.setAttribute('role', 'status')") && logTs.includes("note.setAttribute('aria-live', 'polite')"));
 check('log event type filter uses normalized allowlisted labels', logTs.includes("makeFilter('Event type')") && logTs.includes('EVENT_TYPES.filter') && logTs.includes('eventTypeLabel(type)'));
 check('table wrap is tabbable on desktop via compact query', logTs.includes("from '../ui/compact'") && logTs.includes('compactQuery.matches ? -1 : 0'));
 check('log CSS uses the shell compact query', logCss.includes(compactQuery) && aiCss.includes(compactQuery));

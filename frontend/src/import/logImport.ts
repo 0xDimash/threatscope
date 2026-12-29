@@ -409,20 +409,33 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
   emptyClearBtn.type = 'button';
   emptyEl.append(emptyTitle, emptyHint, emptyClearBtn);
 
-  const pagerWrap = el('div', 'ts-import-more ts-import-pager');
-  pagerWrap.hidden = true;
-  const pagerNote = el('span', 'ts-import-hint', '');
-  const prevBtn = el('button', 'ts-import-btn ts-import-btn-quiet ts-import-page-prev', 'Previous');
-  prevBtn.type = 'button';
-  prevBtn.disabled = true;
-  prevBtn.setAttribute('aria-label', 'Previous page');
-  const nextBtn = el('button', 'ts-import-btn ts-import-btn-quiet ts-import-page-next', 'Next');
-  nextBtn.type = 'button';
-  nextBtn.disabled = true;
-  nextBtn.setAttribute('aria-label', 'Next page');
-  pagerWrap.append(prevBtn, pagerNote, nextBtn);
+  const createPager = (label: string, side: 'top' | 'bottom', live: boolean) => {
+    const wrap = el('div', `ts-import-more ts-import-pager ts-import-pager-${side}`);
+    wrap.hidden = true;
+    wrap.setAttribute('role', 'group');
+    wrap.setAttribute('aria-label', label);
+    const note = el('span', 'ts-import-hint', '');
+    if (live) {
+      note.setAttribute('role', 'status');
+      note.setAttribute('aria-live', 'polite');
+      note.setAttribute('aria-atomic', 'true');
+    }
+    const prev = el('button', 'ts-import-btn ts-import-btn-quiet ts-import-page-prev', 'Previous');
+    prev.type = 'button';
+    prev.disabled = true;
+    prev.setAttribute('aria-label', `Previous page (${side})`);
+    const next = el('button', 'ts-import-btn ts-import-btn-quiet ts-import-page-next', 'Next');
+    next.type = 'button';
+    next.disabled = true;
+    next.setAttribute('aria-label', `Next page (${side})`);
+    wrap.append(prev, note, next);
+    return { wrap, note, prev, next };
+  };
+  const topPager = createPager('Pagination top', 'top', true);
+  const bottomPager = createPager('Pagination bottom', 'bottom', false);
+  const pagers = [topPager, bottomPager];
 
-  successEl.append(summaryEl, exportSection, notesEl, issuesSection, filtersBar, tableWrap, emptyEl, pagerWrap);
+  successEl.append(summaryEl, exportSection, notesEl, issuesSection, filtersBar, topPager.wrap, tableWrap, emptyEl, bottomPager.wrap);
   resultsEl.append(resultHead, scopeNote, errorEl, successEl);
 
   const foot = el(
@@ -571,10 +584,12 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
     emptyTitle.textContent = '';
     emptyHint.textContent = '';
     emptyClearBtn.hidden = true;
-    pagerWrap.hidden = true;
-    pagerNote.textContent = '';
-    prevBtn.disabled = true;
-    nextBtn.disabled = true;
+    for (const pager of pagers) {
+      pager.wrap.hidden = true;
+      pager.note.textContent = '';
+      pager.prev.disabled = true;
+      pager.next.disabled = true;
+    }
   }
 
   function renderRecordTable(): void {
@@ -584,8 +599,12 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
       tbody.replaceChildren();
       filtersBar.hidden = true;
       tableWrap.hidden = true;
-      pagerWrap.hidden = true;
-      pagerNote.textContent = '';
+      for (const pager of pagers) {
+        pager.wrap.hidden = true;
+        pager.note.textContent = '';
+        pager.prev.disabled = true;
+        pager.next.disabled = true;
+      }
       emptyEl.hidden = false;
       emptyTitle.textContent = 'No unique records to review';
       emptyHint.textContent =
@@ -604,10 +623,12 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
       state.page = 1;
       filtersBar.hidden = false;
       tableWrap.hidden = true;
-      pagerWrap.hidden = true;
-      pagerNote.textContent = '';
-      prevBtn.disabled = true;
-      nextBtn.disabled = true;
+      for (const pager of pagers) {
+        pager.wrap.hidden = true;
+        pager.note.textContent = '';
+        pager.prev.disabled = true;
+        pager.next.disabled = true;
+      }
       emptyEl.hidden = false;
       emptyTitle.textContent = 'No records match these filters';
       emptyHint.textContent = 'Adjust or clear the filters to see the unique records.';
@@ -634,19 +655,22 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
     filterCountEl.textContent = range;
 
     const multiPage = slice.pageCount > 1;
-    pagerWrap.hidden = !multiPage;
-    if (multiPage) {
-      prevBtn.disabled = slice.page <= 1;
-      nextBtn.disabled = slice.page >= slice.pageCount;
-      pagerNote.textContent = `Page ${slice.page} of ${slice.pageCount} · ${range}`;
-    } else {
-      prevBtn.disabled = true;
-      nextBtn.disabled = true;
-      pagerNote.textContent = '';
+    const pageStatus = `Page ${slice.page} of ${slice.pageCount} · ${range}`;
+    for (const pager of pagers) {
+      pager.wrap.hidden = !multiPage;
+      if (multiPage) {
+        pager.prev.disabled = slice.page <= 1;
+        pager.next.disabled = slice.page >= slice.pageCount;
+        pager.note.textContent = pageStatus;
+      } else {
+        pager.prev.disabled = true;
+        pager.next.disabled = true;
+        pager.note.textContent = '';
+      }
     }
   }
 
-  function movePage(delta: number, trigger: HTMLButtonElement): void {
+  function movePage(delta: number, trigger: HTMLButtonElement, pager: (typeof pagers)[number]): void {
     const hadFocus = document.activeElement === trigger;
     const scrollX = window.scrollX;
     const scrollY = window.scrollY;
@@ -658,7 +682,7 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
     }
     if (tableWrap.scrollLeft !== wrapLeft) tableWrap.scrollLeft = wrapLeft;
     if (hadFocus && trigger.disabled) {
-      const fallback = trigger === prevBtn ? nextBtn : prevBtn;
+      const fallback = trigger === pager.prev ? pager.next : pager.prev;
       if (!fallback.disabled) fallback.focus({ preventScroll: true });
     }
   }
@@ -956,8 +980,10 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
   }, { signal });
   clearFiltersBtn.addEventListener('click', clearFiltersFromButton, { signal });
   emptyClearBtn.addEventListener('click', clearFiltersFromButton, { signal });
-  prevBtn.addEventListener('click', () => movePage(-1, prevBtn), { signal });
-  nextBtn.addEventListener('click', () => movePage(1, nextBtn), { signal });
+  for (const pager of pagers) {
+    pager.prev.addEventListener('click', () => movePage(-1, pager.prev, pager), { signal });
+    pager.next.addEventListener('click', () => movePage(1, pager.next, pager), { signal });
+  }
 
   renderResults();
   updateControls();
