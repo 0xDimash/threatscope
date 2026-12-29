@@ -1,29 +1,30 @@
 /* Compact "Find in building" control (buildingDiscovery.ts).
-   Own bd- prefix; app tokens when present, local fallbacks for the ignored QA harness. */
+   Own bd- prefix; warm app tokens when present, local fallbacks for the standalone harness. */
 
 .bd {
-  --bd-bg: var(--bg-deep, #07080a);
-  --bd-surface: var(--surface-1, #111318);
-  --bd-surface-2: var(--surface-2, #171a21);
-  --bd-surface-3: var(--surface-3, #1e222b);
-  --bd-border: var(--border, #252a33);
-  --bd-line: #5a6678; /* >= 3:1 against surface and page backgrounds for control edges */
-  --bd-text: var(--text, #eceef2);
-  --bd-text-2: var(--text-2, #b8bec8);
-  --bd-text-3: var(--text-3, #9098a4);
-  --bd-accent: var(--accent, #8cc2ff);
-  --bd-radius: var(--radius, 6px);
+  --bd-bg: var(--bg-deep, #0f0f0e);
+  --bd-surface: var(--surface-1, #1c1c1a);
+  --bd-surface-2: var(--surface-2, #242320);
+  --bd-surface-3: var(--surface-3, #2f2e2a);
+  --bd-border: var(--border, #34332f);
+  --bd-line: #6b675e; /* >= 3:1 against surface and page backgrounds for control edges */
+  --bd-text: var(--text, #f3f1e9);
+  --bd-text-2: var(--text-2, #c9c5ba);
+  --bd-text-3: var(--text-3, #a6a195);
+  --bd-accent: var(--accent, #7cd9bd);
+  --bd-focus: var(--focus, #f3f1e9);
+  --bd-radius: 4px;
   --bd-mono: var(--font-mono, ui-monospace, 'SF Mono', Consolas, Menlo, monospace);
   --bd-ui: var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
-  padding-top: 14px;
+  padding-top: 12px;
   border-top: 1px solid var(--bd-border);
   color: var(--bd-text);
   font-family: var(--bd-ui);
-  font-size: 13px;
+  font-size: 12.5px;
   line-height: 1.4;
   color-scheme: dark;
 }
@@ -59,18 +60,25 @@
 
 .bd-title {
   margin: 0;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 650;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--bd-text-2);
+  color: var(--bd-text-3);
 }
 
+/* The placeholder repeats the search affordance; screen readers still get this hint. */
 .bd-hint {
-  margin: 0;
-  font-size: 11.5px;
-  line-height: 1.45;
-  color: var(--bd-text-3);
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 
 .bd-search {
@@ -80,14 +88,14 @@
 
 .bd-input {
   width: 100%;
-  min-height: 44px;
-  padding: 8px 12px;
+  min-height: 38px;
+  padding: 6px 10px;
   border: 1px solid var(--bd-line);
   border-radius: var(--bd-radius);
   background: var(--bd-surface);
   color: var(--bd-text);
   font: inherit;
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .bd-input::placeholder {
@@ -102,19 +110,19 @@
 .bd-filters {
   display: grid;
   grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
-  gap: 8px;
+  gap: 6px;
 }
 
 .bd-field {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
   min-width: 0;
 }
 
 .bd-field-label {
   font-family: var(--bd-mono);
-  font-size: 10px;
+  font-size: 9.5px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--bd-text-3);
@@ -123,14 +131,14 @@
 .bd-select {
   width: 100%;
   min-width: 0;
-  min-height: 44px;
-  padding: 6px 8px;
+  min-height: 34px;
+  padding: 4px 6px;
   border: 1px solid var(--bd-line);
   border-radius: var(--bd-radius);
   background: var(--bd-surface);
   color: var(--bd-text);
   font: inherit;
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 .bd-select:hover {
@@ -142,26 +150,26 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 44px;
+  min-height: 20px;
 }
 
 .bd-summary {
   margin: 0;
   min-width: 0;
-  font-size: 11.5px;
+  font-size: 10.5px;
   color: var(--bd-text-3);
   overflow-wrap: anywhere;
 }
 
 .bd-reset,
 .bd-more {
-  min-height: 44px;
-  padding: 0 12px;
+  min-height: 32px;
+  padding: 0 10px;
   border: 1px solid var(--bd-line);
   border-radius: var(--bd-radius);
   background: transparent;
   color: var(--bd-text-2);
-  font: 600 12px/1.2 var(--bd-ui);
+  font: 600 11.5px/1.2 var(--bd-ui);
   cursor: pointer;
 }
 
@@ -172,13 +180,12 @@
 .bd-more {
   width: 100%;
   color: var(--bd-text);
-  font-size: 12.5px;
 }
 
 .bd-reset:hover,
 .bd-more:hover {
-  border-color: var(--bd-accent);
-  background: var(--bd-surface);
+  border-color: var(--bd-text-3);
+  background: var(--bd-surface-2);
   color: var(--bd-text);
 }
 
@@ -186,19 +193,19 @@
 .bd-quick-list {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 0;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .bd-results {
-  max-height: 344px;
-  padding: 3px;
+  max-height: 300px;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: var(--bd-line) transparent;
+  border-top: 1px solid var(--bd-border);
 }
 
 .bd-item {
@@ -206,25 +213,26 @@
   min-width: 0;
 }
 
+/* Flat search rows: hairline separators instead of stacked cards. */
 .bd-result {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
   width: 100%;
-  min-height: 44px;
-  padding: 8px 10px;
-  border: 1px solid var(--bd-line);
-  border-radius: var(--bd-radius);
-  background: var(--bd-surface);
+  min-height: 40px;
+  padding: 7px 5px;
+  border: 0;
+  border-bottom: 1px solid var(--bd-border);
+  border-radius: 0;
+  background: transparent;
   color: var(--bd-text);
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: background 0.12s ease, border-color 0.12s ease;
+  transition: background 0.12s ease;
 }
 
 .bd-result:hover {
-  border-color: var(--bd-accent);
   background: var(--bd-surface-2);
 }
 
@@ -245,7 +253,7 @@
 .bd-result-title {
   flex: 1 1 110px;
   min-width: 0;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
   color: var(--bd-text);
   overflow-wrap: anywhere;
@@ -254,14 +262,14 @@
 .bd-result-kind {
   flex: none;
   font-family: var(--bd-mono);
-  font-size: 10px;
+  font-size: 9.5px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--bd-text-2);
+  color: var(--bd-text-3);
 }
 
 .bd-result-context {
-  font-size: 11.5px;
+  font-size: 11px;
   line-height: 1.35;
   color: var(--bd-text-3);
   overflow-wrap: anywhere;
@@ -269,11 +277,11 @@
 
 .bd-empty {
   margin: 0;
-  padding: 10px;
-  border: 1px solid var(--bd-border);
-  border-radius: var(--bd-radius);
+  padding: 6px 1px;
+  border: 0;
+  border-radius: 0;
   color: var(--bd-text-2);
-  font-size: 12px;
+  font-size: 11.5px;
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
@@ -281,13 +289,17 @@
 .bd-quick {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
+}
+
+.bd-quick-list {
+  border-top: 1px solid var(--bd-border);
 }
 
 .bd-quick-label {
   margin: 0;
   font-family: var(--bd-mono);
-  font-size: 10px;
+  font-size: 9.5px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--bd-text-3);
@@ -295,7 +307,7 @@
 
 .bd-quick-more {
   margin: 0;
-  font-size: 11.5px;
+  font-size: 10.5px;
   color: var(--bd-text-3);
 }
 
@@ -304,45 +316,53 @@
 .bd-select:focus-visible,
 .bd-reset:focus-visible,
 .bd-more:focus-visible {
-  outline: 2px solid var(--bd-accent);
+  outline: 2px solid var(--bd-focus);
   outline-offset: 2px;
-  border-color: var(--bd-accent);
-  background: var(--bd-surface);
+  border-color: var(--bd-line);
 }
 
 .bd-result:focus-visible {
-  outline: 2px solid var(--bd-accent);
+  outline: 2px solid var(--bd-focus);
   outline-offset: -2px;
-  border-color: var(--bd-accent);
 }
 
-@media (max-width: 600px), (pointer: coarse) {
+@media (max-width: 899px), (pointer: coarse) {
   .bd-input,
   .bd-select {
+    min-height: 44px;
     font-size: 16px;
+  }
+
+  .bd-reset,
+  .bd-more {
+    min-height: 44px;
+  }
+
+  .bd-result {
+    min-height: 44px;
   }
 }
 
 @media (max-width: 600px) {
   .bd-result-title {
-    font-size: 14px;
+    font-size: 13.5px;
   }
 
   .bd-result-context,
   .bd-summary,
   .bd-quick-more,
   .bd-empty {
-    font-size: 12.5px;
+    font-size: 12px;
   }
 
   .bd-result-kind,
   .bd-field-label,
   .bd-quick-label {
-    font-size: 10.5px;
+    font-size: 10px;
   }
 
   .bd-results {
-    max-height: 360px;
+    max-height: 340px;
   }
 }
 
