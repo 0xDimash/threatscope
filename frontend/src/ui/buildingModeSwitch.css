@@ -1,0 +1,131 @@
+/* Eager BuildingPage chrome shared by 3D and 2D: the 3D / Floor plan switch, fallback notice
+   container, stage tag stacking and compact placement. SVG floor-plan styles stay lazy in
+   buildingSchematic.css. Uses shell tokens so it works on the healthy 3D route before any 2D
+   chunk has been requested. */
+
+.bld-mode {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 4;
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border, #34332f);
+  border-radius: 6px;
+  background: rgba(15, 15, 14, 0.92);
+  font-family: var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif);
+}
+
+.bld-mode-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-2, #c9c5ba);
+  font: 600 12px/1 var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif);
+  cursor: pointer;
+}
+
+.bld-mode-btn:hover:not(:disabled) {
+  color: var(--text, #f3f1e9);
+  background: rgba(243, 241, 233, 0.07);
+}
+
+.bld-mode-btn[aria-pressed='true'] {
+  background: var(--action, #efece3);
+  color: var(--action-ink, #171715);
+}
+
+.bld-mode-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.bld-stage-canvas .bld-stage-tag {
+  z-index: 3;
+}
+
+/* The 2D schematic carries its own synthetic eyebrow and lead copy, so the overlay tag (which
+   would sit over scrolling controls) stays 3D-only. */
+.bld-stage--schematic .bld-stage-tag {
+  display: none;
+}
+
+@media (max-width: 899px), (pointer: coarse), (max-height: 500px) and (max-width: 950px) {
+  .bld-mode {
+    top: 6px;
+    right: 8px;
+  }
+
+  .bld-mode-btn {
+    min-height: 44px;
+    padding: 0 12px;
+    font-size: 13px;
+  }
+
+  /* The mode switch owns the top-right corner; keep the synthetic tag clear at the bottom-left. */
+  #page .bld-stage--picker .bld-stage-canvas .bld-stage-tag {
+    top: auto;
+    bottom: 4px;
+  }
+
+  /* Post-start context loss actions stack readably and keep 44 px touch targets. */
+  #page .bld-context-actions {
+    flex-wrap: wrap;
+  }
+
+  #page .bld-context-action {
+    flex: 1 1 auto;
+    min-height: 44px;
+  }
+}
+
+/* Fallback / context notice shown above the 2D schematic (container styles stay eager). */
+.bld-mode-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto 14px;
+  padding: 10px 12px;
+  border: 0;
+  border-left: 3px solid var(--synthetic, #e9b45c);
+  border-radius: 0 4px 4px 0;
+  background: var(--surface-2, #242320);
+  color: var(--text, #f3f1e9);
+  font-family: var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.bld-mode-notice p {
+  flex: 1 1 220px;
+  margin: 0;
+}
+
+.bld-mode-notice strong {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+.bld-mode-notice button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--border-strong, #7a756b);
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  font: 600 12.5px/1.2 var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif);
+  cursor: pointer;
+}
+
+.bld-mode-notice button:hover {
+  background: var(--surface-3, #2f2e2a);
+}

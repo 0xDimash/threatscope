@@ -81,72 +81,6 @@
   }
 }
 
-/* ---------- stage overlay: 3D / Floor plan switch ---------- */
-
-.bld-mode {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  z-index: 4;
-  display: inline-flex;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--border, #34332f);
-  border-radius: 6px;
-  background: rgba(15, 15, 14, 0.92);
-  font-family: var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif);
-}
-
-.bld-mode-btn {
-  min-width: 44px;
-  min-height: 36px;
-  padding: 0 11px;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--text-2, #c9c5ba);
-  font: 600 12px/1 var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif);
-  cursor: pointer;
-}
-
-.bld-mode-btn:hover:not(:disabled) {
-  color: var(--text, #f3f1e9);
-  background: rgba(243, 241, 233, 0.07);
-}
-
-.bld-mode-btn[aria-pressed='true'] {
-  background: var(--action, #efece3);
-  color: var(--action-ink, #171715);
-}
-
-.bld-mode-btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.bld-stage-canvas .bld-stage-tag {
-  z-index: 3;
-}
-
-@media (max-width: 899px), (pointer: coarse), (max-height: 500px) and (max-width: 950px) {
-  .bld-mode {
-    top: 6px;
-    right: 8px;
-  }
-
-  .bld-mode-btn {
-    min-height: 44px;
-    padding: 0 12px;
-    font-size: 13px;
-  }
-
-  /* The mode switch owns the top-right corner; keep the synthetic tag clear at the bottom-left. */
-  #page .bld-stage--picker .bld-stage-canvas .bld-stage-tag {
-    top: auto;
-    bottom: 4px;
-  }
-}
-
 /* ---------- 2D host inside the stage canvas wrapper ---------- */
 
 .bld-schematic {
@@ -155,7 +89,7 @@
   z-index: 1;
   overflow-x: hidden;
   overflow-y: auto;
-  padding: 56px 16px 56px;
+  padding: 56px 16px 24px;
   background: var(--bs-paper);
   color: var(--bs-ink);
   font-family: var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif);
@@ -172,51 +106,6 @@
 .bld-schematic *::before,
 .bld-schematic *::after {
   box-sizing: border-box;
-}
-
-.bld-mode-notice {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  width: 100%;
-  max-width: 760px;
-  margin: 0 auto 14px;
-  padding: 10px 12px;
-  border: 0;
-  border-left: 3px solid var(--bs-synthetic);
-  border-radius: 0 4px 4px 0;
-  background: var(--bs-notice-bg);
-  color: var(--bs-ink);
-  font-size: 12.5px;
-  line-height: 1.5;
-}
-
-.bld-mode-notice p {
-  flex: 1 1 220px;
-  margin: 0;
-}
-
-.bld-mode-notice strong {
-  display: block;
-  font-size: 12.5px;
-  font-weight: 650;
-}
-
-.bld-mode-notice button {
-  flex: none;
-  min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid var(--bs-line-strong);
-  border-radius: 5px;
-  background: transparent;
-  color: var(--bs-ink);
-  font: 600 12.5px/1.2 var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif);
-  cursor: pointer;
-}
-
-.bld-mode-notice button:hover {
-  background: var(--bs-surface-2);
 }
 
 /* ---------- schematic content ---------- */
@@ -467,6 +356,23 @@
   user-select: none;
 }
 
+.bs-room-marker {
+  display: none;
+}
+
+.bs-room-marker circle {
+  fill: var(--bs-surface-2);
+  stroke: var(--bs-ink-2);
+  stroke-width: 1.5;
+}
+
+.bs-room-marker text {
+  fill: var(--bs-ink);
+  font-family: var(--font-mono, ui-monospace, Menlo, monospace);
+  font-weight: 700;
+  user-select: none;
+}
+
 .bs-route-casing {
   fill: none;
   stroke: var(--bs-route-casing);
@@ -632,6 +538,27 @@
   border-color: var(--bs-accent);
   background: var(--bs-room-active);
   box-shadow: inset 3px 0 0 var(--bs-accent);
+}
+
+.bs-chip-num {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--bs-line-strong);
+  border-radius: 50%;
+  color: var(--bs-ink-2);
+  font-family: var(--font-mono, ui-monospace, Menlo, monospace);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.bs-chip.is-current .bs-chip-num {
+  border-color: var(--bs-accent);
+  color: var(--bs-accent);
 }
 
 .bs-chip-name {
@@ -839,7 +766,7 @@
     position: static;
     inset: auto;
     overflow: visible;
-    padding: 54px 12px 58px;
+    padding: 54px 12px 28px;
   }
 
   .bs-plan {
@@ -852,6 +779,10 @@
   .bs-room-label,
   .bs-callout {
     display: none;
+  }
+
+  .bs-room-marker {
+    display: inline;
   }
 
   .bs-symbol {
@@ -906,12 +837,11 @@
 
   #page .bld-stage--schematic .bld-schematic {
     overflow: visible;
-    padding-bottom: 54px;
+    padding-bottom: 24px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bld-mode-btn,
   .bs-floor-btn,
   .bs-chip {
     transition: none;
