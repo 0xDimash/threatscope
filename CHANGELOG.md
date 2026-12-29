@@ -39,6 +39,16 @@ commits after merge, not retroactively assigned.
 
 ---
 
+## 0.20.1 — 2026-12-29
+
+**Preserve open Workspace help during loading**
+
+### Fixed
+
+- **Slow Workspace loading.** The initial space list refresh waits while Guide, an editor or a dialog owns the interface, preserving the active walkthrough step and unsaved input. Closing the relevant UI refreshes the settled room list, focus and scroll without another request; leaving the route cancels deferred work.
+
+---
+
 ## 0.20.0 — 2026-12-29
 
 **Direct City-to-office floor navigation**
