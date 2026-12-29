@@ -1256,7 +1256,34 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
       updateBuildingAria(building);
     }
     updateEventRowsActive();
+    stageHint.classList.toggle('is-hidden', selectedBuildingId !== null);
     updateResetControl();
+  }
+
+  function selectedEventStrip(event: CityEvent): HTMLElement {
+    const categoryInfo = CITY_CATEGORIES_BY_ID[event.category];
+    const source = CITY_BUILDINGS_BY_ID[event.sourceId];
+    const target = CITY_BUILDINGS_BY_ID[event.targetId];
+    const strip = el('p', 'city-event-context');
+    strip.dataset.eventId = event.id;
+    const meta = el('span', 'city-event-context-meta');
+    const glyph = el('span', 'city-event-glyph');
+    glyph.append(glyphSvg(categoryInfo, 'city-event-glyph-svg'));
+    meta.append(
+      glyph,
+      el('span', 'city-event-time', cityClock(event.minute)),
+      el('span', 'city-event-cat', cityCategoryLabel(event.category)),
+    );
+    const route = el('span', 'city-event-context-route');
+    route.append(
+      document.createTextNode(`${source.shortName} `),
+      el('span', 'city-event-floor', event.sourceFloor),
+      el('span', 'city-event-arrow', ' → '),
+      document.createTextNode(`${target.shortName} `),
+      el('span', 'city-event-floor', event.targetFloor),
+    );
+    strip.append(meta, route);
+    return strip;
   }
 
   function renderInspector(visible: readonly CityEvent[], focusAfter: InspectorFocus = null): void {
@@ -1330,8 +1357,18 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
       'city-inspector-stat',
       cityT('city.touchStat', { touching, visible: visible.length }),
     );
+    const activeEvent = activeEventId ? eventsById.get(activeEventId) ?? null : null;
+    const selectedEvent =
+      activeEvent && activeEvent.targetId === building.id ? selectedEventStrip(activeEvent) : null;
 
-    inspectorBody.append(back, detailKicker, heading, summary, stat);
+    inspectorBody.append(
+      back,
+      detailKicker,
+      heading,
+      ...(selectedEvent ? [selectedEvent] : []),
+      summary,
+      stat,
+    );
 
     if (building.id === 'aster') {
       const actions = el('div', 'city-inspector-actions');
@@ -1346,10 +1383,10 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
         link.setAttribute('aria-label', cityT('city.openFloorAria', { level }));
         linkNote.textContent = cityT('city.openFloorNote');
       };
-      inspectorBody.append(asterFloorStack(building, visible, counts, paintFloorLink));
+      const floors = asterFloorStack(building, visible, counts, paintFloorLink, actions);
       paintFloorLink();
       actions.append(link, linkNote);
-      inspectorBody.append(actions);
+      inspectorBody.append(floors);
     } else {
       const floors = el('ul', 'city-floors');
       floors.setAttribute('aria-label', cityT('city.floorsAria', { name: building.name }));
@@ -1395,6 +1432,7 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
     visible: readonly CityEvent[],
     counts: Record<string, number>,
     onFloorChange: () => void,
+    actions?: HTMLElement,
   ): HTMLElement {
     const wrap = el('div', 'city-tower-floors');
     const jump = el('div', 'city-floor-jump');
@@ -1467,7 +1505,7 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
       list.append(item);
     }
 
-    wrap.append(jump, detail, list);
+    wrap.append(jump, ...(actions ? [actions] : []), detail, list);
     return wrap;
   }
 

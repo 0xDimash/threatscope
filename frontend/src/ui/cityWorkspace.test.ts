@@ -411,5 +411,11 @@ for (const [label, foreground, background, minimum] of [
   check(`${label} contrast >= ${minimum}:1 (${ratio.toFixed(2)}:1)`, ratio >= minimum);
 }
 
+check('selected event is a compact inline context strip in the inspector', /function selectedEventStrip\(/.test(workspaceSource) && /activeEvent\.targetId === building\.id/.test(workspaceSource) && /el\('p', 'city-event-context'\)/.test(workspaceSource) && /\.city-event-context\s*\{/.test(cssSource) && !/\.city-selected-event\s*\{/.test(cssSource));
+check('Aster floor link groups with the floor select before the group list', /function asterFloorStack\([\s\S]*?actions\?: HTMLElement[\s\S]*?wrap\.append\(jump, \.\.\.\(actions \? \[actions\] : \[\]\), detail, list\)/.test(workspaceSource) && /const floors = asterFloorStack\(building, visible, counts, paintFloorLink, actions\)/.test(workspaceSource));
+check('stale stage hint hides while a building is selected', /stageHint\.classList\.toggle\('is-hidden', selectedBuildingId !== null\)/.test(workspaceSource) && /\.city-stage-hint\.is-hidden\s*\{[^}]*visibility:\s*hidden/.test(cssSource));
+check('compact filter selects leave room for full window labels', /@media \(max-width: 640px\)[\s\S]*?\.city-floor-select\.city-filter-select\s*\{[^}]*padding:\s*0 18px 0 6px/.test(cssSource) && /@media \(max-width: 640px\)[\s\S]*?\.city-filter-field::after\s*\{[^}]*right:\s*4px/.test(cssSource) && /@media \(max-width: 350px\)[\s\S]*?\.city-controls\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1\.42fr\)\s*minmax\(0,\s*1fr\)/.test(cssSource));
+check('provenance is plain visible text instead of a second dashed chip', !/\.city-provenance\s*\{[^}]*border:\s*1px dashed/.test(cssSource) && /\.city-provenance\s*\{[^}]*color:\s*var\(--city-synthetic\)/.test(cssSource));
+
 if (failures > 0) throw new Error(`${failures} city workspace check(s) failed`);
 console.log('cityWorkspace: ok');

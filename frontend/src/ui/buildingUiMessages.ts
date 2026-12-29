@@ -20,14 +20,15 @@ import {
 } from './buildingData';
 
 export const buildingEn = {
-  'page.asideAria': 'Synthetic office controls',
+  'page.asideAria': 'Office building controls',
   'page.viewAria': 'Building view',
   'page.modeGroupAria': 'View mode',
-  'page.contextEyebrow': '3D view · Synthetic office',
-  'page.modelLine': '{name} · {floors} · fictional synthetic model',
+  'page.contextEyebrow': '3D view',
+  'page.modelLine': '{name} · {floors}',
   'page.modelOption': '{name} · {floors}',
-  'page.stageTag3d': 'Synthetic {name} · demo fixtures',
-  'page.stageTag2d': 'Schematic {name} · synthetic demo',
+  'page.stageTag3d': '{name} · synthetic demo',
+  'page.stageTag2d': '{name} · synthetic floor plan',
+  'page.eventsTitle': 'Demo events',
   'page.contextInterruptedLive':
     '3D graphics interrupted. Waiting for graphics to recover. Your view is preserved.',
   'page.contextTerminalLive': '3D graphics could not recover. Reload or go back to the workspace.',
@@ -203,14 +204,15 @@ export const buildingEn = {
 export type BuildingMessageKey = keyof typeof buildingEn & string;
 
 const ru: Record<BuildingMessageKey, Message> = {
-  'page.asideAria': 'Управление синтетическим офисом',
+  'page.asideAria': 'Управление офисным зданием',
   'page.viewAria': 'Вид здания',
   'page.modeGroupAria': 'Режим просмотра',
-  'page.contextEyebrow': '3D-вид · Синтетический офис',
-  'page.modelLine': '{name} · {floors} · вымышленная синтетическая модель',
+  'page.contextEyebrow': '3D-вид',
+  'page.modelLine': '{name} · {floors}',
   'page.modelOption': '{name} · {floors}',
-  'page.stageTag3d': 'Синтетика · {name} · демо-фикстуры',
-  'page.stageTag2d': 'Схема · {name} · синтетическое демо',
+  'page.stageTag3d': '{name} · синтетическое демо',
+  'page.stageTag2d': '{name} · синтетический план',
+  'page.eventsTitle': 'Демо-события',
   'page.contextInterruptedLive':
     '3D-графика прервана. Ожидание восстановления. Ваш вид сохранён.',
   'page.contextTerminalLive':
@@ -395,14 +397,15 @@ const ru: Record<BuildingMessageKey, Message> = {
 };
 
 const kk: Record<BuildingMessageKey, Message> = {
-  'page.asideAria': 'Синтетикалық кеңсе басқаруы',
+  'page.asideAria': 'Кеңсе ғимаратын басқару',
   'page.viewAria': 'Ғимарат көрінісі',
   'page.modeGroupAria': 'Көрініс режимі',
-  'page.contextEyebrow': '3D көрініс · Синтетикалық кеңсе',
-  'page.modelLine': '{name} · {floors} · ойдан шығарылған синтетикалық модель',
+  'page.contextEyebrow': '3D көрініс',
+  'page.modelLine': '{name} · {floors}',
   'page.modelOption': '{name} · {floors}',
-  'page.stageTag3d': 'Синтетика · {name} · демо фикстуралар',
-  'page.stageTag2d': 'Схема · {name} · синтетикалық демо',
+  'page.stageTag3d': '{name} · синтетикалық демо',
+  'page.stageTag2d': '{name} · синтетикалық жоспар',
+  'page.eventsTitle': 'Демо оқиғалар',
   'page.contextInterruptedLive':
     '3D графика үзілді. Қалпына келуін күту. Көрінісіңіз сақталған.',
   'page.contextTerminalLive':

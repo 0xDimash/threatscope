@@ -106,6 +106,46 @@ export function countByLinkStatus(records: readonly ImportedRecord[]): Array<Fac
   }));
 }
 
+export interface SharedRowContext {
+  typeBasis: string | null;
+  severityBasis: string | null;
+  assetDetail: string | null;
+}
+
+function singleValue<T>(values: readonly T[]): T | null {
+  if (values.length === 0) return null;
+  const first = values[0];
+  return values.every((value) => value === first) ? first : null;
+}
+
+/** Basis copy that is identical across the shown rows is stated once above the table. */
+export function sharedRowContext(
+  records: readonly ImportedRecord[],
+  locale = getLocale(),
+): SharedRowContext {
+  const typeBases = [...new Set(records.map((record) => record.typeBasis))];
+  const severityBases = [...new Set(records.map((record) => record.severityBasis))];
+  const typeBasis = singleValue(typeBases);
+  const severityBasis = singleValue(severityBases);
+
+  const matches = records.flatMap((record) => [record.src, record.dst]);
+  const allUnmapped = matches.length > 0 && matches.every((match) => match.status === 'unmapped');
+  const reasons = matches
+    .filter((match) => match.status === 'unmapped')
+    .map((match) => (match.status === 'unmapped' ? match.reason : null));
+  const reason = allUnmapped ? singleValue(reasons) : null;
+  const assetDetail =
+    reason === null
+      ? null
+      : translateLog(locale, reason === 'not-stated' ? 'log.noAddress' : 'log.noExactMatch');
+
+  return {
+    typeBasis: typeBasis === null ? null : localizeTypeBasis(typeBasis, locale),
+    severityBasis: severityBasis === null ? null : localizeSeverityBasis(severityBasis, locale),
+    assetDetail,
+  };
+}
+
 let mountCounter = 0;
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -172,7 +212,7 @@ function matchOptions(): ReadonlyArray<readonly [RecordFilters['match'], string]
   ];
 }
 
-function assetCell(match: AssetMatch, locale = getLocale()): HTMLElement {
+function assetCell(match: AssetMatch, locale = getLocale(), hideDetail = false): HTMLElement {
   const wrap = el('div', 'ts-asset');
   if (match.status === 'matched') {
     const basis = match.bases.map((item) => translateLog(locale, BASIS_KEYS[item])).join(' + ');
@@ -193,17 +233,25 @@ function assetCell(match: AssetMatch, locale = getLocale()): HTMLElement {
         'ts-asset-state is-unmapped',
         translateLog(locale, notStated ? 'log.notStated' : 'log.unmapped'),
       ),
-      el(
-        'span',
-        'ts-import-sub',
-        translateLog(locale, notStated ? 'log.noAddress' : 'log.noExactMatch'),
-      ),
     );
+    if (!hideDetail) {
+      wrap.append(
+        el(
+          'span',
+          'ts-import-sub',
+          translateLog(locale, notStated ? 'log.noAddress' : 'log.noExactMatch'),
+        ),
+      );
+    }
   }
   return wrap;
 }
 
-function recordRow(record: ImportedRecord, locale = getLocale()): HTMLTableRowElement {
+function recordRow(
+  record: ImportedRecord,
+  locale = getLocale(),
+  shared: SharedRowContext = { typeBasis: null, severityBasis: null, assetDetail: null },
+): HTMLTableRowElement {
   const rowTr = el('tr');
   const cell = (label: string, ...children: Array<Node | string>): HTMLTableCellElement => {
     const td = el('td');
@@ -224,17 +272,21 @@ function recordRow(record: ImportedRecord, locale = getLocale()): HTMLTableRowEl
   cell(translate(locale, 'logs.timeUtc'), el('span', 'ts-time', record.ts));
 
   const typeWrap = el('div');
-  typeWrap.append(
-    el('span', 'ts-type', localizeEventType(record.type, locale)),
-    el('span', 'ts-import-sub', localizeTypeBasis(record.typeBasis, locale)),
-  );
+  typeWrap.append(el('span', 'ts-type', localizeEventType(record.type, locale)));
+  if (shared.typeBasis === null) {
+    typeWrap.append(el('span', 'ts-import-sub', localizeTypeBasis(record.typeBasis, locale)));
+  }
   cell(translate(locale, 'logs.eventType'), typeWrap);
 
   const severityWrap = el('div');
   severityWrap.append(
     el('span', `ts-sev is-${record.severity}`, localizeSeverity(record.severity, locale)),
-    el('span', 'ts-import-sub', localizeSeverityBasis(record.severityBasis, locale)),
   );
+  if (shared.severityBasis === null) {
+    severityWrap.append(
+      el('span', 'ts-import-sub', localizeSeverityBasis(record.severityBasis, locale)),
+    );
+  }
   if (record.logLevel) {
     severityWrap.append(
       el('span', 'ts-import-sub', translateLog(locale, 'log.logLevel', { level: record.logLevel })),
@@ -242,8 +294,11 @@ function recordRow(record: ImportedRecord, locale = getLocale()): HTMLTableRowEl
   }
   cell(translate(locale, 'logs.severitySource'), severityWrap);
 
-  cell(translate(locale, 'logs.sourceAsset'), assetCell(record.src, locale));
-  cell(translate(locale, 'logs.destinationAsset'), assetCell(record.dst, locale));
+  cell(translate(locale, 'logs.sourceAsset'), assetCell(record.src, locale, shared.assetDetail !== null));
+  cell(
+    translate(locale, 'logs.destinationAsset'),
+    assetCell(record.dst, locale, shared.assetDetail !== null),
+  );
   return rowTr;
 }
 
@@ -428,6 +483,9 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
     clearFiltersBtn,
   );
 
+  const sharedEl = el('p', 'ts-import-shared');
+  sharedEl.hidden = true;
+
   const tableWrap = el('div', 'ts-import-tablewrap');
   tableWrap.tabIndex = compactQuery.matches ? -1 : 0;
   tableWrap.setAttribute('role', 'region');
@@ -482,7 +540,7 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
   const bottomPager = createPager('bottom', false);
   const pagers = [topPager, bottomPager];
 
-  successEl.append(statsEl, notesEl, issuesSection, filtersBar, topPager.wrap, tableWrap, emptyEl, bottomPager.wrap, exportSection);
+  successEl.append(statsEl, notesEl, issuesSection, filtersBar, topPager.wrap, sharedEl, tableWrap, emptyEl, bottomPager.wrap, exportSection);
   resultsEl.append(resultHead, scopeNote, errorEl, successEl);
 
   const foot = el('footer', 'ts-import-foot');
@@ -690,6 +748,8 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
     formatFilter.replaceChildren();
     filterCountEl.textContent = '';
     clearFiltersBtn.hidden = true;
+    sharedEl.hidden = true;
+    sharedEl.textContent = '';
     tbody.replaceChildren();
     tableWrap.hidden = true;
     emptyEl.hidden = true;
@@ -726,6 +786,8 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
           : translateLog(locale, 'log.emptyNoImportPlain');
       emptyClearBtn.hidden = true;
       filterCountEl.textContent = '';
+      sharedEl.hidden = true;
+      sharedEl.textContent = '';
       return;
     }
 
@@ -751,6 +813,8 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
         total: result.records.length,
       });
       clearFiltersBtn.hidden = true;
+      sharedEl.hidden = true;
+      sharedEl.textContent = '';
       return;
     }
 
@@ -760,7 +824,16 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
     filtersBar.hidden = false;
     emptyEl.hidden = true;
     tableWrap.hidden = false;
-    for (const record of slice.items) tbody.append(recordRow(record, locale));
+    const shared = sharedRowContext(filtered, locale);
+    const sharedItems = [shared.typeBasis, shared.severityBasis, shared.assetDetail].filter(
+      (item): item is string => item !== null,
+    );
+    sharedEl.hidden = sharedItems.length === 0;
+    sharedEl.textContent =
+      sharedItems.length === 0
+        ? ''
+        : translateLog(locale, 'log.sharedContext', { items: sharedItems.join(' · ') });
+    for (const record of slice.items) tbody.append(recordRow(record, locale, shared));
 
     syncFilterControls();
     const range =

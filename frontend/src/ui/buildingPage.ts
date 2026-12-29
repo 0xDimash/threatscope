@@ -337,7 +337,6 @@ function startBuilding(
     <div class="bld">
       <aside class="bld-side" aria-label="${escapeHtml(buildingT('page.asideAria'))}">
         <div class="bld-intro">
-          <p class="bld-eyebrow">${escapeHtml(t('building.eyebrow'))}</p>
           <h2 class="bld-heading">${escapeHtml(t('building.title'))}</h2>
           <p class="bld-model" id="bld-model-label">${escapeHtml(initialModelLine)}</p>
           <p class="bld-callout" role="note">${icon('info', 14)}<span><strong id="bld-callout-title">${escapeHtml(t('building.fixtureCallout'))}</strong> <span id="bld-callout-body">${escapeHtml(t('building.fixtureCalloutBody'))}</span></span></p>
@@ -352,7 +351,7 @@ function startBuilding(
         <div id="bld-discovery"></div>
         <section class="bld-section bld-section--events" aria-labelledby="bld-evidence-title">
           <div class="bld-section-head">
-            <h3 id="bld-evidence-title">${escapeHtml(t('building.syntheticEvents'))}</h3>
+            <h3 id="bld-evidence-title">${escapeHtml(buildingT('page.eventsTitle'))}</h3>
             <span class="bld-count" id="bld-evidence-count"></span>
           </div>
           <div class="bld-events" id="bld-events"></div>
@@ -390,10 +389,7 @@ function startBuilding(
         </div>
         <div class="bld-stage-rail">
           <div class="bld-stage-variant">
-            <div class="bld-variant-row">
-              <label class="bld-variant-label" for="bld-model-select">${escapeHtml(t('building.syntheticModel'))}</label>
-              <span class="bld-variant-badge">${escapeHtml(t('building.fictional'))}</span>
-            </div>
+            <label class="bld-variant-label" for="bld-model-select">${escapeHtml(t('building.syntheticModel'))}</label>
             <select id="bld-model-select" class="bld-variant-select" aria-describedby="bld-variant-note">
               <option value="tower">${escapeHtml(towerOption)}</option>
               <option value="meridian">${escapeHtml(meridianOption)}</option>
@@ -407,7 +403,6 @@ function startBuilding(
   `;
 
   const sideEl = page.querySelector<HTMLElement>('.bld-side')!;
-  const eyebrowEl = page.querySelector<HTMLElement>('.bld-eyebrow')!;
   const headingEl = page.querySelector<HTMLElement>('.bld-heading')!;
   const calloutTitle = page.querySelector<HTMLElement>('#bld-callout-title')!;
   const calloutBody = page.querySelector<HTMLElement>('#bld-callout-body')!;
@@ -418,7 +413,6 @@ function startBuilding(
   const contextEyebrow = page.querySelector<HTMLElement>('.bld-context-eyebrow')!;
   const contextBack = page.querySelector<HTMLAnchorElement>('.bld-context-action[href="#/"]')!;
   const variantLabel = page.querySelector<HTMLElement>('.bld-variant-label')!;
-  const variantBadge = page.querySelector<HTMLElement>('.bld-variant-badge')!;
   const variantNote = page.querySelector<HTMLElement>('#bld-variant-note')!;
   const statusEl = page.querySelector<HTMLElement>('#bld-status')!;
   const viewCurrent = page.querySelector<HTMLElement>('#bld-view-current')!;
@@ -1660,12 +1654,11 @@ function startBuilding(
 
   function applyStaticCopy(): void {
     sideEl.setAttribute('aria-label', buildingT('page.asideAria'));
-    eyebrowEl.textContent = t('building.eyebrow');
     headingEl.textContent = t('building.title');
     calloutTitle.textContent = t('building.fixtureCallout');
     calloutBody.textContent = t('building.fixtureCalloutBody');
     pickTitle.textContent = t('building.selectedTarget');
-    evidenceTitle.textContent = t('building.syntheticEvents');
+    evidenceTitle.textContent = buildingT('page.eventsTitle');
     clearBtn.textContent = t('building.clearEvidence');
     viewSceneBtn.textContent = t('building.viewScene');
     viewTitle.textContent = t('building.view');
@@ -1679,7 +1672,6 @@ function startBuilding(
     contextReload.textContent = t('button.reload');
     contextSchematic.textContent = t('building.openFloorPlan');
     variantLabel.textContent = t('building.syntheticModel');
-    variantBadge.textContent = t('building.fictional');
     variantNote.textContent = t('building.variantNote');
   }
 

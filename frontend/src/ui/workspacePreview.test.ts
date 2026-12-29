@@ -184,6 +184,10 @@ check('every selector is scoped under #menu or the workspace root', (() => {
 })(), 'unscoped selector found');
 check('does not edit shared tokens or old workspace rules', !/^:root\s*\{/m.test(css) && !/^\.wk-(side|nav-item|room|tool|notes|provenance)\s*\{/m.test(css));
 check('uses no gradients, external URLs or fixed overlays', !/gradient\(|url\(|@import|position:\s*fixed/i.test(css));
+check(
+  'full-width workspace rows override the legacy 920px column to share the main gutters',
+  /#menu \.wsh-main > \* \{[^}]*width:\s*auto;[^}]*max-width:\s*none;[^}]*margin-right:\s*0;[^}]*margin-left:\s*0;/.test(css),
+);
 const roomCss = css.slice(
   css.indexOf('/* ---------- axonometric room SVG ---------- */'),
   css.indexOf('/* ---------- tools:'),
@@ -198,6 +202,11 @@ check(
 );
 check('contains no hard-coded colours', !/#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/.test(css));
 check('uses the shared compact query', css.includes('@media (max-width: 899px), (max-height: 500px) and (max-width: 950px)'));
+check(
+  'compact phones hide the duplicate tools ledger while the top nav keeps every destination',
+  /@media \(max-width: 899px\), \(max-height: 500px\) and \(max-width: 950px\) \{[\s\S]*?#menu \.wsh-tools \{\s*display:\s*none;/.test(css) &&
+    menu.includes("navLink('city', false, jobs)"),
+);
 check('compact controls keep 44px targets', /--wsh-tap:\s*44px/.test(css) && /min-height:\s*var\(--wsh-tap\)/.test(css) && /width:\s*var\(--wsh-tap\)/.test(css));
 check('respects reduced motion', css.includes('@media (prefers-reduced-motion: reduce)'));
 check('defaults to the neutral cream primary action and focus token', css.includes('background: var(--action)') && css.includes('color: var(--action-ink)') && css.includes('var(--focus)'));
