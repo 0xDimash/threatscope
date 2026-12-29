@@ -23,6 +23,8 @@ export type AiWorkspaceMount = (host: HTMLElement) => unknown;
 export interface BuildingSceneOptions {
   bloom?: boolean;
   labels?: boolean;
+  variant?: 'meridian' | 'tower';
+  startFocusedFloor?: boolean;
   onViewChange?: (view: BuildingView) => void;
 }
 

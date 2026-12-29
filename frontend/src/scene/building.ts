@@ -74,6 +74,8 @@ import {
 } from './buildingCamera';
 import { buildingBufferSize } from './buildingSizing';
 import { createBuildingRoutesLayer } from '../viz/buildingRoutes';
+import { TOWER_MODEL } from './towerModel';
+import { TOWER_DEMO_EVENTS } from './towerEvidence';
 import type { CameraPose, CityScene, SceneStats } from './types';
 
 export type { BuildingModel } from './buildingModel';
@@ -103,9 +105,13 @@ export interface BuildingScene extends CityScene {
   showEvidence(event: BuildingEvidenceEvent | null): BuildingEvidenceResult;
 }
 
+export type BuildingVariant = 'meridian' | 'tower';
+
 export interface BuildingSceneOptions {
   bloom?: boolean;
   labels?: boolean;
+  variant?: BuildingVariant;
+  startFocusedFloor?: boolean;
   onViewChange?: (view: BuildingView) => void;
 }
 
@@ -509,18 +515,24 @@ export function createBuildingSceneWithProfile(
   const demoEvents = profile.demoEvents;
   const overviewStyle: BuildingOverviewStyle = profile.overviewStyle ?? 'cutaway';
   const initialView = resolveInitialView(model, profile.initialView);
+  const towerStyle = overviewStyle === 'tower';
+  const bgDark = towerStyle ? 0x141413 : BG_DARK;
+  const accentDark = towerStyle ? 0x7cd9bd : ACCENT_DARK;
+  const accentLight = towerStyle ? 0x1d6a57 : ACCENT_LIGHT;
+  const labelAccent = towerStyle ? '#a9ead8' : LABEL_ACCENT;
+  const labelCaption = towerStyle ? '#e9c07d' : LABEL_CAPTION;
   const cameraLimits: BuildingCameraLimitSet = {
     ...BUILDING_CAMERA_LIMITS,
     maxDistance: buildingCameraMaxDistance(model),
   };
   const orbitBounds = buildingOrbitBounds(model, overviewStyle);
   const scene = new Scene();
-  scene.background = new Color(BG_DARK);
+  scene.background = new Color(bgDark);
   const renderer = createRenderer(canvas, { pixelRatio: 1.5 });
   // The building scene is the single owner of its device-pixel buffer: renderer ratio stays 1
   // and resize() feeds one already-capped device-pixel size (no double DPR scaling).
   renderer.setPixelRatio(1);
-  renderer.setClearColor(BG_DARK, 1);
+  renderer.setClearColor(bgDark, 1);
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;
   renderer.info.autoReset = false;
@@ -732,6 +744,8 @@ export function createBuildingSceneWithProfile(
     bodyMat: MeshStandardMaterial;
     trimMat: MeshStandardMaterial;
     glassMat: MeshStandardMaterial;
+    markerMat: LineBasicMaterial;
+    markerMutedMat: LineBasicMaterial;
     markers: Map<string, LineSegments>;
     picks: Mesh[];
   }
@@ -740,20 +754,24 @@ export function createBuildingSceneWithProfile(
     const group = new Group();
     group.name = 'tower-massing';
     const bodyMat = themedMaterial(
-      new MeshStandardMaterial({ color: 0x2b3440, roughness: 0.92, metalness: 0.06, transparent: true }),
-      0xe7e3db,
+      new MeshStandardMaterial({ color: 0xa9a79e, roughness: 0.88, metalness: 0.04, transparent: true }),
+      0xdedad0,
     );
     const trimMat = themedMaterial(
-      new MeshStandardMaterial({ color: 0x536272, roughness: 0.82, metalness: 0.14, transparent: true }),
-      0xb3ada2,
+      new MeshStandardMaterial({ color: 0xd9d4c7, roughness: 0.78, metalness: 0.08, transparent: true }),
+      0xb8b2a6,
     );
     const glassMat = themedMaterial(
-      new MeshStandardMaterial({ color: 0x1b2733, roughness: 0.42, metalness: 0.22, transparent: true }),
-      0x9aa8b5,
+      new MeshStandardMaterial({ color: 0x33444f, roughness: 0.36, metalness: 0.26, transparent: true }),
+      0x8e9ba3,
     );
     const markerMat = themedMaterial(
-      new LineBasicMaterial({ color: ACCENT_DARK, transparent: true, opacity: 0.95, depthTest: false }),
-      ACCENT_LIGHT,
+      new LineBasicMaterial({ color: accentDark, transparent: true, opacity: 0.95, depthTest: false }),
+      accentLight,
+    );
+    const markerMutedMat = themedMaterial(
+      new LineBasicMaterial({ color: 0x939991, transparent: true, opacity: 0.3, depthTest: false }),
+      0x8d897f,
     );
     const bodyBatch = new GeometryBatch();
     const trimBatch = new GeometryBatch();
@@ -764,29 +782,38 @@ export function createBuildingSceneWithProfile(
     model.floors.forEach((floor, index) => {
       const b = floor.bounds;
       const storeyH = Math.max(0.5, towerStoreyHeight(model, index));
+      const isTop = index === model.floors.length - 1;
+      const roofDrop = isTop ? Math.min(0.95, storeyH * 0.24) : 0;
+      const bodyH = Math.max(0.5, storeyH - roofDrop);
       const bw = Math.max(0.2, b.width - 0.2);
       const bd = Math.max(0.2, b.depth - 0.2);
-      bodyBatch.addBox(bw, storeyH, bd, b.x, floor.elevation + storeyH / 2, b.z);
-      // Floor band and corner ribs: one merged trim mesh keeps the tall silhouette cheap.
-      trimBatch.addBox(b.width + 0.18, Math.max(0.18, slab + 0.08), b.depth + 0.18, b.x, floor.elevation - slab / 2, b.z);
-      const ribW = 0.16;
-      const ribH = storeyH + 0.04;
-      const ribY = floor.elevation + storeyH / 2;
+      bodyBatch.addBox(bw, bodyH, bd, b.x, floor.elevation + bodyH / 2, b.z);
+      // Slim floor bands and broad corner piers: one merged trim mesh keeps the silhouette cheap.
+      trimBatch.addBox(b.width + 0.16, Math.max(0.15, slab * 0.55), b.depth + 0.16, b.x, floor.elevation + 0.06, b.z);
+      const ribW = 0.34;
+      const ribH = bodyH + 0.04;
+      const ribY = floor.elevation + bodyH / 2;
       for (const sx of [-1, 1]) {
         for (const sz of [-1, 1]) {
           trimBatch.addBox(ribW, ribH, ribW, b.x + sx * (bw / 2), ribY, b.z + sz * (bd / 2));
         }
       }
-      if (index === model.floors.length - 1) {
-        trimBatch.addBox(b.width + 0.24, Math.max(0.26, slab), b.depth + 0.24, b.x, floor.elevation + storeyH, b.z);
+      if (isTop) {
+        const roofY = floor.elevation + bodyH;
+        trimBatch.addBox(b.width + 0.2, 0.18, b.depth + 0.2, b.x, roofY + 0.09, b.z);
+        const crownW = Math.min(b.width * 0.42, 6.0);
+        const crownD = Math.min(b.depth * 0.38, 4.2);
+        bodyBatch.addBox(crownW, 0.78, crownD, b.x, roofY + 0.18 + 0.39, b.z - 0.4);
+        trimBatch.addBox(crownW + 0.16, 0.16, crownD + 0.16, b.x, roofY + 0.18 + 0.78 + 0.08, b.z - 0.4);
       }
-      // Subtle window strips: merged glass mesh, inset from the facade edges.
-      const winH = Math.min(1.5, storeyH * 0.42);
-      const winY = floor.elevation + storeyH * 0.56;
-      const paneCountX = bw > 16 ? 4 : 3;
-      const paneCountZ = bd > 12 ? 3 : 2;
-      const gap = 0.18;
-      const edgeInset = 0.42;
+      // Glazed curtain-wall bands with light mullions between panes; merged into two meshes.
+      const lobby = index === 0;
+      const winH = Math.min(lobby ? 2.45 : 1.95, bodyH * (lobby ? 0.62 : 0.52));
+      const winY = floor.elevation + bodyH * (lobby ? 0.52 : 0.55);
+      const paneCountX = 4;
+      const paneCountZ = 3;
+      const gap = 0.14;
+      const edgeInset = 0.38;
       const addRow = (count: number, span: number, place: (centre: number, width: number) => void): void => {
         const usable = span - edgeInset * 2 - gap * (count - 1);
         if (usable <= 0.3) return;
@@ -804,7 +831,7 @@ export function createBuildingSceneWithProfile(
         glassBatch.addBox(0.065, winH, w, b.x - bw / 2 - 0.03, winY, b.z + cz);
       });
 
-      const marker = new LineSegments(unitEdges, markerMat);
+      const marker = new LineSegments(unitEdges, markerMutedMat);
       marker.scale.set(b.width + 0.5, 0.16, b.depth + 0.5);
       marker.position.set(b.x, floor.elevation + 0.12, b.z);
       marker.renderOrder = 12;
@@ -828,7 +855,7 @@ export function createBuildingSceneWithProfile(
     if (glassGeometry) group.add(new Mesh(glassGeometry, glassMat));
     group.visible = false;
     scene.add(group);
-    tower = { group, bodyMat, trimMat, glassMat, markers, picks };
+    tower = { group, bodyMat, trimMat, glassMat, markerMat, markerMutedMat, markers, picks };
   }
 
   // Lights.
@@ -885,7 +912,7 @@ export function createBuildingSceneWithProfile(
   controls.enableDamping = !reducedMotion;
   routes.setReducedMotion(reducedMotion);
 
-  const focusFrameMat = new LineBasicMaterial({ color: ACCENT_DARK, transparent: true, opacity: 0.95, depthTest: false });
+  const focusFrameMat = new LineBasicMaterial({ color: accentDark, transparent: true, opacity: 0.95, depthTest: false });
   const focusFrame = new LineSegments(unitEdges, focusFrameMat);
   focusFrame.renderOrder = 18;
   focusFrame.visible = false;
@@ -930,7 +957,7 @@ export function createBuildingSceneWithProfile(
   function entryPill(entry: LabelEntry, active: boolean): BuildingPill | null {
     if (active) {
       if (!entry.active) {
-        entry.active = makePill(entry.activeText, LABEL_ACCENT);
+        entry.active = makePill(entry.activeText, labelAccent);
         if (entry.active) entry.active.sprite.visible = false;
       }
       return entry.active;
@@ -985,6 +1012,14 @@ export function createBuildingSceneWithProfile(
         const visual = deviceVisuals.get(device.id);
         if (!visual) continue;
         const shortName = pillNameFor(device);
+        const normalText = shortName === 'IDF'
+          ? (device.name.startsWith(`${floor.shortName} `) ? device.name : 'IDF Switch')
+          : device.name;
+        const activeText = shortName === 'IDF'
+          ? `${floor.shortName} · IDF`
+          : device.name.startsWith(`${floor.shortName} `)
+            ? device.name
+            : `${floor.shortName} · ${shortName}`;
         addLabel(
           {
             id: `device:${device.id}`,
@@ -995,8 +1030,8 @@ export function createBuildingSceneWithProfile(
             anchor: visual.anchor,
             px: 16.5,
           },
-          shortName === 'IDF' ? 'IDF Switch' : device.name,
-          `${floor.shortName} · ${shortName}`,
+          normalText,
+          activeText,
           LABEL_NORMAL,
         );
       }
@@ -1006,18 +1041,18 @@ export function createBuildingSceneWithProfile(
     { id: 'caption:evidence', kind: 'caption', anchor: new Vector3(0, 6, 0), px: 18 },
     CAPTION_TEXT,
     CAPTION_TEXT,
-    LABEL_CAPTION,
+    labelCaption,
   );
   const noteEntry = addLabel(
     { id: 'note:evidence', kind: 'note', anchor: new Vector3(0, 6, 0), px: 17 },
     NOTE_TEXT,
     NOTE_TEXT,
-    LABEL_CAPTION,
+    labelCaption,
   );
-  const xrayCaptionPill = makePill(XRAY_CAPTION_TEXT, LABEL_CAPTION);
-  const narrowCaptionPill = makePill(NARROW_CAPTION_TEXT, LABEL_CAPTION);
-  const narrowXrayCaptionPill = makePill(NARROW_XRAY_CAPTION_TEXT, LABEL_CAPTION);
-  const narrowNotePill = makePill(NARROW_NOTE_TEXT, LABEL_CAPTION);
+  const xrayCaptionPill = makePill(XRAY_CAPTION_TEXT, labelCaption);
+  const narrowCaptionPill = makePill(NARROW_CAPTION_TEXT, labelCaption);
+  const narrowXrayCaptionPill = makePill(NARROW_XRAY_CAPTION_TEXT, labelCaption);
+  const narrowNotePill = makePill(NARROW_NOTE_TEXT, labelCaption);
 
   interface ActiveEvidence {
     result: BuildingEvidenceResult;
@@ -1058,34 +1093,42 @@ export function createBuildingSceneWithProfile(
 
   function buildContinuation(ev: ActiveEvidence): void {
     clearContinuation();
-    const hopFloors = new Map<string, BuildingFloor>();
+    // Floors in explicit hop order, so continuation wording keeps the real route direction.
+    const orderedFloors: BuildingFloor[] = [];
+    const seenFloorIds = new Set<string>();
     for (const id of ev.hopDeviceIds) {
       const visual = deviceVisuals.get(id);
-      if (visual) hopFloors.set(visual.floor.id, visual.floor);
+      if (!visual || seenFloorIds.has(visual.floor.id)) continue;
+      seenFloorIds.add(visual.floor.id);
+      orderedFloors.push(visual.floor);
     }
-    for (const floor of hopFloors.values()) {
-      const others = [...hopFloors.values()].filter((f) => f.id !== floor.id);
-      if (others.length === 0) continue;
-      const above = others.filter((f) => f.level > floor.level).map((f) => f.shortName);
-      const below = others.filter((f) => f.level < floor.level).map((f) => f.shortName);
+    orderedFloors.forEach((floor, index) => {
+      const before = orderedFloors.slice(0, index);
+      const after = orderedFloors.slice(index + 1);
+      if (before.length === 0 && after.length === 0) return;
       let text = '';
       let compact = '';
-      if (above.length > 0 && below.length === 0) {
-        text = `CONTINUES UP TO ${above.join(' / ')} VIA RISER`;
-        compact = `UP TO ${above.join(' / ')} VIA RISER`;
-      } else if (below.length > 0 && above.length === 0) {
-        text = `ARRIVES FROM ${below.join(' / ')} VIA RISER`;
-        compact = `FROM ${below.join(' / ')} VIA RISER`;
+      if (after.length > 0 && before.length === 0) {
+        const destination = after[after.length - 1];
+        const direction = destination.level > floor.level ? 'UP' : destination.level < floor.level ? 'DOWN' : '';
+        text = `CONTINUES ${direction ? `${direction} ` : ''}TO ${destination.shortName} VIA RISER`;
+        compact = `${direction ? `${direction} ` : ''}TO ${destination.shortName} VIA RISER`;
+      } else if (before.length > 0 && after.length === 0) {
+        const origin = before[0];
+        text = `ARRIVES FROM ${origin.shortName} VIA RISER`;
+        compact = `FROM ${origin.shortName} VIA RISER`;
       } else {
-        text = `CONTINUES VIA RISER TO ${[...below, ...above].join(' / ')}`;
-        compact = `VIA RISER TO ${[...below, ...above].join(' / ')}`;
+        const origin = before[0];
+        const destination = after[after.length - 1];
+        text = `FROM ${origin.shortName} TO ${destination.shortName} VIA RISER`;
+        compact = `${origin.shortName} TO ${destination.shortName} VIA RISER`;
       }
       continuationSprites.set(floor.id, {
-        wide: makePill(text, LABEL_ACCENT),
-        narrow: makePill(compact, LABEL_ACCENT),
+        wide: makePill(text, labelAccent),
+        narrow: makePill(compact, labelAccent),
         anchor: new Vector3(riserX, floor.elevation + model.bounds.wallHeight + 0.35, model.riser.z + 0.55),
       });
-    }
+    });
   }
 
   function refreshEvidenceRoute(): void {
@@ -1195,8 +1238,22 @@ export function createBuildingSceneWithProfile(
   function updateTowerMarkers(): void {
     if (!tower) return;
     const relevant = towerRelevantFloorIds();
+    const accent = new Set<string>();
+    if (evidence) {
+      for (const id of [evidence.hopDeviceIds[0], evidence.hopDeviceIds[evidence.hopDeviceIds.length - 1]]) {
+        const visual = id ? deviceVisuals.get(id) : undefined;
+        if (visual) accent.add(visual.floor.id);
+      }
+    }
+    for (const id of [figureMode ? highlightedId : activeDeviceId(), highlightedId, focusedDeviceId]) {
+      if (!id) continue;
+      const visual = deviceVisuals.get(id);
+      if (visual) accent.add(visual.floor.id);
+    }
     for (const [floorId, marker] of tower.markers) {
-      marker.visible = overviewStyle === 'tower' && currentView.kind === 'building' && relevant.has(floorId);
+      const visible = overviewStyle === 'tower' && currentView.kind === 'building' && relevant.has(floorId);
+      marker.visible = visible;
+      if (visible) marker.material = accent.has(floorId) ? tower.markerMat : tower.markerMutedMat;
     }
   }
 
@@ -1210,6 +1267,30 @@ export function createBuildingSceneWithProfile(
     return floors;
   }
 
+  /** Tower exterior colours: light neutral normally, dark steel ghost silhouette for X-ray routes. */
+  function applyTowerOverviewMaterials(): void {
+    if (!tower) return;
+    const ghost = Boolean(evidence);
+    if (ghost) {
+      const colors = figureMode
+        ? { body: 0x7f827c, trim: 0x9a9c95, glass: 0x68747b }
+        : { body: 0x2f3433, trim: 0x565e5a, glass: 0x1d272c };
+      tower.bodyMat.color.setHex(colors.body);
+      tower.trimMat.color.setHex(colors.trim);
+      tower.glassMat.color.setHex(colors.glass);
+      setOpacity(tower.bodyMat, figureMode ? 0.34 : 0.52);
+      setOpacity(tower.trimMat, figureMode ? 0.42 : 0.58);
+      setOpacity(tower.glassMat, figureMode ? 0.24 : 0.4);
+      return;
+    }
+    tower.bodyMat.color.setHex(figureMode ? 0xdedad0 : 0xa9a79e);
+    tower.trimMat.color.setHex(figureMode ? 0xb8b2a6 : 0xd9d4c7);
+    tower.glassMat.color.setHex(figureMode ? 0x8e9ba3 : 0x33444f);
+    setOpacity(tower.bodyMat, 1);
+    setOpacity(tower.trimMat, 1);
+    setOpacity(tower.glassMat, 1);
+  }
+
   function applyViewState(): void {
     const view = currentView;
     const towerOverview = overviewStyle === 'tower' && view.kind === 'building';
@@ -1217,10 +1298,7 @@ export function createBuildingSceneWithProfile(
     if (towerOverview && tower) {
       // Tower overview draws one merged facade massing; detailed floor groups are hidden so
       // offices/devices cost no draw calls until a floor or room is focused.
-      const ghost = Boolean(evidence);
-      setOpacity(tower.bodyMat, ghost ? 0.26 : 1);
-      setOpacity(tower.trimMat, ghost ? 0.38 : 1);
-      setOpacity(tower.glassMat, ghost ? 0.16 : 1);
+      applyTowerOverviewMaterials();
       for (const fv of floorVisuals.values()) fv.group.visible = false;
       riserMat.opacity = 0.55;
       riserMat.transparent = true;
@@ -1665,9 +1743,10 @@ export function createBuildingSceneWithProfile(
         const distance = visual ? camera.position.distanceTo(visual.center) : 0;
         if (view.kind === 'building') {
           const endpoint = entry.deviceId === sourceHopId || entry.deviceId === targetHopId;
-          // On narrow canvases keep the overview readable: endpoints and floor markers win,
-          // intermediate hop pills are left to the floor/room views.
-          if (isActive || (isHop && (endpoint || !narrow))) {
+          // Keep the overview readable: endpoints and floor markers win; intermediate hop pills
+          // are left to the floor/room views (especially on the tall tower overview).
+          const towerOverview = overviewStyle === 'tower';
+          if (isActive || (isHop && (endpoint || (!narrow && !towerOverview)))) {
             visible = true;
             useActive = true;
             priority = isActive ? 0 : endpoint ? 0.9 : 1.12;
@@ -1889,10 +1968,11 @@ export function createBuildingSceneWithProfile(
   function setFigureMode(on: boolean): void {
     if (on === figureMode) return;
     figureMode = on;
-    (scene.background as Color).setHex(on ? BG_LIGHT : BG_DARK);
-    renderer.setClearColor(on ? BG_LIGHT : BG_DARK, 1);
+    (scene.background as Color).setHex(on ? BG_LIGHT : bgDark);
+    renderer.setClearColor(on ? BG_LIGHT : bgDark, 1);
     for (const entry of themed) entry.material.color.setHex(on ? entry.light : entry.dark);
-    focusFrameMat.color.setHex(on ? ACCENT_LIGHT : ACCENT_DARK);
+    if (tower && currentView.kind === 'building') applyTowerOverviewMaterials();
+    focusFrameMat.color.setHex(on ? accentLight : accentDark);
     routes.setTheme(on);
     renderer.toneMapping = on ? NoToneMapping : ACESFilmicToneMapping;
     if (on) {
@@ -2149,11 +2229,40 @@ export function createBuildingSceneWithProfile(
   return sceneApi;
 }
 
-/** Default Meridian House scene: three-floor cutaway with the predefined synthetic demo catalog. */
+const MERIDIAN_PROFILE: BuildingSceneProfile = Object.freeze({
+  model: BUILDING_MODEL,
+  demoEvents: DEMO_BUILDING_EVENTS,
+  overviewStyle: 'cutaway',
+});
+
+/**
+ * Static trusted catalog lookup. Only the two predefined fictional synthetic profiles exist;
+ * anything else falls back to the existing Meridian House demo, never to supplied data.
+ */
+export function resolveBuildingProfile(
+  variant: BuildingVariant | undefined,
+  startFocusedFloor = false,
+): BuildingSceneProfile {
+  if (variant === 'tower') {
+    const firstFloor = TOWER_MODEL.floors[0];
+    return {
+      model: TOWER_MODEL,
+      demoEvents: TOWER_DEMO_EVENTS,
+      overviewStyle: 'tower',
+      initialView: startFocusedFloor && firstFloor ? { kind: 'floor', floorId: firstFloor.id } : { kind: 'building' },
+    };
+  }
+  return MERIDIAN_PROFILE;
+}
+
+/**
+ * Default scene: no variant keeps the Meridian House three-floor cutaway behaviour. The optional
+ * `tower` variant selects the static fictional Aster Tower model and its own demo catalog.
+ */
 export function createBuildingScene(canvas: HTMLCanvasElement, options: BuildingSceneOptions = {}): BuildingScene {
-  return createBuildingSceneWithProfile(canvas, options, {
-    model: BUILDING_MODEL,
-    demoEvents: DEMO_BUILDING_EVENTS,
-    overviewStyle: 'cutaway',
-  });
+  return createBuildingSceneWithProfile(
+    canvas,
+    options,
+    resolveBuildingProfile(options.variant, options.startFocusedFloor === true),
+  );
 }
