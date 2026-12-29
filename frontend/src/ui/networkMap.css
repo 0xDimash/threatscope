@@ -2,6 +2,28 @@
    by colour alone, to match the rest of the monochrome interface. */
 
 .netmap {
+  /* Meaningful topology strokes stay >= 3:1 against their adjacent fills (WCAG 1.4.11). */
+  --nm-bg: #0f0f0e;
+  --nm-stage: #0b0b0a;
+  --nm-surface: #1c1c1a;
+  --nm-surface-2: #24231f;
+  --nm-group: #151513;
+  --nm-border: #33322e;
+  --nm-control-border: #77746b;
+  --nm-line: #8b887f;
+  --nm-line-muted: #747168;
+  --nm-node-fill: #1c1c1a;
+  --nm-node-stroke: #a6a39a;
+  --nm-group-stroke: #6a675f;
+  --nm-input-bg: #151513;
+  --nm-text: #f3f1e9;
+  --nm-text-2: #c9c5ba;
+  --nm-text-3: #a6a195;
+  --nm-focus: #f3f1e9;
+  --nm-selected: #f3f1e9;
+  --nm-selected-ink: #0f0f0e;
+  --nm-hover: rgba(243, 241, 233, 0.06);
+  --nm-backdrop: rgba(10, 10, 9, 0.82);
   width: calc(100vw - 32px);
   height: calc(100vh - 32px);
   height: calc(100dvh - 32px);
@@ -9,21 +31,52 @@
   max-height: none;
   margin: auto;
   padding: 0;
-  border: 1px solid #2a2a2a;
+  border: 1px solid var(--nm-control-border);
   border-radius: 10px;
-  background: #050505;
-  color: #e8eaed;
+  background: var(--nm-bg);
+  color: var(--nm-text);
   font: 12px/1.5 'SF Mono', Consolas, Menlo, monospace;
+}
+@media (prefers-color-scheme: light) {
+  .netmap {
+    --nm-bg: #f2efe5;
+    --nm-stage: #e9e5d9;
+    --nm-surface: #e9e5d9;
+    --nm-surface-2: #dfdacd;
+    --nm-group: #e9e5d9;
+    --nm-border: #c9c3b3;
+    --nm-control-border: #7f7a6d;
+    --nm-line: #6f6a5d;
+    --nm-line-muted: #7f7a6d;
+    --nm-node-fill: #fbf9f2;
+    --nm-node-stroke: #555147;
+    --nm-group-stroke: #827d70;
+    --nm-input-bg: #fbf9f2;
+    --nm-text: #1b1b18;
+    --nm-text-2: #38372f;
+    --nm-text-3: #55524a;
+    --nm-focus: #17614f;
+    --nm-selected: #1b1b18;
+    --nm-selected-ink: #f7f4ec;
+    --nm-hover: rgba(27, 27, 24, 0.07);
+    --nm-backdrop: rgba(27, 27, 24, 0.55);
+    color-scheme: light;
+  }
 }
 .netmap[open] {
   display: grid;
   grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 330px;
 }
-.netmap::backdrop,
+.netmap::backdrop {
+  background: var(--nm-backdrop);
+}
 .device-modal::backdrop {
   background: rgba(0, 0, 0, 0.82);
 }
-.netmap :focus-visible,
+.netmap :focus-visible {
+  outline: 2px solid var(--nm-focus);
+  outline-offset: 2px;
+}
 .device-modal :focus-visible {
   outline: 2px solid #ffffff;
   outline-offset: 2px;
@@ -35,7 +88,7 @@
   align-items: center;
   gap: 16px;
   padding: 10px 16px;
-  border-bottom: 1px solid #1a1a1a;
+  border-bottom: 1px solid var(--nm-border);
 }
 .netmap-head h2 {
   min-width: 0;
@@ -43,7 +96,7 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  color: #ffffff;
+  color: var(--nm-text);
   font-size: 14px;
 }
 .netmap-tabs {
@@ -56,9 +109,9 @@
 .netmap-search-clear,
 .netmap-zoom button {
   padding: 7px 13px;
-  border: 1px solid #2a2a2a;
-  background: #0a0a0a;
-  color: #b0b3b8;
+  border: 1px solid var(--nm-control-border);
+  background: var(--nm-surface-2);
+  color: var(--nm-text-2);
   font: inherit;
   cursor: pointer;
 }
@@ -70,8 +123,9 @@
   border-radius: 0 6px 6px 0;
 }
 .netmap-tab.active {
-  background: #ffffff;
-  color: #000000;
+  background: var(--nm-selected);
+  border-color: var(--nm-selected);
+  color: var(--nm-selected-ink);
 }
 .netmap-close,
 .netmap-search-clear,
@@ -81,8 +135,8 @@
 .netmap-close:hover,
 .netmap-search-clear:not(:disabled):hover,
 .netmap-zoom button:hover {
-  border-color: #ffffff;
-  color: #ffffff;
+  border-color: var(--nm-focus);
+  color: var(--nm-text);
 }
 
 /* Compact device search in the header; results overlay the map briefly, never a separate card. */
@@ -102,14 +156,14 @@
   min-width: 0;
   height: 44px;
   padding: 0 9px;
-  border: 1px solid #2a2a2a;
+  border: 1px solid var(--nm-control-border);
   border-radius: 6px;
-  background: #0a0a0a;
-  color: #e8eaed;
+  background: var(--nm-input-bg);
+  color: var(--nm-text);
   font: inherit;
 }
 .netmap-search-input::placeholder {
-  color: #9a9ea6;
+  color: var(--nm-text-3);
 }
 .netmap-search-input::-webkit-search-cancel-button {
   -webkit-appearance: none;
@@ -125,12 +179,12 @@
   white-space: nowrap;
 }
 .netmap-search-clear:disabled {
-  border-color: #1a1a1a;
-  color: #8a8e95;
+  border-color: var(--nm-border);
+  color: var(--nm-text-3);
   cursor: default;
 }
 .netmap-search-count {
-  color: #9a9ea6;
+  color: var(--nm-text-3);
   font-size: 11px;
   white-space: nowrap;
 }
@@ -142,9 +196,9 @@
   width: min(340px, calc(100vw - 32px));
   max-height: min(300px, 55vh);
   overflow-y: auto;
-  border: 1px solid #2a2a2a;
+  border: 1px solid var(--nm-control-border);
   border-radius: 8px;
-  background: #0a0a0a;
+  background: var(--nm-surface);
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
 }
 .netmap-search-results[hidden] {
@@ -156,7 +210,7 @@
   list-style: none;
 }
 .netmap-search-list li + li {
-  border-top: 1px solid #1a1a1a;
+  border-top: 1px solid var(--nm-border);
 }
 .netmap-search-result {
   display: flex;
@@ -167,32 +221,32 @@
   padding: 8px 10px;
   border: 0;
   background: transparent;
-  color: #e8eaed;
+  color: var(--nm-text);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
 .netmap-search-result:hover,
 .netmap-search-result:focus-visible {
-  background: #141414;
+  background: var(--nm-hover);
 }
 .netmap-search-result:focus-visible {
   outline-offset: -2px;
 }
 .netmap-search-result[aria-current='true'] {
-  box-shadow: inset 2px 0 0 #ffffff;
+  box-shadow: inset 2px 0 0 var(--nm-selected);
 }
 .netmap-search-name {
-  color: #ffffff;
+  color: var(--nm-text);
 }
 .netmap-search-meta {
-  color: #9a9ea6;
+  color: var(--nm-text-3);
   font-size: 11px;
 }
 .netmap-search-empty {
   margin: 0;
   padding: 10px;
-  color: #9a9ea6;
+  color: var(--nm-text-3);
 }
 
 .netmap-stage {
@@ -201,6 +255,7 @@
   min-height: 0;
   overflow: hidden;
   overflow: clip;
+  background: var(--nm-stage);
   cursor: grab;
   touch-action: none;
   user-select: none;
@@ -223,26 +278,26 @@
 }
 
 .netmap-group {
-  fill: #0b0b0b;
-  stroke: #242424;
+  fill: var(--nm-group);
+  stroke: var(--nm-group-stroke);
 }
 .netmap-group-label {
-  fill: #8a8e95;
+  fill: var(--nm-text-3);
   font-size: 11px;
 }
 .netmap-edge {
   fill: none;
-  stroke: #4a4d53;
+  stroke: var(--nm-line);
   stroke-width: 1.4;
   stroke-linejoin: round;
 }
 .netmap-edge.is-near {
-  stroke: #b0b3b8;
-  stroke-width: 2;
+  stroke: var(--nm-text-2);
+  stroke-width: 2.5;
 }
 .netmap-edge.on-route {
-  stroke: #ffffff;
-  stroke-width: 3.5;
+  stroke: var(--nm-selected);
+  stroke-width: 4;
 }
 .netmap-node {
   cursor: pointer;
@@ -255,62 +310,69 @@
 }
 .netmap-box,
 .netmap-shadow {
-  fill: #141414;
-  stroke: #4a4d53;
+  fill: var(--nm-node-fill);
+  stroke: var(--nm-node-stroke);
+}
+.netmap-shadow {
+  fill: var(--nm-surface-2);
 }
 .netmap-node:hover .netmap-box,
 .netmap-node:focus-visible .netmap-box,
 .netmap-node.is-chosen .netmap-box {
-  stroke: #ffffff;
-  stroke-width: 2;
+  stroke: var(--nm-focus);
+  stroke-width: 2.5;
 }
 .netmap-name {
-  fill: #ffffff;
+  fill: var(--nm-text);
   font-size: 12px;
 }
 .netmap-sub {
-  fill: #9a9ea6;
+  fill: var(--nm-text-3);
   font-size: 10px;
 }
 .netmap-cves {
-  fill: #ffffff;
+  fill: var(--nm-text);
   font-size: 10px;
   font-weight: 700;
 }
-/* With a path on screen, everything that is not part of the story steps back. */
+/* With a path on screen, everything that is not part of the story steps back without dropping
+   below non-text contrast: route edges use the muted line token instead of opacity. */
 .has-route .netmap-edge:not(.on-route) {
-  opacity: 0.45;
+  opacity: 1;
+  stroke: var(--nm-line-muted);
+  stroke-width: 1.3;
 }
-.has-route .netmap-node:not(.on-route, .is-exposed, .is-chosen) {
-  /* not opacity on the whole device: the lines behind it would show through */
-  .netmap-box {
-    stroke: #2a2a2a;
-  }
-  text {
-    opacity: 0.55;
-  }
+.has-route .netmap-node:not(.on-route, .is-exposed, .is-chosen) .netmap-box {
+  stroke: var(--nm-line-muted);
+}
+.has-route .netmap-node:not(.on-route, .is-exposed, .is-chosen) .netmap-name {
+  fill: var(--nm-text-2);
+}
+.has-route .netmap-node:not(.on-route, .is-exposed, .is-chosen) .netmap-sub {
+  fill: var(--nm-text-3);
 }
 .netmap-node.on-route .netmap-box {
-  stroke: #ffffff;
+  stroke: var(--nm-selected);
   stroke-width: 2.5;
 }
 .netmap-node.is-exposed .netmap-box {
-  stroke: #ffffff;
+  stroke: var(--nm-selected);
   stroke-dasharray: 5 4;
 }
 .netmap-node.is-target .netmap-box {
-  fill: #ffffff;
+  fill: var(--nm-selected);
+  stroke: var(--nm-selected);
 }
 .netmap-node.is-target :is(.netmap-name, .netmap-sub, .netmap-cves) {
-  fill: #000000;
+  fill: var(--nm-selected-ink);
 }
 .netmap-step {
-  fill: #000000;
-  stroke: #ffffff;
+  fill: var(--nm-selected-ink);
+  stroke: var(--nm-selected);
   stroke-width: 1.5;
 }
 .netmap-step-text {
-  fill: #ffffff;
+  fill: var(--nm-selected);
   font-size: 10px;
 }
 
@@ -318,7 +380,7 @@
   min-height: 0;
   padding: 16px;
   overflow-y: auto;
-  border-left: 1px solid #1a1a1a;
+  border-left: 1px solid var(--nm-border);
 }
 .netmap-side-toggle {
   display: none;
@@ -331,30 +393,38 @@
 }
 .netmap-side h3 {
   margin: 0 0 8px;
-  color: #ffffff;
+  color: var(--nm-text);
   font-size: 14px;
 }
 .netmap-side h4 {
   margin: 18px 0 6px;
-  color: #ffffff;
+  color: var(--nm-text);
   font-size: 12px;
 }
 .netmap-side .export-btn {
   width: 100%;
   margin-top: 8px;
+  border-color: var(--nm-control-border);
+  background: var(--nm-surface-2);
+  color: var(--nm-text);
+}
+.netmap-side .export-btn:hover {
+  border-color: var(--nm-focus);
+  background: var(--nm-surface);
+  color: var(--nm-text);
 }
 .netmap-device {
   margin-bottom: 18px;
   padding-bottom: 18px;
-  border-bottom: 1px solid #1a1a1a;
+  border-bottom: 1px solid var(--nm-border);
 }
 .netmap-note {
-  color: #9a9ea6;
+  color: var(--nm-text-3);
 }
 .is-warning {
-  color: #ffffff;
+  color: var(--nm-text);
   padding-left: 9px;
-  border-left: 2px solid #ffffff;
+  border-left: 2px solid var(--nm-selected);
 }
 .netmap-facts {
   display: grid;
@@ -363,7 +433,7 @@
   margin: 0;
 }
 .netmap-facts dt {
-  color: #9a9ea6;
+  color: var(--nm-text-3);
 }
 .netmap-facts dd {
   margin: 0;
@@ -381,7 +451,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: #ffffff;
+  color: var(--nm-text);
   font: inherit;
   text-align: left;
   text-decoration: underline;
@@ -390,15 +460,15 @@
 }
 .netmap-cve {
   padding: 8px 10px;
-  border: 1px solid #4a4d53;
+  border: 1px solid var(--nm-control-border);
   border-radius: 6px;
 }
 .netmap-cve.is-vulnerable {
-  background: #ffffff;
-  color: #000000;
+  background: var(--nm-selected);
+  color: var(--nm-selected-ink);
 }
 .netmap-danger {
-  color: #ffffff;
+  color: var(--nm-text);
   font-size: 14px;
   font-weight: 700;
 }
@@ -604,19 +674,19 @@ body.figure-mode :is(.hud-export, .hud-detail-actions) {
     height: 44px;
     padding: 0 12px;
     border: 0;
-    border-top: 1px solid #2a2a2a;
+    border-top: 1px solid var(--nm-border);
     border-radius: 0;
-    background: #0a0a0a;
-    color: #e8eaed;
+    background: var(--nm-surface);
+    color: var(--nm-text);
     font: inherit;
     text-align: left;
     cursor: pointer;
   }
   .netmap-side-toggle:hover {
-    background: #141414;
+    background: var(--nm-surface-2);
   }
   .netmap-side-toggle:focus-visible {
-    outline: 2px solid #ffffff;
+    outline: 2px solid var(--nm-focus);
     outline-offset: -2px;
   }
   .netmap-side-summary {
@@ -633,18 +703,18 @@ body.figure-mode :is(.hud-export, .hud-detail-actions) {
     white-space: nowrap;
   }
   .netmap-side-title {
-    color: #ffffff;
+    color: var(--nm-text);
     font-size: 12px;
     line-height: 15px;
   }
   .netmap-side-status {
-    color: #9a9ea6;
+    color: var(--nm-text-3);
     font-size: 11px;
     line-height: 14px;
   }
   .netmap-side-action {
     flex: 0 0 auto;
-    color: #ffffff;
+    color: var(--nm-text);
     font-size: 11px;
     white-space: nowrap;
   }
@@ -671,6 +741,9 @@ body.figure-mode :is(.hud-export, .hud-detail-actions) {
     top: 8px;
     right: 8px;
     bottom: auto; /* the bottom of the map is where targets usually are */
+  }
+  .netmap-zoom button {
+    min-width: 44px;
   }
   .device-interface .modal-close {
     grid-area: 1 / 3 / 3 / 4;
@@ -711,7 +784,7 @@ body.figure-mode :is(.hud-export, .hud-detail-actions) {
     grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(210px, 34%, 330px);
   }
   .netmap[open].is-details-open .netmap-side {
-    border-left: 1px solid #2a2a2a;
+    border-left: 1px solid var(--nm-border);
   }
   .netmap[open].is-details-open .netmap-side-toggle {
     border-top: 0;

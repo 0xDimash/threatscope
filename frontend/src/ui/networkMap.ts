@@ -14,7 +14,7 @@ import { openCveCount, type ExposureIndex } from './exposure';
 import { downloadBlob, figureFileName } from './figures';
 import { renderInvestigation } from './investigation';
 import {
-  INTERNET, NODE, clampView, edgePath, layoutNetwork, nodeIdOf, type MapEdge, type MapLayout, type MapLayoutOptions, type MapNode, type MapView,
+  INTERNET, NODE, clampView, compactMapLayout, edgePath, layoutNetwork, nodeIdOf, type MapEdge, type MapLayout, type MapLayoutOptions, type MapNode, type MapView,
 } from './netLayout';
 import { detailsOpenFor, resizeMapView, type DetailPreference } from './networkPane';
 import { panViewForNode, revealViewForNode } from './networkReveal';
@@ -148,12 +148,9 @@ export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): v
     applyDetailState();
   }
   sideToggle.addEventListener('click', toggleDetails);
-  const layoutOptions = (): MapLayoutOptions => {
-    if (!isCompact()) return {};
-    // Two 156 px cards plus gap (22) and side padding (2×16) = 366 map units; on a 390 px phone
-    // that is 1:1, so labels stay at their 12 px design size instead of shrinking to ~5 px.
-    return { columns: 2, maxRow: 2 * NODE.width + 22 + 32 };
-  };
+  const layoutOptions = (): MapLayoutOptions => (
+    isCompact() ? compactMapLayout(stage.clientWidth) : {}
+  );
   let layout: MapLayout = layoutNetwork([], [], layer, layoutOptions());
   let canvas: SVGSVGElement | null = null;
   // Visible part of the map, in map units.
