@@ -6,7 +6,7 @@
  * counts and model lines are built from the parsed model. Raw model names, room/device names,
  * floor IDs, fixture labels and records are data and never pass through translation.
  */
-import { formatNumber, getLocale, translate, type Locale } from '../i18n';
+import { formatNumber, getLocale, translate, type Locale, type MessageKey } from '../i18n';
 import type { Message, MessageParams, PluralCategory, PluralMessage } from '../i18n/types';
 import {
   describePick,
@@ -174,6 +174,11 @@ export const buildingEn = {
   'schematics.routeScopeDirectory': 'in the floor directory',
   'schematics.selectFloorCable':
     'Select a floor to see its depicted cable. No route is drawn on the directory.',
+  'schematics.continuationUp': 'Continues up to {floor} via riser',
+  'schematics.continuationDown': 'Continues down to {floor} via riser',
+  'schematics.continuationTo': 'Continues to {floor} via riser',
+  'schematics.continuationFromTo': 'Continues from {from} to {to} via riser',
+  'schematics.continuationArrives': 'Arrives from {floor} via riser',
   'schematics.continuationSuffix':
     'Cross-floor continuation is shown as text only; no cable is invented across floors.',
   'schematics.routeNoDevice': 'This fixture route has no device or depicted cable on {floor}.',
@@ -320,7 +325,7 @@ const ru: Record<BuildingMessageKey, Message> = {
   'discovery.summaryNoMatches': 'Совпадений нет',
   'discovery.showAll': 'Показать все результаты ({total})',
   'discovery.openFailed': 'Не удалось открыть {title}.',
-  'discovery.unavailable': '{kind} {title} недоступен в этой сборке сцены.',
+  'discovery.unavailable': 'В этой сборке сцены недоступно: {kind} {title}.',
   'discovery.openedDevice': 'Открыто устройство {title} в {context}.',
   'discovery.openedEntry': 'Открыто: {kind} {title}.',
   'discovery.quickRooms': 'Комнаты на этом этаже',
@@ -365,6 +370,11 @@ const ru: Record<BuildingMessageKey, Message> = {
   'schematics.routeScopeDirectory': 'в каталоге этажей',
   'schematics.selectFloorCable':
     'Выберите этаж, чтобы увидеть изображённый кабель. В каталоге маршрут не рисуется.',
+  'schematics.continuationUp': 'Продолжается вверх до {floor} по стояку',
+  'schematics.continuationDown': 'Продолжается вниз до {floor} по стояку',
+  'schematics.continuationTo': 'Продолжается до {floor} по стояку',
+  'schematics.continuationFromTo': 'Продолжается с {from} до {to} по стояку',
+  'schematics.continuationArrives': 'Приходит с {floor} по стояку',
   'schematics.continuationSuffix':
     'Межэтажное продолжение показано только текстом; кабель между этажами не придумывается.',
   'schematics.routeNoDevice': 'На {floor} нет устройства или изображённого кабеля этого фикстурного маршрута.',
@@ -542,6 +552,11 @@ const kk: Record<BuildingMessageKey, Message> = {
   'schematics.routeScopeDirectory': 'қабаттар каталогында',
   'schematics.selectFloorCable':
     'Бейнеленген кабельді көру үшін қабатты таңдаңыз. Каталогта маршрут салынбайды.',
+  'schematics.continuationUp': 'Тік баған арқылы жоғары қарай {floor} қабатына дейін жалғасады',
+  'schematics.continuationDown': 'Тік баған арқылы төмен қарай {floor} қабатына дейін жалғасады',
+  'schematics.continuationTo': 'Тік баған арқылы {floor} қабатына дейін жалғасады',
+  'schematics.continuationFromTo': 'Тік баған арқылы {from} қабатынан {to} қабатына дейін жалғасады',
+  'schematics.continuationArrives': 'Тік баған арқылы {floor} қабатынан келеді',
   'schematics.continuationSuffix':
     'Қабаттар арасындағы жалғасу тек мәтінмен көрсетіледі; қабаттар арасында кабель ойдан шығарылмайды.',
   'schematics.routeNoDevice':
@@ -723,6 +738,15 @@ export function buildingFallback(
     note: buildingT(noteKey, undefined, locale),
     source: buildingT(sourceKey, undefined, locale),
   };
+}
+
+const KNOWN_SEVERITIES = new Set(['critical', 'high', 'medium', 'low', 'info']);
+
+/** Known severities use the shared severity labels; raw unknown values stay untouched. */
+export function buildingSeverityLabel(severity: unknown, locale: Locale = getLocale()): string {
+  const raw = typeof severity === 'string' ? severity.trim() : '';
+  if (KNOWN_SEVERITIES.has(raw)) return translate(locale, `severity.${raw}` as MessageKey);
+  return typeof severity === 'string' ? severity : raw;
 }
 
 /** Generic synthetic-event fallback label only when the fixture itself has no label field. */

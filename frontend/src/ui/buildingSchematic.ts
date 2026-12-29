@@ -10,7 +10,13 @@
 import './buildingSchematic.css';
 import { subscribeLocale, t } from '../i18n';
 import { viewKey, type BuildingPick, type BuildingView } from './buildingData';
-import { placeDeviceCallout, type DeviceLayout, type Point2 } from './buildingSchematicLayout';
+import {
+  continuationDescriptor,
+  placeDeviceCallout,
+  type ContinuationDescriptor,
+  type DeviceLayout,
+  type Point2,
+} from './buildingSchematicLayout';
 import {
   createSchematicSession,
   initialSchematicView,
@@ -19,8 +25,9 @@ import {
   type SchematicVariant,
 } from './buildingSchematicSession';
 import type { BuildingEvidenceResult } from '../scene/buildingEvidence';
+import { findFloor, type BuildingModel } from '../scene/buildingModel';
 import { buildSyntheticFloorSvg, SYNTHETIC_FLOOR_FILE_NAME } from './syntheticFloorFigure';
-import { buildingCount, buildingT } from './buildingUiMessages';
+import { buildingCount, buildingSeverityLabel, buildingT } from './buildingUiMessages';
 
 export interface BuildingSchematicOptions {
   variant?: SchematicVariant;
@@ -296,7 +303,24 @@ function floorMarkup(snapshot: SchematicSnapshot): string {
     </section>`;
 }
 
-function evidenceMarkup(snapshot: SchematicSnapshot): string {
+function continuationCopy(descriptor: ContinuationDescriptor | null): string | null {
+  if (!descriptor) return null;
+  if (descriptor.kind === 'from-to') {
+    return buildingT('schematics.continuationFromTo', { from: descriptor.from, to: descriptor.to });
+  }
+  if (descriptor.kind === 'arrives') {
+    return buildingT('schematics.continuationArrives', { floor: descriptor.floor });
+  }
+  const key =
+    descriptor.kind === 'up'
+      ? 'schematics.continuationUp'
+      : descriptor.kind === 'down'
+        ? 'schematics.continuationDown'
+        : 'schematics.continuationTo';
+  return buildingT(key, { floor: descriptor.floor });
+}
+
+function evidenceMarkup(snapshot: SchematicSnapshot, model: BuildingModel): string {
   const evidence = snapshot.evidence;
   if (!evidence) return '';
   const layout = snapshot.floor;
@@ -308,7 +332,11 @@ function evidenceMarkup(snapshot: SchematicSnapshot): string {
   if (!layout) {
     lines.push(`<p class="bs-continuation">${esc(buildingT('schematics.selectFloorCable'))}</p>`);
   } else {
-    if (evidence.continuation) lines.push(`<p class="bs-continuation">${esc(evidence.continuation)}. ${esc(buildingT('schematics.continuationSuffix'))}</p>`);
+    const floor = findFloor(model, layout.floorId);
+    const continuation = floor && evidence.continuation
+      ? continuationCopy(continuationDescriptor(model, evidence.hopIds, floor))
+      : null;
+    if (continuation) lines.push(`<p class="bs-continuation">${esc(continuation)}. ${esc(buildingT('schematics.continuationSuffix'))}</p>`);
     if (!evidence.onFloor) {
       lines.push(`<p class="bs-route-empty">${esc(buildingT('schematics.routeNoDevice', { floor: layout.shortName }))}</p>`);
     } else if (!evidence.hasSegment) {
@@ -323,7 +351,7 @@ function evidenceMarkup(snapshot: SchematicSnapshot): string {
     .join('');
   return `
     <section class="bs-route-panel" aria-label="${esc(buildingT('schematics.routePanelAria'))}">
-      <p class="bs-route-head"><span class="bs-swatch bs-swatch--${severity}" aria-hidden="true"></span><strong>${esc(buildingT('schematics.illustrativeCable', { scope }))}</strong><span class="bs-sev bs-sev--${severity}">${esc(evidence.severity)}</span></p>
+      <p class="bs-route-head"><span class="bs-swatch bs-swatch--${severity}" aria-hidden="true"></span><strong>${esc(buildingT('schematics.illustrativeCable', { scope }))}</strong><span class="bs-sev bs-sev--${severity}">${esc(buildingSeverityLabel(evidence.severity))}</span></p>
       <p class="bs-route-note">${esc(buildingT('schematics.routeNote'))}</p>
       ${lines.join('')}
       <h4 class="bs-hops-title">${esc(buildingT('schematics.hopsTitle'))} <span class="bs-hops-sub">${esc(buildingT('schematics.hopsSub'))}</span></h4>
@@ -382,7 +410,7 @@ export function createBuildingSchematic(host: HTMLElement, options: BuildingSche
     const body: string[] = [];
     if (snapshot.view.kind === 'building' || !snapshot.floor) body.push(overviewMarkup(snapshot));
     else body.push(floorMarkup(snapshot));
-    body.push(evidenceMarkup(snapshot));
+    body.push(evidenceMarkup(snapshot, session.getModel()));
     root.innerHTML = body.join('');
     if (snapshot.evidence) root.dataset.evidence = snapshot.evidence.severity;
     else delete root.dataset.evidence;

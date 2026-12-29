@@ -14,6 +14,7 @@ import { TOWER_DEMO_EVENTS } from '../scene/towerEvidence';
 import { TOWER_MODEL } from '../scene/towerModel';
 import {
   SCHEMATIC_VIEWBOX_WIDTH,
+  continuationDescriptor,
   continuationLabel,
   createFloorTransform,
   evidenceFloorOrder,
@@ -41,6 +42,11 @@ function check(name: string, ok: boolean, detail = ''): void {
   } else {
     console.log(`ok   ${name}`);
   }
+}
+function eq(actual: unknown, expected: unknown, name: string): void {
+  const a = JSON.stringify(actual);
+  const e = JSON.stringify(expected);
+  check(name, a === e, `expected ${e}, got ${a}`);
 }
 function near(a: number, b: number, eps = 1e-3): boolean {
   return Math.abs(a - b) <= eps;
@@ -279,6 +285,9 @@ for (const { name, model } of MODELS) {
   check('Floor outside the hop order has no route pieces and no continuation', offRoute.onFloor === false && offRoute.pieces.length === 0 && offRoute.continuation === null);
   check('Tower L5 forward continuation stops at L3', continuationLabel(TOWER_MODEL, towerShort.hopDeviceIds!, floorOf('demo-building-tower-floor-5')) === 'Continues down to L3 via riser');
   check('Tower L3 arrival continuation comes from L5', continuationLabel(TOWER_MODEL, towerShort.hopDeviceIds!, floorOf('demo-building-tower-floor-3')) === 'Arrives from L5 via riser');
+  eq(continuationDescriptor(TOWER_MODEL, towerShort.hopDeviceIds!, floorOf('demo-building-tower-floor-5')), { kind: 'down', floor: 'L3' }, 'Tower L5 typed continuation descriptor matches wording');
+  eq(continuationDescriptor(TOWER_MODEL, towerShort.hopDeviceIds!, floorOf('demo-building-tower-floor-4')), { kind: 'from-to', from: 'L5', to: 'L3' }, 'Tower L4 typed continuation descriptor names origin/destination');
+  eq(continuationDescriptor(TOWER_MODEL, towerShort.hopDeviceIds!, floorOf('demo-building-tower-floor-3')), { kind: 'arrives', floor: 'L5' }, 'Tower L3 typed arrival descriptor matches wording');
   const localTower = resolveEvidence(TOWER_DEMO_EVENTS[0], TOWER_MODEL, TOWER_DEMO_EVENTS);
   const l0Local = routeViewForFloor(TOWER_MODEL, floorOf('demo-building-tower-floor-0'), localTower);
   check('Single-floor fixture has a floor piece and no continuation label', l0Local.pieces.length === 1 && l0Local.continuation === null && l0Local.onFloor);
