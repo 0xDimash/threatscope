@@ -2,9 +2,12 @@
  * Optional first-run investigation guide. Mounts a native "Guide" button into the workspace
  * header and a non-modal inline panel below it, closed until the user opens it.
  *
- * The guide only links to existing routes and explains their provenance and recovery paths.
- * It makes no network, storage, telemetry or AI calls, starts no timers, and saves nothing.
- * Copy the guide text never treats synthetic fixtures or local previews as real evidence.
+ * The open panel leads with short illustrative micro-demos that are lazy-imported only when the
+ * Guide is explicitly opened; closing, Escape, navigation or a re-render disposes the mounted
+ * demo, its playback timer and any pending import. The detailed guide stays in native closed
+ * sections with the real route links and provenance/recovery notes. The guide makes no network,
+ * storage, telemetry or AI calls, saves nothing, and its copy never treats synthetic fixtures or
+ * local previews as real evidence.
  */
 import '../styles/productGuide.css';
 
@@ -41,9 +44,8 @@ function paragraph(className: string, text: string): HTMLParagraphElement {
   return el('p', className, text);
 }
 
-function section(title: string, open = false): { details: HTMLDetailsElement; body: HTMLDivElement } {
+function section(title: string): { details: HTMLDetailsElement; body: HTMLDivElement } {
   const details = el('details', 'pg-section');
-  if (open) details.open = true;
   const summary = el('summary');
   summary.append(el('span', 'pg-section-title', title));
   const body = el('div', 'pg-section-body');
@@ -62,6 +64,10 @@ export function mountProductGuide(host: HTMLElement, panelHost: HTMLElement = ho
   const { signal } = controller;
   let disposed = false;
   let open = false;
+  let activeDemoStop: (() => void) | null = null;
+  let demoToken = 0;
+  let demoModule: { mountGuidedDemo: (demoHost: HTMLElement) => () => void } | null = null;
+  let demoLoading: Promise<{ mountGuidedDemo: (demoHost: HTMLElement) => () => void }> | null = null;
 
   const root = el('div', 'pg');
 
@@ -97,19 +103,89 @@ export function mountProductGuide(host: HTMLElement, panelHost: HTMLElement = ho
   const lead = el(
     'p',
     'pg-note',
-    'A compact synthetic tour. Nothing runs until you click, nothing is saved, and this guide makes no network or AI calls.',
+    'Illustrative steps first; expand Full guide for details, caveats and links. Nothing runs until you click — nothing is saved, sent or AI-generated.',
   );
   lead.id = leadId;
-  body.append(lead);
+
+  const demo = el('div', 'pg-demo');
+  const demoHost = el('div', 'pg-demo-host');
+  const demoStatus = el('p', 'pg-demo-status', '');
+  demoStatus.hidden = true;
+  demo.append(demoHost, demoStatus);
+  const detailsTitle = el('h3', 'pg-details-title', 'Full guide — expand for details and links');
+  body.append(lead, demo, detailsTitle);
+
+  function disposeDemo(): void {
+    if (activeDemoStop) {
+      const stop = activeDemoStop;
+      activeDemoStop = null;
+      try {
+        stop();
+      } catch {
+        /* a failing demo cleanup must not keep the panel from closing */
+      }
+    }
+    demoHost.replaceChildren();
+    demoStatus.hidden = true;
+    demoStatus.textContent = '';
+  }
+
+  function loadGuidedDemo(): Promise<{ mountGuidedDemo: (demoHost: HTMLElement) => () => void }> {
+    if (demoModule) return Promise.resolve(demoModule);
+    demoLoading ??= import('./guidedDemo')
+      .then((loaded) => {
+        demoModule = { mountGuidedDemo: loaded.mountGuidedDemo };
+        return demoModule;
+      })
+      .catch((error: unknown) => {
+        demoLoading = null;
+        throw error;
+      });
+    return demoLoading;
+  }
+
+  function startDemo(): void {
+    const token = ++demoToken;
+    disposeDemo();
+    demoStatus.textContent = 'Loading visual steps…';
+    demoStatus.hidden = false;
+    void loadGuidedDemo().then(
+      (loaded) => {
+        if (disposed || !open || token !== demoToken) return;
+        demoStatus.hidden = true;
+        demoStatus.textContent = '';
+        demoHost.replaceChildren();
+        try {
+          activeDemoStop = loaded.mountGuidedDemo(demoHost);
+        } catch {
+          activeDemoStop = null;
+          demoStatus.textContent = 'Visual steps could not start — the full guide below still works.';
+          demoStatus.hidden = false;
+        }
+      },
+      () => {
+        if (disposed || !open || token !== demoToken) return;
+        demoStatus.textContent = 'Visual steps could not load — the full guide below still works.';
+        demoStatus.hidden = false;
+      },
+    );
+  }
 
   function setOpen(next: boolean, focus: 'panel' | 'trigger' | 'none'): void {
     if (disposed) return;
+    const wasOpen = open;
     open = next;
     panel.hidden = !open;
     trigger.setAttribute('aria-expanded', String(open));
     trigger.setAttribute('aria-label', open ? 'Close investigation guide' : 'Open investigation guide');
-    if (open && focus === 'panel') panel.focus();
-    if (!open && focus === 'trigger') trigger.focus();
+    if (open) {
+      if (!wasOpen) startDemo();
+      if (focus === 'panel') panel.focus();
+    } else {
+      demoToken += 1;
+      disposeDemo();
+      if (focus === 'trigger') trigger.focus();
+    }
   }
 
   function closeForNavigation(): void {
@@ -117,7 +193,7 @@ export function mountProductGuide(host: HTMLElement, panelHost: HTMLElement = ho
   }
 
   // 1. Synthetic office: model choice, 3D/floor plan, elevator floor toolbar, explicit demo event.
-  const office = section('Synthetic office', true);
+  const office = section('Synthetic office');
   office.body.append(
     paragraph(
       'pg-text',
@@ -284,6 +360,9 @@ export function mountProductGuide(host: HTMLElement, panelHost: HTMLElement = ho
   return () => {
     if (disposed) return;
     disposed = true;
+    open = false;
+    demoToken += 1;
+    disposeDemo();
     controller.abort();
     root.remove();
     panel.remove();

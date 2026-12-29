@@ -137,6 +137,48 @@
   color: var(--text-3);
 }
 
+/* Visual micro-demos lead the open panel; the detailed guide below stays closed until expanded. */
+.pg-demo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 2px 0 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.pg-demo-host {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+
+.pg-demo-host:empty {
+  display: none;
+}
+
+.pg-demo-status {
+  margin: 0;
+  padding: 6px 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-3);
+}
+
+.pg-demo-status[hidden] {
+  display: none;
+}
+
+.pg-details-title {
+  margin: 0 0 2px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
 .pg-section {
   border-top: 1px solid var(--border);
 }
@@ -293,6 +335,20 @@
 
   .pg-panel {
     margin-bottom: 20px;
+  }
+}
+
+@media (max-width: 520px) {
+  .pg-head {
+    padding: 10px 8px 8px 12px;
+  }
+
+  .pg-body {
+    padding: 8px 8px 10px;
+  }
+
+  .pg-demo {
+    padding-bottom: 8px;
   }
 }
 
