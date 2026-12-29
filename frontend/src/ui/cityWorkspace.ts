@@ -1007,6 +1007,10 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
   legend.append(el('p', 'city-legend-note', cityT('city.legendNote')));
 
   mapCol.append(stage, stageMeta, legend);
+  // Short landscape stacks the same legend beside the map; one copy stays hidden per layout.
+  const compactLegend = legend.cloneNode(true) as HTMLElement;
+  compactLegend.classList.add('city-legend-compact');
+  controls.append(compactLegend);
 
   // ---------- Rail: inspector + ledger ----------
   const rail = el('aside', 'city-rail');
@@ -1158,7 +1162,9 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
   }
 
   function updateResetControl(): void {
-    resetButton.hidden = isDefaultCityMemory(currentMemory());
+    const changed = !isDefaultCityMemory(currentMemory());
+    resetButton.hidden = !changed;
+    stageMeta.classList.toggle('has-reset', changed);
   }
 
   function updateFilterControls(): void {
