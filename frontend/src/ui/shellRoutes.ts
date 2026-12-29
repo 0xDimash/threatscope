@@ -7,6 +7,7 @@
  *   #/space/:id      room workspace (unchanged from the original app)
  *   #/city           fictional Northspar campus (static synthetic demo)
  *   #/building       standalone synthetic office demonstration
+ *   #/building/aster/L0..L39  Aster Tower synthetic office, exact floor selected
  *   #/logs           local log import workspace
  *   #/ai             AI / skills / MCP workspace
  * Anything else is reported as `unknown` instead of silently showing the menu.
@@ -17,11 +18,17 @@
 import { t } from '../i18n';
 import type { MessageKey } from '../i18n';
 
+/** Typed synthetic floor intent: only Aster Tower, only allowlisted L0-L39 levels. */
+export interface BuildingFloorIntent {
+  readonly variant: 'aster';
+  readonly level: string;
+}
+
 export type ShellRoute =
   | { name: 'workspace' }
   | { name: 'space'; id: string }
   | { name: 'city' }
-  | { name: 'building' }
+  | { name: 'building'; initialFloor?: BuildingFloorIntent }
   | { name: 'logs' }
   | { name: 'ai' }
   | { name: 'unknown'; path: string };
@@ -80,6 +87,7 @@ export const NAV_ITEMS: readonly NavItem[] = NAV_DEFINITIONS.map((definition) =>
 }));
 
 const SPACE_HASH = /^#\/space\/([\w-]+)$/;
+const BUILDING_FLOOR_HASH = /^\/building\/aster\/L(0|[1-9]|[1-3][0-9])$/;
 
 export function parseRoute(hash: string): ShellRoute {
   const raw = hash.startsWith('#') ? hash.slice(1) : hash;
@@ -88,6 +96,13 @@ export function parseRoute(hash: string): ShellRoute {
   if (space) return { name: 'space', id: space[1] };
   if (raw === '/city' || raw === '/city/') return { name: 'city' };
   if (raw === '/building' || raw === '/building/') return { name: 'building' };
+  const buildingFloor = BUILDING_FLOOR_HASH.exec(raw);
+  if (buildingFloor) {
+    return {
+      name: 'building',
+      initialFloor: { variant: 'aster', level: `L${buildingFloor[1]}` },
+    };
+  }
   if (raw === '/logs' || raw === '/logs/') return { name: 'logs' };
   if (raw === '/ai' || raw === '/ai/') return { name: 'ai' };
   return { name: 'unknown', path: raw };

@@ -81,8 +81,17 @@ export const CITY_START_OF_DAY = 20 * 60;
 /** Length of the synthetic window: 20:00 to 05:30 next day. */
 export const CITY_WINDOW_MINUTES = 570;
 export const CITY_WINDOW_LABEL = '20:00–05:30';
-/** The only navigation target offered by the module: the verified existing shell route. */
+/** Ordinary building route: the whole synthetic office, unchanged. */
 export const CITY_BUILDING_LINK = '#/building';
+/** Narrow Aster floor route prefix; levels are allowlisted through `cityAsterFloorLink`. */
+export const CITY_ASTER_FLOOR_ROUTE_PREFIX = '#/building/aster/';
+
+/** Build the exact Aster floor hash for an existing City floor, else fall back to #/building. */
+export function cityAsterFloorLink(level: string): string {
+  return ASTER_FLOORS.some((floor) => floor.level === level)
+    ? `${CITY_ASTER_FLOOR_ROUTE_PREFIX}${level}`
+    : CITY_BUILDING_LINK;
+}
 
 /** Scene coordinates in the 1000 × 580 desktop viewBox. */
 export const CITY_VIEWBOX = { x: 0, y: 0, width: 1000, height: 580 } as const;

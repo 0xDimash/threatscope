@@ -8,9 +8,9 @@
  *
  *   const unmount = mountCityWorkspace(hostElement);
  *
- * The only navigation target is the existing verified `#/building` hash route, offered only for
- * Aster Tower as "Open office model" with a note that it opens the whole tower and transfers no
- * floor selection. Other sites stay city-only fictional summaries.
+ * The only navigation target is Aster Tower's narrow `#/building/aster/Lxx` floor route, offered
+ * as "Open floor Lxx" with a note that it opens only that fictional floor and transfers no City
+ * event or telemetry. Other sites stay city-only fictional summaries.
  * Mounting replaces the host's children; the returned cleanup aborts every listener and, if the
  * root is still mounted, clears the host again. Calling it more than once is safe.
  */
@@ -31,7 +31,6 @@ import {
   ASTER_FLOOR_GROUPS,
   CITY_BUILDINGS,
   CITY_BUILDINGS_BY_ID,
-  CITY_BUILDING_LINK,
   CITY_CATEGORIES,
   CITY_CATEGORIES_BY_ID,
   CITY_COMPACT_VIEWBOX,
@@ -45,6 +44,7 @@ import {
   buildingEventCount,
   buildingFloorCounts,
   cityAnchor,
+  cityAsterFloorLink,
   cityClock,
   cityIso,
   countCityEvents,
@@ -1172,13 +1172,20 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
     inspectorBody.append(back, detailKicker, heading, summary, stat);
 
     if (building.id === 'aster') {
-      inspectorBody.append(asterFloorStack(building, visible, counts));
       const actions = el('div', 'city-inspector-actions');
       const link = el('a', 'city-nav-link');
-      link.href = CITY_BUILDING_LINK;
-      link.append(document.createTextNode(`${cityT('city.openOfficeModel')} `), el('span', 'city-nav-arrow', '↗'));
-      link.setAttribute('aria-label', cityT('city.openOfficeModelAria'));
-      const linkNote = el('p', 'city-nav-note', cityT('city.openOfficeModelNote'));
+      const linkLabel = el('span', 'city-nav-label');
+      link.append(linkLabel, document.createTextNode(' '), el('span', 'city-nav-arrow', '↗'));
+      const linkNote = el('p', 'city-nav-note');
+      const paintFloorLink = (): void => {
+        const level = asterSelectedFloor;
+        link.href = cityAsterFloorLink(level);
+        linkLabel.textContent = cityT('city.openFloor', { level });
+        link.setAttribute('aria-label', cityT('city.openFloorAria', { level }));
+        linkNote.textContent = cityT('city.openFloorNote');
+      };
+      inspectorBody.append(asterFloorStack(building, visible, counts, paintFloorLink));
+      paintFloorLink();
       actions.append(link, linkNote);
       inspectorBody.append(actions);
     } else {
@@ -1225,6 +1232,7 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
     building: CityBuilding,
     visible: readonly CityEvent[],
     counts: Record<string, number>,
+    onFloorChange: () => void,
   ): HTMLElement {
     const wrap = el('div', 'city-tower-floors');
     const jump = el('div', 'city-floor-jump');
@@ -1252,6 +1260,7 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
         const floor = building.floors.find((item) => item.level === asterSelectedFloor) ?? building.floors[0];
         detail.textContent = asterFloorDetail(floor, counts[floor.level] ?? 0);
         updateResetControl();
+        onFloorChange();
       },
       { signal },
     );

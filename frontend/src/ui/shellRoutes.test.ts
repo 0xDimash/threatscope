@@ -25,18 +25,37 @@ eq(parseRoute('#/city'), { name: 'city' }, 'city');
 eq(parseRoute('#/city/'), { name: 'city' }, 'city trailing slash');
 eq(parseRoute('#/building'), { name: 'building' }, 'building');
 eq(parseRoute('#/building/'), { name: 'building' }, 'building trailing slash');
+eq(parseRoute('#/building/aster/L0'), { name: 'building', initialFloor: { variant: 'aster', level: 'L0' } }, 'Aster ground floor route');
+eq(parseRoute('#/building/aster/L19'), { name: 'building', initialFloor: { variant: 'aster', level: 'L19' } }, 'Aster middle floor route');
+eq(parseRoute('#/building/aster/L39'), { name: 'building', initialFloor: { variant: 'aster', level: 'L39' } }, 'Aster top floor route');
+eq(parseRoute('/building/aster/L39'), { name: 'building', initialFloor: { variant: 'aster', level: 'L39' } }, 'Aster floor route without hash prefix');
 eq(parseRoute('#/logs'), { name: 'logs' }, 'logs');
 eq(parseRoute('#/ai'), { name: 'ai' }, 'ai');
 
 // Unknown route is explicit, never silently the menu
 eq(parseRoute('#/nope'), { name: 'unknown', path: '/nope' }, 'unknown route');
 eq(parseRoute('#/space'), { name: 'unknown', path: '/space' }, 'incomplete space route');
+for (const hash of [
+  '#/building/aster/L40',
+  '#/building/aster/L01',
+  '#/building/aster/l39',
+  '#/building/aster/L39/',
+  '#/building/aster/L39/extra',
+  '#/building/aster/L%3339',
+  '#/building/aster/%2e%2e/L39',
+  '#/building/meridian/L1',
+  '#/building/aster/L-1',
+  '#/building/aster/L39?x=1',
+]) {
+  eq(parseRoute(hash), { name: 'unknown', path: hash.slice(1) }, `invalid floor route is unknown: ${hash}`);
+}
 
 // Navigation state
 eq(activeNav({ name: 'workspace' }), 'workspace', 'workspace active');
 eq(activeNav({ name: 'space', id: 'room' }), 'workspace', 'room highlights workspace');
 eq(activeNav({ name: 'city' }), 'city', 'city active');
 eq(activeNav({ name: 'building' }), 'building', 'building active');
+eq(activeNav({ name: 'building', initialFloor: { variant: 'aster', level: 'L39' } }), 'building', 'building floor route keeps building nav');
 eq(activeNav({ name: 'logs' }), 'logs', 'logs active');
 eq(activeNav({ name: 'ai' }), 'ai', 'ai active');
 eq(activeNav({ name: 'unknown', path: '/x' }), null, 'unknown has no active nav');
@@ -47,6 +66,7 @@ eq(routeTitle({ name: 'space', id: 'room' }, 'HQ Room'), 'HQ Room · ThreatScope
 eq(routeTitle({ name: 'space', id: 'room' }), 'room · ThreatScope 3D', 'room title fallback');
 eq(routeTitle({ name: 'city' }), 'City (synthetic) · ThreatScope 3D', 'city title');
 eq(routeTitle({ name: 'building' }), 'Office building (synthetic) · ThreatScope 3D', 'building title');
+eq(routeTitle({ name: 'building', initialFloor: { variant: 'aster', level: 'L39' } }), 'Office building (synthetic) · ThreatScope 3D', 'building floor title unchanged');
 eq(routeTitle({ name: 'unknown', path: '/x' }), 'Page not found · ThreatScope 3D', 'unknown title');
 
 // Page context provenance
@@ -54,6 +74,7 @@ eq(pageContext({ name: 'city' }).provenance, 'synthetic', 'city is synthetic');
 if (!/not live/i.test(pageContext({ name: 'city' }).meta ?? '')) throw new Error('city meta must say it is not live');
 eq(pageContext({ name: 'city' }).kind, 'Synthetic demo', 'city header kind is synthetic');
 eq(pageContext({ name: 'building' }).provenance, 'synthetic', 'building is synthetic');
+eq(pageContext({ name: 'building', initialFloor: { variant: 'aster', level: 'L39' } }).provenance, 'synthetic', 'building floor stays synthetic');
 if (!/not live/i.test(pageContext({ name: 'building' }).meta ?? '')) throw new Error('building meta must say it is not live');
 // Local-only tool pages never advertise the backend feed status.
 eq(pageContext({ name: 'logs' }).provenance, 'local', 'logs is local, not feed status');

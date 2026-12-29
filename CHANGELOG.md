@@ -39,6 +39,16 @@ commits after merge, not retroactively assigned.
 
 ---
 
+## 0.20.0 — 2026-12-29
+
+**Direct City-to-office floor navigation**
+
+### Added
+
+- **City → Aster Tower.** The inspector’s existing action opens the selected fictional Aster floor directly from L0 through L39, with a validated shareable hash route and the same floor in 3D or the floor-plan fallback. Returning to City restores its relationship, filters and floor selection. City event data does not transfer into Building evidence.
+
+---
+
 ## 0.19.2 — 2026-12-29
 
 **Consistent multilingual investigation and guidance**

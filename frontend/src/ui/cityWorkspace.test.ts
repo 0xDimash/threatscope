@@ -5,6 +5,7 @@
  */
 import {
   ASTER_FLOOR_GROUPS,
+  CITY_ASTER_FLOOR_ROUTE_PREFIX,
   CITY_BUILDINGS,
   CITY_BUILDING_LINK,
   CITY_CATEGORIES,
@@ -22,6 +23,7 @@ import {
   buildingEventCount,
   buildingFloorCounts,
   cityAnchor,
+  cityAsterFloorLink,
   cityClock,
   cityFloor,
   cityIso,
@@ -63,7 +65,19 @@ check('building ids and names are unique', new Set(CITY_BUILDINGS.map((b) => b.i
 check('every building has a distinct silhouette', new Set(CITY_BUILDINGS.map((b) => b.style)).size === 8);
 check('every building declares fictional floors and summary', CITY_BUILDINGS.every((b) => b.floors.length >= 2 && /fictional/i.test(b.summary) && b.floors.every((floor) => /^L\d+$/.test(floor.level))));
 check('floor levels are unique inside every building', CITY_BUILDINGS.every((b) => new Set(b.floors.map((f) => f.level)).size === b.floors.length));
-equal('linked route is the verified existing building hash only', CITY_BUILDING_LINK, '#/building');
+equal('ordinary building route stays unchanged', CITY_BUILDING_LINK, '#/building');
+equal('narrow Aster floor route prefix', CITY_ASTER_FLOOR_ROUTE_PREFIX, '#/building/aster/');
+equal('Aster floor link builds exact floor hashes', ['L0', 'L19', 'L39'].map((level) => cityAsterFloorLink(level)), [
+  '#/building/aster/L0',
+  '#/building/aster/L19',
+  '#/building/aster/L39',
+]);
+equal('Aster floor link rejects non-model levels', ['L40', 'L01', 'l39', '../L39'].map((level) => cityAsterFloorLink(level)), [
+  '#/building',
+  '#/building',
+  '#/building',
+  '#/building',
+]);
 
 // ---- Aster Tower: exact 40-floor office-model alignment ---------------------
 /**
@@ -316,13 +330,14 @@ check('scene paint references are fragment-only internal ids', (() => {
   return refs.length >= 2 && refs.every((ref) => ref.startsWith('#'));
 })());
 check('workspace uses no browser location, history or cookie APIs', !/location\.|history\.|document\.cookie/.test(workspaceSource));
-check('only one assigned link exists and it uses the verified hash constant', (workspaceSource.match(/\.href\s*=/g) ?? []).length === 1 && /link\.href\s*=\s*CITY_BUILDING_LINK/.test(workspaceSource) && /CITY_BUILDING_LINK\s*=\s*'#\/building'/.test(dataSource));
+check('only one assigned link exists and it uses the validated Aster floor helper', (workspaceSource.match(/\.href\s*=/g) ?? []).length === 1 && /link\.href\s*=\s*cityAsterFloorLink\(level\)/.test(workspaceSource) && /CITY_BUILDING_LINK\s*=\s*'#\/building'/.test(dataSource) && /CITY_ASTER_FLOOR_ROUTE_PREFIX\s*=\s*'#\/building\/aster\/'/.test(dataSource));
 const tsWithoutComments = tsAll.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
-check('no hash route other than #/building exists in the module', !/#\/(?!building\b)/.test(tsWithoutComments));
+const hashRoutes = tsWithoutComments.match(/#\/[A-Za-z0-9/_-]*/g) ?? [];
+check('only #/building and the narrow Aster floor route prefix appear in the module', hashRoutes.length > 0 && hashRoutes.every((hash) => hash === '#/building' || hash === '#/building/aster/'));
 check('one canonical provenance label and shortened copy', (uiAll.match(/Synthetic · not observed/g) ?? []).length === 1 && /cityT\('city\.provenance'\)/.test(workspaceSource) && !/No live feed/.test(uiAll) && !/No API, storage or live feed/.test(uiAll) && !/ThreatScope · City simulation/.test(uiAll));
 check('legend is short and names logical vs physical limits', /Logical links only — not physical routes, live traffic or proof of cause\./.test(messagesSource) && /cityT\('city\.legendNote'\)/.test(workspaceSource));
 check('ledger explanation is shortened', /Authored fictional events; source → destination is logical\./.test(messagesSource) && /cityT\('city\.ledgerNote'\)/.test(workspaceSource));
-check('Aster office-model link is truthful and scoped to Aster', /building\.id === 'aster'[\s\S]*?cityT\('city\.openOfficeModel'\)[\s\S]*?cityT\('city\.openOfficeModelAria'\)[\s\S]*?cityT\('city\.openOfficeModelNote'\)/.test(workspaceSource) && /Opens the whole tower at #\/building\. No floor is selected or transferred\./.test(messagesSource) && !/Open existing building workspace/.test(uiAll));
+check('Aster floor link is truthful, floor-scoped and localized', /building\.id === 'aster'[\s\S]*?cityT\('city\.openFloor'[\s\S]*?cityT\('city\.openFloorAria'[\s\S]*?cityT\('city\.openFloorNote'/.test(workspaceSource) && /Opens only this fictional floor in the office model; no City event or telemetry is transferred\./.test(messagesSource) && /paintFloorLink\(\)/.test(workspaceSource) && /onFloorChange\(\)/.test(workspaceSource) && !/Open existing building workspace/.test(uiAll));
 check('exact office model alignment is documented in the static City data', /threatscope-midnight-tower40-20261229\/frontend\/src\/scene\/towerModel\.ts/.test(dataSource) && /UPPER_FLOOR_PROGRAMS/.test(dataSource) && /ASTER_TOP_USE = 'Sky Commons & Leadership'/.test(dataSource));
 check('40-floor summary uses exact floor options, grouped rows and Reset view', /ASTER_FLOOR_GROUPS/.test(workspaceSource) && /asterFloorStack/.test(workspaceSource) && /el\('select', 'city-floor-select'\)/.test(workspaceSource) && /cityT\('city\.jumpToFloor'\)/.test(workspaceSource) && /asterGroupEventCounts/.test(workspaceSource) && /asterFloorDetail/.test(workspaceSource) && /cityT\('city\.reset'\)/.test(workspaceSource) && /'Jump to floor'/.test(messagesSource) && /'Reset view'/.test(messagesSource) && !/Reset filters/.test(uiAll) && !/'L01'|'L40'/.test(workspaceSource));
 check('floor jump select keeps a 40px desktop and 44px compact target', /el\('select', 'city-floor-select'\)/.test(workspaceSource) && /\.city-floor-select\s*\{[^}]*min-height:\s*40px/.test(cssSource) && /@media \(max-width: 640px\)[\s\S]*?\.city-floor-select\s*\{[^}]*min-height:\s*44px/.test(cssSource));

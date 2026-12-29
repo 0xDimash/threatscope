@@ -4,6 +4,7 @@ import {
   describeEvidenceResult,
   describePick,
   demoEventsFrom,
+  floorViewForLevel,
   parseBuildingModel,
   parseBuildingView,
   parsePick,
@@ -54,6 +55,10 @@ eq(viewKey({ kind: 'room', floorId: 'f1', roomId: 'r1' }), 'room:f1/r1', 'room k
 eq(viewKey({ kind: 'building' }), 'building', 'building key');
 eq(viewLabel({ kind: 'room', floorId: 'f1', roomId: 'r2' }, model), 'Ground floor · Server room', 'room label');
 eq(viewLabel({ kind: 'floor', floorId: 'missing' }, model), 'missing', 'unknown floor falls back to id');
+eq(floorViewForLevel(model, 'L39'), null, 'non-matching floor level is rejected');
+eq(floorViewForLevel({ floors: [{ id: 'f0', name: 'L0 · Reception', rooms: [], devices: [] }] }, 'L0'), { kind: 'floor', floorId: 'f0' }, 'canonical L0 floor name resolves');
+eq(floorViewForLevel({ floors: [{ id: 'f0', name: 'L0 · Reception', rooms: [], devices: [] }] }, 'L40'), null, 'out-of-range level is rejected');
+eq(floorViewForLevel(null, 'L0'), null, 'missing model is rejected');
 
 // Picks
 eq(parsePick({ kind: 'floor', floorId: 'f1' }), { kind: 'floor', floorId: 'f1', roomId: null, deviceId: null }, 'floor pick');

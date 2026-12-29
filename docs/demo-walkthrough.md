@@ -1,23 +1,24 @@
-# Diploma demo walkthrough — ThreatScope 3D (verified v0.18.0)
+# Diploma demo walkthrough — ThreatScope 3D (verified v0.20.0)
 
 A 6–9 minute, read-only walkthrough for a diploma audience using only the bundled synthetic
 fixtures and browser previews. It requires no **local backend setup**, local install, simulator,
 real log file or external AI service. Bundled Demo, City, Building, Logs and the AI guide render
 without a local setup; the hosted Room may issue normal read-only demo API/WebSocket requests,
-and no zero-network claim is made. Public demo walkthrough verified against **v0.18.0** — check
+and no zero-network claim is made. Public demo walkthrough verified against **v0.20.0** — check
 the version, **Settings → What's new** and `CHANGELOG.md` for newer patches.
 
 ## Public entry points
 
 - Landing site: <https://threatscope.dpdns.org>
-- App: <https://app.threatscope.dpdns.org> — public demo walkthrough verified against **v0.18.0**
+- App: <https://app.threatscope.dpdns.org> — public demo walkthrough verified against **v0.20.0**
   (check the version and **Settings → What's new** for newer patches)
 - Routes:
   - Workspace: <https://app.threatscope.dpdns.org/#/>
   - City: <https://app.threatscope.dpdns.org/#/city>
   - Recorded Room Demo: <https://app.threatscope.dpdns.org/?replay=demo#/space/room>
   - Demo paused at 0:40: <https://app.threatscope.dpdns.org/?replay=demo&at=40#/space/room>
-  - Office building: <https://app.threatscope.dpdns.org/#/building>
+  - Office building: <https://app.threatscope.dpdns.org/#/building> (exact Aster floor:
+    `#/building/aster/L0`–`L39`)
   - Logs: <https://app.threatscope.dpdns.org/#/logs>
   - AI workspace: <https://app.threatscope.dpdns.org/#/ai>
 
@@ -30,8 +31,8 @@ synthetic fixtures, recorded replay or local previews as live telemetry or confi
 
 Open the app home and point out:
 
-- **Workspace**, the sidebar version **v0.18.0**, and **Settings → What's new** showing
-  **ThreatScope 3D v0.18.0** (check for newer patches).
+- **Workspace**, the sidebar version **v0.20.0**, and **Settings → What's new** showing
+  **ThreatScope 3D v0.20.0** (check for newer patches).
 - The connection chip (`CONNECTED`, `CONNECTING`/`RECONNECTING`, or `OFFLINE · MOCK`) describes
   the feed link only, not whether events are real telemetry.
 - **Spaces** lists the built-in **Room** plus any custom spaces; leave custom-space edit and
@@ -53,7 +54,7 @@ Open the app home and point out:
   motion the step frames are static.
 
 **Say:** this is a student diploma prototype and public demo, with the walkthrough verified
-against v0.18.0, not a production detection service. The browser UI is available in English,
+against v0.20.0, not a production detection service. The browser UI is available in English,
 Russian and Kazakh (the landing site too, also English/Russian/Kazakh).
 
 Screenshot: [Workspace desktop](images/releases/0.6.1/workspace-desktop.png).
@@ -72,9 +73,10 @@ campus with no backend, live feed or city data requests.
 - Select **SIM-022** in the ledger. The arc from **02 Signal L02** to **08 Aster · 40F** shows
   directional flow, and the inspector opens **Aster Tower** at **Jump to floor · L39 · Sky
   Commons & Leadership** (the 40th floor, **L0–L39**).
-- Click **Open office model**. It opens the whole tower at `#/building`; no floor or event is
-  selected or transferred. The verified live test then chose **L39** manually through the
-  Building floor picker; the link does not deep-link a floor.
+- Click **Open floor L39**. It opens the exact Aster Tower fictional floor at
+  `#/building/aster/L39` (the link follows **Jump to floor**, including L0 and L19) in 3D when
+  available or the same floor in Floor plan/no-WebGL fallback. No City event or telemetry is
+  transferred, and no manual floor selection is needed.
 - Press browser **Back**. City restores the chosen relationship, **Probe** / **02:00–05:30**
   filter and **L39** floor from browser-session memory only.
 
@@ -258,7 +260,7 @@ Screenshot: [Synthetic timeline preview](images/releases/0.9.0/synthetic-timelin
 
 ## 7. Close and known limits — about 1 minute
 
-- **Status:** public demo walkthrough verified against **v0.18.0** (check the version,
+- **Status:** public demo walkthrough verified against **v0.20.0** (check the version,
   **Settings → What's new** and `CHANGELOG.md` for newer patches); diploma prototype, not
   production. No claim of production auth hardening, real telemetry or universal detection. The
   v0.12.1 fixes cover route-scoped Room dialog cleanup, stale response/export ownership, Building
@@ -287,7 +289,7 @@ Screenshot: [Synthetic timeline preview](images/releases/0.9.0/synthetic-timelin
 |---|---|
 | Workspace / Guide | **Tab** to **Guide**, **Enter/Space** opens, **Escape** or close returns focus; micro-demos start paused with **Play/Pause**, **Restart** and manual steps |
 | Settings | **Language** native selector: English / Русский / Қазақша; switching keeps active work |
-| City | Native filter selectors (**Event category**, **Time window**); **SIM-022** in ledger; **Open office model**; **Reset view**; browser **Back** restores session state |
+| City | Native filter selectors (**Event category**, **Time window**); **SIM-022** in ledger; **Open floor Lxx**; **Reset view**; browser **Back** restores session state |
 | Room HUD | **H** hides panels; **H** again or **Show panels · H** restores focus |
 | Events | Header collapse; focus separator with **←/→** (16 px steps) / **Home**; double-click resets |
 | Replay | Native buttons and range input; play/pause, speed, scrub |

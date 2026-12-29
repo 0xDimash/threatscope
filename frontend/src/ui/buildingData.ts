@@ -152,6 +152,13 @@ export function findFloor(model: BuildingModel, id: string): BuildingFloor | und
   return model.floors.find((floor) => floor.id === id);
 }
 
+/** Resolve a route floor level (L0-L39) to an existing model floor view, never guessing. */
+export function floorViewForLevel(model: BuildingModel | null | undefined, level: string): BuildingView | null {
+  if (!model || typeof level !== 'string' || !/^L(?:0|[1-9]|[1-3][0-9])$/.test(level)) return null;
+  const floor = model.floors.find((candidate) => candidate.name === level || candidate.name.startsWith(`${level} · `));
+  return floor ? { kind: 'floor', floorId: floor.id } : null;
+}
+
 export function findRoom(model: BuildingModel, floorId: string, roomId: string): BuildingRoom | undefined {
   return findFloor(model, floorId)?.rooms.find((room) => room.id === roomId);
 }
