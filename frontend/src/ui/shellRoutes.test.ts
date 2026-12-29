@@ -21,6 +21,8 @@ eq(parseRoute('#/space/'), { name: 'unknown', path: '/space/' }, 'missing room i
 eq(parseRoute('#/space/room?demo=1'), { name: 'unknown', path: '/space/room?demo=1' }, 'query is not a room id');
 
 // New shell routes
+eq(parseRoute('#/city'), { name: 'city' }, 'city');
+eq(parseRoute('#/city/'), { name: 'city' }, 'city trailing slash');
 eq(parseRoute('#/building'), { name: 'building' }, 'building');
 eq(parseRoute('#/building/'), { name: 'building' }, 'building trailing slash');
 eq(parseRoute('#/logs'), { name: 'logs' }, 'logs');
@@ -33,6 +35,7 @@ eq(parseRoute('#/space'), { name: 'unknown', path: '/space' }, 'incomplete space
 // Navigation state
 eq(activeNav({ name: 'workspace' }), 'workspace', 'workspace active');
 eq(activeNav({ name: 'space', id: 'room' }), 'workspace', 'room highlights workspace');
+eq(activeNav({ name: 'city' }), 'city', 'city active');
 eq(activeNav({ name: 'building' }), 'building', 'building active');
 eq(activeNav({ name: 'logs' }), 'logs', 'logs active');
 eq(activeNav({ name: 'ai' }), 'ai', 'ai active');
@@ -42,10 +45,14 @@ eq(activeNav({ name: 'unknown', path: '/x' }), null, 'unknown has no active nav'
 eq(routeTitle({ name: 'workspace' }), 'Workspace · ThreatScope 3D', 'workspace title');
 eq(routeTitle({ name: 'space', id: 'room' }, 'HQ Room'), 'HQ Room · ThreatScope 3D', 'room title');
 eq(routeTitle({ name: 'space', id: 'room' }), 'room · ThreatScope 3D', 'room title fallback');
+eq(routeTitle({ name: 'city' }), 'City (synthetic) · ThreatScope 3D', 'city title');
 eq(routeTitle({ name: 'building' }), 'Office building (synthetic) · ThreatScope 3D', 'building title');
 eq(routeTitle({ name: 'unknown', path: '/x' }), 'Page not found · ThreatScope 3D', 'unknown title');
 
 // Page context provenance
+eq(pageContext({ name: 'city' }).provenance, 'synthetic', 'city is synthetic');
+if (!/not live/i.test(pageContext({ name: 'city' }).meta ?? '')) throw new Error('city meta must say it is not live');
+eq(pageContext({ name: 'city' }).kind, 'Synthetic demo', 'city header kind is synthetic');
 eq(pageContext({ name: 'building' }).provenance, 'synthetic', 'building is synthetic');
 if (!/not live/i.test(pageContext({ name: 'building' }).meta ?? '')) throw new Error('building meta must say it is not live');
 // Local-only tool pages never advertise the backend feed status.
@@ -56,7 +63,7 @@ eq(pageContext({ name: 'unknown', path: '/x' }).provenance, 'none', 'unknown has
 
 // Nav items are complete and unique
 const keys = new Set(NAV_ITEMS.map((item) => item.key));
-if (keys.size !== 4) throw new Error('expected four primary nav items');
+if (keys.size !== 5) throw new Error('expected five primary nav items');
 for (const item of NAV_ITEMS) {
   const parsed = parseRoute(item.href);
   eq(activeNav(parsed), item.key, `nav item ${item.key} href resolves to itself`);
@@ -84,14 +91,22 @@ function expect(condition: boolean, label: string): void {
 }
 setLocale('ru');
 eq(nav('workspace').label, 'Рабочее пространство', 'RU nav workspace label');
+eq(nav('city').label, 'Город', 'RU nav city label');
+eq(nav('city').tag, 'Синтетика', 'RU nav city synthetic tag');
+eq(nav('city').description, 'Вымышленный кампус с синтетическими событиями', 'RU nav city description');
 eq(nav('building').tag, 'Синтетика', 'RU nav synthetic tag');
 eq(nav('building').description, 'Демонстрация синтетического офиса', 'RU nav building description');
 eq(routeTitle({ name: 'workspace' }), 'Рабочее пространство · ThreatScope 3D', 'RU workspace title');
 eq(routeTitle({ name: 'space', id: 'room' }, 'HQ Room'), 'HQ Room · ThreatScope 3D', 'RU room title keeps raw space name');
+eq(routeTitle({ name: 'city' }), 'Город (синтетика) · ThreatScope 3D', 'RU city title');
 eq(routeTitle({ name: 'building' }), 'Офисное здание (синтетика) · ThreatScope 3D', 'RU building title');
 eq(routeTitle({ name: 'logs' }), 'Журналы · ThreatScope 3D', 'RU logs title');
 eq(routeTitle({ name: 'ai' }), 'ИИ-пространство · ThreatScope 3D', 'RU AI title');
 eq(routeTitle({ name: 'unknown', path: '/x' }), 'Страница не найдена · ThreatScope 3D', 'RU not-found title');
+const ruCity = pageContext({ name: 'city' });
+eq(ruCity.kind, 'Синтетическое демо', 'RU city kind');
+expect(ruCity.provenance === 'synthetic', 'RU city provenance stays synthetic');
+expect(/не живая телеметрия/i.test(ruCity.meta ?? ''), 'RU city meta says not live telemetry');
 const ruBuilding = pageContext({ name: 'building' });
 eq(ruBuilding.kind, 'Синтетическое демо', 'RU building kind');
 expect(ruBuilding.provenance === 'synthetic', 'RU building provenance stays synthetic');
@@ -104,14 +119,21 @@ expect(/внешних skills/i.test(ruAi.meta ?? '') && /MCP/i.test(ruAi.meta ?
 
 setLocale('kk');
 eq(nav('workspace').label, 'Жұмыс кеңістігі', 'KK nav workspace label');
+eq(nav('city').label, 'Қала', 'KK nav city label');
+eq(nav('city').description, 'Синтетикалық оқиғалары бар ойдан шығарылған кампус', 'KK nav city description');
 eq(nav('building').tag, 'Синтетика', 'KK nav synthetic tag');
 eq(nav('logs').description, 'Жергілікті журнал алдын ала қарау және артық деректерсіз санақтар', 'KK nav logs description');
 eq(routeTitle({ name: 'workspace' }), 'Жұмыс кеңістігі · ThreatScope 3D', 'KK workspace title');
 eq(routeTitle({ name: 'space', id: 'room' }, 'HQ Room'), 'HQ Room · ThreatScope 3D', 'KK room title keeps raw space name');
+eq(routeTitle({ name: 'city' }), 'Қала (синтетика) · ThreatScope 3D', 'KK city title');
 eq(routeTitle({ name: 'building' }), 'Кеңсе ғимараты (синтетика) · ThreatScope 3D', 'KK building title');
 eq(routeTitle({ name: 'logs' }), 'Журналдар · ThreatScope 3D', 'KK logs title');
 eq(routeTitle({ name: 'ai' }), 'AI кеңістігі · ThreatScope 3D', 'KK AI title');
 eq(routeTitle({ name: 'unknown', path: '/x' }), 'Бет табылмады · ThreatScope 3D', 'KK not-found title');
+const kkCity = pageContext({ name: 'city' });
+eq(kkCity.kind, 'Синтетикалық демо', 'KK city kind');
+expect(kkCity.provenance === 'synthetic', 'KK city provenance stays synthetic');
+expect(/тікелей телеметрия емес/i.test(kkCity.meta ?? ''), 'KK city meta says not live telemetry');
 const kkBuilding = pageContext({ name: 'building' });
 expect(/тікелей телеметрия емес/i.test(kkBuilding.meta ?? ''), 'KK building meta says not live telemetry');
 const kkLogs = pageContext({ name: 'logs' });

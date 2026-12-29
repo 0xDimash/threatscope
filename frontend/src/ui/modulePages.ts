@@ -1,10 +1,11 @@
 /**
- * Shell-owned page views: accessible loading states, mounts for the optional Logs and AI pages,
- * user-facing recovery copy, and the not-found page.
+ * Shell-owned page views: accessible loading states, mounts for the optional City, Logs and AI
+ * pages, user-facing recovery copy, and the not-found page.
  *
  * Shell loading/recovery/not-found views subscribe to locale changes and repaint in place.
- * Mounted Logs/AI modules are never remounted on locale switch: that would discard local log
- * previews or AI page state. Module text updates only when that screen's integration lands.
+ * Mounted City/Logs/AI modules are never remounted on locale switch: that would discard City
+ * selection memory, local log previews or AI page state. Module text updates only when that
+ * screen's integration lands.
  */
 import type { Asset } from '../types/contract';
 import { t, subscribeLocale, type MessageKey } from '../i18n';
@@ -13,11 +14,12 @@ import { NAV_ITEMS, type NavKey } from './shellRoutes';
 import {
   asCleanup,
   guardAiWorkspace,
+  guardCityWorkspace,
   guardLogImport,
   type Cleanup,
   type ModuleLoad,
 } from './shellModules';
-import { loadAiWorkspace, loadLogImport } from './shellLoader';
+import { loadAiWorkspace, loadCityWorkspace, loadLogImport } from './shellLoader';
 import {
   moduleLoadingCopy,
   moduleRecoveryCopy,
@@ -198,10 +200,16 @@ function escapeToWorkspace(signal: AbortSignal): void {
   );
 }
 
+function moduleIcon(kind: ModuleKind): IconName {
+  if (kind === 'logs') return 'logs';
+  if (kind === 'city') return 'city';
+  return 'ai';
+}
+
 function moduleFailureView(kind: ModuleKind, failure: ModuleFailure): StateViewHandle {
   return createStateView(() => moduleRecoveryCopy(kind, failure), {
     state: `${kind}-${failure}`,
-    iconName: kind === 'logs' ? 'logs' : 'ai',
+    iconName: moduleIcon(kind),
     reload: failure !== 'missing',
     back: true,
   });
@@ -210,7 +218,7 @@ function moduleFailureView(kind: ModuleKind, failure: ModuleFailure): StateViewH
 function loadingView(kind: ModuleKind): StateViewHandle {
   return createStateView(() => moduleLoadingCopy(kind), {
     state: `${kind}-loading`,
-    iconName: kind === 'logs' ? 'logs' : 'ai',
+    iconName: moduleIcon(kind),
     loading: true,
     back: true,
   });
@@ -221,6 +229,7 @@ function mountModulePage(
   kind: ModuleKind,
   load: () => Promise<ModuleLoad>,
   pickMount: (module: unknown) => ((host: HTMLElement) => unknown) | null,
+  getHost: () => HTMLElement = () => document.createElement('div'),
 ): Cleanup {
   let disposed = false;
   let unmount: Cleanup = () => {};
@@ -264,7 +273,7 @@ function mountModulePage(
       showState(moduleFailureView(kind, 'invalid'));
       return;
     }
-    const host = document.createElement('div');
+    const host = getHost();
     host.className = 'module-host';
     // Once the module mounts it owns its content and state; never remount it on locale switch.
     disposeActiveState();
@@ -302,6 +311,20 @@ export function mountLogsPage(page: HTMLElement, getAssets: () => readonly Asset
 
 export function mountAiPage(page: HTMLElement): Cleanup {
   return mountModulePage(page, 'ai', loadAiWorkspace, guardAiWorkspace);
+}
+
+/**
+ * City remembers selection state per host element in module memory (WeakMap). Reusing one host
+ * across mounts makes browser Back restore the same filtered view; nothing is stored on disk.
+ */
+let cityHost: HTMLElement | null = null;
+function persistentCityHost(): HTMLElement {
+  cityHost ??= document.createElement('div');
+  return cityHost;
+}
+
+export function mountCityPage(page: HTMLElement): Cleanup {
+  return mountModulePage(page, 'city', loadCityWorkspace, guardCityWorkspace, persistentCityHost);
 }
 
 export function mountRoomLoading(page: HTMLElement, spaceTitle: string): Cleanup {

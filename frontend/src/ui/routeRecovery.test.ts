@@ -69,6 +69,24 @@ for (const kind of ['logs', 'ai'] as ModuleKind[]) {
   }
 }
 
+// City module copy is synthetic, local and distinct from Logs/AI.
+{
+  const failures: ModuleFailure[] = ['missing', 'load-error', 'invalid', 'mount-error'];
+  const titles = new Set(failures.map((failure) => moduleRecoveryCopy('city', failure).title));
+  eq(titles.size, failures.length, 'city failure titles are distinct');
+  for (const failure of failures) {
+    const copy = moduleRecoveryCopy('city', failure);
+    const text = `${copy.eyebrow} ${copy.title} ${copy.body} ${copy.note} ${copy.source}`;
+    ok(/Synthetic data/i.test(copy.source) && /no backend request/i.test(copy.source) && /no live feed/i.test(copy.source), 'city labels synthetic no-backend no-live-feed source');
+    ok(!/frontend\/|\.ts\b|https?:\/\/|assets\/|\.js\b|raw stack|Error:/i.test(text), `city/${failure} leaks no path or raw error`);
+    ok(!/\bready\b|real-time|live telemetry/i.test(text), `city/${failure} makes no ready or live claim`);
+  }
+  const loading = moduleLoadingCopy('city');
+  ok(/loading city/i.test(loading.title), 'city loading title');
+  ok(/no backend, live feed or storage/i.test(loading.body), 'city loading names its local boundary');
+  ok(/no backend request/i.test(loading.source) && /no live feed/i.test(loading.source), 'city loading source is honest');
+}
+
 // Loading copy is static and honest about local scope.
 const logsLoading = moduleLoadingCopy('logs');
 const aiLoading = moduleLoadingCopy('ai');
@@ -84,6 +102,7 @@ ok(!/spinner|percent|\d+%/i.test(JSON.stringify(roomLoading)), 'room loading has
 initI18n({ document: null, storage: null });
 const englishRoomErrorTitle = roomRecoveryCopy('room-load-error').title;
 const englishLogsSource = moduleRecoveryCopy('logs', 'missing').source;
+const englishCityTitle = moduleLoadingCopy('city').title;
 for (const locale of ['ru', 'kk'] as const) {
   setLocale(locale);
   const localizedRoomTitles = new Set(roomStates.map((state) => roomRecoveryCopy(state).title));
@@ -125,6 +144,13 @@ for (const locale of ['ru', 'kk'] as const) {
     moduleRecoveryCopy('logs', 'missing').source !== englishLogsSource,
     `${locale} logs source is translated`,
   );
+  ok(moduleLoadingCopy('city').title !== englishCityTitle, `${locale} city loading title is translated`);
+  ok(moduleRecoveryCopy('city', 'missing').source !== 'Synthetic data · no backend request · no live feed', `${locale} city source is translated`);
+  for (const failure of ['missing', 'load-error', 'invalid', 'mount-error'] as ModuleFailure[]) {
+    const copy = moduleRecoveryCopy('city', failure);
+    ok(copy.eyebrow.length > 0 && copy.body.length > 0 && copy.note.length > 0, `${locale}/city/${failure} copy complete`);
+    ok(copy.source === t('status.citySource'), `${locale}/city/${failure} source localized`);
+  }
   eq(moduleLoadingCopy('logs').title, t('logs.loading'), `${locale} logs loading title localized`);
   eq(moduleLoadingCopy('ai').title, t('ai.loading'), `${locale} AI loading title localized`);
   eq(moduleLoadingCopy('logs').source, t('status.localSource'), `${locale} logs loading source localized`);

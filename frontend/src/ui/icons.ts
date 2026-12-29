@@ -1,6 +1,7 @@
 /** Inline stroke icons (24×24 grid, currentColor). Static markup only; labels sit next to them. */
 export type IconName =
   | 'workspace'
+  | 'city'
   | 'building'
   | 'logs'
   | 'ai'
@@ -20,6 +21,7 @@ export type IconName =
 
 const PATHS: Record<IconName, string> = {
   workspace: '<rect x="4" y="4" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1"/>',
+  city: '<path d="M3 20h18"/><path d="M5 20v-7h5v7M10 20V8h5v12M15 20v-9h4v9"/><path d="M12 4v4M10.5 6h3"/><path d="M6.8 16h.01M12.5 11h.01M12.5 14h.01M17 14h.01"/>',
   building: '<path d="M5 20V6.5L12 3l7 3.5V20"/><path d="M3 20h18"/><path d="M9 20v-5h6v5"/><path d="M9 8.5h.01M12 8.5h.01M15 8.5h.01M9 11.5h.01M12 11.5h.01M15 11.5h.01"/>',
   logs: '<path d="M7 3.5h7l3.5 3.5v13.5H7z"/><path d="M14 3.5V7h3.5"/><path d="M9.5 11h5M9.5 14h5M9.5 17h3"/>',
   ai: '<rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 3v2.5M14 3v2.5M10 18.5V21M14 18.5V21M3 10h2.5M3 14h2.5M18.5 10H21M18.5 14H21"/><path d="M10.5 10.5h3v3h-3z"/>',

@@ -71,5 +71,19 @@ check('modulePages subscribes shell state/not-found views to locale', (modulePag
 check('modulePages keeps mounted modules untouched on locale switch', modulePages.includes('Once the module mounts it owns its content and state') && modulePages.includes('disposeActiveState()'));
 check('modulePages uses localized action/destination keys', modulePages.includes("t('button.reloadPage')") && modulePages.includes("t('button.backToWorkspace')") && modulePages.includes("'nav.otherDestinations'") && modulePages.includes("'nav.workspaceDestinations'"));
 
+// City route: native #/city, lazy module guard, stable host for WeakMap restore, synthetic shell only.
+const loader = read('src/ui/shellLoader.ts');
+const modules = read('src/ui/shellModules.ts');
+const routesModule = read('src/ui/shellRoutes.ts');
+const cssWorkspace = read('src/ui/workspace.css');
+const guidedModel = read('src/ui/guidedDemoModel.ts');
+check('shell route parses native #/city and exposes five nav items', routesModule.includes("raw === '/city'") && routesModule.includes("href: '#/city'") && routesModule.includes("key: 'city'") && routesModule.includes("case 'city':"));
+check('City loader is lazy and guarded independently of Logs/AI/Building', loader.includes("import.meta.glob('./cityWorkspace.ts')") && loader.includes('export function loadCityWorkspace') && modules.includes('export function guardCityWorkspace') && modules.includes("fnOf(module, 'mountCityWorkspace')"));
+check('modulePages mounts City through a persistent host for module-memory restore', modulePages.includes('export function mountCityPage') && modulePages.includes('persistentCityHost') && modulePages.includes("mountModulePage(page, 'city', loadCityWorkspace, guardCityWorkspace") && modulePages.includes('subscribeLocale(paint)'));
+check('main routes City and keeps feed scope restricted to workspace/space', main.includes("route.name === 'city'") && main.includes('mountCityPage(pageRoot)') && main.includes("const wantsFeed = next.name === 'workspace' || next.name === 'space';"));
+check('City route uses synthetic header context, not connection provenance', routesModule.includes("case 'city':\n      return {\n        kind: t('context.kindSynthetic')") && routesModule.includes("meta: t('context.cityMeta')") && routesModule.includes("provenance: 'synthetic'"));
+check('workspace keeps five compact equal nav items and city entry visual', cssWorkspace.includes('flex: 1 1 0;') && cssWorkspace.includes('@media (max-width: 399px)') && read('src/ui/menu.ts').includes('renderCityThumb()'));
+check('Guide City topic links to the real route with illustrative badge', guidedModel.includes("href: '#/city'") && /city: \{[\s\S]*?badgeKey: 'gd\.badge\.illustrative'/.test(guidedModel));
+
 if (failures > 0) throw new Error(`${failures} shell localization check(s) failed`);
 console.log('shellLocalization: ok');

@@ -14,7 +14,7 @@ export type RoomRecoveryState =
   | 'scene-start-error'
   | 'graphics-interrupted'
   | 'graphics-lost';
-export type ModuleKind = 'logs' | 'ai';
+export type ModuleKind = 'logs' | 'ai' | 'city';
 export type ModuleFailure = 'missing' | 'load-error' | 'invalid' | 'mount-error';
 
 export interface RecoveryCopy {
@@ -89,6 +89,15 @@ export function roomRecoveryCopy(state: RoomRecoveryState): RecoveryCopy {
 }
 
 export function moduleLoadingCopy(kind: ModuleKind): RecoveryCopy {
+  if (kind === 'city') {
+    return {
+      eyebrow: t('status.cityLoadingEyebrow'),
+      title: t('status.cityLoadingTitle'),
+      body: t('status.cityLoadingBody'),
+      note: t('status.leaveAnytimeNote'),
+      source: t('status.citySource'),
+    };
+  }
   if (kind === 'logs') {
     return {
       eyebrow: t('status.logsLoadingEyebrow'),
@@ -107,7 +116,46 @@ export function moduleLoadingCopy(kind: ModuleKind): RecoveryCopy {
   };
 }
 
+function cityModuleRecoveryCopy(failure: ModuleFailure): RecoveryCopy {
+  const source = t('status.citySource');
+  if (failure === 'missing') {
+    return {
+      eyebrow: t('status.moduleMissingCityEyebrow'),
+      title: t('status.moduleMissingCityTitle'),
+      body: t('status.moduleMissingCityBody'),
+      note: t('status.moduleMissingCityNote'),
+      source,
+    };
+  }
+  if (failure === 'load-error') {
+    return {
+      eyebrow: t('status.moduleFailedCityEyebrow'),
+      title: t('status.moduleFailedCityTitle'),
+      body: t('status.moduleFailedCityBody'),
+      note: t('status.checkConnection'),
+      source,
+    };
+  }
+  if (failure === 'invalid') {
+    return {
+      eyebrow: t('status.moduleInvalidCityEyebrow'),
+      title: t('status.moduleInvalidCityTitle'),
+      body: t('status.moduleInvalidCityBody'),
+      note: t('status.moduleReloadNote'),
+      source,
+    };
+  }
+  return {
+    eyebrow: t('status.moduleOpenCityEyebrow'),
+    title: t('status.moduleOpenCityTitle'),
+    body: t('status.moduleOpenCityBody'),
+    note: t('status.moduleReloadNote'),
+    source,
+  };
+}
+
 export function moduleRecoveryCopy(kind: ModuleKind, failure: ModuleFailure): RecoveryCopy {
+  if (kind === 'city') return cityModuleRecoveryCopy(failure);
   const logs = kind === 'logs';
   const localSource = logs ? t('status.localSource') : t('ai.sourceLabel');
 

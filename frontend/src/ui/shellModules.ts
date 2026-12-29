@@ -2,6 +2,7 @@
  * Typed guards for the optional worker modules the shell integrates:
  *   src/import/index.ts   -> mountLogImport(host, { getAssets? }) => cleanup
  *   src/ui/aiWorkspace.ts -> mountAiWorkspace(host) => cleanup
+ *   src/ui/cityWorkspace.ts -> mountCityWorkspace(host) => cleanup
  *   src/scene/building.ts -> createBuildingScene(canvas, options) => BuildingScene
  *
  * The modules are discovered at build time with literal `import.meta.glob` calls in
@@ -19,6 +20,8 @@ export interface LogImportOptions {
 export type LogImportMount = (host: HTMLElement, options?: LogImportOptions) => unknown;
 
 export type AiWorkspaceMount = (host: HTMLElement) => unknown;
+
+export type CityWorkspaceMount = (host: HTMLElement) => unknown;
 
 export interface BuildingSceneOptions {
   bloom?: boolean;
@@ -57,6 +60,10 @@ export function guardLogImport(module: unknown): LogImportMount | null {
 
 export function guardAiWorkspace(module: unknown): AiWorkspaceMount | null {
   return fnOf(module, 'mountAiWorkspace') as AiWorkspaceMount | null;
+}
+
+export function guardCityWorkspace(module: unknown): CityWorkspaceMount | null {
+  return fnOf(module, 'mountCityWorkspace') as CityWorkspaceMount | null;
 }
 
 export function guardBuildingFactory(module: unknown): BuildingSceneFactory | null {

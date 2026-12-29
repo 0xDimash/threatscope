@@ -7,6 +7,7 @@ import { loadOptionalModule, type ModuleLoad } from './shellModules';
 
 const LOG_MODULES = import.meta.glob('../import/index.ts');
 const AI_MODULES = import.meta.glob('./aiWorkspace.ts');
+const CITY_MODULES = import.meta.glob('./cityWorkspace.ts');
 const BUILDING_MODULES = import.meta.glob('../scene/building.ts');
 
 export function loadLogImport(): Promise<ModuleLoad> {
@@ -15,6 +16,10 @@ export function loadLogImport(): Promise<ModuleLoad> {
 
 export function loadAiWorkspace(): Promise<ModuleLoad> {
   return loadOptionalModule(AI_MODULES, './aiWorkspace.ts');
+}
+
+export function loadCityWorkspace(): Promise<ModuleLoad> {
+  return loadOptionalModule(CITY_MODULES, './cityWorkspace.ts');
 }
 
 export function loadBuildingScene(): Promise<ModuleLoad> {

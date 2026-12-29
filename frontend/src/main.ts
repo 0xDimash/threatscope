@@ -45,6 +45,7 @@ import { previewDeviceCount } from './ui/workspacePreview';
 import { initI18n, subscribeLocale, t } from './i18n';
 import {
   mountAiPage,
+  mountCityPage,
   mountLogsPage,
   mountNotFoundPage,
   mountRenderUnavailable,
@@ -864,7 +865,9 @@ function showPage(route: ShellRoute): void {
   pageRoot.scrollTop = 0;
   pageRoot.className = '';
   pageRoot.replaceChildren();
-  if (route.name === 'building') {
+  if (route.name === 'city') {
+    stopPage = mountCityPage(pageRoot);
+  } else if (route.name === 'building') {
     stopPage = mountBuildingPage(pageRoot, { getSettings: settingsOptions });
   } else if (route.name === 'logs') {
     // Privacy gate: no backend request here. Asset matching reads only the inventory already
@@ -1002,7 +1005,7 @@ async function route(): Promise<void> {
     return;
   }
 
-  // building / logs / ai / unknown render immediately; they never wait for the backend list.
+  // city / building / logs / ai / unknown render immediately; they never wait for the backend list.
   clearReplayQuery();
   removeBoot();
   showPage(next);

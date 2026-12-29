@@ -5,6 +5,7 @@
  * Routes:
  *   #/               workspace menu
  *   #/space/:id      room workspace (unchanged from the original app)
+ *   #/city           fictional Northspar campus (static synthetic demo)
  *   #/building       standalone synthetic office demonstration
  *   #/logs           local log import workspace
  *   #/ai             AI / skills / MCP workspace
@@ -19,12 +20,13 @@ import type { MessageKey } from '../i18n';
 export type ShellRoute =
   | { name: 'workspace' }
   | { name: 'space'; id: string }
+  | { name: 'city' }
   | { name: 'building' }
   | { name: 'logs' }
   | { name: 'ai' }
   | { name: 'unknown'; path: string };
 
-export type NavKey = 'workspace' | 'building' | 'logs' | 'ai';
+export type NavKey = 'workspace' | 'city' | 'building' | 'logs' | 'ai';
 
 export interface NavItem {
   key: NavKey;
@@ -44,6 +46,13 @@ interface NavDefinition {
 
 const NAV_DEFINITIONS: readonly NavDefinition[] = [
   { key: 'workspace', href: '#/', labelKey: 'nav.workspace', descriptionKey: 'nav.workspaceDesc' },
+  {
+    key: 'city',
+    href: '#/city',
+    labelKey: 'nav.city',
+    descriptionKey: 'nav.cityDesc',
+    tagKey: 'nav.tagSynthetic',
+  },
   {
     key: 'building',
     href: '#/building',
@@ -77,6 +86,7 @@ export function parseRoute(hash: string): ShellRoute {
   if (raw === '' || raw === '/') return { name: 'workspace' };
   const space = SPACE_HASH.exec(`#${raw}`);
   if (space) return { name: 'space', id: space[1] };
+  if (raw === '/city' || raw === '/city/') return { name: 'city' };
   if (raw === '/building' || raw === '/building/') return { name: 'building' };
   if (raw === '/logs' || raw === '/logs/') return { name: 'logs' };
   if (raw === '/ai' || raw === '/ai/') return { name: 'ai' };
@@ -89,6 +99,8 @@ export function activeNav(route: ShellRoute): NavKey | null {
     case 'workspace':
     case 'space':
       return 'workspace';
+    case 'city':
+      return 'city';
     case 'building':
       return 'building';
     case 'logs':
@@ -107,6 +119,8 @@ export function routeTitle(route: ShellRoute, spaceTitle?: string | null): strin
       return t('route.workspaceTitle');
     case 'space':
       return t('route.spaceTitle', { name: spaceTitle || route.id });
+    case 'city':
+      return t('route.cityTitle');
     case 'building':
       return t('route.buildingTitle');
     case 'logs':
@@ -130,6 +144,13 @@ export interface RouteContext {
 /** Header context for a shell page (rooms build their own context from the space definition). */
 export function pageContext(route: ShellRoute): RouteContext {
   switch (route.name) {
+    case 'city':
+      return {
+        kind: t('context.kindSynthetic'),
+        title: t('context.cityTitle'),
+        meta: t('context.cityMeta'),
+        provenance: 'synthetic',
+      };
     case 'building':
       return {
         kind: t('context.kindSynthetic'),
