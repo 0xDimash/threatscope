@@ -26,8 +26,8 @@ Each version has the same four headings, and a heading is left out when it is em
 
 1. Rename the `Unreleased` heading to the new version and date, and open a fresh `Unreleased` above it.
 2. Set the same number in `frontend/package.json`, `backend/pyproject.toml` and the `version=` in
-   `backend/app/main.py`. All three say `0.11.0`.
-3. Tag the merge commit: `git tag -a v0.11.0 -m "0.11.0" <commit> && git push origin v0.11.0`.
+   `backend/app/main.py`. All three say `0.12.0`.
+3. Tag the merge commit: `git tag -a v0.12.0 -m "0.12.0" <commit> && git push origin v0.12.0`.
 
 Versions 0.1.0 to 0.3.0 below were assigned afterwards, one per sprint. They are not git tags yet;
 earlier headings give the commit to tag. 0.4.0 and later are tagged normally on their merge
@@ -36,6 +36,35 @@ commits after merge, not retroactively assigned.
 ---
 
 ## Unreleased
+
+---
+
+## 0.12.0 — 2026-12-29
+
+**Responsive map details and bounded local evidence review**
+
+### Added
+
+- **Adaptive compact Network Map details.** The native 44px details disclosure reclaims map
+  space when no device is selected, opens for selected details/evidence unless explicitly
+  collapsed, and preserves zoom, map anchor and a visible selected node on resize. Compact
+  landscape uses a split view when expanded; desktop is unchanged. Local synthetic browser
+  measurements: map stage height 390×844 increased from 329px to 687px collapsed, and
+  844×390 from 148px to 285px collapsed. Search, layers, pan/zoom/touch and keyboard remain.
+- **Local log event-type filter.** Choose from the existing normalized visible event types only;
+  combines with severity, source format and asset-link filters. No raw field search, network
+  or storage changes; the redacted aggregate remains full unique imported counts.
+
+### Changed
+
+- **Bounded local log review.** A fixed 200-row Previous/Next pager above and below the records
+  keeps exact matching ranges, keyboard/touch focus and synchronized edge states. In a
+  synthetic 5,000-record headless-Chrome test, mounted rows fell 5,000 → 200 and elements
+  about 120,127 → 4,953 after visiting the last page. Filtering resets to page 1; explicit
+  local counts-only summary still covers all unique imported records, regardless of filter
+  or page. No parser, backend or persistence change.
+- **Honest empty map.** Missing layer links say no links are recorded, rather than prompting a
+  developer command or implying a connection exists.
 
 ---
 
