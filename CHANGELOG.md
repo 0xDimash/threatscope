@@ -26,8 +26,8 @@ Each version has the same four headings, and a heading is left out when it is em
 
 1. Rename the `Unreleased` heading to the new version and date, and open a fresh `Unreleased` above it.
 2. Set the same number in `frontend/package.json`, `backend/pyproject.toml` and the `version=` in
-   `backend/app/main.py`. All three say `0.10.0`.
-3. Tag the merge commit: `git tag -a v0.10.0 -m "0.10.0" <commit> && git push origin v0.10.0`.
+   `backend/app/main.py`. All three say `0.11.0`.
+3. Tag the merge commit: `git tag -a v0.11.0 -m "0.11.0" <commit> && git push origin v0.11.0`.
 
 Versions 0.1.0 to 0.3.0 below were assigned afterwards, one per sprint. They are not git tags yet;
 earlier headings give the commit to tag. 0.4.0 and later are tagged normally on their merge
@@ -36,6 +36,25 @@ commits after merge, not retroactively assigned.
 ---
 
 ## Unreleased
+
+---
+
+## 0.11.0 — 2026-12-29
+
+**Print-ready synthetic office floor figures**
+
+### Added
+
+- **Synthetic floor SVG.** In Building → Floor plan, choose a floor or room in fictional
+  Aster Tower or Meridian House and explicitly choose **Download floor SVG**. The standalone
+  print-friendly vector reconstructs the exact bundled model with legible room numbers/names,
+  generic device symbols and selected room/device type when applicable. A validated active
+  synthetic fixture can show the model's depicted floor-level route segments and text-only
+  cross-floor continuation. It is labeled fictional, not observed telemetry, not a real
+  facility plan and not proof of causation. No raw internal identifiers, logs, IPs, timestamps,
+  external references or scripts. No backend requests or persistent storage, including when
+  WebGL is unavailable; overview asks you to choose a floor. Existing Room synthetic timeline
+  export and non-redacted current-room export warnings are unchanged.
 
 ---
 

@@ -18,6 +18,7 @@ import {
   type SchematicVariant,
 } from './buildingSchematicSession';
 import type { BuildingEvidenceResult } from '../scene/buildingEvidence';
+import { buildSyntheticFloorSvg, SYNTHETIC_FLOOR_FILE_NAME } from './syntheticFloorFigure';
 
 export interface BuildingSchematicOptions {
   variant?: SchematicVariant;
@@ -187,6 +188,31 @@ function svgMarkup(snapshot: SchematicSnapshot): string {
   return parts.join('');
 }
 
+function downloadLocalSvg(svg: string, fileName: string): boolean {
+  let url: string | null = null;
+  let link: HTMLAnchorElement | null = null;
+  try {
+    const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+    url = URL.createObjectURL(blob);
+    link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    link.rel = 'noopener';
+    link.hidden = true;
+    document.body.append(link);
+    link.click();
+    return true;
+  } catch {
+    return false;
+  } finally {
+    link?.remove();
+    if (url) {
+      const objectUrl = url;
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 10_000);
+    }
+  }
+}
+
 function overviewMarkup(snapshot: SchematicSnapshot): string {
   const floors = snapshot.overview ?? [];
   const routeFloors = new Set(snapshot.evidence?.routeFloorIds ?? []);
@@ -203,6 +229,7 @@ function overviewMarkup(snapshot: SchematicSnapshot): string {
       <p class="bs-eyebrow">Whole building · floor directory</p>
       <h3 class="bs-title">${esc(snapshot.modelName)}</h3>
       <p class="bs-lead">Choose a floor to open its schematic floor plan. This is a floor directory, not an elevation drawing.</p>
+      <p class="bs-export-hint bs-overview-export">Choose a floor to export</p>
       ${list}
     </section>`;
 }
@@ -246,6 +273,11 @@ function floorMarkup(snapshot: SchematicSnapshot): string {
         <p class="bs-eyebrow">2D floor plan · synthetic schematic</p>
         <h3 class="bs-title">${esc(snapshot.modelName)} · ${esc(layout.name)}</h3>
         <p class="bs-lead">Fictional demonstration geometry from the demo model — not a real facility plan, network or telemetry.</p>
+        <div class="bs-export-bar">
+          <button type="button" class="bs-export-btn" data-bs-kind="export" data-bs-key="export">Download floor SVG</button>
+          <span class="bs-export-hint">Print-ready local SVG · fictional synthetic floor only · no identifiers or live data</span>
+        </div>
+        <p class="bs-export-status" role="status" aria-live="polite" aria-atomic="true" data-bs-role="export-status"></p>
         ${room ? `<p class="bs-room-context"><span class="bs-room-context-label">Room</span> ${esc(room.name)}</p>` : ''}
       </div>
       <div class="bs-plan-frame">${svgMarkup(snapshot)}</div>
@@ -363,6 +395,64 @@ export function createBuildingSchematic(host: HTMLElement, options: BuildingSche
     }
   }
 
+  function setExportStatus(message: string, state: 'ok' | 'error'): void {
+    const statusEl = root.querySelector<HTMLElement>('[data-bs-role="export-status"]');
+    if (!statusEl) return;
+    statusEl.dataset.state = state;
+    statusEl.textContent = message;
+  }
+
+  function exportFloorFigure(): void {
+    if (disposed || session.isDisposed() || !root.isConnected || !host.contains(root)) return;
+    const snapshot = session.getSnapshot();
+    const floor = snapshot?.floor ?? null;
+    if (
+      !snapshot ||
+      !floor ||
+      (snapshot.view.kind !== 'floor' && snapshot.view.kind !== 'room') ||
+      snapshot.view.floorId !== floor.floorId
+    ) {
+      setExportStatus('Choose a floor to export. Nothing was downloaded.', 'error');
+      return;
+    }
+    const selected = snapshot.selected;
+    const roomId =
+      snapshot.roomId ??
+      (selected && selected.kind !== 'floor' && selected.floorId === floor.floorId ? selected.roomId : null);
+    const deviceId =
+      selected && selected.kind === 'device' && selected.floorId === floor.floorId ? selected.deviceId : null;
+    const routeId = snapshot.evidence?.routeId ?? null;
+    let svg: string;
+    try {
+      svg = buildSyntheticFloorSvg({ variant: profile.variant, floorId: floor.floorId, roomId, deviceId, routeId });
+    } catch {
+      setExportStatus('Could not create the synthetic floor SVG. Nothing was downloaded.', 'error');
+      return;
+    }
+    const stateKey = (value: SchematicSnapshot): string =>
+      JSON.stringify([value.view, value.selected, value.evidence?.routeId ?? null, value.floor?.floorId ?? null]);
+    const before = stateKey(snapshot);
+    const current = session.getSnapshot();
+    if (
+      disposed ||
+      session.isDisposed() ||
+      !root.isConnected ||
+      !host.contains(root) ||
+      !current ||
+      (current.view.kind !== 'floor' && current.view.kind !== 'room') ||
+      !current.floor ||
+      stateKey(current) !== before
+    ) {
+      setExportStatus('The floor view changed before export. Nothing was downloaded.', 'error');
+      return;
+    }
+    if (!downloadLocalSvg(svg, SYNTHETIC_FLOOR_FILE_NAME)) {
+      setExportStatus('Could not save the synthetic floor SVG. Nothing was downloaded.', 'error');
+      return;
+    }
+    setExportStatus(`Saved ${SYNTHETIC_FLOOR_FILE_NAME} — local file only.`, 'ok');
+  }
+
   function emitPick(pick: BuildingPick | null, beforeView: BuildingView): void {
     if (!pick) return;
     const afterView = session.getView();
@@ -376,6 +466,10 @@ export function createBuildingSchematic(host: HTMLElement, options: BuildingSche
     const control = target?.closest<HTMLElement>('[data-bs-kind]');
     if (!control || !root.contains(control)) return;
     const kind = control.dataset.bsKind;
+    if (kind === 'export') {
+      exportFloorFigure();
+      return;
+    }
     const beforeView = session.getView();
     if (kind === 'floor') {
       const floorId = control.dataset.floorId ?? '';

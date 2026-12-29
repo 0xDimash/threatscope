@@ -209,6 +209,10 @@ export function mountProductGuide(host: HTMLElement, panelHost: HTMLElement = ho
   figures.body.append(
     paragraph(
       'pg-text',
+      'For a synthetic office figure, open Building → Floor plan, choose a floor or room and press Download floor SVG. The local white vector uses fictional model geometry, generic device symbols and only a validated illustrative fixture projection, not real plans or telemetry.',
+    ),
+    paragraph(
+      'pg-text',
       'Safe diploma vector: open bundled Demo, pause at the moment you want, then Settings → Figures → Synthetic timeline SVG. It appears only while the exact bundled Demo is loaded and saves threatscope-synthetic-timeline.svg: a standalone white vector with full 39-event fixture data, relative times only, and timeline filters not applied.',
     ),
     paragraph(
