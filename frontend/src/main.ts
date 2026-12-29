@@ -40,6 +40,8 @@ import type { ExposureIndex } from './ui/exposure';
 import { mountUiMode, applyUiMode } from './ui/uiMode';
 import { mountShellHeader } from './ui/shellHeader';
 import { pageContext, parseRoute, routeTitle, type RouteContext, type ShellRoute } from './ui/shellRoutes';
+import { deviceCountLabel, spaceStateLabel } from './ui/workspaceI18n';
+import { previewDeviceCount } from './ui/workspacePreview';
 import { initI18n, subscribeLocale, t } from './i18n';
 import {
   mountAiPage,
@@ -487,9 +489,10 @@ function disposePage(): void {
   pageRoot.hidden = true;
 }
 
-/** "Built-in · 8 devices" without the shared/local tail; used as header meta. */
-function headerMetaFor(space: SpaceDef): string {
-  return space.meta.replace(/\s*·\s*(shared|local)$/i, '');
+/** Localized room device count for the header meta; the room title itself stays raw. */
+function headerMetaFor(space: SpaceDef): string | undefined {
+  const count = previewDeviceCount(space.components, space.meta);
+  return count === null ? undefined : deviceCountLabel(count);
 }
 
 /** Keep the workspace column scroll positions when the hidden menu is re-rendered on return. */
@@ -907,7 +910,7 @@ function headerContextFor(route: ShellRoute): RouteContext {
   if (route.name === 'space') {
     const space = activeSpace?.id === route.id ? activeSpace : findSpace(route.id);
     return {
-      kind: space?.badge || t('status.roomKind'),
+      kind: space?.badge ? spaceStateLabel(space) : t('status.roomKind'),
       title: space?.title || route.id,
       meta: space ? headerMetaFor(space) : undefined,
       provenance: 'connection',

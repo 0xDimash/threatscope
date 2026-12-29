@@ -62,6 +62,7 @@ check('nav items resolve label/description/tag through getters', routes.includes
 check('shell header subscribes to locale and repaints chrome/route/status', header.includes('subscribeLocale(') && header.includes('paintStatic()') && header.includes('paintRoute()') && header.includes('paintStatus()'));
 check('shell header uses localized status/nav keys and no old English aria copy', header.includes("t('status.connected')") && header.includes("t('nav.settings')") && !header.includes('Browse devices placed in this room') && !header.includes('Synthetic demonstration. Not live telemetry.'));
 check('shell header cleans up locale and connection subscriptions on dispose', header.includes('const stopLocale = subscribeLocale') && header.includes('stopLocale();') && header.includes('unwatchConnection();'));
+check('room header context localizes known badge and device count while keeping raw title', main.includes("spaceStateLabel(space)") && main.includes("deviceCountLabel(count)") && main.includes("title: space?.title || route.id"));
 
 // Recovery copy and shell state views update in place without remounting modules
 check('routeRecovery resolves copy through t()', recovery.includes("import { t } from '../i18n'") && recovery.includes("t('status.roomLoadingEyebrow')") && recovery.includes("t('status.moduleMissingLogsEyebrow')"));
