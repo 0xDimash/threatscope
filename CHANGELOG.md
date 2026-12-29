@@ -39,6 +39,16 @@ commits after merge, not retroactively assigned.
 
 ---
 
+## 0.21.2 — 2026-12-29
+
+**Calmer Room replay controls**
+
+### Changed
+
+- **Replay panel.** Flat mode and speed controls, compact explicit demo badge, clearer active state, consistent typography and tighter mobile layout. All playback, timeline, settings, focus and provenance behavior is retained.
+
+---
+
 ## 0.21.1 — 2026-12-29
 
 **Cleaner Workspace and more compact controls**
