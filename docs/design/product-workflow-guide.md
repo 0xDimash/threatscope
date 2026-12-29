@@ -1,16 +1,16 @@
-# ThreatScope 3D product workflow guide — 0.7.0
+# ThreatScope 3D product workflow guide — 0.8.0
 
-User-facing walkthrough for the **diploma demo**. The current release is **0.7.0** (source
-described against `bb9e58e`); this release-metadata/docs change has not been live-verified or
-deployed. The sections marked 0.7 below describe the Aster Tower default and deferred-view
-loading/recovery from source; a live browser pass is still required after deployment.
+User-facing walkthrough for the **diploma demo**. The current release is **0.8.0** (source
+described); this release-metadata/docs change has not been live-verified or deployed. The
+sections marked 0.7 below describe the Aster Tower default and deferred-view loading/recovery
+from source; a live browser pass is still required after deployment.
 
 The earlier walkthrough was revalidated on 2026-12-29 against the historical **0.4.0** baseline
 `8dd29a9` (including the optional inline Workspace guide); its original evidence pass used
 `0915386`. Those checks verified the three-floor **Meridian House** office and remain historical
 evidence only: [`local-product-verification.md`](local-product-verification.md) keeps them
-separate from current 0.7.0 behaviour and makes no claim about checks before deployment. In
-0.7.0 Aster Tower is the default synthetic model and Meridian House remains a selectable
+separate from current 0.8.0 behaviour and makes no claim about checks before deployment. In
+0.7.0 Aster Tower became the default synthetic model and Meridian House remains a selectable
 alternative.
 
 This is a local **synthetic offline/demo** walkthrough, not a production deployment or
@@ -59,7 +59,7 @@ Sources: `frontend/src/ui/shellRoutes.ts`, `frontend/src/main.ts`.
 
 Open the app and point out:
 
-- **ThreatScope 3D v0.7.0**, release notes under **Settings → What's new** (historical 0.4.0
+- **ThreatScope 3D v0.8.0**, release notes under **Settings → What's new** (historical 0.4.0
   checks showed `v0.4.0`).
 - Backend status chip (`CONNECTED`, `RECONNECTING` or `OFFLINE · MOCK`) and the provenance
   note: inventory and scenarios are simulated, CVE records come from NVD.
@@ -77,6 +77,12 @@ Open the app and point out:
   rows show built-in/shared/cached state and device count. **New space** creates a saved room
   layout; custom rows support edit and delete with confirmation. Leave these write actions
   untouched for the read-only demo.
+- **Room editor integrity (0.8.0):** the room editor adds an accessible device list, explicit
+  **Move selected** / **Cancel move**, and one-level **Remove** / **Clear** draft undo;
+  name-only and binding-only saves preserve stacked, boundary, off-grid and valid-precision
+  records. Verified against synthetic intercepted payloads, not production writes; see
+  [`room-editor-audit.md`](room-editor-audit.md). Leave its write actions untouched in the
+  read-only demo.
 - **Tools**: Building is tagged **Synthetic**; Logs is described as local log preview and
   redacted counts (nothing sent), and AI as a guide to external skills and MCP setup; neither
   runs AI or sends log contents.

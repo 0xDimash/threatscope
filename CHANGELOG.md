@@ -26,8 +26,8 @@ Each version has the same four headings, and a heading is left out when it is em
 
 1. Rename the `Unreleased` heading to the new version and date, and open a fresh `Unreleased` above it.
 2. Set the same number in `frontend/package.json`, `backend/pyproject.toml` and the `version=` in
-   `backend/app/main.py`. All three say `0.7.0`.
-3. Tag the merge commit: `git tag -a v0.7.0 -m "0.7.0" <commit> && git push origin v0.7.0`.
+   `backend/app/main.py`. All three say `0.8.0`.
+3. Tag the merge commit: `git tag -a v0.8.0 -m "0.8.0" <commit> && git push origin v0.8.0`.
 
 Versions 0.1.0 to 0.3.0 below were assigned afterwards, one per sprint. They are not git tags yet;
 earlier headings give the commit to tag. 0.4.0 and later are tagged normally on their merge
@@ -36,6 +36,35 @@ commits after merge, not retroactively assigned.
 ---
 
 ## Unreleased
+
+---
+
+## 0.8.0 — 2026-12-29
+
+**Lossless room editor with explicit move and draft undo**
+
+### Added
+
+- **Accessible device list and exact layout details.** The room editor lists and selects every
+  stored device record with its kind, id, exact x/z coordinates, row/column or off-grid
+  position and binding, and makes shared-slot and off-grid states visible in the list, grid and
+  selection panel. Grid counts, inventory and validation status are shown explicitly.
+- **Explicit move and one-level draft undo.** **Move selected** moves only the selected record
+  after confirmation; **Cancel move** or Escape leaves its coordinates untouched, and an
+  occupied destination is refused with the occupant named. Identity, binding, ordering and
+  co-located records are preserved. **Remove selected** and **Clear all devices** act on the
+  draft and offer one-level **Undo**; failed saves show the server reason and keep the draft.
+- **Keyboard grid navigation and validation status.** Arrow keys, Home/End,
+  Ctrl/Cmd+Home/End and Enter/Space operate the grid with roving tabindex, alongside the
+  existing focus trap and Escape close.
+
+### Fixed
+
+- **Name-only and binding-only edits no longer drop or snap room devices.** Saving an unrelated
+  change preserves stacked, boundary and off-grid records (including up to 64 and zero
+  records) in order, and no longer snaps valid coordinates to grid centres or rounds valid
+  precision to two decimals; invalid values are still clamped. No new server contract or API:
+  verified with synthetic intercepted payloads, not production writes.
 
 ---
 

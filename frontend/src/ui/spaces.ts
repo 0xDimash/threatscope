@@ -77,7 +77,7 @@ function canStore(): boolean {
 }
 
 function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, Number(value.toFixed(2))));
+  return Math.min(max, Math.max(min, value));
 }
 
 function normaliseComponents(raw: unknown, spaceId: string): RoomComponent[] {
