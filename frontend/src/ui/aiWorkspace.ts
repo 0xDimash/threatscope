@@ -126,15 +126,16 @@ export function mountAiWorkspace(host: HTMLElement): () => void {
     "Connect Claude Code, Codex, Cursor or OpenCode to ThreatScope's local MCP server — outside this app.",
   );
 
-  const stateRow = el('div', 'ai-ws-state');
   const status = el('p', 'ai-ws-statusline');
   const statusDot = el('span', 'ai-ws-status-dot');
   statusDot.setAttribute('aria-hidden', 'true');
-  status.append(statusDot, document.createTextNode(SAFETY.statusLine));
-  const docTag = el('span', 'ai-ws-doc-tag', 'Documentation only · runs no commands');
-  stateRow.append(status, docTag);
+  status.append(statusDot, document.createTextNode('Guide only · not connected · read-only'));
 
-  const privacy = el('p', 'ai-ws-privacyline', `Privacy: ${SAFETY.privacyBrief}`);
+  const privacy = el(
+    'p',
+    'ai-ws-privacyline',
+    'Privacy: external AI data can leave your network — use demo data, get permission.',
+  );
 
   const safetyDetails = el('details', 'ai-ws-safety');
   const safetySummary = el('summary');
@@ -158,7 +159,7 @@ export function mountAiWorkspace(host: HTMLElement): () => void {
   safetyBody.append(safetyList);
   safetyDetails.append(safetyBody);
 
-  header.append(heading, intro, stateRow, privacy, safetyDetails);
+  header.append(heading, intro, status, privacy, safetyDetails);
 
   // ---------- Tabs ----------
   const tablist = el('div', 'ai-ws-tabs');
@@ -237,9 +238,18 @@ export function mountAiWorkspace(host: HTMLElement): () => void {
   const prereqSection = el('section', 'ai-ws-section');
   prereqSection.append(
     el('h2', 'ai-ws-section-title', 'Before you start'),
-    el('p', 'ai-ws-lead', 'Requirements on this computer. This page never runs commands.'),
+    el(
+      'p',
+      'ai-ws-lead',
+      'Requires uv, Python 3.11+, local INGEST_TOKEN auth and a local synthetic-only DATABASE_URL.',
+    ),
+  );
+  const prereqDetails = el('details', 'ai-ws-prereq-details');
+  prereqDetails.append(
+    el('summary', '', `Full requirements (${PREREQUISITES.length})`),
     bulletList(PREREQUISITES, 'ai-ws-prereq'),
   );
+  prereqSection.append(prereqDetails);
   prereqSection.append(
     createCopyBlock('Local backend command', BACKEND_COMMAND, signal, () => disposed),
   );

@@ -4,7 +4,7 @@ import { COMPACT_QUERY } from '../ui/compact';
 import { ALL_FILTERS, filterRecords, recordLinkStatus, type LinkStatus, type RecordFilters } from './filters';
 import { SYNTHETIC_SAMPLE } from './fixtures';
 import { pageRecords } from './paging';
-import { MAX_FILE_BYTES, MAX_LINE_CHARS, MAX_RECORDS, parseImportBytes } from './parse';
+import { MAX_FILE_BYTES, parseImportBytes } from './parse';
 import { REDACTED_SUMMARY_FILENAME, createRedactedSummaryExport } from './redactedSummary';
 import {
   EVENT_TYPES,
@@ -242,7 +242,7 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
     el(
       'p',
       'ts-import-lede',
-      'Inspect supported log exports locally. Files stay in this browser tab — nothing is uploaded, saved, or sent to the live scene, risk scores, or a backend.',
+      'Logs stay in this browser tab — nothing is uploaded, saved, or sent anywhere.',
     ),
   );
 
@@ -250,11 +250,6 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
 
   const sourceCard = el('section', 'ts-import-card');
   sourceCard.setAttribute('aria-label', 'Source file');
-  const cardHead = el('div', 'ts-import-card-head');
-  cardHead.append(
-    el('h2', 'ts-import-card-title', 'Choose a source'),
-    el('span', 'ts-import-badge', 'Local only'),
-  );
 
   const hintId = `${uid}-hint`;
   const fileField = el('label', 'ts-import-field ts-import-file-field');
@@ -268,7 +263,7 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
   const fileHint = el(
     'p',
     'ts-import-hint',
-    `UTF-8 text only · up to ${MAX_FILE_BYTES / (1024 * 1024)} MiB, ${MAX_RECORDS.toLocaleString('en-US')} records and ${MAX_LINE_CHARS.toLocaleString('en-US')} characters per line. Filenames are not shown or kept.`,
+    `UTF-8 text only · up to ${MAX_FILE_BYTES / (1024 * 1024)} MiB. Filenames are not shown or kept.`,
   );
   fileHint.id = hintId;
 
@@ -305,7 +300,7 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
   statusEl.setAttribute('aria-atomic', 'true');
   statusEl.textContent = 'Nothing imported yet. Files stay in memory until you discard them or leave this page.';
 
-  sourceCard.append(cardHead, fileField, fileHint, actionRow, secondaryRow, statusEl);
+  sourceCard.append(fileField, fileHint, actionRow, secondaryRow, statusEl);
 
   const guide = el('details', 'ts-import-guide');
   guide.append(el('summary', '', 'Supported formats, limits & privacy'));
@@ -319,7 +314,7 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
     el(
       'p',
       'ts-import-guide-note',
-      `Limits: 2 MiB, 5,000 records and 16,384 characters per line. CSV is not supported. The sample button loads fictional RFC 5737 demo records. Message text, signatures, metadata and descriptions are never shown. Records are kept only in this tab, are not written to storage, and are cleared by Discard or when you leave this page.`,
+      `Limits: 2 MiB, 5,000 records and 16,384 characters per line. CSV is not supported. Nothing is uploaded, saved, or sent to the live scene, risk scores, or a backend. The sample button loads fictional RFC 5737 demo records. Message text, signatures, metadata and descriptions are never shown. Records are kept only in this tab, are not written to storage, and are cleared by Discard or when you leave this page.`,
     ),
   );
   guide.append(guideBody);
@@ -333,14 +328,14 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
   const resultTitleWrap = el('div', 'ts-import-result-titlewrap');
   const provenanceEl = el('div', 'ts-import-provenance');
   resultTitleWrap.append(
-    el('h2', 'ts-import-result-title', 'Local evidence review'),
+    el('h2', 'ts-import-result-title', 'Review results'),
     provenanceEl,
   );
   resultHead.append(resultTitleWrap);
   const scopeNote = el(
     'p',
     'ts-import-scope',
-    'Reviewed in browser memory only. Nothing is ingested, no attack is confirmed, and the scene and risk scores are unchanged.',
+    'Nothing is ingested, no attack is confirmed, and the scene and risk scores are unchanged.',
   );
 
   const errorEl = el('div', 'ts-import-error');

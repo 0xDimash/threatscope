@@ -23,15 +23,27 @@ function check(name: string, ok: boolean): void {
 }
 
 check(
-  'browser status and documentation tag stay distinct',
-  aiTs.includes("status.append(statusDot, document.createTextNode(SAFETY.statusLine))") &&
-    aiTs.includes("'Documentation only · runs no commands'"),
+  'header shows one concise guide-only, not-connected status',
+  aiTs.includes("document.createTextNode('Guide only · not connected · read-only')") &&
+    !aiTs.includes("'Documentation only · runs no commands'") &&
+    !aiTs.includes('SAFETY.statusLine'),
 );
 check(
-  'all safety/privacy data bindings are still rendered',
-  ['browserBoundary', 'privacy', 'privacyBrief', 'assess', 'replay', 'changes', 'changesDetail', 'package', 'loopback'].every(
-    (key) => aiTs.includes(`SAFETY.${key}`),
-  ),
+  'header keeps a concise privacy note while detailed safety stays in disclosure',
+  aiTs.includes('Privacy: external AI data can leave your network — use demo data, get permission.') &&
+    ['browserBoundary', 'privacy', 'assess', 'replay', 'changes', 'changesDetail', 'package', 'loopback'].every(
+      (key) => aiTs.includes(`SAFETY.${key}`),
+    ),
+);
+check(
+  'MCP prerequisites show a short required summary with full native disclosure',
+  aiTs.includes(
+    'Requires uv, Python 3.11+, local INGEST_TOKEN auth and a local synthetic-only DATABASE_URL.',
+  ) &&
+    aiTs.includes("el('details', 'ai-ws-prereq-details')") &&
+    aiTs.includes('bulletList(PREREQUISITES, \'ai-ws-prereq\')') &&
+    aiTs.includes('`Full requirements (${PREREQUISITES.length})`') &&
+    aiTs.includes("createCopyBlock('Local backend command', BACKEND_COMMAND"),
 );
 check(
   'copy block keeps clipboard attempt and manual selection fallback',

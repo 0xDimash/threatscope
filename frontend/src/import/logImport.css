@@ -129,22 +129,6 @@ body .ts-import .ts-import-card {
   background: var(--tsi-surface);
 }
 
-.ts-import-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 10px;
-}
-
-.ts-import-card-title {
-  margin: 0;
-  color: var(--tsi-text);
-  font-size: 12.5px;
-  font-weight: 650;
-  letter-spacing: 0.01em;
-}
-
 .ts-import-badge {
   display: inline-flex;
   align-items: center;
@@ -1104,8 +1088,40 @@ body .ts-import .ts-import-badge.is-synthetic {
 /* ---------- responsive ---------- */
 
 @media (max-width: 899px), (max-height: 500px) and (max-width: 950px) {
+  .ts-import {
+    display: flex;
+    flex-direction: column;
+  }
+
   .ts-import-layout {
-    grid-template-columns: minmax(0, 1fr);
+    display: contents;
+  }
+
+  .ts-import-head {
+    order: 0;
+  }
+
+  .ts-import-card {
+    order: 1;
+    padding: 12px 14px;
+  }
+
+  body .ts-import .ts-import-card {
+    padding: 12px 14px;
+  }
+
+  .ts-import-results {
+    order: 2;
+    margin-top: 12px;
+  }
+
+  .ts-import-guide {
+    order: 3;
+    margin-top: 12px;
+  }
+
+  .ts-import-foot {
+    order: 4;
   }
 
   .ts-import-fileinput {
@@ -1241,11 +1257,11 @@ body .ts-import .ts-import-badge.is-synthetic {
 
 @media (max-width: 720px) {
   .ts-import-summary {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .ts-import-stat:last-child {
-    grid-column: 1 / -1;
+    grid-column: span 2;
   }
 
   .ts-import-filter-meta {

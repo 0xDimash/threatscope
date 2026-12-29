@@ -109,14 +109,6 @@ body .ai-ws .ai-ws-title {
   line-height: 1.45;
 }
 
-.ai-ws-state {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 5px 10px;
-  margin-top: 1px;
-}
-
 .ai-ws-statusline {
   display: flex;
   align-items: center;
@@ -134,21 +126,6 @@ body .ai-ws .ai-ws-title {
   border: 1px solid var(--ai-text-3);
   border-radius: 50%;
   background: var(--ai-bg);
-}
-
-.ai-ws-doc-tag {
-  display: inline-flex;
-  align-items: center;
-  padding: 1px 6px;
-  border: 1px solid var(--ai-border-strong);
-  border-radius: 4px;
-  color: var(--ai-text-2);
-  font-family: var(--ai-mono);
-  font-size: 9.5px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  line-height: 1.5;
-  text-transform: uppercase;
 }
 
 .ai-ws-privacyline {
@@ -564,11 +541,28 @@ body .ai-ws .ai-ws-copy-btn:hover {
   margin-top: 10px;
 }
 
+.ai-ws-prereq-details {
+  margin: 2px 0 8px;
+}
+
+.ai-ws-prereq-details > summary {
+  min-height: 32px;
+  padding: 4px 0;
+  color: var(--ai-text-2);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.ai-ws-prereq-details > summary:hover {
+  color: var(--ai-text);
+}
+
 .ai-ws-prereq {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  margin: 0 0 8px;
+  margin: 2px 0 4px;
   padding-left: 16px;
   color: var(--ai-text-2);
   font-size: 12.5px;
@@ -914,6 +908,10 @@ body .ai-ws .ai-ws-copy-btn:hover {
   }
 
   .ai-ws-safety > summary {
+    min-height: 44px;
+  }
+
+  .ai-ws-prereq-details > summary {
     min-height: 44px;
   }
 

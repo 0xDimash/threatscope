@@ -79,22 +79,30 @@ const logTs = read('src/import/logImport.ts');
 const logCss = read('src/import/logImport.css');
 
 check(
-  'header privacy sentence is preserved',
+  'header uses one concise local-only sentence',
+  logTs.includes('Logs stay in this browser tab — nothing is uploaded, saved, or sent anywhere.'),
+);
+check(
+  'review scope keeps ingestion, confirmation and scene warnings',
   logTs.includes(
-    'Inspect supported log exports locally. Files stay in this browser tab — nothing is uploaded, saved, or sent to the live scene, risk scores, or a backend.',
+    'Nothing is ingested, no attack is confirmed, and the scene and risk scores are unchanged.',
   ),
 );
 check(
-  'review scope sentence is preserved',
+  'guide keeps exact limits and detailed egress/privacy constraints',
   logTs.includes(
-    'Reviewed in browser memory only. Nothing is ingested, no attack is confirmed, and the scene and risk scores are unchanged.',
-  ),
+    'Limits: 2 MiB, 5,000 records and 16,384 characters per line.',
+  ) &&
+    logTs.includes(
+      'Nothing is uploaded, saved, or sent to the live scene, risk scores, or a backend.',
+    ) &&
+    logTs.includes(
+      'Records are kept only in this tab, are not written to storage, and are cleared by Discard or when you leave this page.',
+    ),
 );
 check(
-  'guide privacy note is preserved',
-  logTs.includes(
-    'Records are kept only in this tab, are not written to storage, and are cleared by Discard or when you leave this page.',
-  ),
+  'duplicate local-only badge removed from source card',
+  !logTs.includes("'Local only'") && logTs.includes("el('h2', 'ts-import-result-title', 'Review results')"),
 );
 check(
   'footer privacy note is preserved',
