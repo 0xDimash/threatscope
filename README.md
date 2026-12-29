@@ -6,7 +6,7 @@
 [App](https://app.threatscope.dpdns.org) ·
 [Recorded Room Demo](https://app.threatscope.dpdns.org/?replay=demo#/space/room)
 
-**Verified public release: v0.12.1** (check the app sidebar and **Settings → What's new**, plus
+**Verified public release: v0.13.0** (check the app sidebar and **Settings → What's new**, plus
 [`CHANGELOG.md`](CHANGELOG.md), for the newest app version).
 
 ThreatScope 3D is a student diploma prototype and public demo, not a production detection
@@ -25,16 +25,16 @@ detection or zero-network claim is made.
 | Address | Page | What it is |
 |---|---|---|
 | <https://app.threatscope.dpdns.org/#/> | Workspace | Saved spaces, backend status, optional **Guide**, tool cards, Settings |
-| <https://app.threatscope.dpdns.org/?replay=demo#/space/room> | Recorded Room Demo | Bundled synthetic replay, HUD, timeline, asset card, network map; hosted Room may use read-only demo API/WS |
+| <https://app.threatscope.dpdns.org/?replay=demo#/space/room> | Recorded Room Demo | Bundled synthetic replay, HUD, timeline, asset card, placed-device directory, network map; hosted Room may use read-only demo API/WS |
 | <https://app.threatscope.dpdns.org/?replay=demo&at=40#/space/room> | Recorded Room Demo (paused) | Opens paused at the relative offset of 40 s (`&at=<seconds>`) |
 | <https://app.threatscope.dpdns.org/#/building> | Office building | Fictional **Aster Tower** (default) or **Meridian House**, 3D and Floor plan views |
 | <https://app.threatscope.dpdns.org/#/logs> | Logs | Local browser-memory preview of supported log files and the synthetic sample |
 | <https://app.threatscope.dpdns.org/#/ai> | AI workspace | Read-only setup guide for the local stdio MCP server and skills |
 
-A 5–8 minute read-only diploma walkthrough, verified for v0.12.1, with v0.12.1 UI labels,
+A 5–8 minute read-only diploma walkthrough, verified for v0.13.0, with v0.13.0 UI labels,
 keyboard options and warnings is in [`docs/demo-walkthrough.md`](docs/demo-walkthrough.md).
 
-## What the app includes (verified v0.12.1)
+## What the app includes (verified v0.13.0)
 
 ### Recorded Room Demo
 
@@ -47,6 +47,28 @@ it is separate from the Building fixtures and from the separate `ransomware-muni
 scenario. **History** windows (5m/15m/1h/24h) and **Live** require a configured backend
 connection (the hosted app uses its demo backend; local development uses a separate synthetic
 backend).
+
+### Room devices
+
+In a healthy Room, the header **Devices** button (devices icon, available only while the Room 3D
+scene is usable and hidden in figure mode) opens the placed-device directory. It lists only the
+components already placed in the current in-memory room layout — separate from the network-wide
+**Network Map** — and searches visible kinds and loaded human-readable names. Type a kind or name,
+then choose a row with the native button, **Tab** and **Enter** (or touch/pointer) to close the
+dialog, focus that exact existing component in the 3D scene, open its ordinary asset card and
+return focus to the scene.
+Duplicate labels get stable layout ordinals; unbound devices and unavailable names or bindings are
+labelled honestly, and raw identifiers or IP addresses are never shown. The dialog uses
+already-loaded layout and inventory data only: no new API, WebSocket, storage or topology query.
+**Escape** closes the dialog without closing the underlying compact dock.
+
+Screenshot: [Room devices mobile](docs/images/releases/0.13.0/room-device-directory-mobile.png)
+(wholly fictional local Custom Synthetic Room fixture, English UI).
+
+The v0.12.1 reliability fixes also closed route-scoped Room dialogs on leaving, bound stale
+responses and explicit exports to their originating session, preserved Building renderer intent
+while the floor plan loads, and panned focused network nodes into view without changing zoom or
+selection; see [`CHANGELOG.md`](CHANGELOG.md) for the full list.
 
 ### Synthetic office building
 
@@ -381,7 +403,7 @@ teammates may merge their own PRs once the checks are green.
 
 ## Status and boundaries
 
-- **Verified public release:** **v0.12.1**, with shipped features listed in
+- **Verified public release:** **v0.13.0**, with shipped features listed in
   [`CHANGELOG.md`](CHANGELOG.md); check the app sidebar, **Settings → What's new** and the
   changelog for the newest app version, since later releases may be merged.
 - **Student prototype:** the public app is a diploma demo, not a production service. No
