@@ -8,7 +8,9 @@
  * Only one panel is open at a time; they tell each other through `dock:open`.
  */
 import './dock.css';
+import { subscribeLocale } from '../i18n';
 import { isCompact } from './compact';
+import { roomT } from './roomUiMessages';
 
 export type DockPanel = 'replay' | 'timeline' | 'events';
 
@@ -20,9 +22,9 @@ export function dockBar(host: HTMLElement): HTMLElement {
   if (!bar) {
     bar = document.createElement('nav');
     bar.className = 'dock-bar';
-    bar.setAttribute('aria-label', 'Panels');
     host.appendChild(bar);
   }
+  bar.setAttribute('aria-label', roomT('dock.panels'));
   return bar;
 }
 
@@ -62,8 +64,13 @@ export function mountDockSync(host: HTMLElement): () => void {
     document.body.classList.toggle('dock-open', isOpen());
     document.body.classList.toggle('has-card', host.querySelector('.hud-detail:not([hidden])') !== null);
   };
+  const paintLabel = (): void => {
+    host.querySelectorAll<HTMLElement>('.dock-bar').forEach((bar) => bar.setAttribute('aria-label', roomT('dock.panels')));
+  };
   const observer = new MutationObserver(sync);
   observer.observe(host, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden'] });
+  const stopLocale = subscribeLocale(paintLabel);
+  paintLabel();
   sync();
 
   const onKey = (event: KeyboardEvent): void => {
@@ -82,6 +89,7 @@ export function mountDockSync(host: HTMLElement): () => void {
   window.addEventListener('keydown', onKey);
 
   return () => {
+    stopLocale();
     observer.disconnect();
     window.removeEventListener('keydown', onKey);
     document.body.classList.remove('dock-open', 'has-card');

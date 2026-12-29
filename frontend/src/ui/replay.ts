@@ -5,11 +5,13 @@
  * arcs, HUD rows and counters take one render path. All text is set with textContent.
  */
 import './replay.css';
+import { subscribeLocale, t, type MessageKey, type MessageParams } from '../i18n';
 import type { SecurityEvent } from '../types/contract';
 import type { AggregateState } from './hud';
 import { ApiError, fetchEvents } from '../data/api';
-import { liveBadge, replayEmptyText, REPLAY_PENDING_TEXT, type Link } from './connectionState';
+import type { Link } from './connectionState';
 import { createReplay, type ReplaySnapshot } from './replayController';
+import { roomT, type RoomMessageKey } from './roomUiMessages';
 import {
   SPEEDS, collectPages, fractionOf, formatClock, killChainOf, lastWindow, levelOf, positionFromFraction,
   tally, topTypes,
@@ -55,12 +57,20 @@ export interface ReplayUi {
   dispose(): void;
 }
 
-const WINDOWS: Array<{ label: string; minutes: number }> = [
-  { label: '5m', minutes: 5 },
-  { label: '15m', minutes: 15 },
-  { label: '1h', minutes: 60 },
-  { label: '24h', minutes: 1440 },
+const WINDOWS: Array<{ labelKey: RoomMessageKey; minutes: number }> = [
+  { labelKey: 'replay.window5m', minutes: 5 },
+  { labelKey: 'replay.window15m', minutes: 15 },
+  { labelKey: 'replay.window1h', minutes: 60 },
+  { labelKey: 'replay.window24h', minutes: 1440 },
 ];
+type NoteSpec =
+  | { shared: true; key: MessageKey; params?: MessageParams }
+  | { shared?: false; key: RoomMessageKey; params?: MessageParams };
+
+type HintSpec =
+  | { shared: true; key: MessageKey }
+  | { shared?: false; key: RoomMessageKey }
+  | null;
 const PAGE_SIZE = 500;
 const MAX_EVENTS = 3000;
 const TICK_MS = 50;
@@ -89,38 +99,38 @@ export function mountReplay(hudHost: HTMLElement, host: ReplayHost): ReplayUi {
   let initialAt: number | null = deepLink.demo ? deepLink.at : null;
 
   const root = node('section', 'replay');
-  root.setAttribute('aria-label', 'Replay controls');
 
   const modeRow = node('div', 'replay-row replay-modes');
   const modeButtons: Record<ReplayMode, HTMLButtonElement> = {
-    live: button('replay-mode', 'Live'),
-    demo: button('replay-mode', 'Demo'),
-    history: button('replay-mode', 'History'),
+    live: button('replay-mode', ''),
+    demo: button('replay-mode', ''),
+    history: button('replay-mode', ''),
   };
-  const badge = node('span', 'replay-badge', 'LIVE');
+  const badge = node('span', 'replay-badge');
   badge.setAttribute('role', 'status');
   // phones only (hidden by CSS elsewhere): folds the controls down to this row so the scene stays visible
-  const foldBtn = button('replay-fold', '▾', 'Hide controls');
+  const foldBtn = button('replay-fold', '▾', '');
   for (const key of Object.keys(modeButtons) as ReplayMode[]) modeButtons[key].dataset.mode = key;
   modeRow.append(modeButtons.live, modeButtons.demo, modeButtons.history, badge, foldBtn);
 
   // the bar button that opens this panel on a phone (hidden on a desktop, where the panel floats)
-  const toggleBtn = button('replay-toggle', 'Replay', 'Open the replay controls');
+  const toggleBtn = button('replay-toggle', '', '');
   toggleBtn.setAttribute('aria-expanded', 'false');
   addToDock(hudHost, toggleBtn, 'replay');
 
   const windowRow = node('div', 'replay-row replay-windows');
+  const windowLabelEl = node('span', 'replay-label');
   const windowButtons = WINDOWS.map((w) => {
-    const b = button('replay-win', w.label, `Last ${w.label}`);
+    const b = button('replay-win', '', '');
     b.dataset.minutes = String(w.minutes);
     return b;
   });
-  windowRow.append(node('span', 'replay-label', 'window'), ...windowButtons);
+  windowRow.append(windowLabelEl, ...windowButtons);
 
   const transport = node('div', 'replay-row replay-transport');
-  const playBtn = button('replay-play', '▶', 'Play');
+  const playBtn = button('replay-play', '▶', '');
   const speedButtons = SPEEDS.map((s) => {
-    const b = button('replay-speed', `${s}x`, `Speed ${s}x`);
+    const b = button('replay-speed', `${s}x`, '');
     b.dataset.speed = String(s);
     return b;
   });
@@ -133,7 +143,6 @@ export function mountReplay(hudHost: HTMLElement, host: ReplayHost): ReplayUi {
   scrub.max = '1000';
   scrub.step = '1';
   scrub.value = '0';
-  scrub.setAttribute('aria-label', 'Scrub through the replay');
 
   const note = node('div', 'replay-note');
   note.setAttribute('role', 'status');
@@ -148,7 +157,41 @@ export function mountReplay(hudHost: HTMLElement, host: ReplayHost): ReplayUi {
   let dragging = false;
   let lastSnapshot: ReplaySnapshot | null = null;
   let link: Link = 'live';
-  let noteStatus = '';
+  let noteSpec: NoteSpec | null = null;
+  let hintSpec: HintSpec = null;
+
+  function windowText(minutes: number): string {
+    const match = WINDOWS.find((w) => w.minutes === minutes);
+    return match ? roomT(match.labelKey) : '';
+  }
+
+  function noteText(spec: NoteSpec): string {
+    return spec.shared ? t(spec.key, spec.params) : roomT(spec.key, spec.params);
+  }
+
+  function paintStatic(): void {
+    root.setAttribute('aria-label', roomT('replay.controls'));
+    modeButtons.live.textContent = roomT('replay.live');
+    modeButtons.demo.textContent = roomT('replay.demo');
+    modeButtons.history.textContent = roomT('replay.history');
+    foldBtn.textContent = '✕';
+    foldBtn.setAttribute('aria-label', roomT('replay.closeControls'));
+    windowLabelEl.textContent = roomT('replay.window');
+    for (const b of windowButtons) {
+      const label = windowText(Number(b.dataset.minutes));
+      b.textContent = label;
+      b.setAttribute('aria-label', roomT('replay.lastWindow', { label }));
+    }
+    for (const b of speedButtons) {
+      b.setAttribute('aria-label', roomT('replay.speedAria', { speed: Number(b.dataset.speed) }));
+    }
+    scrub.setAttribute('aria-label', roomT('replay.scrubAria'));
+  }
+
+  function setHint(next: HintSpec): void {
+    hintSpec = next;
+    host.onHint?.(hintSpec ? (hintSpec.shared ? t(hintSpec.key) : roomT(hintSpec.key)) : null);
+  }
 
   const replay = createReplay({
     emit: (event, animate) => host.applyEvent(event, animate),
@@ -171,13 +214,16 @@ export function mountReplay(hudHost: HTMLElement, host: ReplayHost): ReplayUi {
   });
 
   function modeLabel(): string {
-    if (mode === 'live') return liveBadge(link);
-    if (mode === 'demo') return 'SIMULATED · DEMO';
-    return `REPLAY · LAST ${WINDOWS.find((w) => w.minutes === minutes)?.label.toUpperCase() ?? ''}`;
+    if (mode === 'live') {
+      if (link === 'live') return roomT('replay.badgeLive');
+      return link === 'reconnecting' ? roomT('replay.badgeReconnecting') : roomT('replay.badgeOffline');
+    }
+    if (mode === 'demo') return roomT('replay.badgeDemo');
+    return roomT('replay.badgeHistory', { window: windowText(minutes) });
   }
 
-  function setNoteStatus(text: string): void {
-    noteStatus = text;
+  function setNoteStatus(spec: NoteSpec | null): void {
+    noteSpec = spec;
     paint();
   }
 
@@ -187,11 +233,11 @@ export function mountReplay(hudHost: HTMLElement, host: ReplayHost): ReplayUi {
     root.classList.toggle('is-replay', replaying);
     root.classList.toggle('is-folded', folded);
     foldBtn.textContent = '✕';
-    foldBtn.setAttribute('aria-label', 'Close the replay controls');
+    foldBtn.setAttribute('aria-label', roomT('replay.closeControls'));
     toggleBtn.classList.toggle('open', !folded);
-    toggleBtn.textContent = replaying ? 'Replay •' : 'Replay';
+    toggleBtn.textContent = replaying ? roomT('replay.toggleReplaying') : roomT('replay.toggle');
     toggleBtn.setAttribute('aria-expanded', String(!folded));
-    toggleBtn.setAttribute('aria-label', folded ? 'Open the replay controls' : 'Close the replay controls');
+    toggleBtn.setAttribute('aria-label', folded ? roomT('replay.openControls') : roomT('replay.closeControls'));
     badge.textContent = modeLabel();
     for (const key of Object.keys(modeButtons) as ReplayMode[]) {
       modeButtons[key].classList.toggle('active', key === mode);
@@ -209,7 +255,7 @@ export function mountReplay(hudHost: HTMLElement, host: ReplayHost): ReplayUi {
     const snap = lastSnapshot ?? replay.snapshot();
     const playing = snap.status === 'playing';
     playBtn.textContent = playing ? '❚❚' : '▶';
-    playBtn.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+    playBtn.setAttribute('aria-label', t(playing ? 'button.pause' : 'button.play'));
     playBtn.disabled = snap.status === 'empty';
     scrub.disabled = snap.status === 'empty';
     speedButtons.forEach((b) => {
@@ -222,11 +268,16 @@ export function mountReplay(hudHost: HTMLElement, host: ReplayHost): ReplayUi {
     scrub.setAttribute(
       'aria-valuetext',
       snap.status === 'empty'
-        ? 'No events loaded'
-        : `${formatClock(snap.position)} of ${formatClock(snap.duration)}, ${snap.index} of ${snap.total} events`,
+        ? roomT('replay.noEventsLoaded')
+        : roomT('replay.scrubValue', {
+            position: formatClock(snap.position),
+            duration: formatClock(snap.duration),
+            index: snap.index,
+            total: snap.total,
+          }),
     );
-    const progress = snap.status === 'empty' ? '' : `${snap.index} / ${snap.total} events`;
-    note.textContent = [noteStatus, progress].filter(Boolean).join(' · ');
+    const progress = snap.status === 'empty' ? '' : roomT('replay.progress', { index: snap.index, total: snap.total });
+    note.textContent = [noteSpec ? noteText(noteSpec) : '', progress].filter(Boolean).join(' · ');
   }
 
   async function enter(next: ReplayMode, fromDeepLink = false): Promise<void> {
@@ -244,16 +295,20 @@ export function mountReplay(hudHost: HTMLElement, host: ReplayHost): ReplayUi {
     host.onLoad?.(null);
     if (next === 'live') {
       host.setClock(null);
-      setNoteStatus('Showing the live feed');
-      host.onHint?.(null);
+      setNoteStatus({ key: 'replay.liveShowing' });
+      setHint(null);
       host.restoreLive();
       return;
     }
     host.setClock(() => replay.snapshot().clock);
     if (next === 'demo') {
-      setNoteStatus('Simulated scenario · no real traffic');
+      setNoteStatus({ key: 'replay.demoNote' });
       const events = demoScenario.events as SecurityEvent[];
-      host.onHint?.(events.length === 0 ? replayEmptyText('demo') : REPLAY_PENDING_TEXT);
+      setHint(
+        events.length === 0
+          ? { shared: true, key: 'status.noReplayEvents' }
+          : { shared: true, key: 'status.noEventsPlayed' },
+      );
       host.onLoad?.({ events, source: 'demo', truncated: false });
       replay.load(events);
       // Only the initial `?replay=demo&at=32` seek uses `at`; it is consumed once.
@@ -266,8 +321,8 @@ export function mountReplay(hudHost: HTMLElement, host: ReplayHost): ReplayUi {
       }
       return;
     }
-    setNoteStatus('Loading events…');
-    host.onHint?.('Loading events…');
+    setNoteStatus({ key: 'replay.loading' });
+    setHint({ key: 'replay.loading' });
     const win = lastWindow(Date.now(), minutes);
     try {
       const result = await collectPages(
@@ -276,12 +331,12 @@ export function mountReplay(hudHost: HTMLElement, host: ReplayHost): ReplayUi {
       );
       if (token !== loadToken) return; // the user switched away while loading
       if (result.events.length === 0) {
-        setNoteStatus('No events in this window. Try a longer one, or Demo.');
-        host.onHint?.(replayEmptyText('history'));
+        setNoteStatus({ key: 'replay.noHistoryNote' });
+        setHint({ shared: true, key: 'status.noHistoryEvents' });
         return;
       }
-      setNoteStatus(result.truncated ? `Showing the newest ${result.events.length} events` : '');
-      host.onHint?.(REPLAY_PENDING_TEXT);
+      setNoteStatus(result.truncated ? { key: 'replay.truncated', params: { count: result.events.length } } : null);
+      setHint({ shared: true, key: 'status.noEventsPlayed' });
       host.onLoad?.({ events: result.events, source: 'history', truncated: result.truncated });
       replay.load(result.events);
       replay.play();
@@ -289,10 +344,10 @@ export function mountReplay(hudHost: HTMLElement, host: ReplayHost): ReplayUi {
       if (token !== loadToken) return;
       setNoteStatus(
         error instanceof ApiError
-          ? `The server returned an error (HTTP ${error.status}). Demo plays offline.`
-          : 'Backend unreachable. Demo plays offline.',
+          ? { key: 'replay.httpError', params: { status: error.status } }
+          : { key: 'replay.unreachable' },
       );
-      host.onHint?.('Could not load events. Demo plays offline.');
+      setHint({ key: 'replay.loadFailedHint' });
     }
   }
 
@@ -347,6 +402,13 @@ export function mountReplay(hudHost: HTMLElement, host: ReplayHost): ReplayUi {
     last = now;
   }, TICK_MS);
 
+  const stopLocale = subscribeLocale(() => {
+    paintStatic();
+    setHint(hintSpec);
+    paint();
+  });
+
+  paintStatic();
   paint();
   // `?replay=demo` opens the recorded scenario straight away on this intentional room URL.
   if (deepLink.demo) void enter('demo', true);
@@ -363,6 +425,7 @@ export function mountReplay(hudHost: HTMLElement, host: ReplayHost): ReplayUi {
     },
     dispose(): void {
       window.clearInterval(timer);
+      stopLocale();
       loadToken += 1;
       replay.unload();
       host.onLoad?.(null);

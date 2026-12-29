@@ -12,15 +12,17 @@
  * the events, see `attackOf`) is always filtered locally from what the replay loaded, and it
  * combines with the asset filter.
  */
+import { getLocale, subscribeLocale, t } from '../i18n';
 import { isCompact } from './compact';
 import { addToDock, announceOpen, closeWhenOtherOpens } from './dock';
 import './timeline.css';
 import type { Asset, SecurityEvent, Severity } from '../types/contract';
 import { fetchEvents } from '../data/api';
-import { dstLabel, eventTypeLabel, indexAssets, sensorLabel, textOrDash, type AssetIndex } from './assetInfo';
+import { dstLabel, indexAssets, sensorLabel, textOrDash, type AssetIndex } from './assetInfo';
 import { collectPages, formatClock } from './replayMath';
-import { ROWS, STAGE_LABEL, STAGE_SHORT, type Row } from '../viz/killChain';
+import { ROWS, type Row } from '../viz/killChain';
 import { isBundledDemoEvents, type SyntheticTimelineSnapshot } from './syntheticTimelineFigure';
+import { roomEventTypeLabel, roomSeverityLabel, roomStageLabel, roomT } from './roomUiMessages';
 import {
   MAX_TIMELINE_EVENTS, attacksIn, buildItems, capItems, forAsset, forAttack, layoutMarks, offsetAt, playedCount,
   severityOf, stepIndex, visibleRows, xOf, type AttackOption, type Mark, type TimelineItem,
@@ -104,34 +106,33 @@ const GLYPH_RADIUS: Record<Severity, number> = { critical: 5.5, high: 4.5, mediu
 function clockText(ts: string): string {
   const date = new Date(ts);
   if (Number.isNaN(date.getTime())) return textOrDash(ts);
-  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+  return date.toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
 }
 
-function plural(count: number, one: string, many: string): string {
-  return `${count.toLocaleString('en-US')} ${count === 1 ? one : many}`;
-}
+type AssetNoteSpec =
+  | { kind: 'loading'; asset: string }
+  | { kind: 'capped'; count: number }
+  | { kind: 'error' };
 
 export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): TimelineApi {
   hudHost.querySelector('.timeline')?.remove();
   hudHost.querySelector('.timeline-toggle')?.remove();
 
   const root = el('section', 'timeline');
-  root.setAttribute('aria-label', 'Attack timeline');
   root.hidden = true;
 
   const head = el('div', 'tl-head');
-  const title = el('span', 'tl-title', 'Timeline');
+  const title = el('span', 'tl-title');
   const scope = el('span', 'tl-scope');
-  const scopeName = el('span', 'tl-scope-name', 'All assets');
-  const allBtn = button('tl-all', 'All assets', 'Show all assets');
+  const scopeName = el('span', 'tl-scope-name');
+  const allBtn = button('tl-all', '', '');
   allBtn.hidden = true;
   scope.append(scopeName, allBtn);
   const attackSelect = el('select', 'tl-attack');
-  attackSelect.setAttribute('aria-label', 'Filter by attack');
   attackSelect.hidden = true;
   const count = el('span', 'tl-count');
-  const playBtn = button('tl-play', '▶', 'Play');
-  const collapseBtn = button('tl-collapse', '▾', 'Collapse the timeline');
+  const playBtn = button('tl-play', '▶', '');
+  const collapseBtn = button('tl-collapse', '▾', '');
   head.append(title, scope, attackSelect, count, playBtn, collapseBtn);
 
   const note = el('div', 'tl-note');
@@ -142,7 +143,7 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
   hudHost.appendChild(root);
 
   // Phones: the timeline is a bottom sheet opened from this button, like the Events sheet.
-  const toggle = button('timeline-toggle', 'Timeline', 'Open the timeline');
+  const toggle = button('timeline-toggle', '', '');
   toggle.hidden = true;
   toggle.setAttribute('aria-expanded', 'false');
   addToDock(hudHost, toggle, 'timeline');
@@ -154,7 +155,7 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
   let allDropped = 0;
   let view: TimelineItem[] = [];
   let assetId: string | null = null;
-  let assetNote = '';
+  let assetNoteSpec: AssetNoteSpec | null = null;
   let attack: string | null = null;
   let attackOptions: AttackOption[] = [];
   let inventory: AssetIndex = indexAssets([]);
@@ -186,17 +187,51 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
   /** What the view is narrowed to, e.g. `ransomware-municipal · Gateway`; empty when nothing is. */
   function scopeParts(): string[] {
     const parts: string[] = [];
-    if (attack !== null) parts.push(`Attack: ${attack}`);
-    if (assetId !== null) parts.push(`Asset: ${assetName(assetId)}`);
+    if (attack !== null) parts.push(roomT('timeline.scopeAttack', { attack }));
+    if (assetId !== null) parts.push(roomT('timeline.scopeAsset', { asset: assetName(assetId) }));
     return parts;
+  }
+
+  function assetNoteText(): string {
+    if (!assetNoteSpec) return '';
+    if (assetNoteSpec.kind === 'loading') return roomT('timeline.loadingAsset', { asset: assetNoteSpec.asset });
+    if (assetNoteSpec.kind === 'capped') return roomT('timeline.assetCapped', { count: assetNoteSpec.count });
+    return roomT('timeline.apiFailed');
+  }
+
+  function paintCollapse(): void {
+    const collapsed = root.classList.contains('collapsed');
+    collapseBtn.textContent = collapsed ? '▴' : '▾';
+    collapseBtn.setAttribute('aria-label', roomT(collapsed ? 'timeline.expand' : 'timeline.collapse'));
+    collapseBtn.setAttribute('aria-expanded', String(!collapsed));
+  }
+
+  function paintToggleLabel(): void {
+    toggle.textContent = roomT('timeline.title');
+    const open = root.classList.contains('open');
+    toggle.setAttribute('aria-label', roomT(open ? 'timeline.close' : 'timeline.open'));
+    toggle.setAttribute('aria-expanded', String(open));
+  }
+
+  function paintStatic(): void {
+    root.setAttribute('aria-label', roomT('timeline.attackTimeline'));
+    title.textContent = roomT('timeline.title');
+    allBtn.textContent = roomT('timeline.allAssets');
+    allBtn.setAttribute('aria-label', roomT('timeline.showAllAssets'));
+    attackSelect.setAttribute('aria-label', roomT('timeline.filterByAttack'));
+    paintCollapse();
+    paintToggleLabel();
   }
 
   /** The attack filter is a native select (works with a phone keyboard and screen readers). */
   function paintAttackOptions(): void {
     attackSelect.hidden = attackOptions.length === 0;
     const total = attackOptions.reduce((sum, option) => sum + option.count, 0);
-    const choices = [{ value: '', text: `All attacks (${total.toLocaleString('en-US')})` }].concat(
-      attackOptions.map((option) => ({ value: option.name, text: `${option.name} (${option.count.toLocaleString('en-US')})` })),
+    const choices = [{ value: '', text: roomT('timeline.allAttacks', { count: total }) }].concat(
+      attackOptions.map((option) => ({
+        value: option.name,
+        text: roomT('timeline.attackOption', { name: option.name, count: option.count }),
+      })),
     );
     attackSelect.replaceChildren(
       ...choices.map((choice) => {
@@ -223,7 +258,8 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
     });
     if (mark.count === 1) {
       const known = typeof lead.event.severity === 'string' && lead.event.severity === severity;
-      const label = `${clockText(lead.event.ts)} · ${eventTypeLabel(lead.event.type)} · ${known ? severity : 'unknown severity'} · ${dstLabel(lead.event.dst, inventory)}`;
+      const severityText = known ? roomSeverityLabel(lead.event.severity) : roomT('timeline.unknownSeverity');
+      const label = `${clockText(lead.event.ts)} · ${roomEventTypeLabel(lead.event.type)} · ${severityText} · ${dstLabel(lead.event.dst, inventory)}`;
       group.setAttribute('aria-label', label);
       group.append(
         svg('circle', { class: 'tl-hit', cx: x, cy: y, r: rowH() / 2 }),
@@ -232,7 +268,7 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
       );
     } else {
       const w = Math.max(24, String(mark.count).length * 7 + 14);
-      const label = `${plural(mark.count, 'event', 'events')} · most severe: ${severity}`;
+      const label = roomT('timeline.clusterAria', { count: mark.count, severity: roomSeverityLabel(severity) });
       group.classList.add('tl-badge-mark');
       group.setAttribute('aria-label', label);
       group.append(
@@ -279,7 +315,7 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
     const height = AXIS_H + rows.length * rowH() + 4;
     const canvas = svg('svg', {
       class: 'tl-svg', width, height, viewBox: `0 0 ${width} ${height}`, role: 'group',
-      'aria-label': `${plural(view.length, 'event', 'events')} by kill-chain stage`,
+      'aria-label': roomT('timeline.svgAria', { count: view.length }),
     });
 
     // rows: a label and a hairline each
@@ -287,7 +323,7 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
       const cy = AXIS_H + i * rowH() + rowH() / 2;
       canvas.append(
         svg('line', { class: 'tl-rowline', x1: labelWidth, x2: width - PAD_R, y1: cy, y2: cy }),
-        svg('text', { class: 'tl-rowlabel', x: 8, y: cy + 3.5 }, phone() ? STAGE_SHORT[row] : STAGE_LABEL[row]),
+        svg('text', { class: 'tl-rowlabel', x: 8, y: cy + 3.5 }, roomStageLabel(row, phone())),
       );
     });
 
@@ -322,7 +358,9 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
 
     if (view.length === 0) {
       const parts = scopeParts();
-      const text = parts.length > 0 ? `No events match ${parts.join(' · ')} in this window.` : 'No events in this window.';
+      const text = parts.length > 0
+        ? roomT('timeline.emptyFiltered', { scope: parts.join(' · ') })
+        : roomT('timeline.empty');
       canvas.append(svg('text', { class: 'tl-empty', x: labelWidth + plotWidth() / 2, y: height / 2 + 4, 'text-anchor': 'middle' }, text));
     }
 
@@ -335,18 +373,19 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
   function paintHead(): void {
     const filtered = assetId !== null;
     const parts = scopeParts();
-    scopeName.textContent = parts.length > 0 ? parts.join(' · ') : 'All assets';
+    scopeName.textContent = parts.length > 0 ? parts.join(' · ') : roomT('timeline.allAssets');
     scope.classList.toggle('is-filtered', parts.length > 0);
     allBtn.hidden = !filtered;
-    count.textContent = plural(view.length, 'event', 'events');
+    count.textContent = roomT('timeline.eventCount', { count: view.length });
     playBtn.textContent = playing ? '❚❚' : '▶';
-    playBtn.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+    playBtn.setAttribute('aria-label', t(playing ? 'button.pause' : 'button.play'));
     const lines: string[] = [];
     if (allDropped > 0 && !filtered) {
-      lines.push(`Capped: showing the newest ${MAX_TIMELINE_EVENTS.toLocaleString('en-US')} of ${(allDropped + MAX_TIMELINE_EVENTS).toLocaleString('en-US')} events.`);
+      lines.push(roomT('timeline.capped', { shown: MAX_TIMELINE_EVENTS, total: allDropped + MAX_TIMELINE_EVENTS }));
     } else if (loaded?.truncated && !filtered) {
-      lines.push(`Window capped: showing the newest ${plural(all.length, 'event', 'events')}.`);
+      lines.push(roomT('timeline.windowCapped', { count: all.length }));
     }
+    const assetNote = assetNoteText();
     if (assetNote) lines.push(assetNote);
     note.textContent = lines.join(' ');
   }
@@ -354,9 +393,7 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
   function paintDetail(): void {
     const item = selected === null ? null : view[selected];
     if (!item) {
-      const hint = phone()
-        ? 'Tap a mark to inspect it.'
-        : 'Select a mark to inspect it. Tab to a mark, Enter opens it, ← → step, Esc clears.';
+      const hint = roomT(phone() ? 'timeline.hintPhone' : 'timeline.hintDesktop');
       detail.replaceChildren(el('span', 'tl-hint', hint));
       return;
     }
@@ -369,14 +406,14 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
     };
     const fields = el('div', 'tl-fields');
     fields.append(
-      pair('time', `${clockText(ev.ts)} (+${formatClock(item.offset)})`),
-      pair('type', eventTypeLabel(ev.type)),
-      pair('severity', typeof ev.severity === 'string' ? ev.severity : '—'),
-      pair('path', `${dstLabel(ev.src, inventory)} → ${dstLabel(ev.dst, inventory)}`),
-      pair('mitre', mitre),
-      pair('sensor', sensorLabel(ev.raw_source)),
+      pair(roomT('timeline.fieldTime'), `${clockText(ev.ts)} (+${formatClock(item.offset)})`),
+      pair(roomT('timeline.fieldType'), roomEventTypeLabel(ev.type)),
+      pair(roomT('timeline.fieldSeverity'), typeof ev.severity === 'string' ? roomSeverityLabel(ev.severity) : '—'),
+      pair(roomT('timeline.fieldPath'), `${dstLabel(ev.src, inventory)} → ${dstLabel(ev.dst, inventory)}`),
+      pair(roomT('timeline.fieldMitre'), mitre),
+      pair(roomT('timeline.fieldSensor'), sensorLabel(ev.raw_source)),
     );
-    if (ev.description) fields.append(pair('note', ev.description));
+    if (ev.description) fields.append(pair(roomT('timeline.fieldNote'), ev.description));
     const position = el('span', 'tl-position', `${(selected as number) + 1} / ${view.length}`);
     detail.replaceChildren(fields, position);
   }
@@ -395,7 +432,7 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
   function applyLoaded(next: LoadedEvents | null): void {
     loaded = next;
     loadToken += 1;
-    assetNote = '';
+    assetNoteSpec = null;
     selected = null;
     host.select(null);
     if (!next || next.events.length === 0) {
@@ -432,7 +469,7 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
   function refilter(): void {
     loadToken += 1;
     const token = loadToken;
-    assetNote = '';
+    assetNoteSpec = null;
     if (!assetId || !loaded) {
       setView(forAttack(all, attack));
       return;
@@ -444,7 +481,7 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
       return;
     }
     setView(forAttack(forAsset(all, target), selectedAttack)); // draw the local answer at once, refine from the API below
-    assetNote = `Loading ${assetName(target)}…`;
+    assetNoteSpec = { kind: 'loading', asset: assetName(target) };
     paintHead();
     const from = new Date(origin).toISOString();
     const to = new Date(origin + duration + 1000).toISOString();
@@ -455,12 +492,12 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
       .then((result) => {
         if (token !== loadToken) return;
         setView(forAttack(buildItems(result.events, origin), selectedAttack));
-        assetNote = result.truncated ? `Capped: showing the newest ${plural(result.events.length, 'event', 'events')} of this asset.` : '';
+        assetNoteSpec = result.truncated ? { kind: 'capped', count: result.events.length } : null;
         paintHead();
       })
       .catch(() => {
         if (token !== loadToken) return;
-        assetNote = 'Could not reach the API. Showing this asset from the events already loaded.';
+        assetNoteSpec = { kind: 'error' };
         paintHead();
       });
   }
@@ -524,9 +561,7 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
   playBtn.addEventListener('click', () => host.toggle());
   collapseBtn.addEventListener('click', () => {
     const collapsed = root.classList.toggle('collapsed');
-    collapseBtn.textContent = collapsed ? '▴' : '▾';
-    collapseBtn.setAttribute('aria-label', collapsed ? 'Expand the timeline' : 'Collapse the timeline');
-    collapseBtn.setAttribute('aria-expanded', String(!collapsed));
+    paintCollapse();
     if (!collapsed) render();
   });
 
@@ -534,8 +569,7 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
     root.classList.toggle('open', open);
     toggle.classList.toggle('open', open);
     document.body.classList.toggle('timeline-sheet-open', open);
-    toggle.setAttribute('aria-label', open ? 'Close the timeline' : 'Open the timeline');
-    toggle.setAttribute('aria-expanded', String(open));
+    paintToggleLabel();
     if (open) {
       announceOpen('timeline'); // one panel at a time on a phone: the others close
       window.requestAnimationFrame(render);
@@ -568,6 +602,15 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
   });
   observer?.observe(root);
 
+  const stopLocale = subscribeLocale(() => {
+    paintStatic();
+    paintAttackOptions();
+    paintHead();
+    paintDetail();
+    if (!root.hidden) render();
+  });
+
+  paintStatic();
   paintDetail();
 
   const api: TimelineApi = {
@@ -576,7 +619,7 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
       position = progress.position;
       playing = progress.playing;
       playBtn.textContent = playing ? '❚❚' : '▶';
-      playBtn.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+      playBtn.setAttribute('aria-label', t(playing ? 'button.pause' : 'button.play'));
       paintPlayhead();
       if (playedCount(view, position) !== played) paintPlayed();
     },
@@ -613,6 +656,7 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
     },
     dispose(): void {
       disposed = true;
+      stopLocale();
       loadToken += 1;
       observer?.disconnect();
       document.removeEventListener('keydown', onKey);
