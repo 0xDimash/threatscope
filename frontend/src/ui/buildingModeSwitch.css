@@ -1,7 +1,198 @@
-/* Eager BuildingPage chrome shared by 3D and 2D: the 3D / Floor plan switch, fallback notice
-   container, stage tag stacking and compact placement. SVG floor-plan styles stay lazy in
-   buildingSchematic.css. Uses shell tokens so it works on the healthy 3D route before any 2D
-   chunk has been requested. */
+/* Eager BuildingPage chrome shared by 3D and 2D: page frame, sidebar density, the 3D / Floor
+   plan switch, fallback notice and compact placement. Scoped under #page .bld / .bld- so the
+   shared shell and mobile stylesheets stay untouched on every other route. */
+
+#page .bld {
+  grid-template-columns: 268px minmax(0, 1fr);
+}
+
+#page .bld .bld-side {
+  gap: 10px;
+  padding: 12px 14px 16px;
+  background: var(--bg-deep, #0f0f0e);
+}
+
+#page .bld .bld-side > * {
+  flex: none;
+}
+
+#page .bld .bld-intro {
+  gap: 4px;
+}
+
+#page .bld .bld-eyebrow {
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+}
+
+#page .bld .bld-heading {
+  font-size: 18px;
+  line-height: 1.2;
+}
+
+#page .bld .bld-model {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-2, #c9c5ba);
+  overflow-wrap: anywhere;
+}
+
+#page .bld .bld-callout {
+  gap: 6px;
+  margin-top: 4px;
+  padding: 0 0 0 8px;
+  border-left: 2px solid var(--synthetic, #e9b45c);
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text-2, #c9c5ba);
+}
+
+#page .bld .bld-callout .icon {
+  flex: none;
+  margin-top: 2px;
+  width: 13px;
+  height: 13px;
+  color: var(--synthetic, #e9b45c);
+}
+
+#page .bld .bld-status {
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-3, #a6a195);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+/* Empty live region stays in the accessibility tree but takes no visual space. */
+#page .bld .bld-status:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+#page .bld .bld-status:not(:empty) {
+  color: var(--text-3, #a6a195);
+}
+
+#page .bld .bld-section {
+  gap: 6px;
+  padding-top: 11px;
+  border-top: 1px solid var(--border, #34332f);
+}
+
+#page .bld .bld-section-head h3 {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+}
+
+#page .bld .bld-current,
+#page .bld .bld-count {
+  font-size: 11px;
+}
+
+#page .bld .bld-pick {
+  gap: 1px;
+  font-size: 12px;
+}
+
+#page .bld .bld-pick-kind {
+  font-size: 9.5px;
+}
+
+#page .bld .bld-pick-title {
+  font-size: 13px;
+}
+
+#page .bld .bld-tree,
+#page .bld .bld-floor,
+#page .bld .bld-rooms,
+#page .bld .bld-events {
+  gap: 1px;
+}
+
+#page .bld .bld-view-btn {
+  min-height: 30px;
+  padding: 4px 7px;
+  border-radius: 2px;
+  font-size: 12.5px;
+}
+
+#page .bld .bld-view-btn.is-root {
+  margin-bottom: 3px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--border, #34332f);
+}
+
+#page .bld .bld-view-btn.is-room {
+  font-size: 12px;
+}
+
+#page .bld .bld-view-btn.is-active {
+  background: var(--surface-2, #242320);
+  box-shadow: inset 2px 0 0 var(--accent, #7cd9bd);
+}
+
+#page .bld .bld-rooms {
+  margin-left: 8px;
+  padding-left: 8px;
+}
+
+#page .bld .bld-view-meta {
+  font-size: 9.5px;
+}
+
+#page .bld .bld-events {
+  border-top: 0;
+}
+
+#page .bld .bld-event {
+  padding: 6px 7px;
+  border-bottom: 1px solid var(--border, #34332f);
+}
+
+#page .bld .bld-event:first-child {
+  border-top: 1px solid var(--border, #34332f);
+}
+
+#page .bld .bld-event-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 8px;
+  row-gap: 1px;
+}
+
+#page .bld .bld-event-label {
+  grid-column: 1 / -1;
+  font-size: 12px;
+}
+
+#page .bld .bld-event-meta {
+  font-size: 9.5px;
+}
+
+#page .bld .bld-event-target {
+  font-size: 10.5px;
+  text-align: right;
+}
+
+#page .bld .bld-clear {
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 4px;
+  font-size: 11.5px;
+}
+
+/* ----- 3D / Floor plan mode switch ----- */
 
 .bld-mode {
   position: absolute;
@@ -11,18 +202,18 @@
   display: inline-flex;
   gap: 2px;
   padding: 2px;
-  border: 1px solid var(--border, #34332f);
-  border-radius: 6px;
-  background: rgba(15, 15, 14, 0.92);
+  border: 1px solid #3a3833;
+  border-radius: 4px;
+  background: rgba(15, 15, 14, 0.94);
   font-family: var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif);
 }
 
 .bld-mode-btn {
   min-width: 44px;
-  min-height: 44px;
-  padding: 0 11px;
+  min-height: 36px;
+  padding: 0 10px;
   border: 0;
-  border-radius: 4px;
+  border-radius: 2px;
   background: transparent;
   color: var(--text-2, #c9c5ba);
   font: 600 12px/1 var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif);
@@ -35,8 +226,14 @@
 }
 
 .bld-mode-btn[aria-pressed='true'] {
-  background: var(--action, #efece3);
-  color: var(--action-ink, #171715);
+  background: var(--surface-3, #2f2e2a);
+  color: var(--text, #f3f1e9);
+  box-shadow: inset 0 -2px 0 var(--accent, #7cd9bd);
+}
+
+.bld-mode-btn:focus-visible {
+  outline: 2px solid var(--focus, #f3f1e9);
+  outline-offset: 2px;
 }
 
 .bld-mode-btn:disabled {
@@ -48,13 +245,84 @@
   z-index: 3;
 }
 
-/* The 2D schematic carries its own synthetic eyebrow and lead copy, so the overlay tag (which
-   would sit over scrolling controls) stays 3D-only. */
+/* The 2D schematic carries its own synthetic provenance lines, so the overlay tag stays 3D-only. */
 .bld-stage--schematic .bld-stage-tag {
   display: none;
 }
 
+/* Fallback / context notice shown above the 2D schematic (container styles stay eager). */
+.bld-mode-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto 12px;
+  padding: 8px 12px;
+  border: 0;
+  border-left: 2px solid var(--synthetic, #e9b45c);
+  border-radius: 0;
+  background: var(--surface-1, #1c1c1a);
+  color: var(--text, #f3f1e9);
+  font-family: var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.bld-mode-notice p {
+  flex: 1 1 220px;
+  margin: 0;
+}
+
+.bld-mode-notice strong {
+  display: block;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.bld-mode-notice button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--border-strong, #7a756b);
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: 600 12px/1.2 var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif);
+  cursor: pointer;
+}
+
+.bld-mode-notice button:hover {
+  background: var(--surface-2, #242320);
+}
+
+.bld-mode-notice button:focus-visible {
+  outline: 2px solid var(--focus, #f3f1e9);
+  outline-offset: 2px;
+}
+
 @media (max-width: 899px), (pointer: coarse), (max-height: 500px) and (max-width: 950px) {
+  #page .bld .bld-side {
+    padding: 12px 14px calc(24px + env(safe-area-inset-bottom, 0px));
+    gap: 12px;
+  }
+
+  #page .bld .bld-view-btn,
+  #page .bld .bld-event {
+    min-height: 44px;
+  }
+
+  #page .bld .bld-clear {
+    min-height: 44px;
+    padding: 0 14px;
+    font-size: 12.5px;
+  }
+
+  #page .bld .bld-view-meta {
+    font-size: 10px;
+  }
+
   .bld-mode {
     top: 6px;
     right: 8px;
@@ -83,49 +351,25 @@
   }
 }
 
-/* Fallback / context notice shown above the 2D schematic (container styles stay eager). */
-.bld-mode-notice {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  width: 100%;
-  max-width: 760px;
-  margin: 0 auto 14px;
-  padding: 10px 12px;
-  border: 0;
-  border-left: 3px solid var(--synthetic, #e9b45c);
-  border-radius: 0 4px 4px 0;
-  background: var(--surface-2, #242320);
-  color: var(--text, #f3f1e9);
-  font-family: var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif);
-  font-size: 12.5px;
-  line-height: 1.5;
+@media (max-width: 899px) {
+  #page .bld .bld-side {
+    border-right: 0;
+  }
 }
 
-.bld-mode-notice p {
-  flex: 1 1 220px;
-  margin: 0;
+@media (max-height: 500px) and (max-width: 950px) {
+  #page .bld .bld-side {
+    width: 236px;
+    padding: 10px 10px 16px;
+    gap: 10px;
+    border-right: 1px solid var(--border, #34332f);
+  }
 }
 
-.bld-mode-notice strong {
-  display: block;
-  font-size: 12.5px;
-  font-weight: 650;
-}
-
-.bld-mode-notice button {
-  flex: none;
-  min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid var(--border-strong, #7a756b);
-  border-radius: 5px;
-  background: transparent;
-  color: inherit;
-  font: 600 12.5px/1.2 var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif);
-  cursor: pointer;
-}
-
-.bld-mode-notice button:hover {
-  background: var(--surface-3, #2f2e2a);
+@media (prefers-reduced-motion: reduce) {
+  .bld-mode-btn,
+  .bld-view-btn,
+  .bld-event {
+    transition: none;
+  }
 }

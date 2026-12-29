@@ -1,20 +1,21 @@
 /* Compact floor navigation rail + mobile bar (buildingFloorPicker.ts).
-   Own bfp- prefix; app tokens when present, local fallbacks for the ignored QA harness.
-   Absolutely positioned against the nearest positioned ancestor (the building stage); a host
-   wrapper with its own positioning rules can override top/right/left/width if needed. */
+   Own bfp- prefix; app tokens when present, local warm fallbacks for the standalone harness.
+   The integrated building page places the picker in a slim top toolbar above the viewport. */
 
 .bfp {
-  --bfp-surface: var(--surface-1, #111318);
-  --bfp-surface-2: var(--surface-2, #171a21);
-  --bfp-surface-3: var(--surface-3, #1e222b);
-  --bfp-border: var(--border, #252a33);
-  --bfp-line: #5a6678; /* >= 3:1 against surface and stage backgrounds for control edges */
-  --bfp-text: var(--text, #eceef2);
-  --bfp-text-2: var(--text-2, #b8bec8);
-  --bfp-text-3: var(--text-3, #9098a4);
-  --bfp-accent: var(--accent, #8cc2ff);
-  --bfp-radius: var(--radius, 6px);
+  --bfp-surface: var(--surface-1, #1c1c1a);
+  --bfp-surface-2: var(--surface-2, #242320);
+  --bfp-surface-3: var(--surface-3, #2f2e2a);
+  --bfp-border: var(--border, #34332f);
+  --bfp-line: #6b675e;
+  --bfp-text: var(--text, #f3f1e9);
+  --bfp-text-2: var(--text-2, #c9c5ba);
+  --bfp-text-3: var(--text-3, #a6a195);
+  --bfp-accent: var(--accent, #7cd9bd);
+  --bfp-focus: var(--focus, #f3f1e9);
+  --bfp-radius: 4px;
   --bfp-ui: var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif);
+  --bfp-mono: var(--font-mono, ui-monospace, 'SF Mono', Consolas, Menlo, monospace);
 
   position: absolute;
   top: 12px;
@@ -272,100 +273,12 @@
 /* ----- Focus ----- */
 .bfp button:focus-visible,
 .bfp select:focus-visible {
-  outline: 2px solid var(--bfp-accent);
+  outline: 2px solid var(--bfp-focus);
   outline-offset: 2px;
 }
 
 .bfp-floor:focus-visible {
   outline-offset: -2px;
-}
-
-/* ----- Mobile / coarse pointer: compact near-canvas bar from the same DOM ----- */
-@media (max-width: 899px), (pointer: coarse), (max-height: 500px) and (max-width: 950px) {
-  .bfp {
-    top: 8px;
-    left: 8px;
-    right: 8px;
-    width: auto;
-    max-width: none;
-    max-height: calc(100% - 16px);
-    display: grid;
-    grid-template-columns: auto 44px minmax(0, 1fr) 44px;
-    grid-template-areas: 'overview prev select next';
-    align-items: center;
-    gap: 6px;
-    padding: 7px;
-  }
-
-  .bfp-overview {
-    grid-area: overview;
-    width: 44px;
-    min-height: 44px;
-    padding: 0;
-  }
-
-  .bfp-overview-text {
-    display: none;
-  }
-
-  .bfp-elevator {
-    display: contents;
-  }
-
-  .bfp-prev {
-    grid-area: prev;
-    order: 0;
-  }
-
-  .bfp-current {
-    display: none;
-  }
-
-  .bfp-next {
-    grid-area: next;
-    order: 0;
-  }
-
-  .bfp-step {
-    width: 44px;
-    height: 44px;
-  }
-
-  .bfp-chevron {
-    transform: rotate(90deg);
-  }
-
-  .bfp-select-wrap {
-    grid-area: select;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
-  }
-
-  .bfp-select {
-    padding: 6px 4px;
-    font-size: 16px; /* avoids iOS zoom on focus */
-  }
-
-  .bfp-compact-context {
-    display: block;
-    padding: 0 2px;
-  }
-
-  .bfp-list {
-    display: none;
-  }
-}
-
-/* Narrow phones: two-row fallback so the native floor select keeps its full label. */
-@media (max-width: 360px) {
-  .bfp {
-    grid-template-columns: 44px 44px minmax(0, 1fr) 44px;
-    grid-template-areas:
-      'overview prev . next'
-      'select select select select';
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -374,274 +287,559 @@
   }
 }
 
-/* ----- Integrated building-page stage layout: picker is a reserved sibling of the canvas -----
-   The host only supplies placement; the canvas gets its own sized wrapper so the scene resizes
-   to the remaining area and never renders underneath the picker or the synthetic stage tag. */
+/* ----- Integrated building-page stage layout: toolbar above the viewport ----- */
 
-.bld-stage.bld-stage--picker {
+#page .bld .bld-stage.bld-stage--picker {
   display: flex;
-  flex-direction: row;
+  flex-direction: column;
   align-items: stretch;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: #0b0b0a;
 }
 
-.bld-stage--picker .bld-stage-canvas {
+#page .bld .bld-stage--picker .bld-stage-rail {
+  order: -1;
+  flex: none;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  width: auto;
+  min-width: 0;
+  min-height: 48px;
+  padding: 6px 10px;
+  border-left: 0;
+  border-bottom: 1px solid var(--border, #34332f);
+  background: var(--bg-deep, #0f0f0e);
+}
+
+#page .bld .bld-stage--picker .bld-stage-canvas {
   position: relative;
+  order: 0;
   flex: 1 1 auto;
+  width: auto;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  background: #121211;
+  background: #0b0b0a;
 }
 
-.bld-stage--picker .bld-stage-canvas .bld-canvas {
+#page .bld .bld-stage--picker .bld-stage-canvas .bld-canvas {
   width: 100%;
   height: 100%;
 }
 
-.bld-stage--picker .bld-stage-tag {
-  border-color: #4b463a;
-  background: rgba(21, 21, 19, 0.9);
+#page .bld .bld-stage-tag {
+  left: 12px;
+  bottom: 10px;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 0;
+  background: rgba(11, 11, 10, 0.72);
   color: #e9b45c;
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
 }
 
-.bld-stage--picker .bld-stage-rail {
+#page .bld .bld-stage-variant {
   flex: none;
   display: flex;
-  flex-direction: column;
-  width: 208px;
-  min-height: 0;
-  border-left: 1px solid #33322e;
-  background: #0f0f0e;
-}
-
-.bld-stage-variant {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 10px 10px 9px;
-  border-bottom: 1px solid #33322e;
-  background: #0f0f0e;
-  color: #f3f1e9;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text, #f3f1e9);
   font-family: var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif);
   color-scheme: dark;
 }
 
-.bld-variant-row {
+#page .bld .bld-variant-row {
+  order: 2;
+  flex: none;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 6px;
 }
 
-.bld-variant-label {
-  font-size: 10px;
-  font-weight: 650;
+#page .bld .bld-variant-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+#page .bld .bld-variant-badge {
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--synthetic, #e9b45c);
+  font-family: var(--font-mono, ui-monospace, Menlo, monospace);
+  font-size: 9.5px;
+  font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #a5a299;
 }
 
-.bld-variant-badge {
+#page .bld .bld-variant-select {
+  order: 1;
   flex: none;
-  padding: 2px 5px;
-  border: 1px solid rgba(233, 180, 92, 0.45);
-  border-radius: 999px;
-  background: rgba(233, 180, 92, 0.1);
-  color: #e9b45c;
-  font-family: var(--font-mono, ui-monospace, Menlo, monospace);
-  font-size: 9px;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
-.bld-variant-select {
-  width: 100%;
-  min-height: 36px;
-  padding: 5px 8px;
-  border: 1px solid #5c5a52;
-  border-radius: 6px;
-  background: #1c1c1a;
+  width: auto;
+  max-width: 220px;
+  min-height: 34px;
+  padding: 4px 8px;
+  border: 1px solid #4b4943;
+  border-radius: 4px;
+  background: #171715;
   color: #f3f1e9;
-  font: 600 12.5px/1.25 var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif);
+  font: 600 12px/1.2 var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif);
   cursor: pointer;
 }
 
-.bld-variant-select:hover {
-  border-color: #7a7669;
-  background: #242320;
+#page .bld .bld-variant-select:hover {
+  border-color: var(--border-strong, #7a756b);
+  background: #1c1c1a;
 }
 
-.bld-variant-select:focus-visible {
-  outline: 2px solid #7cd9bd;
+#page .bld .bld-variant-select:focus-visible {
+  outline: 2px solid var(--focus, #f3f1e9);
   outline-offset: 2px;
 }
 
-.bld-variant-note {
-  margin: 0;
-  font-size: 10px;
-  line-height: 1.35;
-  color: #a5a299;
+#page .bld .bld-variant-note {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 
-.bld-stage--picker .bld-floor-picker-host {
+#page .bld .bld-stage--picker .bld-floor-picker-host {
   flex: 1 1 auto;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  align-items: center;
+  min-width: 0;
   min-height: 0;
   background: transparent;
-  overflow-y: auto;
+  overflow: visible;
 }
 
-.bld-stage--picker .bld-floor-picker-host .bfp {
+#page .bld .bld-stage--picker .bld-floor-picker-host .bfp {
   --bfp-surface: #0f0f0e;
   --bfp-surface-2: #1c1c1a;
   --bfp-surface-3: #242320;
-  --bfp-border: #33322e;
-  --bfp-line: #5c5a52;
+  --bfp-border: #34332f;
+  --bfp-line: #4b4943;
   --bfp-text: #f3f1e9;
-  --bfp-text-2: #c9c6bc;
-  --bfp-text-3: #a5a299;
+  --bfp-text-2: #c9c5ba;
+  --bfp-text-3: #a6a195;
   --bfp-accent: #7cd9bd;
+  --bfp-focus: #f3f1e9;
   position: static;
   flex: 1 1 auto;
-  width: 100%;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  min-width: 0;
   max-width: none;
   max-height: none;
   min-height: 0;
-  padding: 10px;
+  padding: 0;
   border: 0;
   border-radius: 0;
   background: transparent;
   box-shadow: none;
-  overflow-y: visible;
+  overflow: visible;
 }
 
-/* Mobile / coarse pointer / short landscape: compact toolbar above the canvas, canvas keeps its
-   ~42svh (230px floor) height so the scene stays usable and the picker stays in the first view. */
+#page .bld .bld-stage--picker .bfp-overview {
+  min-height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+#page .bld .bld-stage--picker .bfp-overview:hover {
+  background: var(--bfp-surface-2);
+}
+
+#page .bld .bld-stage--picker .bfp-overview[aria-pressed='true'] {
+  border-color: transparent;
+  background: transparent;
+  color: var(--bfp-text);
+  box-shadow: inset 0 -2px 0 var(--bfp-accent);
+}
+
+#page .bld .bld-stage--picker .bfp-elevator {
+  flex: none;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 2px;
+}
+
+#page .bld .bld-stage--picker .bfp-next,
+#page .bld .bld-stage--picker .bfp-prev,
+#page .bld .bld-stage--picker .bfp-current {
+  order: 0;
+}
+
+#page .bld .bld-stage--picker .bfp-step {
+  width: 30px;
+  height: 32px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--bfp-text-2);
+}
+
+#page .bld .bld-stage--picker .bfp-step:hover {
+  background: var(--bfp-surface-2);
+  color: var(--bfp-text);
+}
+
+#page .bld .bld-stage--picker .bfp-prev .bfp-chevron,
+#page .bld .bld-stage--picker .bfp-next .bfp-chevron {
+  transform: rotate(90deg);
+}
+
+#page .bld .bld-stage--picker .bfp-current {
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: flex-start;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 8px 0 9px;
+  border: 0;
+  border-left: 1px solid var(--bfp-border);
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+}
+
+#page .bld .bld-stage--picker .bfp-current-floor {
+  display: block;
+  max-width: 200px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12.5px;
+  line-height: 1.2;
+}
+
+#page .bld .bld-stage--picker .bfp-current-context {
+  max-width: 170px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+#page .bld .bld-stage--picker .bfp-current-context::before {
+  content: '·';
+  margin-right: 5px;
+  color: var(--bfp-text-3);
+}
+
+#page .bld .bld-stage--picker .bfp-list {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 0;
+  border-top: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+}
+
+#page .bld .bld-stage--picker .bfp-floor {
+  flex: none;
+  width: auto;
+  min-height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--bfp-text-2);
+  font: 500 11.5px/1.2 var(--bfp-ui);
+  text-align: center;
+  white-space: nowrap;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+#page .bld .bld-stage--picker .bfp-floor:hover {
+  background: var(--bfp-surface-2);
+  color: var(--bfp-text);
+}
+
+#page .bld .bld-stage--picker .bfp-floor.is-active {
+  border-left: 0;
+  border-bottom-color: var(--bfp-accent);
+  background: transparent;
+  color: var(--bfp-text);
+  font-weight: 650;
+}
+
+/* Mobile / coarse pointer / short landscape: compact controls above the scene. */
 @media (max-width: 899px), (pointer: coarse), (max-height: 500px) and (max-width: 950px) {
-  .bld-stage.bld-stage--picker {
-    flex-direction: column;
+  #page .bld .bld-stage.bld-stage--picker {
     height: auto;
     min-height: 0;
   }
 
-  .bld-stage--picker .bld-stage-rail {
+  #page .bld .bld-stage--picker .bld-stage-rail {
     order: 1;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
     width: auto;
+    min-height: 0;
+    padding: 0;
     border-left: 0;
-    border-bottom: 1px solid #33322e;
+    border-bottom: 0;
+    border-bottom: 1px solid var(--border, #34332f);
   }
 
-  .bld-stage--picker .bld-stage-canvas {
-    order: 2;
-    flex: none;
-    width: 100%;
-    height: clamp(250px, 46dvh, 460px);
-    height: clamp(250px, 46svh, 460px);
-    min-height: 250px;
-  }
-
-  .bld-stage-variant {
+  #page .bld .bld-stage--picker .bld-stage-variant {
     flex-direction: row;
     align-items: center;
     gap: 8px;
-    padding: 6px 10px;
-    border-bottom: 0;
+    padding: 5px 10px;
+    border-bottom: 1px solid var(--border, #34332f);
   }
 
-  .bld-stage--picker .bld-stage-tag {
-    top: 4px;
-    bottom: auto;
-    padding: 2px 7px;
-    font-size: 9px;
-    letter-spacing: 0.04em;
-  }
-
-  .bld-stage-variant .bld-variant-row {
-    flex: none;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 1px;
-  }
-
-  .bld-stage-variant .bld-variant-note {
-    display: none;
-  }
-
-  .bld-variant-select {
+  #page .bld .bld-stage--picker .bld-variant-select {
     flex: 1 1 auto;
+    width: auto;
+    max-width: none;
     min-width: 0;
     min-height: 44px;
     font-size: 16px; /* avoids iOS zoom on focus */
   }
 
-  .bld-stage--picker .bld-floor-picker-host {
-    overflow-y: visible;
+  #page .bld .bld-stage--picker .bld-variant-badge {
+    display: inline;
+    font-size: 9px;
   }
 
-  .bld-stage--picker .bld-floor-picker-host .bfp {
+  #page .bld .bld-stage--picker .bld-floor-picker-host {
+    width: 100%;
+    min-width: 0;
+    display: block;
+  }
+
+  #page .bld .bld-stage--picker .bld-floor-picker-host .bfp {
     display: grid;
     grid-template-columns: auto 44px minmax(0, 1fr) 44px;
     grid-template-areas: 'overview prev select next';
     align-items: center;
     gap: 4px;
     width: 100%;
-    max-height: none;
-    padding: 7px 10px 8px;
-    overflow-y: visible;
+    padding: 4px 8px 6px;
+    overflow: visible;
+  }
+
+  #page .bld .bld-stage--picker .bfp-overview {
+    grid-area: overview;
+    width: 44px;
+    min-height: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  #page .bld .bld-stage--picker .bfp-overview-text {
+    display: none;
+  }
+
+  #page .bld .bld-stage--picker .bfp-elevator {
+    display: contents;
+  }
+
+  #page .bld .bld-stage--picker .bfp-prev {
+    grid-area: prev;
+  }
+
+  #page .bld .bld-stage--picker .bfp-current {
+    display: none;
+  }
+
+  #page .bld .bld-stage--picker .bfp-next {
+    grid-area: next;
+  }
+
+  #page .bld .bld-stage--picker .bfp-step {
+    width: 44px;
+    height: 44px;
+    border: 1px solid #4b4943;
+    border-radius: 4px;
+    background: var(--bfp-surface-2);
+    color: var(--bfp-text);
+  }
+
+  #page .bld .bld-stage--picker .bfp-chevron {
+    transform: rotate(90deg);
+  }
+
+  #page .bld .bld-stage--picker .bfp-select-wrap {
+    grid-area: select;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+  }
+
+  #page .bld .bld-stage--picker .bfp-select {
+    min-height: 44px;
+    padding: 4px 6px;
+    border: 1px solid #4b4943;
+    border-radius: 4px;
+    background: var(--bfp-surface-2);
+    color: var(--bfp-text);
+    font: 600 16px/1.2 var(--bfp-ui);
+  }
+
+  #page .bld .bld-stage--picker .bfp-compact-context {
+    display: block;
+    padding: 0 2px;
+    font-size: 10.5px;
+    color: var(--bfp-text-3);
+  }
+
+  #page .bld .bld-stage--picker .bfp-list {
+    display: none;
+  }
+
+  #page .bld .bld-stage--picker .bld-stage-canvas {
+    order: 2;
+    flex: none;
+    width: 100%;
+    height: clamp(260px, 52dvh, 460px);
+    height: clamp(260px, 52svh, 460px);
+    min-height: 260px;
+  }
+
+  #page .bld .bld-stage--picker .bld-stage-tag {
+    left: 10px;
+    bottom: 5px;
+    padding: 2px 6px;
+    font-size: 9px;
+    letter-spacing: 0.04em;
   }
 }
 
-/* Short landscape phones: cap stage height so controls and scene stay in the first viewport. */
+/* Narrow phones: the native floor select keeps its full label on its own row. */
+@media (max-width: 360px) {
+  #page .bld .bld-stage--picker .bld-floor-picker-host .bfp {
+    grid-template-columns: 44px 44px 44px minmax(0, 1fr);
+    grid-template-areas:
+      'overview prev next .'
+      'select select select select';
+  }
+
+  #page .bld .bld-stage--picker .bld-variant-select {
+    font-size: 16px;
+  }
+}
+
+/* Short landscape phones: compact toolbar; the canvas takes the remaining stage height. */
 @media (max-height: 500px) and (max-width: 950px) and (orientation: landscape) {
-  .bld-stage--picker .bld-stage-canvas {
-    height: clamp(200px, 52dvh, 280px);
-    height: clamp(200px, 52svh, 280px);
-    min-height: 200px;
+  #page .bld .bld-stage.bld-stage--picker {
+    height: 100%;
+  }
+
+  #page .bld .bld-stage--picker .bld-stage-rail {
+    flex: none;
+  }
+
+  #page .bld .bld-stage--picker .bld-stage-canvas {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
   }
 }
 
-/* Wide coarse-pointer screens (tablets/laptops) keep the stage height and let the canvas flex. */
+@media (max-height: 500px) and (min-width: 640px) and (max-width: 950px) and (orientation: landscape) {
+  #page .bld .bld-stage--picker .bld-stage-rail {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 10px;
+    border-bottom: 1px solid var(--border, #34332f);
+  }
+
+  #page .bld .bld-stage--picker .bld-stage-variant {
+    flex: 0 1 248px;
+    min-width: 0;
+    padding: 0;
+    border-bottom: 0;
+  }
+
+  #page .bld .bld-stage--picker .bld-variant-row {
+    display: none;
+  }
+
+  #page .bld .bld-stage--picker .bld-floor-picker-host {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: auto;
+  }
+
+  #page .bld .bld-stage--picker .bld-floor-picker-host .bfp {
+    padding: 0;
+  }
+}
+
+/* Wide coarse-pointer screens (tablets): the desktop flow stays, the toolbar can wrap. */
 @media (pointer: coarse) and (min-width: 900px) and (min-height: 501px) {
-  .bld-stage.bld-stage--picker {
+  #page .bld .bld-stage.bld-stage--picker {
     height: calc(100dvh - var(--topbar-h));
   }
 
-  .bld-stage--picker .bld-stage-canvas {
+  #page .bld .bld-stage--picker .bld-stage-canvas {
     flex: 1 1 auto;
     height: auto;
+    min-height: 0;
   }
 }
 
-/* Very narrow phones: keep the model selector text readable and give the floor select its own row. */
-@media (max-width: 360px) {
-  .bld-stage--picker .bld-stage-variant .bld-variant-label {
-    max-width: 68px;
-    white-space: normal;
-    line-height: 1.15;
-  }
-
-  .bld-stage--picker .bld-floor-picker-host .bfp {
-    grid-template-columns: 44px 44px minmax(0, 1fr) 44px;
-    grid-template-areas:
-      'overview prev . next'
-      'select select select select';
-  }
-}
-
-/* Tower side tree only shows the current floor's rooms; the hint/hidden lists stay hidden. */
-.bld .bld-tree-hint[hidden],
-.bld .bld-rooms[hidden] {
+/* Room lists stay hidden until the floor is active. */
+#page .bld .bld-rooms[hidden] {
   display: none !important;
 }
 
-.bld .bld-view-scene {
+#page .bld .bld-view-scene {
   display: none;
 }
 
 @media (max-width: 899px), (pointer: coarse), (max-height: 500px) and (max-width: 950px) {
-  .bld .bld-view-scene {
+  #page .bld .bld-view-scene {
     display: inline-flex;
     align-items: center;
   }

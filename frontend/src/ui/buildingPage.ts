@@ -301,11 +301,10 @@ function startBuilding(
     <div class="bld">
       <aside class="bld-side" aria-label="Synthetic office controls">
         <div class="bld-intro">
-          <p class="bld-eyebrow">Synthetic demonstration</p>
+          <p class="bld-eyebrow">Synthetic demo</p>
           <h2 class="bld-heading">Office building</h2>
-          <p class="bld-note" id="bld-model-label">Aster Tower · 10 floors · fictional synthetic model</p>
-          <p class="bld-note">Explore the fictional model with illustrative fixture events. No backend, workspace or live feed is connected.</p>
-          <p class="bld-callout" role="note">${icon('info', 15)}<span><strong>Synthetic fixture — not live or observed.</strong> Events are illustrative, not proof of cause or real activity.</span></p>
+          <p class="bld-model" id="bld-model-label">Aster Tower · 10 floors · fictional synthetic model</p>
+          <p class="bld-callout" role="note">${icon('info', 14)}<span><strong>Synthetic fixture — not live or observed.</strong> Illustrative only, not proof of cause or real activity.</span></p>
         </div>
         <p class="bld-status" id="bld-status" role="status" aria-live="polite"></p>
         <section class="bld-section" aria-labelledby="bld-pick-title">
@@ -315,14 +314,7 @@ function startBuilding(
           <p class="bld-pick" id="bld-pick">Click a floor, room or device in the scene to inspect it.</p>
         </section>
         <div id="bld-discovery"></div>
-        <section class="bld-section" aria-labelledby="bld-view-title">
-          <div class="bld-section-head">
-            <h3 id="bld-view-title">View</h3>
-            <span class="bld-current" id="bld-view-current">Whole building</span>
-          </div>
-          <div class="bld-tree" id="bld-tree" role="group" aria-label="Building view"></div>
-        </section>
-        <section class="bld-section" aria-labelledby="bld-evidence-title">
+        <section class="bld-section bld-section--events" aria-labelledby="bld-evidence-title">
           <div class="bld-section-head">
             <h3 id="bld-evidence-title">Synthetic events</h3>
             <span class="bld-count" id="bld-evidence-count"></span>
@@ -330,6 +322,13 @@ function startBuilding(
           <div class="bld-events" id="bld-events"></div>
           <button type="button" class="bld-clear" id="bld-clear-evidence" hidden>Clear evidence</button>
           <button type="button" class="bld-clear bld-view-scene" id="bld-view-scene">View scene</button>
+        </section>
+        <section class="bld-section bld-section--view" aria-labelledby="bld-view-title">
+          <div class="bld-section-head">
+            <h3 id="bld-view-title">View</h3>
+            <span class="bld-current" id="bld-view-current">Whole building</span>
+          </div>
+          <div class="bld-tree" id="bld-tree" role="group" aria-label="Building view"></div>
         </section>
       </aside>
       <div class="bld-stage bld-stage--picker">
@@ -509,7 +508,7 @@ function startBuilding(
       const activeFloorId = currentView.kind === 'building' ? null : currentView.floorId;
       treeEl.querySelectorAll<HTMLElement>('.bld-floor').forEach((group) => {
         const rooms = group.querySelector<HTMLElement>('.bld-rooms');
-        if (rooms) rooms.hidden = group.dataset.floorId !== activeFloorId;
+        if (rooms) rooms.hidden = activeFloorId === null || group.dataset.floorId !== activeFloorId;
       });
     }
     discovery?.refreshView();
