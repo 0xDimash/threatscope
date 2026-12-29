@@ -166,6 +166,16 @@ check(
     !layoutRu.includes('Room preview:'),
 );
 
+const malformedPreview = localizedRoomPreview(
+  [null, 7, { id: 'only', kind: 'pc', x: 0, z: 0, asset_id: null }] as unknown as RoomComponent[],
+  'ru',
+);
+check(
+  'malformed preview label and SVG both count only the drawn device',
+  malformedPreview.includes('aria-label="Предпросмотр комнаты: 1 устройство размещено в комнате 12 на 10 метров."') &&
+    (malformedPreview.match(/class="wsh-pv-device"/g) ?? []).length === 1,
+);
+
 // Connection chip copy uses shared status keys in all locales
 eq(connectionChipText('live', false, 'en').label, 'CONNECTED', 'EN connected label');
 eq(connectionChipText('live', false, 'ru').hint, 'Подключено к живому потоку.', 'RU connected hint');

@@ -86,7 +86,14 @@ check('City loader is lazy and guarded independently of Logs/AI/Building', loade
 check('modulePages mounts City through a persistent host for module-memory restore', modulePages.includes('export function mountCityPage') && modulePages.includes('persistentCityHost') && modulePages.includes("mountModulePage(page, 'city', loadCityWorkspace, guardCityWorkspace") && modulePages.includes('subscribeLocale(paint)'));
 check('main routes City and keeps feed scope restricted to workspace/space', main.includes("route.name === 'city'") && main.includes('mountCityPage(pageRoot)') && main.includes("const wantsFeed = next.name === 'workspace' || next.name === 'space';"));
 check('City route uses synthetic header context, not connection provenance', routesModule.includes("case 'city':\n      return {\n        kind: t('context.kindSynthetic')") && routesModule.includes("meta: t('context.cityMeta')") && routesModule.includes("provenance: 'synthetic'"));
-check('workspace keeps five compact equal nav items and city entry visual', cssWorkspace.includes('flex: 1 1 0;') && cssWorkspace.includes('@media (max-width: 399px)') && read('src/ui/menu.ts').includes('renderCityThumb()'));
+check(
+  'workspace keeps five compact single-line nav items and city entry visual',
+  cssWorkspace.includes('flex: 0 0 auto;') &&
+    cssWorkspace.includes('min-width: var(--wsh-tap);') &&
+    cssWorkspace.includes('white-space: nowrap;') &&
+    cssWorkspace.includes('@media (max-width: 399px)') &&
+    read('src/ui/menu.ts').includes('renderCityThumb()'),
+);
 const shellCss = read('src/styles/shell.css');
 check(
   'City desktop rail lets meta shrink and hides the kind label while narrow so RU/KK title stays readable',

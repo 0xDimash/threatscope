@@ -648,7 +648,7 @@
   fill: none;
   stroke: var(--border);
   stroke-width: 0.8;
-  opacity: 0.8;
+  opacity: 0.65;
 }
 
 #menu .wsh-pv-floor-edge {
@@ -659,8 +659,8 @@
 }
 
 #menu .wsh-pv-face {
-  stroke: var(--border-strong);
-  stroke-width: 1;
+  stroke: var(--text-2);
+  stroke-width: 1.45;
   stroke-linejoin: round;
 }
 
@@ -673,7 +673,27 @@
 }
 
 #menu .wsh-pv-face-right {
-  fill: var(--surface-1);
+  fill: var(--bg);
+}
+
+#menu .wsh-pv-detail {
+  fill: none;
+  stroke: var(--text-3);
+  stroke-width: 0.95;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#menu .wsh-pv-screen {
+  fill: var(--bg-deep);
+  stroke: var(--text-3);
+  stroke-width: 0.95;
+  stroke-linejoin: round;
+}
+
+#menu .wsh-pv-glyph {
+  fill: var(--text-3);
+  stroke: none;
 }
 
 #menu .wsh-pv-ghost {
@@ -823,37 +843,36 @@
 
 #menu .wsh-bld-face {
   fill: var(--surface-2);
-  stroke: var(--border-strong);
-  stroke-width: 1;
+  stroke: var(--text-2);
+  stroke-width: 1.5;
   stroke-linejoin: round;
 }
 
 #menu .wsh-bld-side {
   fill: var(--surface-1);
-  stroke: var(--border-strong);
-  stroke-width: 1;
+  stroke: var(--text-2);
+  stroke-width: 1.5;
   stroke-linejoin: round;
 }
 
 #menu .wsh-bld-slab {
   fill: var(--surface-3);
-  stroke: var(--border-strong);
-  stroke-width: 1;
+  stroke: var(--text-2);
+  stroke-width: 1.5;
   stroke-linejoin: round;
-}
-
-#menu .wsh-bld-low {
-  fill: var(--surface-1);
 }
 
 #menu .wsh-bld-line {
   fill: none;
-  stroke: var(--border);
-  stroke-width: 0.8;
+  stroke: var(--border-strong);
+  stroke-width: 0.9;
 }
 
-#menu .wsh-bld-win {
-  fill: var(--text-3);
+#menu .wsh-bld-mast {
+  fill: none;
+  stroke: var(--text-2);
+  stroke-width: 1.4;
+  stroke-linecap: round;
 }
 
 #menu .wsh-bld-accent {
@@ -1029,14 +1048,22 @@
     border: 0;
     border-bottom: 1px solid var(--border);
     background: var(--bg-deep);
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    scroll-padding-inline: 8px;
+  }
+
+  #menu .wsh-nav::-webkit-scrollbar {
+    display: none;
   }
 
   #menu .wsh-nav .wk-nav-item {
-    flex: 1 1 0;
+    flex: 0 0 auto;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    min-width: 0;
+    min-width: var(--wsh-tap);
     min-height: var(--wsh-tap);
     height: auto;
     padding: 6px 6px;
@@ -1044,13 +1071,19 @@
     font-size: 12px;
     line-height: 1.12;
     text-align: center;
-    white-space: normal;
+    white-space: nowrap;
   }
 
   #menu .wsh-nav .wk-nav-item .wsh-nav-label {
     min-width: 0;
-    max-width: 100%;
-    overflow-wrap: anywhere;
+    max-width: none;
+    overflow-wrap: normal;
+    word-break: normal;
+    white-space: nowrap;
+  }
+
+  #menu .wsh-nav .wk-nav-item:focus-visible {
+    outline-offset: -2px;
   }
 
   #menu .wsh-nav .wk-nav-item .icon {
@@ -1339,9 +1372,13 @@
 }
 
 @media (max-width: 359px) {
+  #menu .wsh-nav {
+    padding-inline: 2px;
+  }
+
   #menu .wsh-nav .wk-nav-item {
     gap: 3px;
-    padding: 5px 4px;
+    padding: 5px 0;
     font-size: 11px;
   }
 
@@ -1401,9 +1438,9 @@
   }
 
   #menu .wsh-nav .wk-nav-item {
-    flex: 0 1 auto;
+    flex: 0 0 auto;
     min-height: var(--wsh-tap);
-    padding: 0 12px;
+    padding: 0 2px;
   }
 
   #menu .wsh-nav .wk-nav-item::before {

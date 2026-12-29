@@ -1065,13 +1065,6 @@
   }
 }
 
-/* narrow phones: four tabs fit without icons, so keep them on one line */
-@media (max-width: 359px) {
-  .wk-nav-item .icon {
-    display: none;
-  }
-}
-
 /* narrow phones: keep header controls at 44 px and the feed rate compact */
 @media (max-width: 360px) {
   /* The Workspace heading, Guide and New space no longer fit on one row: stack them in flow. */
