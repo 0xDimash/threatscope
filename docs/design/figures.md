@@ -120,7 +120,7 @@ The export buttons, in the order the modal builds them (`ui/settings.ts`):
 | **Scene PNG · window** | `…-scene-<stamp>.png` | 3D view only, at window size × device pixel ratio (capped at 2) |
 | **Scene PNG · 2400×1350** | `…-scene-2400x1350-<stamp>.png` | 3D view only, 16:9, pixel ratio 1 |
 | **Scene + HUD PNG · window (not redacted)** | `…-scene-hud-<stamp>.png` | current scene with the on-screen HUD panels painted on top, window size; may contain room identifiers and visible events |
-| **Scene + HUD PNG · 2400×1350 (not redacted)** | `…-scene-hud-2400x1350-<stamp>.png` | same, HUD laid out for 1280×720 and scaled 1.875×; not synthetic/redacted |
+| **Scene + HUD PNG · 2400×1350 (not redacted)** | `…-scene-hud-2400x1350-<stamp>.png` | same, HUD laid out for 1280×720 and scaled 1.875×; not synthetic-only and not redacted |
 | **Timeline SVG (on-screen, not redacted)** | `…-timeline-<stamp>.svg` | vector copy of the on-screen timeline; **only shown once `getTimelineSvg` exists** (still pending; clones the live SVG and is **not** the safe synthetic export) |
 | **Synthetic timeline SVG** | `threatscope-synthetic-timeline.svg` | safe standalone vector of the bundled Demo only; **shown only while Demo is active and the safe snapshot is available** |
 | **State JSON (not redacted)…** | `…-state-<stamp>.json` | opens an explicit second confirmation; then captures the room snapshot and fetches `/api/state` and the selected asset's `RiskState` (see limits below) |
@@ -197,10 +197,12 @@ and a verified Demo playhead, and is available only while the bundled Demo timel
   starts, not after the network calls. In Demo with a verified Demo snapshot, `replay` is only
   `{ source: "demo", position_ms, duration_ms, playing }`; it is `null` in Live/History. The
   export also adds a `provenance` object recording `source: "current_room"`,
-  `synthetic: false`, `redacted: false`, `local_only: true`, a not-redacted notice, and the
-  request status (`ok`/`error`, or `not_requested` for asset risk with no selection). **Legacy
-  fields are not privacy-safe**: `space`, `selected_asset`, `api_state`, `errors` and visible
-  text still identify the current room/backend data; the confirmation and warnings say so.
+  `synthetic: false`, `redacted: false`, `local_only: true`, a notice that it is not redacted
+  and not synthetic-only (Demo relative replay metadata can sit next to current backend data),
+  and the request status (`ok`/`error`, or `not_requested` for asset risk with no selection).
+  **Legacy fields are not privacy-safe**: `space`, `selected_asset`, `api_state`, `errors` and
+  visible text still identify the current room/backend data; the confirmation and warnings say
+  so.
 
 Do **not** use `docs/images/ui/desktop-1440-room-asset-detail.png` as a print figure: despite its
 name it is 800×500 px. It is a UI decision screenshot, not a 2400×1350 export.
@@ -218,9 +220,12 @@ name it is 800×500 px. It is a UI decision screenshot, not a 2400×1350 export.
   but confirming still calls `GET /api/state` and, when a device is selected,
   `GET /api/assets/<id>/risk`, and the file includes `space`, `selected_asset.asset_id`,
   `api_state`, `selected_asset.risk`, camera pose, settings, replay and `errors`. It is a
-  local-only download of the current room/backend state, not synthetic and not privacy-safe.
-  Errors keep their endpoint and message but not extra properties, page title, URL query or
-  storage values. No request is made until confirmation, and cancelling makes none.
+  local-only download of the current room/backend state, not synthetic-only and not
+  privacy-safe. Failures are serialized as a fixed endpoint category plus a validated numeric
+  HTTP status when the thrown error carries one (`HTTP 503`), otherwise `network failure`; raw
+  exception messages, backend detail bodies, URLs, stacks, repeated asset IDs and extra
+  properties are omitted. The intended selected asset ID remains only in `selected_asset`.
+  No request is made until confirmation, and cancelling makes none.
 - **Stale exports are cancelled, not silently downloaded.** Every export captures the room
   route, scene instance, room id, selected asset, figure mode/revision, replay mode and Demo
   timeline source at click time. State export guards before the state request, after every
@@ -256,9 +261,10 @@ name it is 800×500 px. It is a UI decision screenshot, not a 2400×1350 export.
   export, calls `collectFigureState` for the State JSON network phase and asserts the same
   identity before every download. `downloadBlob()` appends a temporary link, clicks it and
   revokes its blob URL after 10 s.
-- `ui/figureExportState.ts` is the pure helper: identity diff/cancellation error, safe error
-  text, snapshot cloning, the `threatscope.figure-state/1` payload plus provenance, and the
-  guarded async State JSON collection (`collectFigureState`). Unit tests cover stale
+- `ui/figureExportState.ts` is the pure helper: identity diff/cancellation error, safe failure
+  category/status text (no raw exception or backend detail), snapshot cloning, the
+  `threatscope.figure-state/1` payload plus provenance, and the guarded async State JSON
+  collection (`collectFigureState`). Unit tests cover stale
   route/scene/space/selection/mode/replay changes, error paths, compatibility and copy.
 - `ui/syntheticTimelineFigure.ts` builds the standalone Demo timeline SVG and safe replay
   metadata from `demoScenario.json` only, unchanged. `ui/timeline.ts` exposes

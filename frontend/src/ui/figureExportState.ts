@@ -10,10 +10,10 @@ export const FIGURE_EXPORT_NOTICE =
   'Scene, Scene + HUD, on-screen Timeline SVG and State JSON are not redacted: they export the current room and may contain room identifiers, device names, backend state and visible events. Files are created locally only when you press a download button; nothing is uploaded. Only Synthetic timeline SVG (when shown) is standalone bundled-demo fixture data.';
 
 export const FIGURE_STATE_CONFIRM_TEXT =
-  'State JSON is not redacted and not synthetic. The local file will include the current room id, camera, settings and viewport, backend state from GET /api/state, and the selected asset risk from GET /api/assets/<id>/risk when a device is selected. It can contain live identifiers, hosts and events. Confirming makes only those existing read-only requests; cancelling makes no request and downloads nothing.';
+  'State JSON is not redacted and not synthetic-only: in Demo it mixes relative Demo replay metadata with current backend state. The local file will include the current room id, camera, settings and viewport, backend state from GET /api/state, and the selected asset risk from GET /api/assets/<id>/risk when a device is selected. It can contain live identifiers, hosts and events. Confirming makes only those existing read-only requests; cancelling makes no request and downloads nothing.';
 
 export const FIGURE_STATE_PROVENANCE_NOTICE =
-  'Not redacted. Exported from the current room on explicit request; may contain current room identifiers, backend state and visible events. Saved locally by the browser only.';
+  'Not redacted and not synthetic-only. Exported from the current room on explicit request; may contain current room identifiers, backend state and visible events, plus relative Demo replay metadata when the bundled Demo is active. Saved locally by the browser only.';
 
 export const SYNTHETIC_TIMELINE_EXPORT_NOTE =
   'Fictional recorded demo · not observed telemetry. Safe standalone SVG built only from the bundled demo fixture: full demo scenario, timeline filters not applied, fixed file name, relative time only, no event IDs, hosts, addresses or messages, and no backend request.';
@@ -72,17 +72,19 @@ export function assertFigureIdentity(expected: FigureIdentity, current: FigureId
   if (change) throw new FigureExportCancelledError(change);
 }
 
-/** Only an error's message, never extra properties, object dumps or extra identifiers. */
+/**
+ * A safe failure summary: only a validated numeric HTTP status when the thrown error carries
+ * one, otherwise a generic network failure. Raw exception messages, backend detail bodies,
+ * stacks, URLs and extra properties are never serialized.
+ */
 export function safeErrorMessage(error: unknown): string {
-  let raw: string | null = null;
-  if (typeof error === 'string') raw = error;
-  else if (error && typeof error === 'object' && 'message' in error) {
-    const message = (error as { message?: unknown }).message;
-    if (typeof message === 'string') raw = message;
+  if (error && typeof error === 'object' && 'status' in error) {
+    const status = (error as { status?: unknown }).status;
+    if (typeof status === 'number' && Number.isInteger(status) && status >= 100 && status <= 599) {
+      return `HTTP ${status}`;
+    }
   }
-  const text = (raw ?? 'Unknown error').replace(/\s+/g, ' ').trim();
-  if (!text) return 'Unknown error';
-  return text.length > 400 ? `${text.slice(0, 397)}...` : text;
+  return 'network failure';
 }
 
 /** Freeze plain snapshot data so later mutations cannot change the exported moment. */
@@ -210,7 +212,7 @@ export async function collectFigureState(options: CollectFigureStateOptions): Pr
       riskError = error;
     }
     assertFigureIdentity(identity, currentIdentity());
-    if (!riskOk) errors.push(`GET /api/assets/${assetId}/risk: ${safeErrorMessage(riskError)}`);
+    if (!riskOk) errors.push(`GET /api/assets/{asset_id}/risk: ${safeErrorMessage(riskError)}`);
   }
 
   assertFigureIdentity(identity, currentIdentity());

@@ -66,16 +66,28 @@ try {
 check('stale identity throws FigureExportCancelledError', cancelled instanceof FigureExportCancelledError);
 check('cancel message names change and no download', cancelled instanceof Error && cancelled.message.includes('selected asset') && cancelled.message.includes('Nothing was downloaded'));
 
-// ----- safe error text -----
-eq('error message preserved', safeErrorMessage(new Error('GET /api/state failed with HTTP 503')), 'GET /api/state failed with HTTP 503');
-eq('string error preserved', safeErrorMessage('offline'), 'offline');
-eq('whitespace normalized', safeErrorMessage(new Error('  a\n b  ')), 'a b');
-eq('object extra secrets are not serialized', safeErrorMessage(Object.assign(new Error('boom'), { token: 'SENTINEL_TOKEN', secret: 'SENTINEL_SECRET' })), 'boom');
-eq('plain object message only, no extra keys', safeErrorMessage({ message: 'plain', token: 'SENTINEL_TOKEN' }), 'plain');
-eq('object without message is generic', safeErrorMessage({ token: 'SENTINEL_TOKEN' }), 'Unknown error');
-eq('number is generic', safeErrorMessage(42), 'Unknown error');
-eq('empty message is generic', safeErrorMessage(new Error('   ')), 'Unknown error');
-check('long message is capped', safeErrorMessage(new Error('x'.repeat(1000))).length === 400);
+// ----- safe error text: structural status or generic network failure only -----
+eq('raw exception message is never exported', safeErrorMessage(new Error('GET /api/state failed with HTTP 503: SENTINEL_SECRET')), 'network failure');
+eq('HTTP-looking message without numeric status stays generic', safeErrorMessage(new Error('GET /api/assets/x/risk failed with HTTP 404')), 'network failure');
+eq('string error is never exported', safeErrorMessage('offline SENTINEL_SECRET'), 'network failure');
+eq('valid numeric status is exported without message', safeErrorMessage(Object.assign(new Error('SENTINEL_SERVER_DETAIL'), { status: 503 })), 'HTTP 503');
+eq('valid lower status boundary accepted', safeErrorMessage({ status: 100, message: 'SENTINEL_SERVER_DETAIL' }), 'HTTP 100');
+eq('valid upper status boundary accepted', safeErrorMessage({ status: 599, message: 'SENTINEL_SERVER_DETAIL' }), 'HTTP 599');
+for (const [name, status] of [
+  ['string status', '503'],
+  ['non-integer status', 503.5],
+  ['NaN status', Number.NaN],
+  ['infinite status', Number.POSITIVE_INFINITY],
+  ['too low status', 99],
+  ['too high status', 600],
+  ['null status', null],
+] as const) {
+  eq(`${name} is generic network failure`, safeErrorMessage({ status, message: 'SENTINEL_SERVER_DETAIL' }), 'network failure');
+}
+eq('extra properties and secrets are never serialized', safeErrorMessage(Object.assign(new Error('boom SENTINEL_SECRET'), { token: 'SENTINEL_TOKEN', secret: 'SENTINEL_SECRET' })), 'network failure');
+eq('plain object message is ignored', safeErrorMessage({ message: 'SENTINEL_SECRET', token: 'SENTINEL_TOKEN' }), 'network failure');
+eq('number is generic network failure', safeErrorMessage(42), 'network failure');
+check('safe error output contains no sentinel/exception text', !safeErrorMessage(Object.assign(new Error('SENTINEL_SECRET'), { status: 500, detail: 'SENTINEL_DETAIL' })).includes('SENTINEL'));
 
 // ----- snapshotValue -----
 const mutable = { position: [1, 2, 3], nested: { fov: 50 } };
@@ -100,7 +112,8 @@ for (const [name, text] of [
 check('synthetic note says standalone safe fixture and no backend request', /Safe standalone SVG/i.test(SYNTHETIC_TIMELINE_EXPORT_NOTE) && /bundled demo fixture/i.test(SYNTHETIC_TIMELINE_EXPORT_NOTE) && /no backend request/i.test(SYNTHETIC_TIMELINE_EXPORT_NOTE));
 check('non-redacted notice names current room/backend/visible events', /not redacted/i.test(FIGURE_EXPORT_NOTICE) && /current room/i.test(FIGURE_EXPORT_NOTICE) && /backend state/i.test(FIGURE_EXPORT_NOTICE) && /visible events/i.test(FIGURE_EXPORT_NOTICE));
 check('non-redacted notice says nothing is uploaded and only synthetic is standalone', /nothing is uploaded/i.test(FIGURE_EXPORT_NOTICE) && /Synthetic timeline SVG/i.test(FIGURE_EXPORT_NOTICE) && /bundled-demo fixture/i.test(FIGURE_EXPORT_NOTICE));
-check('state confirmation says not redacted, not synthetic, backend state and risk', /not redacted/i.test(FIGURE_STATE_CONFIRM_TEXT) && /not synthetic/i.test(FIGURE_STATE_CONFIRM_TEXT) && /GET \/api\/state/.test(FIGURE_STATE_CONFIRM_TEXT) && /GET \/api\/assets\/<id>\/risk/.test(FIGURE_STATE_CONFIRM_TEXT));
+check('state confirmation says not redacted, not synthetic-only, backend state and risk', /not redacted/i.test(FIGURE_STATE_CONFIRM_TEXT) && /not synthetic-only/i.test(FIGURE_STATE_CONFIRM_TEXT) && !/not synthetic(?!-only)/i.test(FIGURE_STATE_CONFIRM_TEXT) && /GET \/api\/state/.test(FIGURE_STATE_CONFIRM_TEXT) && /GET \/api\/assets\/<id>\/risk/.test(FIGURE_STATE_CONFIRM_TEXT));
+check('provenance notice says not redacted and not synthetic-only', /not redacted/i.test(FIGURE_STATE_PROVENANCE_NOTICE) && /not synthetic-only/i.test(FIGURE_STATE_PROVENANCE_NOTICE) && !/not synthetic(?!-only)/i.test(FIGURE_STATE_PROVENANCE_NOTICE));
 check('synthetic note keeps exact disclaimer and fixed/relative/safe promises', SYNTHETIC_TIMELINE_EXPORT_NOTE.includes('Fictional recorded demo · not observed telemetry') && /fixed file name/i.test(SYNTHETIC_TIMELINE_EXPORT_NOTE) && /relative time only/i.test(SYNTHETIC_TIMELINE_EXPORT_NOTE) && /no event IDs, hosts, addresses or messages/i.test(SYNTHETIC_TIMELINE_EXPORT_NOTE));
 
 // ----- payload compatibility + provenance -----
@@ -359,10 +372,11 @@ async function expectCancelled(name: string, promise: Promise<unknown>, change: 
     identity,
     snapshot,
     currentIdentity: () => identity,
-    fetchState: () => Promise.reject(new Error('HTTP 500')),
+    fetchState: () => Promise.reject(Object.assign(new Error('SENTINEL_SERVER_DETAIL_STATE'), { status: 503, detail: 'SENTINEL_BODY' })),
     fetchAssetRisk: () => Promise.resolve(risk),
   });
-  eq('state error recorded and export continues when still current', result.errors, ['GET /api/state: HTTP 500']);
+  eq('state error records fixed category and numeric status only', result.errors, ['GET /api/state: HTTP 503']);
+  check('state error omits raw message/backend detail/URL/stack', !JSON.stringify(result).includes('SENTINEL') && !result.errors.join(' ').includes('http'));
   eq('state error provenance error', result.provenance.api_state_request, 'error');
   eq('state error keeps api_state null', result.api_state, null);
   eq('state error still fetches selected risk', result.selected_asset, { asset_id: 'asset-a', risk });
@@ -375,12 +389,28 @@ async function expectCancelled(name: string, promise: Promise<unknown>, change: 
     snapshot,
     currentIdentity: () => identity,
     fetchState: () => Promise.resolve(apiState),
-    fetchAssetRisk: () => Promise.reject(Object.assign(new Error('risk 404'), { token: 'SENTINEL_TOKEN' })),
+    fetchAssetRisk: () => Promise.reject(new Error('GET /api/assets/asset-a/risk failed with HTTP 500: SENTINEL_SERVER_DETAIL_RISK')),
   });
-  eq('risk error recorded with endpoint and safe message', result.errors, ['GET /api/assets/asset-a/risk: risk 404']);
-  check('risk error does not leak extra error properties', !JSON.stringify(result).includes('SENTINEL_TOKEN'));
+  eq('risk error without numeric status records fixed category and generic network failure', result.errors, ['GET /api/assets/{asset_id}/risk: network failure']);
+  check('risk error does not repeat selected asset id or raw message', !result.errors.join(' ').includes('asset-a') && !JSON.stringify(result).includes('SENTINEL'));
+  eq('risk error keeps the intended selected asset id in selected_asset', result.selected_asset, { asset_id: 'asset-a', risk: null });
   eq('risk error provenance error', result.provenance.selected_asset_risk_request, 'error');
-  eq('risk error keeps risk null', result.selected_asset, { asset_id: 'asset-a', risk: null });
+  eq('risk error keeps risk null', result.selected_asset?.risk, null);
+}
+
+{
+  let identity = baseIdentity();
+  const result = await collectFigureState({
+    identity,
+    snapshot,
+    currentIdentity: () => identity,
+    fetchState: () => Promise.resolve(apiState),
+    fetchAssetRisk: () => Promise.reject(Object.assign(new Error('SENTINEL_SERVER_DETAIL_RISK'), { status: 500, token: 'SENTINEL_TOKEN' })),
+  });
+  eq('risk error with numeric status records fixed category and status only', result.errors, ['GET /api/assets/{asset_id}/risk: HTTP 500']);
+  check('risk errors omit raw message, detail, token and repeated asset id', !result.errors.join(' ').includes('SENTINEL') && !result.errors.join(' ').includes('asset-a') && !JSON.stringify(result.errors).includes('SENTINEL_TOKEN'));
+  eq('risk status error keeps intended selected asset id and null risk', result.selected_asset, { asset_id: 'asset-a', risk: null });
+  eq('risk status error provenance error', result.provenance.selected_asset_risk_request, 'error');
 }
 
 {
