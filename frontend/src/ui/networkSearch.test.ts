@@ -4,6 +4,7 @@
  */
 import type { Asset } from '../types/contract';
 import {
+  UNNAMED_DEVICE_LABEL,
   mappedNetworkAssets,
   networkKindLabel,
   normalizeNetworkSearchText,
@@ -55,6 +56,13 @@ eq(networkKindLabel('scada'), 'SCADA', 'known kind label');
 eq(networkKindLabel('db'), 'Database', 'db label');
 eq(networkKindLabel('access-controller'), 'Access Controller', 'unknown kind humanized');
 eq(networkKindLabel('  '), 'Device', 'empty kind fallback');
+eq(networkKindLabel('constructor'), 'Constructor', 'Object prototype name is not treated as a known label');
+eq(networkKindLabel('__proto__'), 'Proto', 'dunder prototype name becomes a plain label');
+eq(networkKindLabel('toString'), 'ToString', 'prototype method name becomes a plain label');
+for (const kind of ['constructor', '__proto__', 'toString', 'hasOwnProperty', 'valueOf']) {
+  const label = networkKindLabel(kind);
+  ok(typeof label === 'string' && label.length > 0 && !label.includes('function'), `malformed kind produces a label string: ${kind}`);
+}
 
 // ---------- mapped filter and dedupe ----------
 
@@ -126,6 +134,48 @@ eq(dupResults.map((item) => item.assetId), ['dup-1', 'dup-2'], 'duplicate names 
 ok(dupResults.every((item) => item.duplicateNameCount === 2), 'duplicate name count is exposed');
 ok(dupResults[0].detail.includes('2 devices share this name'), 'duplicate name context is understandable');
 eq(dupResults[0].detail.includes('redundant pair'), false, 'non-paired duplicate stays ungrouped');
+eq(dupResults[0].detail, 'Service · 2 devices share this name', 'same-name different-kind keeps name-only context');
+eq(dupResults[1].detail, 'Gateway · 2 devices share this name', 'second kind also keeps name-only context');
+
+// Same-name/same-kind rows get a stable inventory-order ordinal.
+const duplicateRows = [
+  asset({ id: 'row-a', name: 'Twin', kind: 'service' }),
+  asset({ id: 'row-b', name: 'Twin', kind: 'service' }),
+  asset({ id: 'row-c', name: 'Twin', kind: 'gateway' }),
+  asset({ id: 'row-d', name: 'Twin', kind: 'service' }),
+];
+const rowResults = searchNetworkDevices(duplicateRows, 'twin').results;
+eq(rowResults.map((item) => item.assetId), ['row-a', 'row-b', 'row-c', 'row-d'], 'duplicate rows stay in inventory order');
+eq(rowResults.map((item) => item.detail), [
+  'Service · device 1 of 3 with this name/type',
+  'Service · device 2 of 3 with this name/type',
+  'Gateway · 4 devices share this name',
+  'Service · device 3 of 3 with this name/type',
+], 'same name/type rows get ordinal context, different kind keeps name context');
+eq(rowResults.map((item) => item.duplicateRowOrdinal), [1, 2, 1, 3], 'row ordinals are stable');
+eq(rowResults.map((item) => item.duplicateRowCount), [3, 3, 1, 3], 'row counts only count same name/type');
+ok(rowResults.every((item) => !item.detail.includes('row-')), 'ordinal context never leaks raw IDs');
+
+// Missing/blank names use a neutral label; the internal id is selection-only.
+eq(UNNAMED_DEVICE_LABEL, 'Unnamed device', 'neutral unnamed label');
+const unnamedInventory = [
+  asset({ id: 'raw-id-123', name: '   ', kind: 'server' }),
+  { id: 'missing-name-id', kind: 'gateway', criticality: 2, district: null, position: { x: 0, y: 0, z: 0 }, tags: [] } as unknown as Asset,
+  asset({ id: 'raw-kind-id', name: 'Constructor Kind', kind: 'constructor' as Asset['kind'] }),
+];
+for (const query of ['raw-id-123', 'raw id 123', 'missing-name-id', 'raw-kind-id']) {
+  eq(searchNetworkDevices(unnamedInventory, query).results.map((item) => item.assetId), [], `raw id is never searchable: ${query}`);
+}
+const unnamedResults = searchNetworkDevices(unnamedInventory, 'unnamed').results;
+eq(unnamedResults.map((item) => item.assetId), ['raw-id-123', 'missing-name-id'], 'unnamed rows keep internal ids for selection');
+ok(unnamedResults.every((item) => item.name === 'Unnamed device'), 'missing names display the neutral label');
+ok(unnamedResults.every((item) => !item.detail.includes('raw-id') && !item.detail.includes('missing-name')), 'unnamed context never displays raw ids');
+const malformedKindResult = searchNetworkDevices(
+  [asset({ id: 'kind-only', name: 'Quiet', kind: 'constructor' as Asset['kind'] })],
+  'constructor',
+).results;
+eq(malformedKindResult.map((item) => item.kindLabel), ['Constructor'], 'malformed kind search uses a safe label');
+eq(malformedKindResult[0].detail, 'Constructor', 'malformed kind detail is a plain string');
 
 // ---------- ranking stays stable ----------
 

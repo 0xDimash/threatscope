@@ -29,6 +29,14 @@ contract, auth, persistence, export, CI or landing changes.
 - `frontend/src/ui/networkSearch.test.ts`, `networkReveal.test.ts` — plain script unit tests
   (empty/invalid/malformed/dedupe/group/duplicate/normalization/private-field exclusions and
   reveal bounds/insets/edge clamping).
+- Coordinator follow-up (same branch): `networkKindLabel` now uses a `Map` lookup, so malformed
+  kinds such as `constructor`, `__proto__`, `toString`, `hasOwnProperty` and `valueOf` return
+  plain label strings (`Constructor`, `Proto`, `ToString`, …) and never a prototype function.
+  Missing/blank asset names now display and match the neutral `Unnamed device` label; the
+  internal asset id is kept only as `assetId` for selection and is never displayed or searched.
+  Same-name/same-kind rows now get stable inventory-order context
+  (`device 1 of 2 with this name/type`); same-name/different-kind rows and redundant-pair
+  context keep their existing wording/semantics. No new data access was added.
 
 ## Method (local only)
 
@@ -72,6 +80,12 @@ contract, auth, persistence, export, CI or landing changes.
   revealed result visible.
 - Fixture request log for the 64/async runs: **137 requests, all GET** (including `/ws/events`
   101 handshakes); **0 blocked writes**.
+- Follow-up rerun after the prototype/unnamed/ordinal fix: `npm test` **45/45**, typecheck clean,
+  build clean, `git diff --check` clean; unit suites add prototype-kind, unnamed-ID secrecy and
+  duplicate-ordinal assertions. CDP baseline **8/8**, 64-asset **78/78** (duplicate rows now
+  assert `Service · device 1 of 2 with this name/type` / `device 2 of 2 …`; keyboard, clear,
+  pair, reveal, touch and modal checks unchanged), async **7/7**. Rerun fixture logs: baseline
+  8 GET, synthetic+async 17 GET, **0 blocked writes**; own ports 18941/18942/18943 stopped.
 
 ## Limits / notes
 

@@ -20,6 +20,10 @@ export interface NetworkSearchResult {
   pairSize: number;
   /** How many mapped devices share this display name. */
   duplicateNameCount: number;
+  /** Stable inventory-order ordinal among rows with the same name and kind/type. */
+  duplicateRowOrdinal: number;
+  /** Number of mapped devices with this same name and kind/type. */
+  duplicateRowCount: number;
 }
 
 export interface NetworkSearchOutcome {
@@ -33,16 +37,18 @@ export interface NetworkSearchOutcome {
   hasQuery: boolean;
 }
 
-const KIND_LABELS: Record<string, string> = {
-  scada: 'SCADA',
-  server: 'Server',
-  gateway: 'Gateway',
-  db: 'Database',
-  service: 'Service',
-  cctv: 'CCTV',
-  external: 'External',
-  district: 'District',
-};
+export const UNNAMED_DEVICE_LABEL = 'Unnamed device';
+
+const KIND_LABELS = new Map<string, string>([
+  ['scada', 'SCADA'],
+  ['server', 'Server'],
+  ['gateway', 'Gateway'],
+  ['db', 'Database'],
+  ['service', 'Service'],
+  ['cctv', 'CCTV'],
+  ['external', 'External'],
+  ['district', 'District'],
+]);
 
 export function normalizeNetworkSearchText(value: unknown): string {
   if (typeof value !== 'string') return '';
@@ -57,11 +63,11 @@ export function normalizeNetworkSearchText(value: unknown): string {
 export function networkKindLabel(kind: unknown): string {
   const raw = typeof kind === 'string' ? kind.trim() : '';
   if (!raw) return 'Device';
-  const known = KIND_LABELS[raw.toLowerCase()];
+  const known = KIND_LABELS.get(raw.toLowerCase());
   if (known) return known;
-  return raw
-    .replace(/[_-]+/g, ' ')
-    .replace(/\b\p{L}/gu, (letter) => letter.toUpperCase());
+  const words = raw.replace(/[_-]+/g, ' ').trim();
+  if (!words) return 'Device';
+  return words.replace(/\b\p{L}/gu, (letter) => letter.toUpperCase());
 }
 
 interface IndexedDevice {
@@ -77,6 +83,8 @@ interface IndexedDevice {
   redundancyGroup: string | null;
   pairSize: number;
   duplicateNameCount: number;
+  duplicateRowOrdinal: number;
+  duplicateRowCount: number;
   order: number;
 }
 
@@ -106,22 +114,38 @@ export function mappedNetworkAssets(assets: readonly Asset[] | null | undefined)
   return mapped;
 }
 
+function rowKeyOf(nameNorm: string, kindNorm: string): string {
+  return `${nameNorm}\u0000${kindNorm}`;
+}
+
+function deviceName(asset: Asset): string {
+  return cleanString(asset.name) || UNNAMED_DEVICE_LABEL;
+}
+
 function buildIndex(assets: readonly Asset[] | null | undefined): IndexedDevice[] {
   const mapped = mappedNetworkAssets(assets);
   const groupSizes = new Map<string, number>();
   const nameCounts = new Map<string, number>();
+  const rowCounts = new Map<string, number>();
   for (const asset of mapped) {
     const group = cleanString(asset.redundancy_group);
     if (group) groupSizes.set(group, (groupSizes.get(group) ?? 0) + 1);
-    const nameNorm = normalizeNetworkSearchText(cleanString(asset.name) || cleanString(asset.id));
+    const nameNorm = normalizeNetworkSearchText(deviceName(asset));
+    const kindNorm = normalizeNetworkSearchText(cleanString(asset.kind).toLowerCase());
     nameCounts.set(nameNorm, (nameCounts.get(nameNorm) ?? 0) + 1);
+    const rowKey = rowKeyOf(nameNorm, kindNorm);
+    rowCounts.set(rowKey, (rowCounts.get(rowKey) ?? 0) + 1);
   }
+  const rowOrdinals = new Map<string, number>();
   return mapped.map((asset, order) => {
-    const name = cleanString(asset.name) || cleanString(asset.id);
+    const name = deviceName(asset);
     const kind = cleanString(asset.kind).toLowerCase();
     const kindLabel = networkKindLabel(kind);
     const nameNorm = normalizeNetworkSearchText(name);
     const kindNorm = normalizeNetworkSearchText(kind);
+    const rowKey = rowKeyOf(nameNorm, kindNorm);
+    const duplicateRowOrdinal = (rowOrdinals.get(rowKey) ?? 0) + 1;
+    rowOrdinals.set(rowKey, duplicateRowOrdinal);
     const labelNorm = normalizeNetworkSearchText(kindLabel);
     const allNorm = [nameNorm, kindNorm, labelNorm].filter(Boolean).join(' ');
     const group = cleanString(asset.redundancy_group) || null;
@@ -138,6 +162,8 @@ function buildIndex(assets: readonly Asset[] | null | undefined): IndexedDevice[
       redundancyGroup: group,
       pairSize: group ? (groupSizes.get(group) ?? 1) : 1,
       duplicateNameCount: nameCounts.get(nameNorm) ?? 1,
+      duplicateRowOrdinal,
+      duplicateRowCount: rowCounts.get(rowKey) ?? 1,
       order,
     };
   });
@@ -169,7 +195,11 @@ function scoreDevice(
 function detailFor(device: IndexedDevice): string {
   const parts = [device.kindLabel];
   if (device.pairSize > 1) parts.push(`redundant pair (${device.pairSize} devices)`);
-  if (device.duplicateNameCount > 1) parts.push(`${device.duplicateNameCount} devices share this name`);
+  if (device.duplicateRowCount > 1) {
+    parts.push(`device ${device.duplicateRowOrdinal} of ${device.duplicateRowCount} with this name/type`);
+  } else if (device.duplicateNameCount > 1) {
+    parts.push(`${device.duplicateNameCount} devices share this name`);
+  }
   return parts.join(' · ');
 }
 
@@ -225,6 +255,8 @@ export function searchNetworkDevices(
     redundancyGroup: device.redundancyGroup,
     pairSize: device.pairSize,
     duplicateNameCount: device.duplicateNameCount,
+    duplicateRowOrdinal: device.duplicateRowOrdinal,
+    duplicateRowCount: device.duplicateRowCount,
   }));
   return {
     query: rawQuery,
