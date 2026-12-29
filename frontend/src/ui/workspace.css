@@ -205,7 +205,7 @@
 
 #menu .wsh-main {
   display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(240px, 0.78fr);
+  grid-template-columns: minmax(0, 1.25fr) minmax(280px, 0.85fr);
   align-content: start;
   align-items: start;
   column-gap: clamp(28px, 3vw, 44px);
@@ -215,9 +215,14 @@
   overflow-y: auto;
 }
 
+/* Shared `.wk-main > *` centers children in a 920px column; workspace spans the full grid. */
 #menu .wsh-main > * {
   grid-column: 1 / -1;
+  width: auto;
+  max-width: none;
   min-width: 0;
+  margin-right: 0;
+  margin-left: 0;
 }
 
 #menu .wsh-main > .wsh-rooms {
@@ -247,28 +252,27 @@
 #menu .wsh-head-text {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 6px;
   min-width: 0;
 }
 
 #menu .wsh-title {
   margin: 0;
   color: var(--text);
-  font-size: clamp(36px, 3.4vw, 48px);
+  font-size: clamp(34px, 3.2vw, 42px);
   font-weight: 700;
-  letter-spacing: -0.035em;
-  line-height: 0.95;
+  letter-spacing: -0.03em;
+  line-height: 1;
 }
 
 #menu .wsh-sub {
   margin: 0;
-  color: var(--text-3);
-  font-family: var(--font-mono);
-  font-size: 11px;
+  color: var(--text-2);
+  font-family: var(--font-ui);
+  font-size: 13px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  line-height: 1.35;
 }
 
 #menu .wsh-head .pg-head-actions {
@@ -313,20 +317,20 @@
   align-items: baseline;
   gap: 8px;
   margin-bottom: 12px;
-  padding-bottom: 9px;
+  padding-bottom: 8px;
   border-bottom: 1px solid var(--border);
 }
 
 #menu .wsh-sec-title {
   margin: 0;
-  color: var(--text-3);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
+  color: var(--text-2);
+  font-family: var(--font-ui);
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  letter-spacing: 0;
 }
 
+#menu .wsh-sr-only,
 #menu .wsh-count {
   position: absolute;
   width: 1px;
@@ -375,25 +379,6 @@
   border-radius: var(--radius-sm);
 }
 
-#menu .wsh-plate {
-  position: absolute;
-  top: 12px;
-  left: 14px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  pointer-events: none;
-}
-
-#menu .wsh-plate-no {
-  color: var(--text-3);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  line-height: 1;
-}
-
 #menu .wsh-room-open {
   display: flex;
   width: 100%;
@@ -410,7 +395,7 @@
 
 #menu .wsh-room-feature .wsh-room-open {
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 #menu .wsh-room-open:hover .wsh-preview {
@@ -457,8 +442,8 @@
 }
 
 #menu .wsh-room-feature .wsh-room-name {
-  font-size: 24px;
-  line-height: 1.15;
+  font-size: 22px;
+  line-height: 1.2;
 }
 
 #menu .wsh-room-row .wsh-room-name {
@@ -495,13 +480,11 @@
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   color: var(--text-2);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-family: var(--font-ui);
+  font-size: 12.5px;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   transition: color 0.12s ease;
 }
 
@@ -525,8 +508,8 @@
   grid-template-columns: 104px minmax(0, 1fr) 20px;
   align-items: center;
   gap: 16px;
-  min-height: 82px;
-  padding: 10px 2px;
+  min-height: 72px;
+  padding: 8px 2px;
 }
 
 #menu .wsh-room-row.is-custom .wsh-room-open {
@@ -703,100 +686,36 @@
   stroke-dasharray: 5 5;
 }
 
-/* ---------- tools: one visual building strip + compact ledger rows ---------- */
+/* ---------- tools: flat contextual ledger rows with small real illustrations ---------- */
 
 #menu .wsh-tool-list {
   display: flex;
   flex-direction: column;
+  margin-top: 40px;
+  border-top: 1px solid var(--border);
 }
 
 #menu .wsh-tool {
   position: relative;
   display: grid;
-  border-radius: var(--radius);
+  align-items: center;
+  border-radius: 0;
   color: var(--text);
   text-decoration: none;
   transition: background 0.12s ease, color 0.12s ease;
 }
 
-#menu .wsh-tool-building {
-  grid-template-columns: minmax(0, 1fr) 142px 16px;
-  grid-template-areas: 'body frame arrow';
-  align-items: center;
-  gap: 14px;
-  padding: 14px;
-  border: 1px solid var(--border);
-  background: var(--surface-1);
-}
-
-#menu .wsh-tool-building:hover {
-  border-color: var(--border-strong);
-}
-
-#menu .wsh-tool-building .wsh-tool-body {
-  grid-area: body;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-#menu .wsh-building-frame {
-  grid-area: frame;
-  display: block;
-  overflow: hidden;
-  aspect-ratio: 240 / 150;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--bg-deep);
-}
-
-#menu .wsh-tool-building .wsh-tool-arrow {
-  grid-area: arrow;
-  display: grid;
-  place-items: center;
-  color: var(--text-3);
-}
-
-#menu .wsh-tool-head {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 2px 8px;
-}
-
-#menu .wsh-tool-title {
-  color: var(--text);
-  font-size: 15px;
-  font-weight: 650;
-  letter-spacing: -0.01em;
-  line-height: 1.2;
-}
-
-#menu .wsh-tool-note {
-  color: var(--synthetic);
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-#menu .wsh-tool-desc {
-  color: var(--text-3);
-  font-size: 12.5px;
-  line-height: 1.4;
-}
-
 #menu .wsh-tool-row {
   grid-template-columns: 20px minmax(0, 1fr) 16px;
-  align-items: center;
   gap: 12px;
-  min-height: 66px;
-  padding: 12px 2px;
-  border-top: 1px solid var(--border);
-  border-radius: 0;
+  min-height: 68px;
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--border);
+}
+
+#menu .wsh-tool-row.wsh-tool-visual {
+  grid-template-columns: minmax(0, 1fr) 80px 16px;
+  gap: 14px;
 }
 
 #menu .wsh-tool-row .wsh-tool-icon {
@@ -808,12 +727,47 @@
 #menu .wsh-tool-row .wsh-tool-body {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   min-width: 0;
 }
 
-#menu .wsh-tool-row .wsh-tool-title {
+#menu .wsh-tool-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+
+#menu .wsh-tool-title {
+  color: var(--text);
   font-size: 14.5px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+
+#menu .wsh-tool-note {
+  color: var(--synthetic);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+#menu .wsh-tool-desc {
+  color: var(--text-3);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+#menu .wsh-building-frame {
+  display: block;
+  width: 80px;
+  overflow: hidden;
+  aspect-ratio: 240 / 150;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-deep);
 }
 
 #menu .wsh-tool-row .wsh-tool-arrow {
@@ -877,10 +831,6 @@
 
 #menu .wsh-bld-accent {
   fill: var(--synthetic);
-}
-
-#menu .wsh-tool-city {
-  margin-bottom: 8px;
 }
 
 #menu .wsh-city {
@@ -975,12 +925,10 @@
 
 #menu .wsh-prov-title {
   margin: 0;
-  color: var(--text-3);
-  font-family: var(--font-mono);
-  font-size: 10px;
+  color: var(--text-2);
+  font-family: var(--font-ui);
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
 }
 
 #menu .wsh-prov-text {
@@ -991,17 +939,10 @@
   line-height: 1.55;
 }
 
-/* narrow desktop / tablet: stack the building frame above its label so nothing clips */
-@media (min-width: 900px) and (max-width: 1320px) and (min-height: 501px) {
-  #menu .wsh-tool-building {
-    grid-template-columns: minmax(0, 1fr) 16px;
-    grid-template-areas: 'frame frame' 'body arrow';
-    gap: 12px;
-    padding: 12px;
-  }
-
-  #menu .wsh-building-frame {
-    width: 100%;
+/* wide desktop: keep the illustrated room and tool ledger in a calmer spread */
+@media (min-width: 1320px) {
+  #menu .wsh-main {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 }
 
@@ -1161,7 +1102,7 @@
   }
 
   #menu .wsh-sub {
-    font-size: 10.5px;
+    font-size: 12.5px;
   }
 
   #menu .wsh-head .pg-head-actions {
@@ -1263,93 +1204,9 @@
     transform: none;
   }
 
+  /* The compact shell already carries every destination in its top nav. */
   #menu .wsh-tools {
-    margin-top: 22px;
-  }
-
-  #menu .wsh-tool-list {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    column-gap: 0;
-  }
-
-  #menu .wsh-tool-city {
-    margin-bottom: 0;
-  }
-
-  #menu .wsh-tool-building {
-    grid-column: 1 / -1;
-    grid-template-columns: minmax(0, 1fr) 112px 16px;
-    gap: 10px;
-    min-height: 84px;
-    padding: 12px 2px 12px 0;
-    border: 0;
-    border-bottom: 1px solid var(--border);
-    border-radius: 0;
-    background: transparent;
-  }
-
-  #menu .wsh-tool-building:hover {
-    border-color: var(--border);
-  }
-
-  #menu .wsh-tool-building .wsh-tool-title {
-    font-size: 16px;
-  }
-
-  #menu .wsh-tool-building .wsh-building-frame {
-    border-color: var(--border);
-    background: var(--surface-1);
-  }
-
-  #menu .wsh-tool-row {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: 'icon' 'body';
-    align-content: start;
-    align-items: start;
-    gap: 8px;
-    min-height: 104px;
-    padding: 12px 12px 8px 0;
-    border-top: 0;
-  }
-
-  #menu .wsh-tool-row .wsh-tool-icon {
-    grid-area: icon;
-    width: 20px;
-    height: 20px;
-  }
-
-  #menu .wsh-tool-row .wsh-tool-body {
-    grid-area: body;
-    gap: 3px;
-  }
-
-  #menu .wsh-tool-row .wsh-tool-title {
-    font-size: 14px;
-  }
-
-  #menu .wsh-tool-row .wsh-tool-desc {
-    font-size: 12px;
-  }
-
-  #menu .wsh-tool-row .wsh-tool-arrow {
-    position: absolute;
-    top: 12px;
-    right: 4px;
-  }
-
-  #menu .wsh-tool-logs {
-    padding-right: 12px;
-    border-right: 1px solid var(--border);
-  }
-
-  #menu .wsh-tool-ai {
-    padding-right: 8px;
-    padding-left: 12px;
-  }
-
-  #menu .wsh-tool-ai .wsh-tool-arrow {
-    right: 0;
+    display: none;
   }
 
   #menu .wsh-prov {
@@ -1389,11 +1246,6 @@
   #menu .wsh-room-row {
     flex-basis: 188px;
     width: 188px;
-  }
-
-  #menu .wsh-tool-building {
-    grid-template-columns: minmax(0, 1fr) 92px 16px;
-    gap: 8px;
   }
 }
 
@@ -1480,8 +1332,12 @@
   }
 
   #menu .wsh-main > .wsh-tools {
+    display: block;
     grid-column: 2;
-    margin-top: 0;
+  }
+
+  #menu .wsh-tool-list {
+    margin-top: 36px;
   }
 
   #menu .wsh-main > .wsh-prov {

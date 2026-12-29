@@ -112,10 +112,11 @@ function toolLink(key: NavKey, jobs: LocaleJob[]): HTMLAnchorElement {
   link.title = t(NAV_DESCS[key]);
   const toolDescription = TOOL_COPY[key];
   const description = (): string => (toolDescription ? workspaceT(toolDescription) : t(NAV_DESCS[key]));
+  const thumb = key === 'city' ? renderCityThumb() : key === 'building' ? renderBuildingThumb() : null;
 
-  if (key === 'city') {
-    link.className = 'wsh-tool wsh-tool-building wsh-tool-city';
-    link.innerHTML = `
+  link.className = `wsh-tool wsh-tool-row wsh-tool-${key}${thumb ? ' wsh-tool-visual' : ''}`;
+  link.innerHTML = thumb
+    ? `
       <span class="wsh-tool-body">
         <span class="wsh-tool-head">
           <span class="wsh-tool-title"></span>
@@ -123,57 +124,17 @@ function toolLink(key: NavKey, jobs: LocaleJob[]): HTMLAnchorElement {
         </span>
         <span class="wsh-tool-desc"></span>
       </span>
-      <span class="wsh-building-frame wsh-city-frame" aria-hidden="true">${renderCityThumb()}</span>
+      <span class="wsh-building-frame" aria-hidden="true">${thumb}</span>
       <span class="wsh-tool-arrow" aria-hidden="true">${icon('arrowRight', 16)}</span>
-    `;
-    const title = link.querySelector<HTMLElement>('.wsh-tool-title')!;
-    const note = link.querySelector<HTMLElement>('.wsh-tool-note')!;
-    const desc = link.querySelector<HTMLElement>('.wsh-tool-desc')!;
-    title.textContent = t(NAV_LABELS[key]);
-    note.textContent = t('context.kindSynthetic');
-    desc.textContent = description();
-    trackLocale(jobs, link, 'title', () => t(NAV_DESCS[key]));
-    trackLocale(jobs, title, null, () => t(NAV_LABELS[key]));
-    trackLocale(jobs, note, null, () => t('context.kindSynthetic'));
-    trackLocale(jobs, desc, null, description);
-    return link;
-  }
-
-  if (key === 'building') {
-    link.className = 'wsh-tool wsh-tool-building';
-    link.innerHTML = `
+    `
+    : `
+      <span class="wsh-tool-icon" aria-hidden="true">${icon(item.key, 18)}</span>
       <span class="wsh-tool-body">
-        <span class="wsh-tool-head">
-          <span class="wsh-tool-title"></span>
-          <span class="wsh-tool-note"></span>
-        </span>
+        <span class="wsh-tool-title"></span>
         <span class="wsh-tool-desc"></span>
       </span>
-      <span class="wsh-building-frame" aria-hidden="true">${renderBuildingThumb()}</span>
       <span class="wsh-tool-arrow" aria-hidden="true">${icon('arrowRight', 16)}</span>
     `;
-    const title = link.querySelector<HTMLElement>('.wsh-tool-title')!;
-    const note = link.querySelector<HTMLElement>('.wsh-tool-note')!;
-    const desc = link.querySelector<HTMLElement>('.wsh-tool-desc')!;
-    title.textContent = t(NAV_LABELS[key]);
-    note.textContent = t('context.kindSynthetic');
-    desc.textContent = description();
-    trackLocale(jobs, link, 'title', () => t(NAV_DESCS[key]));
-    trackLocale(jobs, title, null, () => t(NAV_LABELS[key]));
-    trackLocale(jobs, note, null, () => t('context.kindSynthetic'));
-    trackLocale(jobs, desc, null, description);
-    return link;
-  }
-
-  link.className = `wsh-tool wsh-tool-row wsh-tool-${key}`;
-  link.innerHTML = `
-    <span class="wsh-tool-icon" aria-hidden="true">${icon(item.key, 18)}</span>
-    <span class="wsh-tool-body">
-      <span class="wsh-tool-title"></span>
-      <span class="wsh-tool-desc"></span>
-    </span>
-    <span class="wsh-tool-arrow" aria-hidden="true">${icon('arrowRight', 16)}</span>
-  `;
   const title = link.querySelector<HTMLElement>('.wsh-tool-title')!;
   const desc = link.querySelector<HTMLElement>('.wsh-tool-desc')!;
   title.textContent = t(NAV_LABELS[key]);
@@ -181,6 +142,11 @@ function toolLink(key: NavKey, jobs: LocaleJob[]): HTMLAnchorElement {
   trackLocale(jobs, link, 'title', () => t(NAV_DESCS[key]));
   trackLocale(jobs, title, null, () => t(NAV_LABELS[key]));
   trackLocale(jobs, desc, null, description);
+  const note = link.querySelector<HTMLElement>('.wsh-tool-note');
+  if (note) {
+    note.textContent = t('context.kindSynthetic');
+    trackLocale(jobs, note, null, () => t('context.kindSynthetic'));
+  }
   return link;
 }
 
@@ -188,18 +154,15 @@ function buildToolsSection(jobs: LocaleJob[]): HTMLElement {
   const section = document.createElement('section');
   section.className = 'wsh-tools';
   section.setAttribute('aria-labelledby', 'wk-tools-heading');
-  const head = document.createElement('div');
-  head.className = 'wsh-sec-head';
   const title = document.createElement('h2');
-  title.className = 'wsh-sec-title';
+  title.className = 'wsh-sr-only';
   title.id = 'wk-tools-heading';
   title.textContent = t('workspace.tools');
   trackLocale(jobs, title, null, () => t('workspace.tools'));
-  head.append(title);
   const list = document.createElement('div');
   list.className = 'wsh-tool-list';
   list.append(toolLink('city', jobs), toolLink('building', jobs), toolLink('logs', jobs), toolLink('ai', jobs));
-  section.append(head, list);
+  section.append(title, list);
   return section;
 }
 
@@ -264,7 +227,6 @@ function fillRoomMeta(target: HTMLElement, space: SpaceDef): void {
 
 function featuredRoom(
   space: SpaceDef,
-  index: number,
   onOpen: (id: string) => void,
   onEdit: (id: string) => void,
   onDelete: (id: string) => void,
@@ -282,7 +244,6 @@ function featuredRoom(
   open.innerHTML = `
     <span class="wsh-preview wsh-preview-feature">
       ${localizedRoomPreview(space.components)}
-      <span class="wsh-plate" aria-hidden="true"><span class="wsh-plate-no">${String(index + 1).padStart(2, '0')}</span></span>
     </span>
     <span class="wsh-room-info">
       <span class="wsh-room-top">
@@ -547,7 +508,7 @@ export function renderMenu(
     list.append(empty);
   } else {
     list.append(
-      featuredRoom(spaces[0], 0, callbacks.onOpen, callbacks.onEditSpace, removeSpace, jobs),
+      featuredRoom(spaces[0], callbacks.onOpen, callbacks.onEditSpace, removeSpace, jobs),
     );
     if (spaces.length > 1) {
       const more = document.createElement('div');
