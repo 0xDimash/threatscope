@@ -65,6 +65,8 @@ import {
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const COMPACT_QUERY = '(max-width: 640px)';
+const SHORT_LANDSCAPE_QUERY =
+  '(max-width: 1080px) and (max-height: 500px) and (orientation: landscape)';
 let instanceCount = 0;
 /**
  * Bounded route memory: at most one small, validated snapshot per host element. It stays in
@@ -1389,9 +1391,10 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
     asterSelectedFloor = 'L0';
     rememberedCity.delete(host);
     applyFilters(false);
-    const focusTarget = window.matchMedia(COMPACT_QUERY).matches
-      ? categorySelect
-      : categoryButtons.get('all');
+    const nativeFilters =
+      window.matchMedia(COMPACT_QUERY).matches ||
+      window.matchMedia(SHORT_LANDSCAPE_QUERY).matches;
+    const focusTarget = nativeFilters ? categorySelect : categoryButtons.get('all');
     focusTarget?.focus({ preventScroll: true });
     announce(cityT('city.announce.reset', { visible: totalEvents, total: totalEvents }));
   }
