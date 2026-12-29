@@ -26,8 +26,11 @@ import {
   type GuidedDemoTopic,
 } from './guidedDemoModel';
 import { guidedDemoScene } from './guidedDemoScenes';
+import { guideText } from './guideMessages';
 import { parseReplayLink } from './replayLink';
 import { parseRoute } from './shellRoutes';
+
+const LOCALES = ['en', 'ru', 'kk'] as const;
 
 type Fs = { readFileSync(path: string, encoding: 'utf8'): string };
 const fs = (await import('node:' + 'fs')) as Fs;
@@ -36,8 +39,9 @@ const read = (rel: string): string => fs.readFileSync(`${cwd}/${rel}`, 'utf8');
 const componentSource = read('src/ui/guidedDemo.ts');
 const modelSource = read('src/ui/guidedDemoModel.ts');
 const scenesSource = read('src/ui/guidedDemoScenes.ts');
+const messagesSource = read('src/ui/guideMessages.ts');
 const css = read('src/ui/guidedDemo.css');
-const allSources = componentSource + modelSource + scenesSource;
+const allSources = componentSource + modelSource + scenesSource + messagesSource;
 
 let failures = 0;
 function check(name: string, ok: boolean, detail?: string): void {
@@ -73,26 +77,50 @@ check('imports its scoped stylesheet from ui/', componentSource.includes("import
 eq(GUIDED_DEMO_TOPICS, ['workspace', 'building', 'city', 'logs', 'replay'], 'topic order and names');
 check('step interval is positive and finite', GUIDED_DEMO_STEP_MS > 0 && Number.isFinite(GUIDED_DEMO_STEP_MS));
 
-const seenCaptions = new Set<string>();
-for (const topic of GUIDED_DEMO_TOPICS) {
-  const def = topicDef(topic);
-  check(`${topic}: 2–3 steps`, def.steps.length >= 2 && def.steps.length <= 3, `${def.steps.length} steps`);
-  check(`${topic}: label, badge and note present`, def.label.length > 0 && def.badge.length > 0 && def.note.length > 0);
-  check(`${topic}: note is short`, def.note.length <= 110, `${def.note.length} chars`);
-  for (const [index, step] of def.steps.entries()) {
-    check(`${topic} step ${index + 1}: concise caption`, step.caption.length > 0 && step.caption.length <= 72, `${step.caption.length} chars`);
-    check(`${topic} step ${index + 1}: caption is unique`, !seenCaptions.has(step.caption));
-    seenCaptions.add(step.caption);
-    check(`${topic} step ${index + 1}: visual description present`, step.visual.length > 0);
+for (const locale of LOCALES) {
+  const seenCaptions = new Set<string>();
+  for (const topic of GUIDED_DEMO_TOPICS) {
+    const def = topicDef(topic, locale);
+    check(`${locale}/${topic}: 2–3 steps`, def.steps.length >= 2 && def.steps.length <= 3, `${def.steps.length} steps`);
+    check(
+      `${locale}/${topic}: label, badge and note present`,
+      def.label.length > 0 && def.badge.length > 0 && def.note.length > 0,
+    );
+    check(`${locale}/${topic}: note is short`, def.note.length <= 135, `${def.note.length} chars`);
+    for (const [index, step] of def.steps.entries()) {
+      check(
+        `${locale}/${topic} step ${index + 1}: concise caption`,
+        step.caption.length > 0 && step.caption.length <= 95,
+        `${step.caption.length} chars`,
+      );
+      check(`${locale}/${topic} step ${index + 1}: caption is unique`, !seenCaptions.has(step.caption));
+      seenCaptions.add(step.caption);
+      check(`${locale}/${topic} step ${index + 1}: visual description present`, step.visual.length > 0);
+    }
   }
 }
 
 // ---------- route links: only existing routes; city has none ----------
-eq(topicDef('workspace').link, { href: '#/', label: 'Open workspace' }, 'workspace link');
-eq(topicDef('building').link, { href: '#/building', label: 'Open synthetic office' }, 'building link');
-eq(topicDef('logs').link, { href: '#/logs', label: 'Open local log preview' }, 'logs link');
-eq(topicDef('replay').link, { href: '?replay=demo&at=32#/space/room', label: 'Open paused at 32 s' }, 'replay link');
-eq(topicDef('city').link, null, 'city has no link until a city view exists');
+eq(topicDef('workspace', 'en').link, { href: '#/', label: 'Open workspace' }, 'workspace link (EN)');
+eq(topicDef('building', 'en').link, { href: '#/building', label: 'Open synthetic office' }, 'building link (EN)');
+eq(topicDef('logs', 'en').link, { href: '#/logs', label: 'Open local log preview' }, 'logs link (EN)');
+eq(
+  topicDef('replay', 'en').link,
+  { href: '?replay=demo&at=32#/space/room', label: 'Open paused at 32 s' },
+  'replay link (EN)',
+);
+for (const locale of LOCALES) {
+  eq(topicDef('city', locale).link, null, `${locale}: city has no link until a city view is integrated`);
+  for (const [topic, href] of [
+    ['workspace', '#/'],
+    ['building', '#/building'],
+    ['logs', '#/logs'],
+    ['replay', '?replay=demo&at=32#/space/room'],
+  ] as const) {
+    const link = topicDef(topic, locale).link;
+    check(`${locale}/${topic}: link href is exact and label is non-empty`, link?.href === href && !!link.label);
+  }
+}
 check('workspace link parses', parseRoute('#/').name === 'workspace');
 check('building link parses', parseRoute('#/building').name === 'building');
 check('logs link parses', parseRoute('#/logs').name === 'logs');
@@ -102,7 +130,15 @@ check(
 );
 const hrefs = [...modelSource.matchAll(/href:\s*'([^']+)'/g)].map((m) => m[1]);
 eq(hrefs, ['#/', '#/building', '#/logs', '?replay=demo&at=32#/space/room'], 'module links are only the four existing routes');
-check('city copy is concept-only and points out no route', /Concept only/.test(topicDef('city').badge) && /not in this build, so there is no link/.test(topicDef('city').note));
+for (const locale of LOCALES) {
+  const city = topicDef('city', locale);
+  check(
+    `${locale}: city copy is concept-only, not integrated and points out no route`,
+    /concept|концепц/i.test(city.badge) &&
+      /not integrated|no link|не интегрирован|ссылки нет|интеграцияланбаған|сілтеме жоқ/i.test(city.note) &&
+      !/#\/city/.test(JSON.stringify(city)),
+  );
+}
 
 // ---------- topic parsing degrades gracefully ----------
 for (const [label, value] of [
@@ -128,6 +164,7 @@ eq([stepCount('workspace'), stepCount('building'), stepCount('city'), stepCount(
 eq(stepAt('workspace', -4).caption, topicDef('workspace').steps[0].caption, 'stepAt clamps low');
 eq(stepAt('workspace', 99).caption, topicDef('workspace').steps[2].caption, 'stepAt clamps high');
 eq(stepAt('workspace', Number.NaN).caption, topicDef('workspace').steps[0].caption, 'stepAt handles NaN');
+eq(stepAt('workspace', 0, 'ru').caption, topicDef('workspace', 'ru').steps[0].caption, 'stepAt accepts locale');
 
 // ---------- topic switching resets and pauses ----------
 const state = { topic: 'workspace' as const, step: 2, playing: true };
@@ -192,55 +229,63 @@ for (const topic of GUIDED_DEMO_TOPICS) {
   );
 }
 
-// ---------- scenes: self-contained original SVG per topic/step ----------
-for (const topic of GUIDED_DEMO_TOPICS) {
-  const frames = [0, 1, 2].map((step) => guidedDemoScene(topic, step));
-  check(`${topic}: each step has a distinct frame`, new Set(frames).size === 3);
-  for (const [step, svg] of frames.entries()) {
-    const label = `${topic} step ${step + 1}`;
-    check(`${label}: is an inline SVG with a viewBox`, svg.startsWith('<svg ') && svg.includes('viewBox="0 0 320 184"') && svg.endsWith('</svg>'));
-    check(`${label}: hidden from AT (frame carries the label)`, svg.includes('aria-hidden="true"') && svg.includes('focusable="false"'));
-    check(
-      `${label}: no links, media, scripts or external references`,
-      !/<a[\s>]/i.test(svg) &&
-        !/<image|<script|<foreignObject|<iframe|<audio|<video|<use/i.test(svg) &&
-        !/(?:href|src)\s*=/i.test(svg) &&
-        !/url\(|@import/i.test(svg) &&
-        !/\son[a-z]+\s*=/i.test(svg),
-    );
-    check(`${label}: no user-like data (IPs, emails, tokens)`, !/\b\d{1,3}(?:\.\d{1,3}){3}\b/.test(svg) && !/@/.test(svg) && !/password|secret|token/i.test(svg));
+// ---------- scenes: self-contained original SVG per topic/step in EN/RU/KK ----------
+for (const locale of LOCALES) {
+  for (const topic of GUIDED_DEMO_TOPICS) {
+    const frames = [0, 1, 2].map((step) => guidedDemoScene(topic, step, locale));
+    check(`${locale}/${topic}: each step has a distinct frame`, new Set(frames).size === 3);
+    for (const [step, svg] of frames.entries()) {
+      const label = `${locale}/${topic} step ${step + 1}`;
+      check(`${label}: is an inline SVG with a viewBox`, svg.startsWith('<svg ') && svg.includes('viewBox="0 0 320 184"') && svg.endsWith('</svg>'));
+      check(`${label}: hidden from AT (frame carries the label)`, svg.includes('aria-hidden="true"') && svg.includes('focusable="false"'));
+      check(
+        `${label}: no links, media, scripts or external references`,
+        !/<a[\s>]/i.test(svg) &&
+          !/<image|<script|<foreignObject|<iframe|<audio|<video|<use/i.test(svg) &&
+          !/(?:href|src)\s*=/i.test(svg) &&
+          !/url\(|@import/i.test(svg) &&
+          !/\son[a-z]+\s*=/i.test(svg),
+      );
+      check(`${label}: no user-like data (IPs, emails, tokens)`, !/\b\d{1,3}(?:\.\d{1,3}){3}\b/.test(svg) && !/@/.test(svg) && !/password|secret|token/i.test(svg));
+    }
+    check(`${locale}/${topic}: out-of-range steps clamp`, guidedDemoScene(topic, -1, locale) === frames[0] && guidedDemoScene(topic, 99, locale) === frames[2]);
   }
-  check(`${topic}: out-of-range steps clamp`, guidedDemoScene(topic, -1) === frames[0] && guidedDemoScene(topic, 99) === frames[2]);
 }
 check('unknown topic clamps to workspace scene', guidedDemoScene('nope' as GuidedDemoTopic, 0) === guidedDemoScene('workspace', 0));
-check(
-  'replay frames show the fixture badge and scrubbed 32 s state',
-  [0, 1, 2].every((s) => guidedDemoScene('replay', s).includes('SIMULATED DEMO')) &&
-    guidedDemoScene('replay', 0).includes('00:00 / 00:59') &&
-    guidedDemoScene('replay', 1).includes('00:12 / 00:59') &&
-    guidedDemoScene('replay', 2).includes('00:32 / 00:59') &&
-    guidedDemoScene('replay', 2).includes('32 s'),
-);
-check(
-  'city frames stay concept-labelled with no route',
-  [0, 1, 2].every((s) => /CONCEPT/i.test(guidedDemoScene('city', s))) && guidedDemoScene('city', 2).includes('Site A → Site B'),
-);
-check(
-  'building frame names the tower fictional',
-  [0, 1, 2].every((s) => guidedDemoScene('building', s).includes('FICTIONAL TOWER')),
-);
-check(
-  'workspace frames cover open a room and add a room',
-  guidedDemoScene('workspace', 1).includes('Room open') &&
-    guidedDemoScene('workspace', 2).includes('New room') &&
-    guidedDemoScene('workspace', 0).includes('Select a room'),
-);
-check(
-  'logs frames cover sample preview rows and local-only boundary',
-  guidedDemoScene('logs', 0).includes('Load sample') &&
-    guidedDemoScene('logs', 1).includes('phishing') &&
-    guidedDemoScene('logs', 2).includes('Nothing uploaded'),
-);
+
+for (const locale of LOCALES) {
+  check(
+    `${locale}: replay frames show locale fixture badge and exact scrubbed 32 s state`,
+    [0, 1, 2].every((s) => guidedDemoScene('replay', s, locale).includes(guideText('gd.svg.simulatedDemo', locale))) &&
+      guidedDemoScene('replay', 0, locale).includes('00:00 / 00:59') &&
+      guidedDemoScene('replay', 1, locale).includes('00:12 / 00:59') &&
+      guidedDemoScene('replay', 2, locale).includes('00:32 / 00:59') &&
+      guidedDemoScene('replay', 2, locale).includes(guideText('gd.svg.seconds32', locale)),
+  );
+  check(
+    `${locale}: city frames stay concept-labelled with localized site names and no route`,
+    [0, 1, 2].every((s) => guidedDemoScene('city', s, locale).includes(guideText('gd.svg.conceptPreview', locale)) || guidedDemoScene('city', s, locale).includes(guideText('gd.svg.conceptOnly', locale))) &&
+      guidedDemoScene('city', 2, locale).includes(`${guideText('gd.svg.siteA', locale)} → ${guideText('gd.svg.siteB', locale)}`) &&
+      !/#\/city/.test(guidedDemoScene('city', 2, locale)),
+  );
+  check(
+    `${locale}: building frame names the tower fictional`,
+    [0, 1, 2].every((s) => guidedDemoScene('building', s, locale).includes(guideText('gd.svg.fictionalTower', locale))),
+  );
+  check(
+    `${locale}: workspace frames cover open a room and add a room`,
+    guidedDemoScene('workspace', 1, locale).includes(guideText('gd.svg.roomOpen', locale)) &&
+      guidedDemoScene('workspace', 2, locale).includes(guideText('gd.svg.newRoom', locale)) &&
+      guidedDemoScene('workspace', 0, locale).includes(guideText('gd.svg.selectRoom', locale)),
+  );
+  const logsFrames = [0, 1, 2].map((s) => guidedDemoScene('logs', s, locale));
+  check(
+    `${locale}: logs frames keep raw record fields and local-only boundary`,
+    logsFrames[0].includes(guideText('gd.svg.loadSample', locale)) &&
+      ['port_scan', 'phishing', 'anomaly', 'medium', 'high', 'low'].every((token) => logsFrames[1].includes(token) && logsFrames[2].includes(token)) &&
+      logsFrames[2].includes(guideText('gd.svg.nothingUploaded', locale)),
+  );
+}
 
 // ---------- source guards: local only, no persistence, opt-in playback ----------
 const forbiddenSource: ReadonlyArray<readonly [string, RegExp]> = [
@@ -259,14 +304,15 @@ const forbiddenSource: ReadonlyArray<readonly [string, RegExp]> = [
   ['setTimeout', /\bsetTimeout\s*\(/],
   ['audio or video', /new\s+Audio|\.play\s*\(|<audio|<video/i],
   ['telemetry APIs', /analytics|\bgtag\b|trackEvent|reportEvent/i],
-  ['marketing copy', /upgrade|subscribe|newsletter|limited offer/i],
+  ['marketing copy', /\bupgrade\b|\bsubscribe\b|newsletter|limited offer/i],
   ['unshipped promises', /under development|coming soon/i],
 ];
 for (const [name, pattern] of forbiddenSource) {
   check(`source avoids ${name}`, !pattern.test(allSources));
 }
-const liveMentions = [...modelSource.matchAll(/.{0,12}live traffic/gi)].map((m) => m[0]);
-check('replay note keeps the honest "not live traffic" caveat', /not live traffic/.test(modelSource));
+const enReplayNote = guideText('gd.topic.replay.note', 'en');
+const liveMentions = [...allSources.matchAll(/.{0,12}live traffic/gi)].map((m) => m[0]);
+check('replay note keeps the honest "not live traffic" caveat', /not live traffic/.test(enReplayNote));
 check('live traffic is only mentioned as a negation', liveMentions.length > 0 && liveMentions.every((m) => /not live traffic/i.test(m)));
 check('playback uses one interval constant and clears it', /GUIDED_DEMO_STEP_MS/.test(componentSource) && /clearInterval\(timer\)/.test(componentSource));
 check(
@@ -278,18 +324,40 @@ check(
 );
 check('timers and renders stop when disposed', /let disposed = false;/.test(componentSource) && /if \(disposed\) return;/.test(componentSource));
 check(
-  'cleanup clears timer, aborts listeners and removes its own root',
-  /clearTimer\(\);\s*controller\.abort\(\);\s*root\.remove\(\);/.test(componentSource),
+  'cleanup clears timer, unsubscribes locale, aborts listeners and removes its own root',
+  /clearTimer\(\);\s*stopLocale\(\);\s*controller\.abort\(\);\s*root\.remove\(\);/.test(componentSource),
 );
 check(
-  'module imports only its own stylesheet, model and scenes',
+  'module imports only its stylesheet, i18n helpers, guide messages, model and scenes',
   JSON.stringify([...componentSource.matchAll(/^import [^;]+ from '(\.[^']+)';/gm)].map((m) => m[1])) ===
-    JSON.stringify(['./guidedDemoModel', './guidedDemoScenes']) &&
+    JSON.stringify(['../i18n', './guideMessages', './guidedDemoModel', './guidedDemoScenes']) &&
     (componentSource.match(/^import '\.\/[^']+';$/m) ?? [])[0] === "import './guidedDemo.css';" &&
     !/^\s*import .*['"](?:\.\/productGuide|\.\/shellRoutes|\.\.\/main|\.\/menu|\.\/buildingPage)/m.test(componentSource),
 );
 check('only the SVG stage uses innerHTML, with generated constant markup', componentSource.match(/\.innerHTML\s*=/g)?.length === 1 && componentSource.includes('stage.innerHTML = guidedDemoScene('));
 check('captions use text nodes, not HTML', componentSource.includes('document.createTextNode(step.caption)') && /node\('a', 'gd-link', def\.link\.label\)/.test(componentSource));
+
+// ---------- localized update while open: no state/timer reset on locale change ----------
+check(
+  'component initializes locale from getLocale and subscribes to changes',
+  /let locale: Locale = getLocale\(\);/.test(componentSource) &&
+    /const stopLocale = subscribeLocale\(\(next\) => \{[\s\S]*?locale = next;\s*render\(\);/.test(componentSource),
+);
+const localeHandler = componentSource.match(/const stopLocale = subscribeLocale\(\(next\) => \{([\s\S]*?)\n  \}\);/)?.[1] ?? '';
+check(
+  'locale change only re-renders in place (never clears timer, disposes or resets state)',
+  localeHandler.includes('locale = next;') &&
+    localeHandler.includes('render();') &&
+    !/\bclearTimer\b|\bdisposeDemo\b|\bstate\s*=|\broot\.remove\b|\bstop\(/.test(localeHandler),
+);
+check(
+  'render resolves localized topic/step/scene and keys caches by locale',
+  componentSource.includes('const def = topicDef(state.topic, locale);') &&
+    componentSource.includes('const step = stepAt(state.topic, safeStep, locale);') &&
+    componentSource.includes('const nextSceneKey = `${locale}:${state.topic}:${safeStep}`;') &&
+    componentSource.includes('guidedDemoScene(state.topic, safeStep, locale)') &&
+    /if \(timer !== null\) return;/.test(componentSource),
+);
 
 // ---------- accessibility + keyboard wiring ----------
 const accessibility: ReadonlyArray<readonly [string, RegExp]> = [
@@ -303,7 +371,7 @@ const accessibility: ReadonlyArray<readonly [string, RegExp]> = [
   ['illustrative frame labelled as image', /role', 'img'/],
   ['live caption', /aria-live', 'polite'/],
   ['atomic live caption', /aria-atomic', 'true'/],
-  ['screen-reader step prefix', /Step \$\{safeStep \+ 1\} of \$\{total\}: /],
+  ['localized screen-reader step prefix', /gd\.stepPrefix/],
   ['aria-disabled bounds instead of dropping focus', /setAttribute\('aria-disabled', 'true'\)/],
   ['ArrowRight tab navigation', /case 'ArrowRight':/],
   ['ArrowLeft tab navigation', /case 'ArrowLeft':/],
@@ -311,11 +379,16 @@ const accessibility: ReadonlyArray<readonly [string, RegExp]> = [
   ['End tab navigation', /case 'End':/],
   ['tab focus follows selection', /focusTab\(nextTopic\)/],
   ['pause when tab hidden', /document\.hidden/],
+  ['localized root and tablist labels', /tr\('gd\.rootAria'\)/],
+  ['localized tablist label key', /tr\('gd\.tabsAria'\)/],
+  ['localized step count', /tr\('gd\.stepCount'/],
+  ['localized control labels and aria', /tr\('gd\.previousAria'\)/],
+  ['localized play/pause aria', /tr\('gd\.pauseAria'\)/],
 ];
 for (const [name, pattern] of accessibility) {
   check(`component has ${name}`, pattern.test(componentSource));
 }
-check('visual alt text is updated per step', /stage\.setAttribute\('aria-label', `\$\{def\.badge\} preview, step/.test(componentSource));
+check('visual alt text is updated per step', /stage\.setAttribute\(\s*'aria-label',\s*tr\('gd\.stageAria'/.test(componentSource));
 check('link element is omitted entirely when a topic has no link', /linkRow\.replaceChildren\(\);\s*if \(!def\.link\) return;/.test(componentSource));
 
 // ---------- scoped CSS: every rule under .gd, tokens with fallbacks, static reduced motion ----------
@@ -372,6 +445,7 @@ check('empty link row collapses', /\.gd-link-row:empty\s*\{\s*display:\s*none;/.
 check('reduced-motion block comes after animations so it wins', css.lastIndexOf('@media (prefers-reduced-motion: reduce)') > css.lastIndexOf('@keyframes'));
 check('caption reserves space to avoid control jumps', /\.gd-caption\s*\{[^}]*min-height:\s*2\.9em/.test(css));
 check('visually hidden helper for screen-reader prefix', /\.gd-sr\s*\{[^}]*clip-path:\s*inset\(50%\)/.test(css));
+check('lock bar text has a compact size for translated warnings', /\.gd-s-lock\s*\{\s*font-size:\s*8\.5px;/.test(css));
 
 if (failures > 0) throw new Error(`${failures} guided demo check(s) failed`);
 console.log('guidedDemo: ok');

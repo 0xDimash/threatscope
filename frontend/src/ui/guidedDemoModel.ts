@@ -3,9 +3,13 @@
  * walkthroughs that explain how a ThreatScope surface works. No DOM, no clock, no network, so the
  * whole step/playback contract is covered by `guidedDemo.test.ts`.
  *
- * Nothing here touches user data, backend state or saved preferences. The `city` topic is a
- * concept only and deliberately has no route link until a city view exists.
+ * Nothing here touches user data, backend state or saved preferences. Copy is looked up from the
+ * isolated EN/RU/KK `guideMessages` dictionaries for the requested/active locale (default
+ * `getLocale()`). The `city` topic is a concept only and deliberately has no route link until a
+ * city view is integrated.
  */
+import { getLocale, type Locale } from '../i18n';
+import { guideText, type GuideMessageKey } from './guideMessages';
 
 export type GuidedDemoTopic = 'workspace' | 'building' | 'city' | 'logs' | 'replay';
 
@@ -38,110 +42,78 @@ export interface GuidedDemoTopicDef {
   readonly link: GuidedDemoLink | null;
 }
 
-const TOPICS: Record<GuidedDemoTopic, GuidedDemoTopicDef> = {
+interface GuidedDemoStepKeys {
+  readonly caption: GuideMessageKey;
+  readonly visual: GuideMessageKey;
+}
+
+interface GuidedDemoLinkMeta {
+  readonly href: string;
+  readonly labelKey: GuideMessageKey;
+}
+
+interface GuidedDemoTopicMeta {
+  readonly labelKey: GuideMessageKey;
+  readonly badgeKey: GuideMessageKey;
+  readonly noteKey: GuideMessageKey;
+  readonly link: GuidedDemoLinkMeta | null;
+  readonly steps: readonly GuidedDemoStepKeys[];
+}
+
+const TOPIC_META: Record<GuidedDemoTopic, GuidedDemoTopicMeta> = {
   workspace: {
-    id: 'workspace',
-    label: 'Workspace',
-    badge: 'Illustrative',
-    note: 'Example only — your rooms keep their own names.',
-    link: { href: '#/', label: 'Open workspace' },
+    labelKey: 'gd.topic.workspace',
+    badgeKey: 'gd.badge.illustrative',
+    noteKey: 'gd.topic.workspace.note',
+    link: { href: '#/', labelKey: 'gd.topic.workspace.link' },
     steps: [
-      {
-        caption: 'Workspace lists your rooms and saved layouts.',
-        visual: 'A room list with Built-in room and Room B beside an empty preview pane.',
-      },
-      {
-        caption: 'Select a room row to open it.',
-        visual: 'A pointer selects Built-in room; the row is highlighted and the room opens in the preview pane.',
-      },
-      {
-        caption: 'Choose New space to add your own room.',
-        visual: 'A pointer clicks New space and a new room row appears in the list.',
-      },
+      { caption: 'gd.topic.workspace.step1.caption', visual: 'gd.topic.workspace.step1.visual' },
+      { caption: 'gd.topic.workspace.step2.caption', visual: 'gd.topic.workspace.step2.visual' },
+      { caption: 'gd.topic.workspace.step3.caption', visual: 'gd.topic.workspace.step3.visual' },
     ],
   },
   building: {
-    id: 'building',
-    label: 'Building',
-    badge: 'Illustrative',
-    note: 'Synthetic office — fictional tower, not a real facility.',
-    link: { href: '#/building', label: 'Open synthetic office' },
+    labelKey: 'gd.topic.building',
+    badgeKey: 'gd.badge.illustrative',
+    noteKey: 'gd.topic.building.note',
+    link: { href: '#/building', labelKey: 'gd.topic.building.link' },
     steps: [
-      {
-        caption: 'Open Building to view the fictional office tower.',
-        visual: 'A fictional four-floor tower beside an empty floor bar and floor view.',
-      },
-      {
-        caption: 'Pick a floor in the floor bar beside the scene.',
-        visual: 'A pointer picks Floor 2; the Floor 2 button and the second tower floor are highlighted.',
-      },
-      {
-        caption: 'Click a room on that floor to inspect it.',
-        visual: 'A pointer selects Room 2A; the selected readout names Floor 2 and Room 2A.',
-      },
+      { caption: 'gd.topic.building.step1.caption', visual: 'gd.topic.building.step1.visual' },
+      { caption: 'gd.topic.building.step2.caption', visual: 'gd.topic.building.step2.visual' },
+      { caption: 'gd.topic.building.step3.caption', visual: 'gd.topic.building.step3.visual' },
     ],
   },
   city: {
-    id: 'city',
-    label: 'City',
-    badge: 'Concept only',
-    note: 'Concept preview — the city view is not in this build, so there is no link.',
+    labelKey: 'gd.topic.city',
+    badgeKey: 'gd.badge.concept',
+    noteKey: 'gd.topic.city.note',
     link: null,
     steps: [
-      {
-        caption: 'Concept: the city view maps sites as buildings and events as links.',
-        visual: 'Three sites drawn as buildings with dashed event links between them.',
-      },
-      {
-        caption: 'Concept: selecting a link would highlight that event and both sites.',
-        visual: 'A pointer selects the dashed link between Site A and Site B; the link and both sites highlight.',
-      },
-      {
-        caption: 'Concept: a readout would name the event link and both endpoints.',
-        visual: 'A selected-link readout names Site A and Site B while their link stays highlighted.',
-      },
+      { caption: 'gd.topic.city.step1.caption', visual: 'gd.topic.city.step1.visual' },
+      { caption: 'gd.topic.city.step2.caption', visual: 'gd.topic.city.step2.visual' },
+      { caption: 'gd.topic.city.step3.caption', visual: 'gd.topic.city.step3.visual' },
     ],
   },
   logs: {
-    id: 'logs',
-    label: 'Logs',
-    badge: 'Illustrative',
-    note: 'Example only — synthetic preview in browser memory; nothing is sent or saved.',
-    link: { href: '#/logs', label: 'Open local log preview' },
+    labelKey: 'gd.topic.logs',
+    badgeKey: 'gd.badge.illustrative',
+    noteKey: 'gd.topic.logs.note',
+    link: { href: '#/logs', labelKey: 'gd.topic.logs.link' },
     steps: [
-      {
-        caption: 'Open Logs and choose the synthetic sample or a local file.',
-        visual: 'A pointer clicks Load sample beside an empty local preview pane.',
-      },
-      {
-        caption: 'Preview rows in browser memory; filter by type or severity.',
-        visual: 'Three preview rows appear and a pointer selects the severity filter.',
-      },
-      {
-        caption: 'Nothing uploads; the scene and risk scores stay unchanged.',
-        visual: 'The preview is marked local only and a lock bar says nothing is uploaded.',
-      },
+      { caption: 'gd.topic.logs.step1.caption', visual: 'gd.topic.logs.step1.visual' },
+      { caption: 'gd.topic.logs.step2.caption', visual: 'gd.topic.logs.step2.visual' },
+      { caption: 'gd.topic.logs.step3.caption', visual: 'gd.topic.logs.step3.visual' },
     ],
   },
   replay: {
-    id: 'replay',
-    label: 'Replay',
-    badge: 'Illustrative',
-    note: 'Example only — bundled recorded fixture, not live traffic.',
-    link: { href: '?replay=demo&at=32#/space/room', label: 'Open paused at 32 s' },
+    labelKey: 'gd.topic.replay',
+    badgeKey: 'gd.badge.illustrative',
+    noteKey: 'gd.topic.replay.note',
+    link: { href: '?replay=demo&at=32#/space/room', labelKey: 'gd.topic.replay.link' },
     steps: [
-      {
-        caption: 'Open the recorded Demo in the built-in room.',
-        visual: 'A pointer selects Demo in the replay mode bar beside a simulated-demo badge.',
-      },
-      {
-        caption: 'Press Play or Pause to step through its events.',
-        visual: 'Play is active; the playhead moves along the recorded timeline to 00:12.',
-      },
-      {
-        caption: 'Drag the scrub bar to any point, for example 32 s.',
-        visual: 'A pointer drags the scrub handle to 32 s and the time label reads 00:32 / 00:59.',
-      },
+      { caption: 'gd.topic.replay.step1.caption', visual: 'gd.topic.replay.step1.visual' },
+      { caption: 'gd.topic.replay.step2.caption', visual: 'gd.topic.replay.step2.visual' },
+      { caption: 'gd.topic.replay.step3.caption', visual: 'gd.topic.replay.step3.visual' },
     ],
   },
 };
@@ -162,16 +134,31 @@ export function parseTopic(value: unknown): GuidedDemoTopic {
   return isGuidedDemoTopic(value) ? value : GUIDED_DEMO_TOPICS[0];
 }
 
-export function topicDef(topic: GuidedDemoTopic): GuidedDemoTopicDef {
-  return TOPICS[topic] ?? TOPICS.workspace;
+/** Resolve one topic's copy for a locale (defaults to the active shell locale). */
+export function topicDef(topic: GuidedDemoTopic, locale: Locale = getLocale()): GuidedDemoTopicDef {
+  const id = isGuidedDemoTopic(topic) ? topic : 'workspace';
+  const meta = TOPIC_META[id];
+  return {
+    id,
+    label: guideText(meta.labelKey, locale),
+    badge: guideText(meta.badgeKey, locale),
+    note: guideText(meta.noteKey, locale),
+    link: meta.link
+      ? { href: meta.link.href, label: guideText(meta.link.labelKey, locale) }
+      : null,
+    steps: meta.steps.map((step) => ({
+      caption: guideText(step.caption, locale),
+      visual: guideText(step.visual, locale),
+    })),
+  };
 }
 
 export function stepCount(topic: GuidedDemoTopic): number {
-  return topicDef(topic).steps.length;
+  return TOPIC_META[isGuidedDemoTopic(topic) ? topic : 'workspace'].steps.length;
 }
 
-export function stepAt(topic: GuidedDemoTopic, step: number): GuidedDemoStep {
-  const def = topicDef(topic);
+export function stepAt(topic: GuidedDemoTopic, step: number, locale: Locale = getLocale()): GuidedDemoStep {
+  const def = topicDef(topic, locale);
   const requested = Math.trunc(Number(step));
   const index = Number.isNaN(requested) ? 0 : Math.max(0, Math.min(def.steps.length - 1, requested));
   return def.steps[index];
