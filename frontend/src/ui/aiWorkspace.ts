@@ -129,9 +129,13 @@ export function mountAiWorkspace(host: HTMLElement): () => void {
   const status = el('p', 'ai-ws-statusline');
   const statusDot = el('span', 'ai-ws-status-dot');
   statusDot.setAttribute('aria-hidden', 'true');
-  status.append(statusDot, document.createTextNode(SAFETY.statusLine));
+  status.append(statusDot, document.createTextNode('Guide only · not connected · read-only'));
 
-  const privacy = el('p', 'ai-ws-privacyline', `Privacy: ${SAFETY.privacyBrief}`);
+  const privacy = el(
+    'p',
+    'ai-ws-privacyline',
+    'Privacy: external AI data can leave your network — use demo data, get permission.',
+  );
 
   const safetyDetails = el('details', 'ai-ws-safety');
   const safetySummary = el('summary');
@@ -186,7 +190,7 @@ export function mountAiWorkspace(host: HTMLElement): () => void {
     el(
       'p',
       'ai-ws-lead',
-      'Four existing skills in mcp-server/skills/ guide an external AI client. Expand one for its workflow, limits and exact path.',
+      'Four skills in mcp-server/skills/. Expand one for its workflow, limits and exact path.',
     ),
   );
   const skillEntries = el('div', 'ai-ws-entries');
@@ -225,7 +229,6 @@ export function mountAiWorkspace(host: HTMLElement): () => void {
     ),
   );
   for (const snippet of SKILL_INSTALL_SNIPPETS) {
-    installSection.append(el('h3', 'ai-ws-subtitle', snippet.target));
     installSection.append(createCopyBlock(snippet.label, snippet.text, signal, () => disposed));
   }
   skillsPanel.append(installSection);
@@ -235,9 +238,18 @@ export function mountAiWorkspace(host: HTMLElement): () => void {
   const prereqSection = el('section', 'ai-ws-section');
   prereqSection.append(
     el('h2', 'ai-ws-section-title', 'Before you start'),
-    el('p', 'ai-ws-lead', 'Requirements on this computer. This page never runs commands.'),
+    el(
+      'p',
+      'ai-ws-lead',
+      'Requires uv, Python 3.11+, local INGEST_TOKEN auth and a local synthetic-only DATABASE_URL.',
+    ),
+  );
+  const prereqDetails = el('details', 'ai-ws-prereq-details');
+  prereqDetails.append(
+    el('summary', '', `Full requirements (${PREREQUISITES.length})`),
     bulletList(PREREQUISITES, 'ai-ws-prereq'),
   );
+  prereqSection.append(prereqDetails);
   prereqSection.append(
     createCopyBlock('Local backend command', BACKEND_COMMAND, signal, () => disposed),
   );
@@ -254,7 +266,6 @@ export function mountAiWorkspace(host: HTMLElement): () => void {
   );
   for (const snippet of SETUP_SNIPPETS) {
     const block = el('div', 'ai-ws-setup');
-    block.append(el('h3', 'ai-ws-subtitle', snippet.target));
     block.append(createCopyBlock(snippet.label, snippet.text, signal, () => disposed));
     block.append(el('p', 'ai-ws-note', snippet.note));
     setupSection.append(block);
@@ -321,6 +332,19 @@ export function mountAiWorkspace(host: HTMLElement): () => void {
     ),
     el('p', 'ai-ws-note', 'Recorded replay events are not stored for MCP lookup; this preview is local only.'),
   );
+
+  if (SAMPLE_PREVIEW.total > 0) {
+    const mix = el('div', 'ai-ws-mix');
+    mix.setAttribute('aria-hidden', 'true');
+    for (const severity of SEVERITIES) {
+      const count = SAMPLE_PREVIEW.bySeverity[severity];
+      if (count <= 0) continue;
+      const segment = el('span', `ai-ws-mix-seg is-${severity}`);
+      segment.style.flexGrow = String(count);
+      mix.append(segment);
+    }
+    previewBox.append(mix);
+  }
 
   const counts = el('dl', 'ai-ws-counts');
   for (const severity of SEVERITIES) {

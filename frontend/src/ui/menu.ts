@@ -1,3 +1,4 @@
+import './workspace.css';
 import { allSpaces, deleteSpace, type SpaceDef } from './spaces';
 import { showNotice } from './notice';
 import { connection } from './connection';
@@ -6,6 +7,7 @@ import { appVersion } from './whatsNew';
 import { brandMark, icon } from './icons';
 import { NAV_ITEMS, type NavKey } from './shellRoutes';
 import { mountProductGuide } from './productGuide';
+import { previewDeviceCount, renderBuildingThumb, renderRoomPreview, workspaceSummary } from './workspacePreview';
 
 export interface MenuCallbacks {
   onOpen(spaceId: string): void;
@@ -14,108 +16,217 @@ export interface MenuCallbacks {
   onSettings(): void;
 }
 
-/** "Built-in · 8 devices" — one concise subline, without repeating "shared"/"local". */
-function spaceMeta(space: SpaceDef): string {
-  const meta = space.meta.replace(/\s*·\s*(shared|local)$/i, '');
-  return space.badge ? `${space.badge} · ${meta}` : meta;
+/** Short, honest labels for the three tool links; the full description stays in the title/aria. */
+const TOOL_COPY: Partial<Record<NavKey, string>> = {
+  building: 'Simulated office fixtures',
+  logs: 'Local preview & redacted counts',
+  ai: 'Skills & MCP setup guide',
+};
+
+function roomCountLabel(space: SpaceDef): string | null {
+  const count = previewDeviceCount(space.components, space.meta);
+  if (count === null) return null;
+  return `${count} ${count === 1 ? 'device' : 'devices'}`;
+}
+
+function roomState(space: SpaceDef): string {
+  return space.badge || (space.custom ? 'Custom' : 'Built-in');
+}
+
+function roomAria(space: SpaceDef): string {
+  const count = roomCountLabel(space);
+  return `Open ${space.title}, ${count ? `${count}, ` : ''}${roomState(space)}`;
 }
 
 function navLink(key: NavKey, active: boolean): HTMLAnchorElement {
   const item = NAV_ITEMS.find((candidate) => candidate.key === key)!;
   const link = document.createElement('a');
-  link.className = `wk-nav-item${active ? ' is-active' : ''}`;
+  link.className = `wk-nav-item wsh-nav-item${active ? ' is-active' : ''}`;
   link.dataset.focusKey = `nav-${key}`;
   link.href = item.href;
   if (active) link.setAttribute('aria-current', 'page');
   link.title = item.description;
-  link.innerHTML = `${icon(item.key, 18)}<span class="wk-nav-label"></span>${item.tag ? '<span class="wk-nav-tag"></span>' : ''}`;
-  link.querySelector<HTMLElement>('.wk-nav-label')!.textContent = item.label;
-  if (item.tag) link.querySelector<HTMLElement>('.wk-nav-tag')!.textContent = item.tag;
+  link.innerHTML = `${icon(item.key, 17)}<span class="wk-nav-label wsh-nav-label"></span>`;
+  link.querySelector<HTMLElement>('.wsh-nav-label')!.textContent = item.label;
   return link;
 }
 
-function toolCard(key: NavKey): HTMLAnchorElement {
+function toolLink(key: NavKey): HTMLAnchorElement {
   const item = NAV_ITEMS.find((candidate) => candidate.key === key)!;
-  const card = document.createElement('a');
-  card.className = `wk-tool wk-tool-${item.key}`;
-  card.href = item.href;
-  card.innerHTML = `
-    <span class="wk-tool-icon" aria-hidden="true">${icon(item.key, 20)}</span>
-    <span class="wk-tool-body">
-      <span class="wk-tool-head"><span class="wk-tool-title"></span></span>
-      <span class="wk-tool-desc"></span>
-    </span>
-    <span class="wk-tool-arrow" aria-hidden="true">${icon('arrowRight', 16)}</span>
-  `;
-  card.querySelector<HTMLElement>('.wk-tool-title')!.textContent = item.label;
-  card.querySelector<HTMLElement>('.wk-tool-desc')!.textContent = item.description;
-  if (item.tag) {
-    const tag = document.createElement('span');
-    tag.className = 'wk-tag';
-    tag.textContent = item.tag;
-    card.querySelector<HTMLElement>('.wk-tool-head')!.append(tag);
+  const link = document.createElement('a');
+  link.href = item.href;
+  link.title = item.description;
+  const description = TOOL_COPY[key] ?? item.description;
+
+  if (key === 'building') {
+    link.className = 'wsh-tool wsh-tool-building';
+    link.innerHTML = `
+      <span class="wsh-tool-body">
+        <span class="wsh-tool-head">
+          <span class="wsh-tool-title"></span>
+          <span class="wsh-tool-note">Synthetic demo</span>
+        </span>
+        <span class="wsh-tool-desc"></span>
+      </span>
+      <span class="wsh-building-frame" aria-hidden="true">${renderBuildingThumb()}</span>
+      <span class="wsh-tool-arrow" aria-hidden="true">${icon('arrowRight', 16)}</span>
+    `;
+    link.querySelector<HTMLElement>('.wsh-tool-title')!.textContent = item.label;
+    link.querySelector<HTMLElement>('.wsh-tool-desc')!.textContent = description;
+    return link;
   }
-  return card;
+
+  link.className = `wsh-tool wsh-tool-row wsh-tool-${key}`;
+  link.innerHTML = `
+    <span class="wsh-tool-icon" aria-hidden="true">${icon(item.key, 18)}</span>
+    <span class="wsh-tool-body">
+      <span class="wsh-tool-title"></span>
+      <span class="wsh-tool-desc"></span>
+    </span>
+    <span class="wsh-tool-arrow" aria-hidden="true">${icon('arrowRight', 16)}</span>
+  `;
+  link.querySelector<HTMLElement>('.wsh-tool-title')!.textContent = item.label;
+  link.querySelector<HTMLElement>('.wsh-tool-desc')!.textContent = description;
+  return link;
 }
 
-function spaceRow(
+function buildToolsSection(): HTMLElement {
+  const section = document.createElement('section');
+  section.className = 'wsh-tools';
+  section.setAttribute('aria-labelledby', 'wk-tools-heading');
+  const head = document.createElement('div');
+  head.className = 'wsh-sec-head';
+  const title = document.createElement('h2');
+  title.className = 'wsh-sec-title';
+  title.id = 'wk-tools-heading';
+  title.textContent = 'Tools';
+  head.append(title);
+  const list = document.createElement('div');
+  list.className = 'wsh-tool-list';
+  list.append(toolLink('building'), toolLink('logs'), toolLink('ai'));
+  section.append(head, list);
+  return section;
+}
+
+function roomActions(
+  space: SpaceDef,
+  onEdit: (id: string) => void,
+  onDelete: (id: string) => void,
+): HTMLElement {
+  const actions = document.createElement('div');
+  actions.className = 'wsh-room-actions';
+
+  const edit = document.createElement('button');
+  edit.className = 'menu-row-edit wk-icon-btn wsh-icon-btn';
+  edit.type = 'button';
+  edit.dataset.focusKey = `edit-${space.id}`;
+  edit.innerHTML = icon('pencil', 16);
+  edit.setAttribute('aria-label', `Edit ${space.title}`);
+  edit.title = `Edit ${space.title}`;
+  edit.addEventListener('click', () => onEdit(space.id));
+  actions.append(edit);
+
+  const remove = document.createElement('button');
+  remove.className = 'menu-row-delete wk-icon-btn is-danger wsh-icon-btn';
+  remove.type = 'button';
+  remove.dataset.focusKey = `delete-${space.id}`;
+  remove.innerHTML = icon('trash', 16);
+  remove.setAttribute('aria-label', `Delete ${space.title}`);
+  remove.title = `Delete ${space.title}`;
+  remove.addEventListener('click', () => {
+    if (!window.confirm(`Delete “${space.title}”? This cannot be undone.`)) return;
+    onDelete(space.id);
+  });
+  actions.append(remove);
+  return actions;
+}
+
+function fillRoomMeta(target: HTMLElement, space: SpaceDef): void {
+  const countLabel = roomCountLabel(space);
+  if (countLabel) {
+    const count = document.createElement('strong');
+    count.className = 'wsh-count-value';
+    count.textContent = countLabel;
+    target.append(count);
+    const sep = document.createElement('span');
+    sep.className = 'wsh-sep';
+    sep.setAttribute('aria-hidden', 'true');
+    sep.textContent = '·';
+    target.append(sep);
+  }
+  const state = document.createElement('span');
+  state.className = 'wsh-room-state';
+  state.textContent = roomState(space);
+  target.append(state);
+}
+
+function featuredRoom(
+  space: SpaceDef,
+  index: number,
+  onOpen: (id: string) => void,
+  onEdit: (id: string) => void,
+  onDelete: (id: string) => void,
+): HTMLElement {
+  const item = document.createElement('article');
+  item.className = `menu-item wsh-room wsh-room-feature${space.custom ? ' is-custom' : ''}`;
+  item.dataset.spaceId = space.id;
+
+  const open = document.createElement('button');
+  open.className = 'menu-row wsh-room-open';
+  open.type = 'button';
+  open.dataset.focusKey = `room-${space.id}`;
+  open.setAttribute('aria-label', roomAria(space));
+  open.innerHTML = `
+    <span class="wsh-preview wsh-preview-feature">
+      ${renderRoomPreview(space.components)}
+      <span class="wsh-plate" aria-hidden="true"><span class="wsh-plate-no">${String(index + 1).padStart(2, '0')}</span></span>
+    </span>
+    <span class="wsh-room-info">
+      <span class="wsh-room-top">
+        <span class="menu-row-name wsh-room-name"></span>
+        <span class="wsh-open-cue" aria-hidden="true">Open room ${icon('arrowRight', 15)}</span>
+      </span>
+      <span class="menu-row-meta wsh-room-meta"></span>
+    </span>
+  `;
+  open.querySelector<HTMLElement>('.wsh-room-name')!.textContent = space.title;
+  fillRoomMeta(open.querySelector<HTMLElement>('.wsh-room-meta')!, space);
+  open.addEventListener('click', () => onOpen(space.id));
+  item.append(open);
+
+  if (space.custom) item.append(roomActions(space, onEdit, onDelete));
+  return item;
+}
+
+function rowRoom(
   space: SpaceDef,
   onOpen: (id: string) => void,
   onEdit: (id: string) => void,
   onDelete: (id: string) => void,
 ): HTMLElement {
-  const item = document.createElement('div');
-  item.className = 'menu-item wk-room';
+  const item = document.createElement('article');
+  item.className = `menu-item wsh-room wsh-room-row${space.custom ? ' is-custom' : ''}`;
+  item.dataset.spaceId = space.id;
 
-  const row = document.createElement('button');
-  row.className = 'menu-row';
-  row.type = 'button';
-  row.dataset.focusKey = `room-${space.id}`;
-  row.innerHTML = `
-    <span class="wk-room-icon" aria-hidden="true">${icon('workspace', 18)}</span>
-    <span class="menu-row-main">
-      <span class="menu-row-name"></span>
-      <span class="menu-row-meta"></span>
+  const open = document.createElement('button');
+  open.className = 'menu-row wsh-room-open';
+  open.type = 'button';
+  open.dataset.focusKey = `room-${space.id}`;
+  open.setAttribute('aria-label', roomAria(space));
+  open.innerHTML = `
+    <span class="wsh-preview wsh-preview-thumb">${renderRoomPreview(space.components)}</span>
+    <span class="wsh-room-info">
+      <span class="menu-row-name wsh-room-name"></span>
+      <span class="menu-row-meta wsh-room-meta"></span>
     </span>
-    <span class="menu-row-arrow" aria-hidden="true">${icon('arrowRight', 16)}</span>
+    <span class="wsh-room-arrow" aria-hidden="true">${icon('arrowRight', 16)}</span>
   `;
-  const name = row.querySelector<HTMLElement>('.menu-row-name');
-  const meta = row.querySelector<HTMLElement>('.menu-row-meta');
-  if (name) name.textContent = space.title;
-  if (meta) meta.textContent = spaceMeta(space);
-  row.setAttribute('aria-label', `Open ${space.title}, ${spaceMeta(space)}`);
-  row.addEventListener('click', () => onOpen(space.id));
-  item.append(row);
+  open.querySelector<HTMLElement>('.wsh-room-name')!.textContent = space.title;
+  fillRoomMeta(open.querySelector<HTMLElement>('.wsh-room-meta')!, space);
+  open.addEventListener('click', () => onOpen(space.id));
+  item.append(open);
 
-  if (space.custom) {
-    const actions = document.createElement('div');
-    actions.className = 'wk-room-actions';
-
-    const edit = document.createElement('button');
-    edit.className = 'menu-row-edit wk-icon-btn';
-    edit.type = 'button';
-    edit.dataset.focusKey = `edit-${space.id}`;
-    edit.innerHTML = icon('pencil', 16);
-    edit.setAttribute('aria-label', `Edit ${space.title}`);
-    edit.title = `Edit ${space.title}`;
-    edit.addEventListener('click', () => onEdit(space.id));
-    actions.append(edit);
-
-    const remove = document.createElement('button');
-    remove.className = 'menu-row-delete wk-icon-btn is-danger';
-    remove.type = 'button';
-    remove.dataset.focusKey = `delete-${space.id}`;
-    remove.innerHTML = icon('trash', 16);
-    remove.setAttribute('aria-label', `Delete ${space.title}`);
-    remove.title = `Delete ${space.title}`;
-    remove.addEventListener('click', () => {
-      if (!window.confirm(`Delete “${space.title}”? This cannot be undone.`)) return;
-      onDelete(space.id);
-    });
-    actions.append(remove);
-    item.append(actions);
-  }
-
+  if (space.custom) item.append(roomActions(space, onEdit, onDelete));
   return item;
 }
 
@@ -151,51 +262,46 @@ export function renderMenu(root: HTMLElement, callbacks: MenuCallbacks, options:
   root.innerHTML = '';
 
   const layout = document.createElement('div');
-  layout.className = 'menu-layout wk';
+  layout.className = 'menu-layout wsh';
 
   // ----- sidebar: brand, primary navigation, environment footer -----
   const side = document.createElement('aside');
-  side.className = 'menu-side wk-side';
+  side.className = 'menu-side wk-side wsh-side';
   side.setAttribute('aria-label', 'Workspace navigation');
 
   const brand = document.createElement('a');
-  brand.className = 'wk-brand';
+  brand.className = 'wsh-brand';
   brand.href = '#/';
   brand.setAttribute('aria-label', 'ThreatScope 3D Security workbench, workspace home');
   brand.innerHTML = `
-    <span class="wk-logo" aria-hidden="true">${brandMark(28)}</span>
-    <span class="wk-brandtext">
-      <span class="menu-wordmark wk-wordmark">ThreatScope 3D</span>
-      <span class="wk-tagline">Security workbench</span>
+    <span class="wsh-logo" aria-hidden="true">${brandMark(28)}</span>
+    <span class="wsh-brandtext">
+      <span class="wsh-wordmark">ThreatScope 3D</span>
+      <span class="wsh-tagline">Security workbench</span>
     </span>
   `;
 
   const nav = document.createElement('nav');
-  nav.className = 'wk-nav';
+  nav.className = 'wsh-nav';
   nav.setAttribute('aria-label', 'Primary');
   nav.append(navLink('workspace', true), navLink('building', false), navLink('logs', false), navLink('ai', false));
 
   const foot = document.createElement('div');
-  foot.className = 'wk-side-foot';
+  foot.className = 'wsh-side-foot';
 
   const status = document.createElement('div');
-  status.className = 'menu-status wk-status hud-conn hud-conn-reconnecting';
+  status.className = 'menu-status hud-conn hud-conn-reconnecting';
   status.setAttribute('role', 'status');
   foot.append(status);
   startConnectionStatus(status);
 
-  const provenance = document.createElement('p');
-  provenance.className = 'menu-provenance wk-provenance';
-  provenance.textContent = 'Demo inventory and scenarios are simulated. CVE records come from NVD.';
-  foot.append(provenance);
-
   const footRow = document.createElement('div');
-  footRow.className = 'wk-foot-row';
+  footRow.className = 'wsh-foot-row';
   const version = document.createElement('span');
-  version.className = 'menu-version wk-version';
+  version.className = 'menu-version wsh-version';
   version.textContent = appVersion();
   const settingsButton = document.createElement('button');
-  settingsButton.className = 'menu-settings-bottom wk-settings';
+  settingsButton.className = 'menu-settings-bottom wsh-settings';
   settingsButton.type = 'button';
   settingsButton.dataset.focusKey = 'settings';
   settingsButton.innerHTML = `${icon('settings', 16)}<span>Settings</span>`;
@@ -205,129 +311,112 @@ export function renderMenu(root: HTMLElement, callbacks: MenuCallbacks, options:
 
   side.append(brand, nav, foot);
 
-  // ----- main: saved rooms + tool entry points -----
+  // ----- main: editorial room plates + concise tool index -----
   const main = document.createElement('main');
-  main.className = 'wk-main';
+  main.className = 'wk-main wsh-main';
   main.id = 'workspace-main';
 
   const head = document.createElement('header');
-  head.className = 'wk-head';
+  head.className = 'wsh-head';
   const heading = document.createElement('div');
-  heading.className = 'wk-head-text';
+  heading.className = 'wsh-head-text';
   const title = document.createElement('h1');
-  title.className = 'wk-title';
+  title.className = 'wsh-title';
   title.textContent = 'Workspace';
   const sub = document.createElement('p');
-  sub.className = 'wk-sub';
-  sub.textContent = 'Open a room layout for the 3D scene or create a new one.';
+  sub.className = 'wsh-sub';
+  sub.textContent = options.pending ? 'Loading…' : workspaceSummary(allSpaces().filter((space) => space.available));
   heading.append(title, sub);
+  head.append(heading);
 
   const newButton = document.createElement('button');
-  newButton.className = 'menu-new wk-new';
+  newButton.className = 'menu-new wk-new wsh-new';
   newButton.type = 'button';
   newButton.dataset.focusKey = 'new-space';
   newButton.innerHTML = `${icon('plus', 16)}<span>New space</span>`;
   newButton.addEventListener('click', callbacks.onNewSpace);
-  head.append(heading);
   const guidePanelHost = mountGuide(head, newButton);
 
   const roomsSection = document.createElement('section');
-  roomsSection.className = 'wk-section';
+  roomsSection.className = 'wsh-rooms';
   roomsSection.setAttribute('aria-labelledby', 'wk-rooms-heading');
   const roomsHead = document.createElement('div');
-  roomsHead.className = 'wk-section-head';
+  roomsHead.className = 'wsh-sec-head';
   const roomsTitle = document.createElement('h2');
-  roomsTitle.className = 'wk-section-title';
+  roomsTitle.className = 'wsh-sec-title';
   roomsTitle.id = 'wk-rooms-heading';
-  roomsTitle.textContent = 'Spaces';
+  roomsTitle.textContent = 'Rooms';
   const roomsCount = document.createElement('span');
-  roomsCount.className = 'menu-side-count wk-count';
+  roomsCount.className = 'menu-side-count wsh-count';
   roomsHead.append(roomsTitle, roomsCount);
 
   const list = document.createElement('div');
-  list.className = 'menu-list wk-room-list';
+  list.className = 'menu-list wsh-room-list';
+  const removeSpace = (id: string): void => {
+    void deleteSpace(id).then((result) => {
+      if (!result.ok) showNotice(result.error ?? 'Could not delete the space.');
+      else if (result.notice) showNotice(result.notice);
+      // re-render so the plates and the counts stay honest
+      renderMenu(root, callbacks);
+      root.querySelector<HTMLElement>('.menu-row')?.focus({ preventScroll: true });
+    });
+  };
+
   if (options.pending) {
     roomsCount.textContent = 'Loading…';
-    const loading = document.createElement('p');
-    loading.className = 'wk-empty wk-loading';
-    loading.textContent = 'Loading saved spaces…';
+    const loading = document.createElement('div');
+    loading.className = 'wsh-loading';
+    loading.innerHTML = `<span class="wsh-preview wsh-preview-feature">${renderRoomPreview(undefined)}</span>`;
+    const loadingText = document.createElement('p');
+    loadingText.className = 'wsh-empty-text';
+    loadingText.textContent = 'Loading saved rooms…';
+    loading.append(loadingText);
     list.append(loading);
     roomsSection.append(roomsHead, list);
-    const toolsPending = document.createElement('section');
-    toolsPending.className = 'wk-section';
-    toolsPending.setAttribute('aria-labelledby', 'wk-tools-heading');
-    const toolsHeadPending = document.createElement('div');
-    toolsHeadPending.className = 'wk-section-head';
-    const toolsTitlePending = document.createElement('h2');
-    toolsTitlePending.className = 'wk-section-title';
-    toolsTitlePending.id = 'wk-tools-heading';
-    toolsTitlePending.textContent = 'Tools';
-    toolsHeadPending.append(toolsTitlePending);
-    const toolsPendingGrid = document.createElement('div');
-    toolsPendingGrid.className = 'wk-tools';
-    toolsPendingGrid.append(toolCard('building'), toolCard('logs'), toolCard('ai'));
-    toolsPending.append(toolsHeadPending, toolsPendingGrid);
+    const toolsPending = buildToolsSection();
     main.append(head, guidePanelHost, roomsSection, toolsPending);
     layout.append(side, main);
     root.append(layout);
     restoreMenuFocus(root, previouslyFocused);
     return;
   }
+
   const spaces = allSpaces().filter((space) => space.available);
   roomsCount.textContent = `${spaces.length} ${spaces.length === 1 ? 'space' : 'spaces'}`;
-  for (const space of spaces) {
-    list.append(
-      spaceRow(
-        space,
-        callbacks.onOpen,
-        callbacks.onEditSpace,
-        (id) => {
-          void deleteSpace(id).then((result) => {
-            if (!result.ok) showNotice(result.error ?? 'Could not delete the space.');
-            else if (result.notice) showNotice(result.notice);
-            // re-render so the list and the numbering stay honest
-            renderMenu(root, callbacks);
-            root.querySelector<HTMLElement>('.menu-row')?.focus({ preventScroll: true });
-          });
-        },
-      ),
-    );
-  }
   if (spaces.length === 0) {
-    const empty = document.createElement('p');
-    empty.className = 'wk-empty';
-    empty.textContent = 'No saved spaces yet. Create one to start a room layout.';
+    const empty = document.createElement('div');
+    empty.className = 'wsh-empty';
+    empty.innerHTML = `<span class="wsh-preview wsh-preview-feature">${renderRoomPreview(undefined)}</span>`;
+    const emptyText = document.createElement('p');
+    emptyText.className = 'wsh-empty-text';
+    emptyText.textContent = 'No saved spaces yet. Create one to start a room layout.';
+    empty.append(emptyText);
     list.append(empty);
+  } else {
+    list.append(
+      featuredRoom(spaces[0], 0, callbacks.onOpen, callbacks.onEditSpace, removeSpace),
+    );
+    if (spaces.length > 1) {
+      const more = document.createElement('div');
+      more.className = 'wsh-more';
+      more.setAttribute('role', 'group');
+      more.setAttribute('aria-label', 'More rooms');
+      spaces.slice(1).forEach((space) => {
+        more.append(rowRoom(space, callbacks.onOpen, callbacks.onEditSpace, removeSpace));
+      });
+      list.append(more);
+    }
   }
   roomsSection.append(roomsHead, list);
 
-  const toolsSection = document.createElement('section');
-  toolsSection.className = 'wk-section';
-  toolsSection.setAttribute('aria-labelledby', 'wk-tools-heading');
-  const toolsHead = document.createElement('div');
-  toolsHead.className = 'wk-section-head';
-  const toolsTitle = document.createElement('h2');
-  toolsTitle.className = 'wk-section-title';
-  toolsTitle.id = 'wk-tools-heading';
-  toolsTitle.textContent = 'Tools';
-  toolsHead.append(toolsTitle);
-  const tools = document.createElement('div');
-  tools.className = 'wk-tools';
-  tools.append(toolCard('building'), toolCard('logs'), toolCard('ai'));
-  toolsSection.append(toolsHead, tools);
+  const toolsSection = buildToolsSection();
 
   const provenanceSection = document.createElement('section');
-  provenanceSection.className = 'wk-section';
+  provenanceSection.className = 'wsh-prov';
   provenanceSection.setAttribute('aria-labelledby', 'wk-provenance-heading');
   provenanceSection.innerHTML = `
-    <div class="wk-section-head">
-      <h2 class="wk-section-title" id="wk-provenance-heading">Data provenance</h2>
-    </div>
-    <ul class="wk-notes">
-      <li><strong>Rooms</strong><span>Backend state, events and risk scores. When the backend is unreachable the offline mock is marked and no risk scores are invented.</span></li>
-      <li><strong>Building</strong><span>Synthetic office demonstration with fixture events. Not live telemetry, and never mixed with room data.</span></li>
-      <li><strong>Logs &amp; AI</strong><span>Logs previews local files and redacted counts in this browser; contents are not sent. AI guides external skills and MCP setup; it does not run AI in the browser.</span></li>
-    </ul>
+    <h2 class="wsh-prov-title" id="wk-provenance-heading">Data provenance</h2>
+    <p class="wsh-prov-text">Simulated demo inventory and scenarios; CVE records from NVD. Rooms read backend state (offline: bundled mock). Building is synthetic; Logs stay local; AI is a setup guide.</p>
   `;
 
   main.append(head, guidePanelHost, roomsSection, toolsSection, provenanceSection);
