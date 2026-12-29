@@ -39,6 +39,17 @@ commits after merge, not retroactively assigned.
 
 ---
 
+## 0.19.2 — 2026-12-29
+
+**Consistent multilingual investigation and guidance**
+
+### Fixed
+
+- **Localized interface.** Event investigation controls and fixed warnings, 2D Building continuation and known severity labels, and Guide instructions now better match the selected English, Russian or Kazakh interface. Fixed inconsistent terminology and count grammar in City, editor, Logs and AI. Raw records, backend content, reports and synthetic evidence interpretation remain unchanged.
+- **Narrow Room banner.** Longer localized labels wrap without causing horizontal scrolling at 320px; normal phone, landscape and desktop layouts retain their existing geometry.
+
+---
+
 ## 0.19.1 — 2026-12-29
 
 **Task-first compact views and readable Room HUD**
