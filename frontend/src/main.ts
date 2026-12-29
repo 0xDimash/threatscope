@@ -24,6 +24,7 @@ import type { ReplayUi } from './ui/replay';
 import { clearReplayQuery } from './ui/replayLink';
 import type { TimelineApi } from './ui/timeline';
 import { disposeMenuGuide, renderMenu } from './ui/menu';
+import { repaintMenuLocale } from './ui/menu';
 import { openSpaceEditor } from './ui/newSpace';
 import { showNotice, showNoticeOnce } from './ui/notice';
 import { disposeRouteDialogs } from './ui/dom';
@@ -950,8 +951,9 @@ subscribeLocale(() => {
     document.title = routeTitle({ name: 'workspace' });
   }
   // Active Room/log import/Building/AI state is never reset or remounted here.
-  if (currentRoute?.name === 'workspace' && canRerenderWorkspaceForLocale()) {
-    showMenu(spacesSettled ? {} : { pending: true });
+  if (currentRoute?.name === 'workspace') {
+    if (canRerenderWorkspaceForLocale()) showMenu(spacesSettled ? {} : { pending: true });
+    else repaintMenuLocale();
   }
 });
 

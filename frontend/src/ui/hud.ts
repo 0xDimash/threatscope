@@ -516,11 +516,25 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
     }
   }
 
+  function paintRowLocale(row: HTMLElement, ev: SecurityEvent): void {
+    const typeEl = row.querySelector<HTMLElement>('.hud-event-type');
+    if (typeEl) typeEl.textContent = roomEventTypeLabel(ev.type);
+    const sevEl = row.querySelector<HTMLElement>('.hud-event-sev');
+    if (sevEl) sevEl.textContent = roomSeverityLabel(ev.severity);
+    const date = new Date(ev.ts);
+    if (!Number.isNaN(date.getTime())) row.title = date.toLocaleString(getLocale());
+    paintBadge(row, ev);
+  }
+
   function paintLocale(): void {
     paintStatic();
     paintConnection();
     if (lastState && hasState) paintState(lastState);
     else paintLevelFallback();
+    eventsEl.querySelectorAll<HTMLElement>('.hud-event').forEach((row, i) => {
+      const ev = events[i];
+      if (ev) paintRowLocale(row, ev);
+    });
     paintEmpty();
     paintCount();
     paintTimes();

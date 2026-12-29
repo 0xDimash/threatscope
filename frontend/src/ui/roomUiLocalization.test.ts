@@ -128,6 +128,10 @@ check('device details unsubscribes on close', details.includes('() => stopLocale
 check('dock unsubscribes on unmount', dock.includes('stopLocale();'));
 
 check('hud has no old English static captions', !hud.includes("'Selected asset'") && !hud.includes("'Export events'") && !hud.includes('Show all severities'));
+check(
+  'hud repaints existing event rows on locale switch',
+  hud.includes('paintRowLocale(row, ev)') && /function paintLocale\(\)[\s\S]*?paintRowLocale\(row, ev\)/.test(hud),
+);
 check('replay has no old English static captions', !replay.includes("'Replay controls'") && !replay.includes("'SIMULATED · DEMO'") && !replay.includes("'Showing the live feed'"));
 check('timeline has no old English static captions', !timeline.includes("'Attack timeline'") && !timeline.includes("toLocaleString('en-US')") && !timeline.includes("'All assets'"));
 check('directory has no old English static captions', !directory.includes("'Search by kind or name'") && !directory.includes("'Room devices'") && !directory.includes("'No devices'"));

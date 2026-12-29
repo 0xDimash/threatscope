@@ -114,7 +114,7 @@ export const en = {
   // ----- Building -----
   'building.title': 'Office building',
   'building.eyebrow': 'Synthetic demonstration',
-  'building.modelNote': 'Aster Tower · 10 floors · fictional synthetic model',
+  'building.modelNote': 'Aster Tower · 40 floors · fictional synthetic model',
   'building.intro':
     'Explore the fictional model with illustrative fixture events. No backend, workspace or live feed is connected.',
   'building.fixtureCallout': 'Synthetic fixture — not live or observed.',
@@ -133,7 +133,7 @@ export const en = {
   'building.modeFloorPlanAria': 'Floor plan (2D schematic)',
   'building.syntheticModel': 'Synthetic model',
   'building.fictional': 'Fictional',
-  'building.towerOption': 'Aster Tower · 10 floors',
+  'building.towerOption': 'Aster Tower · 40 floors',
   'building.meridianOption': 'Meridian House · 3 floors',
   'building.variantNote': 'Both models are fictional; fixtures are illustrative.',
   'building.floorNav': 'Floor navigation',
@@ -404,7 +404,7 @@ export const en = {
   'status.notFoundEyebrow': '404 · Unknown route',
   'status.notFoundBodyEmpty': 'No workspace page matches this address.',
   'status.notFoundNote': 'Use the workspace navigation or one of these destinations.',
-  'settings.languageKeepNote': 'Shell, Settings, status and recovery views update immediately. Content already open in a Room, City, Logs, Building or AI page is kept as-is so your state is not reset.',
+  'settings.languageKeepNote': 'Language changes update the interface without resetting active work. Record values, names and release notes stay unchanged; some editor and notice text remains English.',
   'settings.figureNotice': 'Scene, Scene + HUD, on-screen Timeline SVG and State JSON are not redacted: they export the current room and may contain room identifiers, device names, backend state and visible events. Files are created locally only when you press a download button; nothing is uploaded. Only Synthetic timeline SVG (when shown) is standalone bundled-demo fixture data.',
   'settings.syntheticTimelineNote': 'Fictional recorded demo · not observed telemetry. Safe standalone SVG built only from the bundled demo fixture: full demo scenario, timeline filters not applied, fixed file name, relative time only, no event IDs, hosts, addresses or messages, and no backend request.',
   'settings.scenePngWindow': 'Scene PNG · window',

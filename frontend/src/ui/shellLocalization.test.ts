@@ -35,6 +35,10 @@ const localeBlock = subStart > -1 && subEnd > subStart ? main.slice(subStart, su
 check('locale subscription updates document title and header', localeBlock.includes('currentRouteTitle()') && localeBlock.includes('header.setRoute(currentRoute, headerContextFor(currentRoute))'));
 check('locale subscription re-renders workspace menu only', localeBlock.includes("currentRoute?.name === 'workspace'") && localeBlock.includes('showMenu('));
 check(
+  'locale subscription repaints workspace labels in place while the guide is open',
+  localeBlock.includes('repaintMenuLocale()') && read('src/ui/menu.ts').includes('export function repaintMenuLocale'),
+);
+check(
   'locale subscription never remounts room/building/logs/AI pages',
   localeBlock.length > 0 && !/openSpace\(|showPage\(|mountBuildingPage\(|mountLogsPage\(|mountAiPage\(|mountRoomLoading\(|mountRoomRecovery\(/.test(localeBlock),
 );
