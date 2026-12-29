@@ -358,7 +358,7 @@ needed for this offline walkthrough. Sources: `frontend/src/ui/aiWorkspace.ts`,
 
 - **Deferred loading states.** Opening a Room, or loading the deferred Room UI, Logs or AI
   module, shows an accessible loading view with no fake progress. **Back to workspace** and
-  **Escape** return to Workspace, and leaving cancels pending loads. Sources:
+  **Escape** return to Workspace; leaving prevents pending imports from mounting a stale view. Sources:
   `frontend/src/ui/routeRecovery.ts`, `frontend/src/ui/modulePages.ts`, `frontend/src/main.ts`.
 - **Room failures are distinct.** A failed chunk download shows a room-load error; a browser
   that cannot start WebGL shows **3D rendering unavailable** with WebGL/hardware-acceleration
