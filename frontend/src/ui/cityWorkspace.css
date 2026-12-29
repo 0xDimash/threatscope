@@ -101,12 +101,8 @@
 .city-provenance {
   display: inline-flex;
   align-items: center;
-  min-height: 24px;
   margin: 0;
-  padding: 2px 8px;
-  border: 1px dashed var(--city-synthetic);
-  border-radius: 2px;
-  background: rgba(233, 180, 92, 0.05);
+  padding: 0;
   color: var(--city-synthetic);
   font-family: var(--city-mono);
   font-size: 9.5px;
@@ -787,6 +783,10 @@
   line-height: 1.4;
 }
 
+.city-stage-hint.is-hidden {
+  visibility: hidden;
+}
+
 .city-map-tools,
 .city-zoom-tools,
 .city-pan-tools {
@@ -935,6 +935,52 @@
   line-height: 1.5;
   letter-spacing: 0.02em;
   font-variant-numeric: tabular-nums;
+}
+
+.city-selected-event {
+  width: 100%;
+  margin: 0 0 12px;
+  padding: 9px 10px 9px 12px;
+  border-radius: 2px;
+  background: var(--city-surface-2);
+  box-shadow: inset 2px 0 0 var(--city-accent);
+}
+
+.city-selected-event-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.city-selected-event-head .city-event-id {
+  margin-left: auto;
+  align-self: auto;
+  padding-top: 0;
+}
+
+.city-selected-event .city-event-cat {
+  color: var(--city-ink-2);
+}
+
+.city-selected-event-route {
+  margin: 0 0 4px;
+  color: var(--city-ink);
+  font-size: 12.5px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.city-selected-event-route .city-event-floor,
+.city-selected-event-route .city-event-arrow {
+  color: var(--city-ink-2);
+}
+
+.city-selected-event-note {
+  margin: 0;
+  color: var(--city-ink-2);
+  font-size: 11.5px;
+  line-height: 1.45;
 }
 
 .city-back {
@@ -1584,8 +1630,6 @@
   }
 
   .city-provenance {
-    min-height: 18px;
-    padding: 1px 5px;
     font-size: 8.5px;
     letter-spacing: 0.03em;
   }
@@ -1624,15 +1668,16 @@
   }
 
   .city-filter-field::after {
-    right: 8px;
+    right: 4px;
     font-size: 10px;
   }
 
   .city-floor-select.city-filter-select {
     min-height: 44px;
-    padding: 0 24px 0 8px;
+    padding: 0 18px 0 6px;
     font-size: 16px; /* avoids iOS zoom on focus */
     line-height: 1.1;
+    text-overflow: ellipsis;
   }
 
   .city-reset {
@@ -1723,6 +1768,19 @@
 }
 
 @media (max-width: 350px) {
+  .city-controls {
+    grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .city-floor-select.city-filter-select {
+    padding: 0 16px 0 4px;
+  }
+
+  .city-filter-field::after {
+    right: 3px;
+  }
+
   .city-chip-count {
     display: none;
   }
@@ -1767,8 +1825,6 @@
 
   .city-provenance {
     grid-area: provenance;
-    min-height: 20px;
-    padding: 1px 6px;
     font-size: 8.5px;
     letter-spacing: 0.04em;
   }
@@ -1819,7 +1875,7 @@
   }
 
   .city-filter-field::after {
-    right: 8px;
+    right: 4px;
     font-size: 10px;
   }
 
@@ -1829,7 +1885,7 @@
   }
 
   .city-floor-select.city-filter-select {
-    padding: 0 24px 0 8px;
+    padding: 0 18px 0 6px;
     line-height: 1.1;
     text-overflow: ellipsis;
   }

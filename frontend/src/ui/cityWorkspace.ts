@@ -1256,7 +1256,36 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
       updateBuildingAria(building);
     }
     updateEventRowsActive();
+    stageHint.classList.toggle('is-hidden', selectedBuildingId !== null);
     updateResetControl();
+  }
+
+  function activeEventCard(event: CityEvent): HTMLElement {
+    const categoryInfo = CITY_CATEGORIES_BY_ID[event.category];
+    const source = CITY_BUILDINGS_BY_ID[event.sourceId];
+    const target = CITY_BUILDINGS_BY_ID[event.targetId];
+    const card = el('div', 'city-selected-event');
+    card.dataset.eventId = event.id;
+    const head = el('div', 'city-selected-event-head');
+    const glyph = el('span', 'city-event-glyph');
+    glyph.append(glyphSvg(categoryInfo, 'city-event-glyph-svg'));
+    head.append(
+      glyph,
+      el('span', 'city-event-time', cityClock(event.minute)),
+      el('span', 'city-event-cat', cityCategoryLabel(event.category)),
+      el('span', 'city-event-id', event.id),
+    );
+    const route = el('p', 'city-selected-event-route');
+    route.append(
+      document.createTextNode(`${source.shortName} `),
+      el('span', 'city-event-floor', event.sourceFloor),
+      el('span', 'city-event-arrow', ' → '),
+      document.createTextNode(`${target.shortName} `),
+      el('span', 'city-event-floor', event.targetFloor),
+    );
+    const note = el('p', 'city-selected-event-note', cityEventNote(event.id, event.note));
+    card.append(head, route, note);
+    return card;
   }
 
   function renderInspector(visible: readonly CityEvent[], focusAfter: InspectorFocus = null): void {
@@ -1330,8 +1359,18 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
       'city-inspector-stat',
       cityT('city.touchStat', { touching, visible: visible.length }),
     );
+    const activeEvent = activeEventId ? eventsById.get(activeEventId) ?? null : null;
+    const selectedEvent =
+      activeEvent && activeEvent.targetId === building.id ? activeEventCard(activeEvent) : null;
 
-    inspectorBody.append(back, detailKicker, heading, summary, stat);
+    inspectorBody.append(
+      back,
+      detailKicker,
+      heading,
+      ...(selectedEvent ? [selectedEvent] : []),
+      summary,
+      stat,
+    );
 
     if (building.id === 'aster') {
       const actions = el('div', 'city-inspector-actions');
