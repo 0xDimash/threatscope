@@ -35,10 +35,10 @@ function record(partial: Partial<ImportedRecord>): ImportedRecord {
 }
 
 const records = [
-  record({ row: 1, severity: 'high', format: 'normalized', src: matched }),
-  record({ row: 2, severity: 'low', format: 'suricata', dst: ambiguous }),
-  record({ row: 3, severity: 'info', format: 'syslog', src: ambiguous, dst: matched }),
-  record({ row: 4, severity: 'high', format: 'zeek' }),
+  record({ row: 1, severity: 'high', type: 'port_scan', format: 'normalized', src: matched }),
+  record({ row: 2, severity: 'low', type: 'credential_attack', format: 'suricata', dst: ambiguous }),
+  record({ row: 3, severity: 'info', type: 'malware', format: 'syslog', src: ambiguous, dst: matched }),
+  record({ row: 4, severity: 'high', type: 'other', format: 'zeek' }),
 ];
 
 check('link status priority ambiguous > matched > unmapped', records.map(recordLinkStatus), [
@@ -52,8 +52,14 @@ check('filter format suricata', filterRecords(records, { ...ALL_FILTERS, format:
 check('filter matched', filterRecords(records, { ...ALL_FILTERS, match: 'matched' }).map((r) => r.row), [1]);
 check('filter ambiguous', filterRecords(records, { ...ALL_FILTERS, match: 'ambiguous' }).map((r) => r.row), [2, 3]);
 check('filter unmapped', filterRecords(records, { ...ALL_FILTERS, match: 'unmapped' }).map((r) => r.row), [4]);
-check('combined filters', filterRecords(records, { severity: 'high', format: 'normalized', match: 'matched' }).map((r) => r.row), [1]);
-check('no match returns empty', filterRecords(records, { severity: 'critical', format: 'all', match: 'all' }).length, 0);
+check('combined filters', filterRecords(records, { ...ALL_FILTERS, severity: 'high', format: 'normalized', match: 'matched' }).map((r) => r.row), [1]);
+check('filter type port_scan', filterRecords(records, { ...ALL_FILTERS, type: 'port_scan' }).map((r) => r.row), [1]);
+check('filter type credential_attack', filterRecords(records, { ...ALL_FILTERS, type: 'credential_attack' }).map((r) => r.row), [2]);
+check('filter type malware', filterRecords(records, { ...ALL_FILTERS, type: 'malware' }).map((r) => r.row), [3]);
+check('filter type other', filterRecords(records, { ...ALL_FILTERS, type: 'other' }).map((r) => r.row), [4]);
+check('combined type and severity', filterRecords(records, { ...ALL_FILTERS, type: 'port_scan', severity: 'high' }).map((r) => r.row), [1]);
+check('combined type no match empty', filterRecords(records, { ...ALL_FILTERS, type: 'phishing', severity: 'high' }).length, 0);
+check('no match returns empty', filterRecords(records, { ...ALL_FILTERS, severity: 'critical' }).length, 0);
 
 if (failures > 0) throw new Error(`${failures} filter check(s) failed`);
 console.log('all passed');

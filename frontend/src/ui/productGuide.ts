@@ -183,7 +183,7 @@ export function mountProductGuide(host: HTMLElement, panelHost: HTMLElement = ho
     ),
     paragraph(
       'pg-fine',
-      'Download redacted summary (JSON) writes fixed counts-only aggregates to threatscope-log-summary.json — no raw records, hosts, filenames or times — but counts may still be sensitive; decide before sharing.',
+      'Filter by the visible normalized event type, severity, format or match, and use Previous/Next above or below the records. Download redacted summary (JSON) saves fixed counts-only aggregates for all unique records to threatscope-log-summary.json, regardless of filters or page — no raw records, hosts, filenames or times — but counts may still be sensitive; decide before sharing.',
     ),
     linkRow({ href: '#/logs', label: 'Open local log preview', snippet: '#/logs' }, signal, closeForNavigation),
     el('code', 'pg-snippet', 'normalized JSON · suricata eve.json · zeek notice.log · syslog RFC 5424'),

@@ -891,6 +891,11 @@
   text-align: center;
 }
 
+.ts-import-pager .ts-import-hint {
+  flex: 1 1 100%;
+  order: -1;
+}
+
 /* ---------- footer ---------- */
 
 .ts-import-foot {
