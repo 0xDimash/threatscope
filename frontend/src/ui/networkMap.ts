@@ -17,7 +17,7 @@ import {
   INTERNET, NODE, clampView, edgePath, layoutNetwork, nodeIdOf, type MapEdge, type MapLayout, type MapLayoutOptions, type MapNode, type MapView,
 } from './netLayout';
 import { detailsOpenFor, resizeMapView, type DetailPreference } from './networkPane';
-import { revealViewForNode } from './networkReveal';
+import { panViewForNode, revealViewForNode } from './networkReveal';
 import { searchNetworkDevices } from './networkSearch';
 
 export interface NetworkMapOptions {
@@ -353,6 +353,33 @@ export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): v
     canvas?.querySelector<SVGGElement>(`[data-node="${CSS.escape(nodeId)}"]`)?.focus({ preventScroll: true });
   }
 
+  /** Focus alone must reveal the node by panning only: no zoom, selection or pane changes. */
+  function revealFocusedNode(nodeId: string): void {
+    const node = layout.nodes.find((candidate) => candidate.id === nodeId);
+    if (!node) return;
+    const compact = isCompact();
+    const inset = 16;
+    // Redundant pairs draw a 5 px shadow above and to the right, inside the focus outline.
+    const shadow = node.members.length > 1 ? 5 : 0;
+    const next = panViewForNode(
+      view,
+      { x: node.x, y: node.y - shadow, width: NODE.width + shadow, height: NODE.height + shadow },
+      layout,
+      {
+        stageWidth: stage.clientWidth,
+        stageHeight: stage.clientHeight,
+        sideInset: inset,
+        topInset: compact ? COMPACT_TOP_INSET : inset,
+        bottomInset: compact ? inset : 56,
+        pad: margin(),
+      },
+    );
+    if (next.x === view.x && next.y === view.y) return;
+    setView(next);
+    stage.scrollLeft = 0;
+    stage.scrollTop = 0;
+  }
+
   function choose(id: string | null): void {
     selected = id;
     draw();
@@ -663,6 +690,10 @@ export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): v
     if (!id || (e.key !== 'Enter' && e.key !== ' ')) return;
     e.preventDefault();
     choose(id);
+  });
+  stage.addEventListener('focusin', (e) => {
+    const id = nodeAt(e.target);
+    if (id) revealFocusedNode(id);
   });
 
   function handleStageResize(): void {

@@ -200,6 +200,7 @@
   min-width: 0;
   min-height: 0;
   overflow: hidden;
+  overflow: clip;
   cursor: grab;
   touch-action: none;
   user-select: none;
@@ -246,7 +247,7 @@
 .netmap-node {
   cursor: pointer;
 }
-.netmap-node:focus {
+.netmap-node:focus:not(:focus-visible) {
   outline: none;
 }
 .netmap-node.is-internet {

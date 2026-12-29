@@ -26,8 +26,8 @@ Each version has the same four headings, and a heading is left out when it is em
 
 1. Rename the `Unreleased` heading to the new version and date, and open a fresh `Unreleased` above it.
 2. Set the same number in `frontend/package.json`, `backend/pyproject.toml` and the `version=` in
-   `backend/app/main.py`. All three say `0.12.0`.
-3. Tag the merge commit: `git tag -a v0.12.0 -m "0.12.0" <commit> && git push origin v0.12.0`.
+   `backend/app/main.py`. All three say `0.12.1`.
+3. Tag the merge commit: `git tag -a v0.12.1 -m "0.12.1" <commit> && git push origin v0.12.1`.
 
 Versions 0.1.0 to 0.3.0 below were assigned afterwards, one per sprint. They are not git tags yet;
 earlier headings give the commit to tag. 0.4.0 and later are tagged normally on their merge
@@ -36,6 +36,19 @@ commits after merge, not retroactively assigned.
 ---
 
 ## Unreleased
+
+---
+
+## 0.12.1 — 2026-12-29
+
+**Route integrity and keyboard accessibility fixes**
+
+### Fixed
+
+- **Room route lifecycle.** Leaving a room dismisses its route-scoped dialogs using their cleanup paths; old Room overlays no longer block the workspace. A space editor left during an explicitly requested save no longer stays open or redirects the new route when the request settles. Explicit event exports are bound to the originating room and replay context, so abandoned requests cannot download a file or display a stale notice after navigation. Older inventory, risk and state responses no longer overwrite a newer room session. Logs keeps its cached-only behavior.
+- **Building mode intent.** The currently available 3D renderer remains active while the deferred floor plan loads; choosing 3D again cancels the pending switch, preserving the user's latest intent. Busy status is explicit and renderer/model/floor/evidence state is preserved. The compact 2D heading clears the mode controls.
+- **Keyboard map navigation and narrow workspace.** Focused network nodes are panned into view without changing zoom or selection, so Tab and Shift+Tab do not strand focus outside the visible map. The 320px workspace heading and action row reflow without loss of text, and the brand link's accessible name includes its visible tagline.
+- **Light schematic focus contrast.** The focus indicator on the 2D schematic and associated room/device controls is visible in both light and dark schemes.
 
 ---
 

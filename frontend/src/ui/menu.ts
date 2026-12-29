@@ -161,7 +161,7 @@ export function renderMenu(root: HTMLElement, callbacks: MenuCallbacks, options:
   const brand = document.createElement('a');
   brand.className = 'wk-brand';
   brand.href = '#/';
-  brand.setAttribute('aria-label', 'ThreatScope 3D workspace home');
+  brand.setAttribute('aria-label', 'ThreatScope 3D Security workbench, workspace home');
   brand.innerHTML = `
     <span class="wk-logo" aria-hidden="true">${brandMark(28)}</span>
     <span class="wk-brandtext">

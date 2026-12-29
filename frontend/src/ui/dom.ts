@@ -18,6 +18,39 @@ export function button(className: string, text: string, onClick: () => void): HT
   return element;
 }
 
+/** Dialogs and custom modals registered for teardown on a meaningful route change. */
+const routeDismissers: Array<() => void> = [];
+let routeDismissDepth = 0;
+
+function registerRouteDismisser(dismiss: () => void): () => void {
+  routeDismissers.push(dismiss);
+  return () => {
+    const index = routeDismissers.lastIndexOf(dismiss);
+    if (index !== -1) routeDismissers.splice(index, 1);
+  };
+}
+
+/**
+ * Close every open route-scoped dialog, topmost first, before the shell leaves its route.
+ * Focus restoration is suppressed: the old route's opener is stale after navigation.
+ */
+export function disposeRouteDialogs(): void {
+  if (routeDismissDepth > 0) return;
+  routeDismissDepth += 1;
+  try {
+    while (routeDismissers.length > 0) {
+      const dismiss = routeDismissers.pop()!;
+      try {
+        dismiss();
+      } catch {
+        /* one failing dialog must not leave the rest of the old route's overlays open */
+      }
+    }
+  } finally {
+    routeDismissDepth -= 1;
+  }
+}
+
 /**
  * Open a native modal dialog: focus trap, Escape and stacking come from the browser. It removes
  * itself when closed. A click on the backdrop closes it too.
@@ -29,26 +62,44 @@ export function openDialog(root: HTMLElement, className: string, label: string, 
   let pressedOutside = false;
   let closed = false;
   let observer: MutationObserver | null = null;
-  const cleanup = (): void => {
+  let unregister = (): void => {};
+  const cleanup = (notify = true): void => {
     if (closed) return;
     closed = true;
+    unregister();
     observer?.disconnect();
     dialog.remove();
-    onClose?.();
+    if (notify) onClose?.();
   };
   dialog.addEventListener('pointerdown', (event) => (pressedOutside = event.target === dialog && isOutside(dialog, event)));
   dialog.addEventListener('click', (event) => {
     if (pressedOutside && event.target === dialog && isOutside(dialog, event)) dialog.close();
   });
-  dialog.addEventListener('close', cleanup);
+  dialog.addEventListener('close', () => cleanup());
   // Close events can be missed in some headless/embedded engines; the open attribute still goes
   // away, so clean up from that as well instead of leaving a closed dialog in the DOM.
   observer = new MutationObserver(() => {
     if (!dialog.hasAttribute('open')) cleanup();
   });
   observer.observe(dialog, { attributes: true, attributeFilter: ['open'] });
+  unregister = registerRouteDismisser(() => {
+    if (closed) return;
+    if (dialog.open) {
+      try {
+        dialog.close();
+      } catch {
+        /* fall through to removal */
+      }
+    }
+    cleanup();
+  });
   root.append(dialog);
-  dialog.showModal();
+  try {
+    dialog.showModal();
+  } catch (error) {
+    cleanup(false);
+    throw error;
+  }
   return dialog;
 }
 
@@ -60,7 +111,9 @@ function isOutside(dialog: HTMLElement, event: MouseEvent): boolean {
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /** Keep Tab inside a custom modal and route Escape to `onClose`. Returns the disposer. */
-export function trapFocus(container: HTMLElement, onClose: () => void): () => void {
+export function trapFocus(container: HTMLElement, onClose: (reason?: 'route') => void): () => void {
+  let active = true;
+  let unregister = (): void => {};
   const onKey = (event: KeyboardEvent): void => {
     if (event.key === 'Escape') {
       event.preventDefault();
@@ -81,8 +134,17 @@ export function trapFocus(container: HTMLElement, onClose: () => void): () => vo
       first.focus();
     }
   };
+  const stop = (): void => {
+    if (!active) return;
+    active = false;
+    document.removeEventListener('keydown', onKey);
+    unregister();
+  };
   document.addEventListener('keydown', onKey);
-  return () => document.removeEventListener('keydown', onKey);
+  unregister = registerRouteDismisser(() => {
+    if (active) onClose('route');
+  });
+  return stop;
 }
 
 /** Remember the control that opened a modal, so closing it can hand focus back. */
@@ -91,5 +153,6 @@ export function focusOpener(): HTMLElement | null {
 }
 
 export function restoreFocus(opener: HTMLElement | null): void {
+  if (routeDismissDepth > 0) return;
   if (opener && opener.isConnected) opener.focus({ preventScroll: true });
 }

@@ -209,13 +209,18 @@ export function openSpaceEditor(root: HTMLElement, callbacks: SpaceEditorCallbac
     input.value = editing.title;
   }
 
-  const close = (): void => {
-    if (saving) return;
+  let closed = false;
+  let routeClosed = false;
+  const close = (fromRoute = false): void => {
+    if (closed) return;
+    if (saving && !fromRoute) return;
+    closed = true;
+    routeClosed ||= fromRoute;
     stopTrap();
     modal.remove();
-    restoreFocus(opener);
+    if (!fromRoute) restoreFocus(opener);
   };
-  const stopTrap = trapFocus(panel, () => close());
+  const stopTrap = trapFocus(panel, (reason) => close(reason === 'route'));
 
   const setStatus = (message: string, tone: 'info' | 'error' = 'info'): void => {
     statusEl.textContent = message;
@@ -745,6 +750,7 @@ export function openSpaceEditor(root: HTMLElement, callbacks: SpaceEditorCallbac
     const result = editing
       ? await updateSpace(editing.id, { title: input.value, components })
       : await createSpace(input.value, 'room', components);
+    if (routeClosed) return;
     if (!result.ok || !result.space) {
       setBusy(false);
       error.textContent = result.error ?? (editing ? 'Could not save the space.' : 'Could not create the space.');
