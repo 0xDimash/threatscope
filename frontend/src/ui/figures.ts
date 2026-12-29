@@ -5,10 +5,14 @@
  * scene itself (`captureFrame`), the HUD is painted on top by `domPainter`, and the files are
  * handed to the browser as downloads.
  */
-import { fetchAssetRisk, fetchState, type AggregateState, type RiskState } from '../data';
+import { fetchAssetRisk, fetchState } from '../data';
 import type { CityScene } from '../scene/types';
 import { paintDom } from './domPainter';
 import { readSetting } from './settings';
+import {
+  assertFigureIdentity, collectFigureState, snapshotValue,
+  type FigureIdentity, type FigureStateSnapshot,
+} from './figureExportState';
 import {
   SYNTHETIC_TIMELINE_FILE_NAME, buildSyntheticTimelineSvg, syntheticReplayMetadata,
   type SyntheticTimelineSnapshot,
@@ -129,9 +133,33 @@ export function serializeSvg(svg: SVGSVGElement): string {
 
 export function createFigureTools(deps: FigureDeps): FigureTools {
   let figureMode = false;
+  let figureModeRevision = 0;
 
-  function spaceName(): string {
-    return deps.getSpaceId() ?? 'space';
+  interface LiveCapture {
+    identity: FigureIdentity;
+    scene: CityScene | null;
+    synthetic: SyntheticTimelineSnapshot | null;
+  }
+
+  function captureLive(): LiveCapture {
+    const scene = deps.getScene();
+    const synthetic = deps.getSyntheticTimelineFigure?.() ?? null;
+    const activeReplay = document.querySelector<HTMLElement>('.replay-mode[aria-pressed="true"]');
+    const identity: FigureIdentity = {
+      route: document.body.dataset.route ?? null,
+      scene,
+      spaceId: deps.getSpaceId(),
+      selectedAssetId: deps.getSelectedAssetId(),
+      figureMode,
+      figureModeRevision,
+      replayMode: activeReplay?.dataset.mode ?? null,
+      syntheticSource: synthetic?.source === 'demo' ? 'demo' : null,
+    };
+    return { identity, scene, synthetic };
+  }
+
+  function assertLive(identity: FigureIdentity): void {
+    assertFigureIdentity(identity, captureLive().identity);
   }
 
   function applyFigureMode(): void {
@@ -142,6 +170,7 @@ export function createFigureTools(deps: FigureDeps): FigureTools {
   return {
     isFigureMode: () => figureMode,
     setFigureMode(on: boolean): void {
+      if (on !== figureMode) figureModeRevision += 1;
       figureMode = on;
       applyFigureMode();
     },
@@ -149,8 +178,11 @@ export function createFigureTools(deps: FigureDeps): FigureTools {
     hasSyntheticTimeline: () => (deps.getSyntheticTimelineFigure?.() ?? null)?.source === 'demo',
 
     async exportScene({ hud, size }): Promise<string> {
-      const scene = deps.getScene();
+      const live = captureLive();
+      const scene = live.scene;
       if (!scene?.captureFrame) throw new Error('Open a room first — there is no scene to export.');
+      const now = new Date();
+      const space = live.identity.spaceId ?? 'space';
       const viewport = { width: window.innerWidth, height: window.innerHeight };
       const ratio = Math.min(window.devicePixelRatio || 1, MAX_VIEWPORT_PIXEL_RATIO);
       const pixels =
@@ -173,69 +205,68 @@ export function createFigureTools(deps: FigureDeps): FigureTools {
         }
       }
 
+      assertLive(live.identity);
+      const blob = await canvasToBlob(frame);
+      assertLive(live.identity);
       const view = `${hud ? 'scene-hud' : 'scene'}${size === 'print' ? `-${PRINT_SIZE.width}x${PRINT_SIZE.height}` : ''}`;
-      const fileName = figureFileName(spaceName(), view, 'png');
-      downloadBlob(await canvasToBlob(frame), fileName);
+      const fileName = figureFileName(space, view, 'png', now);
+      downloadBlob(blob, fileName);
       return fileName;
     },
 
     async exportTimelineSvg(): Promise<string> {
+      const live = captureLive();
       const svg = deps.getTimelineSvg?.() ?? null;
       if (!svg) throw new Error('There is no timeline to export.');
-      const fileName = figureFileName(spaceName(), 'timeline', 'svg');
-      downloadBlob(new Blob([serializeSvg(svg)], { type: 'image/svg+xml' }), fileName);
+      const fileName = figureFileName(live.identity.spaceId ?? 'space', 'timeline', 'svg', new Date());
+      const xml = serializeSvg(svg);
+      assertLive(live.identity);
+      downloadBlob(new Blob([xml], { type: 'image/svg+xml' }), fileName);
       return fileName;
     },
 
     async exportSyntheticTimelineSvg(): Promise<string> {
-      const snapshot = deps.getSyntheticTimelineFigure?.() ?? null;
+      const live = captureLive();
+      const snapshot = live.synthetic;
       if (!snapshot || snapshot.source !== 'demo') {
         throw new Error('Synthetic timeline export is only available while the bundled Demo is showing.');
       }
       const svg = buildSyntheticTimelineSvg(snapshot);
+      assertLive(live.identity);
       downloadBlob(new Blob([svg], { type: 'image/svg+xml' }), SYNTHETIC_TIMELINE_FILE_NAME);
       return SYNTHETIC_TIMELINE_FILE_NAME;
     },
 
     async exportState(): Promise<string> {
-      if (!deps.getScene()) throw new Error('Open a working room before exporting its state.');
-      const errors: string[] = [];
-      let state: AggregateState | null = null;
-      try {
-        state = await fetchState();
-      } catch (error) {
-        errors.push(`GET /api/state: ${error instanceof Error ? error.message : String(error)}`);
-      }
-
-      const assetId = deps.getSelectedAssetId();
-      let risk: RiskState | null = null;
-      if (assetId) {
-        try {
-          risk = await fetchAssetRisk(assetId);
-        } catch (error) {
-          errors.push(`GET /api/assets/${assetId}/risk: ${error instanceof Error ? error.message : String(error)}`);
-        }
-      }
-
-      const syntheticReplay = syntheticReplayMetadata(deps.getSyntheticTimelineFigure?.() ?? null);
-      const payload = {
-        schema: 'threatscope.figure-state/1',
-        exported_at: new Date().toISOString(),
-        space: spaceName(),
-        figure_mode: figureMode,
+      const live = captureLive();
+      const scene = live.scene;
+      if (!scene) throw new Error('Open a working room before exporting its state.');
+      const now = new Date();
+      const identity = live.identity;
+      const syntheticReplay = syntheticReplayMetadata(live.synthetic);
+      const snapshot: FigureStateSnapshot = {
+        exportedAt: now.toISOString(),
+        space: identity.spaceId ?? 'space',
+        figureMode: identity.figureMode,
         viewport: {
           width: window.innerWidth,
           height: window.innerHeight,
           device_pixel_ratio: window.devicePixelRatio || 1,
         },
         settings: { bloom: readSetting('bloom', true), labels: readSetting('labels', true) },
-        camera: deps.getScene()?.getCameraPose?.() ?? null,
-        api_state: state,
-        selected_asset: assetId ? { asset_id: assetId, risk } : null,
-        replay: deps.getReplay?.() ?? syntheticReplay,
-        errors,
+        camera: snapshotValue(scene.getCameraPose?.() ?? null),
+        replay: snapshotValue(deps.getReplay?.() ?? syntheticReplay),
+        selectedAssetId: identity.selectedAssetId,
       };
-      const fileName = figureFileName(spaceName(), 'state', 'json');
+      const payload = await collectFigureState({
+        identity,
+        snapshot,
+        currentIdentity: () => captureLive().identity,
+        fetchState: () => fetchState(),
+        fetchAssetRisk: (assetId) => fetchAssetRisk(assetId),
+      });
+      assertLive(identity);
+      const fileName = figureFileName(snapshot.space, 'state', 'json', now);
       downloadBlob(new Blob([`${JSON.stringify(payload, null, 2)}\n`], { type: 'application/json' }), fileName);
       return fileName;
     },
