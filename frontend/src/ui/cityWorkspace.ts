@@ -15,6 +15,18 @@
  * root is still mounted, clears the host again. Calling it more than once is safe.
  */
 import './cityWorkspace.css';
+import { getLocale, subscribeLocale } from '../i18n';
+import {
+  cityAllCategoriesLabel,
+  cityBuildingKind,
+  cityBuildingSummary,
+  cityCategoryLabel,
+  cityEventNote,
+  cityFloorPresentationName,
+  cityT,
+  cityWindowAriaLabel,
+  cityWindowLabel,
+} from './cityUiMessages';
 import {
   ASTER_FLOOR_GROUPS,
   CITY_BUILDINGS,
@@ -35,7 +47,6 @@ import {
   cityAnchor,
   cityClock,
   cityIso,
-  cityTimeWindow,
   countCityEvents,
   filterCityEvents,
   isDefaultCityMemory,
@@ -121,10 +132,6 @@ function svgEl<K extends keyof SVGElementTagNameMap>(
 
 function pad2(value: number): string {
   return String(value).padStart(2, '0');
-}
-
-function plural(count: number, one: string, many = `${one}s`): string {
-  return `${count} ${count === 1 ? one : many}`;
 }
 
 function ptString(points: readonly Pt[]): string {
@@ -511,8 +518,8 @@ function quadMidpoint(from: Pt, control: Pt, to: Pt): Pt {
 
 export function mountCityWorkspace(host: HTMLElement): () => void {
   let disposed = false;
-  const controller = new AbortController();
-  const { signal } = controller;
+  let viewController: AbortController | null = null;
+  let root!: HTMLElement;
   const instance = ++instanceCount;
 
   // ---------- State (validated module-memory restore; hot hover never persists) ----------
@@ -541,16 +548,50 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
   const totalBuildings = CITY_BUILDINGS.length;
 
   function categoryLabel(filter: CityCategoryFilter): string {
-    return filter === 'all' ? 'All categories' : CITY_CATEGORIES_BY_ID[filter].label;
+    return filter === 'all'
+      ? cityAllCategoriesLabel()
+      : cityCategoryLabel(filter);
   }
 
   function windowLabel(id: CityTimeWindowId): string {
-    const window = cityTimeWindow(id);
-    return window.id === 'all' ? 'full night' : window.label;
+    return cityWindowLabel(id);
+  }
+
+  function buildingKind(building: CityBuilding): string {
+    return cityBuildingKind(building.id, building.kind);
+  }
+
+  function floorName(building: CityBuilding, floor: CityFloor): string {
+    return cityFloorPresentationName(building.id, floor.level, floor.name);
+  }
+
+  function currentMemory(): CityMemoryState {
+    return {
+      category,
+      windowId: timeWindowId,
+      selectedBuildingId,
+      activeEventId,
+      asterFloor: asterSelectedFloor,
+    };
+  }
+
+  function persistMemory(): void {
+    const snapshot = currentMemory();
+    if (isDefaultCityMemory(snapshot)) rememberedCity.delete(host);
+    else rememberedCity.set(host, snapshot);
+  }
+
+  function buildView(): void {
+  const controller = new AbortController();
+  viewController = controller;
+  const { signal } = controller;
+  for (const map of [buildingEls, labelEls, arcEls, categoryButtons, windowButtons] as Map<unknown, unknown>[]) {
+    map.clear();
   }
 
   // ---------- Root skeleton ----------
-  const root = el('section', 'city-ws');
+  root = el('section', 'city-ws');
+  root.lang = getLocale();
   root.dataset.cityRoot = 'true';
   const titleId = `city-ws-${instance}-title`;
   const categoryLabelId = `city-ws-${instance}-category-label`;
@@ -562,35 +603,40 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
   // ---------- Header ----------
   const header = el('header', 'city-head');
   const headMain = el('div', 'city-head-main');
-  const title = el('h1', 'city-title', 'Northspar after hours');
+  const title = el('h1', 'city-title', cityT('city.title'));
   title.id = titleId;
-  const lead = el(
-    'p',
-    'city-lead',
-    'Fictional campus. Authored events are shown as logical links, not live routes.',
-  );
+  const lead = el('p', 'city-lead', cityT('city.lead'));
   headMain.append(title, lead);
 
   const headMeta = el('aside', 'city-head-meta');
-  headMeta.setAttribute('aria-label', 'Provenance and dataset size');
-  const provenance = el('p', 'city-provenance', 'Synthetic · not observed');
+  headMeta.setAttribute('aria-label', cityT('city.metaAria'));
+  const provenance = el('p', 'city-provenance', cityT('city.provenance'));
   const facts = el('ul', 'city-facts');
   const factBuildings = el('li');
-  factBuildings.append(el('strong', '', pad2(totalBuildings)), document.createTextNode(' buildings'));
+  factBuildings.append(
+    el('strong', '', pad2(totalBuildings)),
+    document.createTextNode(` ${cityT('city.factBuildings', { count: totalBuildings })}`),
+  );
   const factEvents = el('li');
-  factEvents.append(el('strong', '', pad2(totalEvents)), document.createTextNode(' synthetic events'));
+  factEvents.append(
+    el('strong', '', pad2(totalEvents)),
+    document.createTextNode(` ${cityT('city.factEvents', { count: totalEvents })}`),
+  );
   const factWindow = el('li');
-  factWindow.append(el('strong', '', CITY_WINDOW_LABEL), document.createTextNode(' window'));
+  factWindow.append(
+    el('strong', '', CITY_WINDOW_LABEL),
+    document.createTextNode(` ${cityT('city.factWindow')}`),
+  );
   facts.append(factBuildings, factEvents, factWindow);
   headMeta.append(provenance, facts);
   header.append(headMain, headMeta);
 
   // ---------- Controls ----------
   const controls = el('section', 'city-controls');
-  controls.setAttribute('aria-label', 'Filter synthetic events');
+  controls.setAttribute('aria-label', cityT('city.controlsAria'));
 
   const categoryGroup = el('div', 'city-control-group');
-  const catLabel = el('span', 'city-control-label', 'Event category');
+  const catLabel = el('span', 'city-control-label', cityT('city.categoryLabel'));
   catLabel.id = categoryLabelId;
   const categoryChips = el('div', 'city-chips');
   categoryChips.setAttribute('role', 'group');
@@ -601,15 +647,22 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
     const button = el('button', 'city-chip city-chip-category');
     button.type = 'button';
     button.dataset.category = filter;
-    const label = el('span', 'city-chip-label', filter === 'all' ? 'All' : CITY_CATEGORIES_BY_ID[filter].label);
+    const label = el(
+      'span',
+      'city-chip-label',
+      filter === 'all' ? cityAllCategoriesLabel() : cityCategoryLabel(filter),
+    );
     const count = filter === 'all' ? totalEvents : countCityEvents(CITY_EVENTS, filter as CityCategoryId);
     const countEl = el('span', 'city-chip-count', pad2(count));
     if (filter === 'all') {
-      button.setAttribute('aria-label', `All categories, ${plural(totalEvents, 'synthetic event')}`);
+      button.setAttribute('aria-label', cityT('city.allCategoriesAria', { count: totalEvents }));
       button.append(label, countEl);
     } else {
       button.append(glyphSvg(CITY_CATEGORIES_BY_ID[filter], 'city-chip-glyph'), label, countEl);
-      button.setAttribute('aria-label', `${categoryLabel(filter)} category, ${plural(count, 'synthetic event')}`);
+      button.setAttribute(
+        'aria-label',
+        cityT('city.categoryAria', { category: cityCategoryLabel(filter), count }),
+      );
     }
     button.addEventListener(
       'click',
@@ -626,16 +679,16 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
   categoryGroup.append(catLabel, categoryChips);
 
   const windowGroup = el('div', 'city-control-group');
-  const winLabel = el('span', 'city-control-label', 'Time window');
+  const winLabel = el('span', 'city-control-label', cityT('city.windowLabel'));
   winLabel.id = windowLabelId;
   const windowChips = el('div', 'city-chips');
   windowChips.setAttribute('role', 'group');
   windowChips.setAttribute('aria-labelledby', windowLabelId);
   for (const window of CITY_WINDOWS) {
-    const button = el('button', 'city-chip city-chip-window', window.label);
+    const button = el('button', 'city-chip city-chip-window', cityWindowLabel(window.id));
     button.type = 'button';
     button.dataset.window = window.id;
-    button.setAttribute('aria-label', window.ariaLabel);
+    button.setAttribute('aria-label', cityWindowAriaLabel(window.id));
     button.addEventListener(
       'click',
       () => {
@@ -663,7 +716,7 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
     viewBox: `${CITY_VIEWBOX.x} ${CITY_VIEWBOX.y} ${CITY_VIEWBOX.width} ${CITY_VIEWBOX.height}`,
     preserveAspectRatio: 'xMidYMid meet',
     role: 'group',
-    'aria-label': `Isometric map of ${totalBuildings} fictional Northspar campus buildings. Arcs show logical links in authored synthetic events, not observed routes. Select a building to inspect it.`,
+    'aria-label': cityT('city.mapAria', { buildings: totalBuildings }),
   });
 
   const defs = svgEl('defs');
@@ -720,7 +773,7 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
     if (key === 'Escape' && selectedBuildingId !== null) {
       event.preventDefault();
       clearSelection();
-      announce('Selection cleared.');
+      announce(cityT('city.announce.selectionCleared'));
       return;
     }
     let targetIndex: number | null = null;
@@ -813,40 +866,38 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
   stage.append(map, labelsLayer);
 
   const stageMeta = el('div', 'city-stage-meta');
-  const stageStatus = el('p', 'city-stage-status', `${totalEvents} of ${totalEvents} synthetic events shown`);
+  const stageStatus = el(
+    'p',
+    'city-stage-status',
+    cityT('city.shownEvents', { visible: totalEvents, total: totalEvents }),
+  );
   stageStatus.setAttribute('aria-hidden', 'true');
-  const resetButton = el('button', 'city-reset', 'Reset view');
+  const resetButton = el('button', 'city-reset', cityT('city.reset'));
   resetButton.type = 'button';
   resetButton.hidden = true;
   resetButton.addEventListener('click', () => resetView(), { signal });
   const stageStatusWrap = el('div', 'city-stage-status-wrap');
   stageStatusWrap.append(stageStatus, resetButton);
-  const stageHint = el('p', 'city-stage-hint', 'Select a building.');
+  const stageHint = el('p', 'city-stage-hint', cityT('city.stageHint'));
   stageMeta.append(stageStatusWrap, stageHint);
 
   const legend = el('div', 'city-legend');
   legend.setAttribute('role', 'group');
-  legend.setAttribute('aria-label', 'Legend');
-  legend.append(el('span', 'city-legend-title', 'Legend'));
+  legend.setAttribute('aria-label', cityT('city.legend'));
+  legend.append(el('span', 'city-legend-title', cityT('city.legend')));
   for (const item of CITY_CATEGORIES) {
     const entry = el('span', 'city-legend-item');
-    entry.append(legendSwatch(item), el('span', '', item.label));
+    entry.append(legendSwatch(item), el('span', '', cityCategoryLabel(item.id)));
     legend.append(entry);
   }
-  legend.append(
-    el(
-      'p',
-      'city-legend-note',
-      'Logical links only — not physical routes, live traffic or proof of cause.',
-    ),
-  );
+  legend.append(el('p', 'city-legend-note', cityT('city.legendNote')));
 
   mapCol.append(stage, stageMeta, legend);
 
   // ---------- Rail: inspector + ledger ----------
   const rail = el('aside', 'city-rail');
   const inspector = el('section', 'city-inspector');
-  inspector.setAttribute('aria-label', 'Building inspector');
+  inspector.setAttribute('aria-label', cityT('city.inspectorAria'));
   const inspectorBody = el('div', 'city-inspector-body');
   inspector.append(inspectorBody);
 
@@ -854,18 +905,22 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
   ledger.setAttribute('aria-labelledby', `city-ws-${instance}-ledger-title`);
   const ledgerHead = el('div', 'city-ledger-head');
   const ledgerHeadText = el('div');
-  const ledgerTitle = el('h2', 'city-ledger-title', 'Synthetic event ledger');
+  const ledgerTitle = el('h2', 'city-ledger-title', cityT('city.ledgerTitle'));
   ledgerTitle.id = `city-ws-${instance}-ledger-title`;
   ledgerHeadText.append(ledgerTitle);
-  const ledgerCount = el('span', 'city-ledger-count', `${pad2(totalEvents)} / ${totalEvents} shown`);
+  const ledgerCount = el(
+    'span',
+    'city-ledger-count',
+    cityT('city.ledgerCount', { shown: pad2(totalEvents), total: totalEvents }),
+  );
   ledgerHead.append(ledgerHeadText, ledgerCount);
-  const ledgerNote = el('p', 'city-ledger-note', 'Authored fictional events; source → destination is logical.');
+  const ledgerNote = el('p', 'city-ledger-note', cityT('city.ledgerNote'));
   const eventList = el('ol', 'city-event-list');
-  eventList.setAttribute('aria-label', 'Filtered synthetic events');
+  eventList.setAttribute('aria-label', cityT('city.eventListAria'));
   const emptyState = el('div', 'city-ledger-empty');
   emptyState.hidden = true;
   const emptyText = el('p', 'city-ledger-empty-text');
-  const emptyReset = el('button', 'city-reset city-reset-empty', 'Reset view');
+  const emptyReset = el('button', 'city-reset city-reset-empty', cityT('city.reset'));
   emptyReset.type = 'button';
   emptyReset.addEventListener('click', () => resetView(), { signal });
   emptyState.append(emptyText, emptyReset);
@@ -907,28 +962,18 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
     const selected = building.id === selectedBuildingId;
     group.setAttribute(
       'aria-label',
-      `${building.name}, fictional ${building.kind.toLowerCase()}, ${plural(building.floors.length, 'floor')}, ${plural(count, 'visible synthetic event')} touching this building.${selected ? ' Selected.' : ''} Press Enter or Space to ${selected ? 'return to the campus index' : 'inspect it'}.`,
+      cityT('city.buildingAria', {
+        name: building.name,
+        kind: buildingKind(building),
+        floors: cityT('city.floorCount', { count: building.floors.length }),
+        events: cityT('city.visibleEventCount', { count }),
+        action: cityT(selected ? 'city.ariaSelectedReturn' : 'city.ariaInspect'),
+      }),
     );
-  }
-
-  function currentMemory(): CityMemoryState {
-    return {
-      category,
-      windowId: timeWindowId,
-      selectedBuildingId,
-      activeEventId,
-      asterFloor: asterSelectedFloor,
-    };
   }
 
   function updateResetControl(): void {
     resetButton.hidden = isDefaultCityMemory(currentMemory());
-  }
-
-  function persistMemory(): void {
-    const snapshot = currentMemory();
-    if (isDefaultCityMemory(snapshot)) rememberedCity.delete(host);
-    else rememberedCity.set(host, snapshot);
   }
 
   function updateFilterControls(): void {
@@ -944,9 +989,9 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
   function updateStageStatus(visible: readonly CityEvent[]): void {
     stageStatus.textContent =
       visible.length === 0
-        ? 'No synthetic events match this filter'
-        : `${visible.length} of ${totalEvents} synthetic events shown`;
-    ledgerCount.textContent = `${pad2(visible.length)} / ${totalEvents} shown`;
+        ? cityT('city.noMatches')
+        : cityT('city.shownEvents', { visible: visible.length, total: totalEvents });
+    ledgerCount.textContent = cityT('city.ledgerCount', { shown: pad2(visible.length), total: totalEvents });
   }
 
   function updateSceneVisibility(visible: readonly CityEvent[]): void {
@@ -1012,12 +1057,8 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
     const building = selectedBuildingId ? CITY_BUILDINGS_BY_ID[selectedBuildingId] : null;
 
     if (!building) {
-      const heading = el('h2', 'city-inspector-title', 'Campus index');
-      const summary = el(
-        'p',
-        'city-inspector-summary',
-        'Select a building to inspect its authored floors and synthetic events.',
-      );
+      const heading = el('h2', 'city-inspector-title', cityT('city.campusIndex'));
+      const summary = el('p', 'city-inspector-summary', cityT('city.campusIndexSummary'));
       const list = el('ul', 'city-building-list');
       for (const item of CITY_BUILDINGS) {
         const count = buildingEventCount(item.id, visible);
@@ -1027,15 +1068,24 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
         button.dataset.buildingId = item.id;
         button.setAttribute(
           'aria-label',
-          `Inspect ${item.name}, fictional ${item.kind.toLowerCase()}, ${plural(item.floors.length, 'floor')}, ${plural(count, 'visible synthetic event')} touching it.`,
+          cityT('city.inspectBuildingAria', {
+            name: item.name,
+            kind: buildingKind(item),
+            floors: cityT('city.floorCount', { count: item.floors.length }),
+            events: cityT('city.visibleEventCount', { count }),
+          }),
         );
         const index = el('span', 'city-building-index', pad2(item.index));
         const mainText = el('span', 'city-building-main');
         mainText.append(
           el('span', 'city-building-name', item.name),
-          el('span', 'city-building-kind', item.kind),
+          el('span', 'city-building-kind', buildingKind(item)),
         );
-        const countEl = el('span', 'city-building-count', `${pad2(count)} ${count === 1 ? 'event' : 'events'}`);
+        const countEl = el(
+          'span',
+          'city-building-count',
+          cityT('city.eventCount', { count, padded: pad2(count) }),
+        );
         button.append(index, mainText, countEl);
         button.addEventListener('click', () => selectBuilding(item.id, 'list'), { signal });
         li.append(button);
@@ -1052,22 +1102,26 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
 
     const counts = buildingFloorCounts(building.id, visible);
     const touching = buildingEventCount(building.id, visible);
-    const back = el('button', 'city-back', '← Campus index');
+    const back = el('button', 'city-back', cityT('city.back'));
     back.type = 'button';
-    back.setAttribute('aria-label', 'Back to campus index');
+    back.setAttribute('aria-label', cityT('city.backAria'));
     back.addEventListener('click', () => selectBuilding(building.id, 'back'), { signal });
 
     const detailKicker = el(
       'p',
       'city-kicker',
-      `Building ${pad2(building.index)} / ${pad2(totalBuildings)} · ${building.kind}`,
+      cityT('city.buildingKicker', {
+        index: pad2(building.index),
+        total: pad2(totalBuildings),
+        kind: buildingKind(building),
+      }),
     );
     const heading = el('h2', 'city-inspector-title', building.name);
-    const summary = el('p', 'city-inspector-summary', building.summary);
+    const summary = el('p', 'city-inspector-summary', cityBuildingSummary(building.id, building.summary));
     const stat = el(
       'p',
       'city-inspector-stat',
-      `${touching} of ${visible.length} visible synthetic events touch this building.`,
+      cityT('city.touchStat', { touching, visible: visible.length }),
     );
 
     inspectorBody.append(back, detailKicker, heading, summary, stat);
@@ -1077,23 +1131,16 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
       const actions = el('div', 'city-inspector-actions');
       const link = el('a', 'city-nav-link');
       link.href = CITY_BUILDING_LINK;
-      link.append(document.createTextNode('Open office model '), el('span', 'city-nav-arrow', '↗'));
-      link.setAttribute(
-        'aria-label',
-        'Open office model at hash building. Opens the whole tower; no floor is selected or transferred.',
-      );
-      const linkNote = el(
-        'p',
-        'city-nav-note',
-        'Opens the whole tower at #/building. No floor is selected or transferred.',
-      );
+      link.append(document.createTextNode(`${cityT('city.openOfficeModel')} `), el('span', 'city-nav-arrow', '↗'));
+      link.setAttribute('aria-label', cityT('city.openOfficeModelAria'));
+      const linkNote = el('p', 'city-nav-note', cityT('city.openOfficeModelNote'));
       actions.append(link, linkNote);
       inspectorBody.append(actions);
     } else {
       const floors = el('ul', 'city-floors');
-      floors.setAttribute('aria-label', `${building.name} fictional floors`);
+      floors.setAttribute('aria-label', cityT('city.floorsAria', { name: building.name }));
       for (const floor of [...building.floors].reverse()) {
-        floors.append(floorRow(floor, counts[floor.level] ?? 0));
+        floors.append(floorRow(building, floor, counts[floor.level] ?? 0));
       }
       inspectorBody.append(floors);
     }
@@ -1101,22 +1148,31 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
     if (focusAfter?.kind === 'detail-back') back.focus({ preventScroll: true });
   }
 
-  function floorRow(floor: CityFloor, count: number): HTMLLIElement {
+  function floorRow(building: CityBuilding, floor: CityFloor, count: number): HTMLLIElement {
+    const name = floorName(building, floor);
     const item = el('li', `city-floor${count > 0 ? ' is-hit' : ''}`);
     item.setAttribute(
       'aria-label',
-      `${floor.level}, ${floor.name}: ${plural(count, 'visible synthetic event')}`,
+      cityT('city.floorRowAria', {
+        level: floor.level,
+        name,
+        events: cityT('city.visibleEventCount', { count }),
+      }),
     );
     item.append(
       el('span', 'city-floor-level', floor.level),
-      el('span', 'city-floor-name', floor.name),
-      el('span', 'city-floor-count', `${count} ${count === 1 ? 'event' : 'events'}`),
+      el('span', 'city-floor-name', name),
+      el('span', 'city-floor-count', cityT('city.eventCount', { count, padded: count })),
     );
     return item;
   }
 
   function asterFloorDetail(floor: CityFloor, count: number): string {
-    return `${floor.level} · ${floor.name} — ${plural(count, 'visible event')} on this floor.`;
+    return cityT('city.floorDetail', {
+      level: floor.level,
+      name: floor.name,
+      events: cityT('city.visibleEventCount', { count }),
+    });
   }
 
   /** Compact 40-floor summary: grouped uses, a jump select and one selected-floor readout. */
@@ -1128,7 +1184,7 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
     const wrap = el('div', 'city-tower-floors');
     const jump = el('div', 'city-floor-jump');
     const selectId = `city-ws-${instance}-floor-jump`;
-    const label = el('label', 'city-floor-jump-label', 'Jump to floor');
+    const label = el('label', 'city-floor-jump-label', cityT('city.jumpToFloor'));
     label.htmlFor = selectId;
     const selectWrap = el('span', 'city-select-wrap');
     const select = el('select', 'city-floor-select');
@@ -1159,19 +1215,37 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
 
     const groups = asterGroupEventCounts(visible);
     const list = el('ul', 'city-floors city-floor-groups');
-    list.setAttribute('aria-label', `${building.name} grouped floor uses across ${building.floors.length} floors`);
+    list.setAttribute(
+      'aria-label',
+      cityT('city.groupsAria', {
+        name: building.name,
+        floors: cityT('city.floorCount', { count: building.floors.length }),
+      }),
+    );
     for (const group of [...ASTER_FLOOR_GROUPS].reverse()) {
       const groupCount = groups[group.id] ?? 0;
       const floorCount = group.to - group.from + 1;
       const item = el('li', `city-floor city-floor-group${groupCount > 0 ? ' is-hit' : ''}`);
       item.setAttribute(
         'aria-label',
-        `${asterFloorRange(group)}, ${group.use}: ${plural(floorCount, 'floor')}, ${plural(groupCount, 'visible synthetic event')}.`,
+        cityT('city.groupAria', {
+          range: asterFloorRange(group),
+          use: group.use,
+          floors: cityT('city.floorCount', { count: floorCount }),
+          events: cityT('city.visibleEventCount', { count: groupCount }),
+        }),
       );
       const text = el('span', 'city-group-main');
       text.append(
         el('span', 'city-floor-name', group.use),
-        el('span', 'city-group-meta', `${plural(floorCount, 'floor')} · ${plural(groupCount, 'event')}`),
+        el(
+          'span',
+          'city-group-meta',
+          cityT('city.groupMeta', {
+            floors: cityT('city.floorCount', { count: floorCount }),
+            events: cityT('city.eventCount', { count: groupCount, padded: groupCount }),
+          }),
+        ),
       );
       item.append(el('span', 'city-floor-level', asterFloorRange(group)), text);
       list.append(item);
@@ -1190,15 +1264,24 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
     button.type = 'button';
     button.dataset.eventId = event.id;
     button.setAttribute('aria-pressed', String(activeEventId === event.id));
+    const categoryLabel = cityCategoryLabel(event.category);
     button.setAttribute(
       'aria-label',
-      `${event.id}, ${cityClock(event.minute)}, ${categoryInfo.label}. ${source.name} ${event.sourceFloor} to ${target.name} ${event.targetFloor}. Authored synthetic logical link. Press to focus this link.`,
+      cityT('city.eventAria', {
+        id: event.id,
+        time: cityClock(event.minute),
+        category: categoryLabel,
+        source: source.name,
+        sourceFloor: event.sourceFloor,
+        target: target.name,
+        targetFloor: event.targetFloor,
+      }),
     );
     const time = el('span', 'city-event-time', cityClock(event.minute));
     const glyph = el('span', 'city-event-glyph');
     glyph.append(glyphSvg(categoryInfo, 'city-event-glyph-svg'));
     const mainText = el('span', 'city-event-main');
-    const categoryLine = el('span', 'city-event-cat', categoryInfo.label);
+    const categoryLine = el('span', 'city-event-cat', categoryLabel);
     const route = el('span', 'city-event-route');
     route.append(
       document.createTextNode(`${source.shortName} `),
@@ -1209,7 +1292,7 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
     );
     mainText.append(categoryLine, route);
     const id = el('span', 'city-event-id', event.id);
-    const note = el('span', 'city-event-note', event.note);
+    const note = el('span', 'city-event-note', cityEventNote(event.id, event.note));
     button.append(time, glyph, mainText, id, note);
     li.append(button);
     return li;
@@ -1221,7 +1304,10 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
     emptyState.hidden = !empty;
     eventList.hidden = empty;
     if (empty) {
-      emptyText.textContent = `No authored events match ${categoryLabel(category)} in ${windowLabel(timeWindowId)}.`;
+      emptyText.textContent = cityT('city.emptyFiltered', {
+        category: categoryLabel(category),
+        window: windowLabel(timeWindowId),
+      });
       return;
     }
     const fragment = document.createDocumentFragment();
@@ -1241,7 +1327,12 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
     applyEmphasis();
     if (reportChange) {
       announce(
-        `${categoryLabel(category)}, ${windowLabel(timeWindowId)}. ${visible.length} of ${totalEvents} synthetic events shown.`,
+        cityT('city.announce.filters', {
+          category: categoryLabel(category),
+          window: windowLabel(timeWindowId),
+          visible: visible.length,
+          total: totalEvents,
+        }),
       );
     }
   }
@@ -1256,7 +1347,7 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
     rememberedCity.delete(host);
     applyFilters(false);
     categoryButtons.get('all')?.focus({ preventScroll: true });
-    announce(`View reset. ${totalEvents} of ${totalEvents} synthetic events shown.`);
+    announce(cityT('city.announce.reset', { visible: totalEvents, total: totalEvents }));
   }
 
   function clearSelection(focusAfter: InspectorFocus = null): void {
@@ -1274,10 +1365,10 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
       hotEventId = null;
       if (source === 'back') {
         renderInspector(currentVisible(), { kind: 'overview-building', id });
-        announce('Campus index. Building selection cleared.');
+        announce(cityT('city.announce.backToIndex'));
       } else {
         renderInspector(currentVisible());
-        announce('Building selection cleared. Campus index shown.');
+        announce(cityT('city.announce.selectionClearedIndex'));
       }
       applyEmphasis();
       return;
@@ -1292,7 +1383,11 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
     const building = CITY_BUILDINGS_BY_ID[id];
     const count = visibleBuildingCounts.get(id) ?? 0;
     announce(
-      `${building.name} selected. ${plural(count, 'visible synthetic event')} touch this building out of ${visible.length} shown.`,
+      cityT('city.announce.buildingSelected', {
+        name: building.name,
+        events: cityT('city.visibleEventCount', { count }),
+        visible: visible.length,
+      }),
     );
   }
 
@@ -1301,7 +1396,7 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
       activeEventId = null;
       renderInspector(currentVisible());
       applyEmphasis();
-      announce(`${event.id} link focus cleared.`);
+      announce(cityT('city.announce.linkCleared', { id: event.id }));
       return;
     }
     activeEventId = event.id;
@@ -1312,7 +1407,13 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
     const source = CITY_BUILDINGS_BY_ID[event.sourceId];
     const target = CITY_BUILDINGS_BY_ID[event.targetId];
     announce(
-      `${event.id} selected: ${CITY_CATEGORIES_BY_ID[event.category].label} event at ${cityClock(event.minute)}, ${source.name} to ${target.name}. ${target.name} shown in the inspector.`,
+      cityT('city.announce.linkSelected', {
+        id: event.id,
+        category: cityCategoryLabel(event.category),
+        time: cityClock(event.minute),
+        source: source.name,
+        target: target.name,
+      }),
     );
   }
 
@@ -1378,12 +1479,22 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
   compactQuery.addEventListener('change', applyViewBox, { signal });
   applyFilters(false);
   for (const building of CITY_BUILDINGS) updateBuildingAria(building);
+  }
+
+  buildView();
+  const stopLocale = subscribeLocale(() => {
+    if (disposed) return;
+    hotEventId = null;
+    viewController?.abort();
+    buildView();
+  });
 
   return () => {
     if (disposed) return;
     disposed = true;
     persistMemory();
-    controller.abort();
+    stopLocale();
+    viewController?.abort();
     if (root.parentNode === host) host.replaceChildren();
   };
 }
