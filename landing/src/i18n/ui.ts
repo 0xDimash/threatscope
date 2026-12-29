@@ -15,7 +15,7 @@ interface Ui {
 
 const en: Ui = {
   names: {},
-  play: 'Play the attack',
+  play: 'Play the story',
   pause: 'Pause',
   seconds: (n) => `${n} ${n === 1 ? 'second' : 'seconds'}`,
   picked: (name, hits, first) => (hits ? `${name} is hit ${hits === 1 ? 'once' : `${hits} times`}, first at ${first}.` : `${name} is never hit.`),
@@ -42,7 +42,7 @@ const ru: Ui = {
     'asset-transit-onay': 'Транспорт (ONAY)',
     'asset-city-health-net': 'Сеть здравоохранения',
   },
-  play: 'Запустить атаку',
+  play: 'Запустить историю',
   pause: 'Пауза',
   seconds: (n) => `${n} с`,
   picked: (name, hits, first) => (hits ? `${name}. Атак: ${hits}, первая в ${first}.` : `${name}. Атак не было.`),
@@ -69,7 +69,7 @@ const kk: Ui = {
     'asset-transit-onay': 'Көлік (ONAY)',
     'asset-city-health-net': 'Денсаулық сақтау желісі',
   },
-  play: 'Шабуылды көрсету',
+  play: 'Оқиғаны көрсету',
   pause: 'Кідірту',
   seconds: (n) => `${n} секунд`,
   picked: (name, hits, first) => (hits ? `${name}. Шабуыл саны: ${hits}, алғашқысы: ${first}.` : `${name}. Шабуыл болған жоқ.`),
