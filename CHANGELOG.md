@@ -39,6 +39,16 @@ commits after merge, not retroactively assigned.
 
 ---
 
+## 0.21.4 — 2026-12-30
+
+**Full City map in short landscape**
+
+### Changed
+
+- **City, short landscape.** Fit the full synthetic campus map in the first screen, with filters and legend beside it and usable map controls. Portrait and desktop layout and all camera/selection/navigation behavior are unchanged.
+
+---
+
 ## 0.21.3 — 2026-12-30
 
 **Calmer visual Workspace and City**
