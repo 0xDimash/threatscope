@@ -596,7 +596,8 @@ async function openSpace(spaceId: string): Promise<void> {
   let scene: CityScene | null = null;
   let sceneError: unknown = null;
   try {
-    scene = room.createRoomScene(canvas, { ...settingsOptions(), layout: [...roomLayout] });
+    // Preserve the scene's existing undefined-layout fallback; the directory uses roomLayout.
+    scene = room.createRoomScene(canvas, { ...settingsOptions(), layout: space.components });
     scene.start();
   } catch (error) {
     sceneError = error;

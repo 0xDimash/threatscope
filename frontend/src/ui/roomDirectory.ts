@@ -79,6 +79,40 @@ function assetIndex(assets: readonly Asset[] | null | undefined): Map<string, As
   return index;
 }
 
+function isIPv4Literal(value: string): boolean {
+  if (!/^\d{1,3}(?:\.\d{1,3}){3}$/.test(value)) return false;
+  return value.split('.').every((part) => Number(part) <= 255);
+}
+
+function isIPv6Literal(value: string): boolean {
+  if (!value.includes(':')) return false;
+  try {
+    new URL(`http://[${value}]/`);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Legacy data sometimes stores a raw identifier or IP in `name`. That is not a human-readable
+ * name: treat it as unavailable so the directory falls back to the kind label without exposing
+ * the raw value in visible text or search.
+ */
+function isRawIdentifierName(
+  name: string,
+  asset: Asset | undefined,
+  assetId: string,
+  componentId: string,
+): boolean {
+  if (isIPv4Literal(name) || isIPv6Literal(name)) return true;
+  const lower = name.toLowerCase();
+  const raw = [clean(asset?.id), assetId, clean(asset?.ip), componentId]
+    .filter(Boolean)
+    .map((value) => value.toLowerCase());
+  return raw.includes(lower);
+}
+
 interface RawEntry {
   componentId: string;
   kind: ComponentKind;
@@ -120,7 +154,7 @@ export function roomDirectoryEntries(
     } else {
       const asset = index.get(assetId);
       const assetName = clean(asset?.name);
-      if (assetName) {
+      if (assetName && !isRawIdentifierName(assetName, asset, assetId, componentId)) {
         binding = 'bound';
         bindingLabel = BOUND_LABEL;
         name = assetName;

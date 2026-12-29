@@ -116,6 +116,42 @@ ok(!visibleText.includes('asset-missing') && !visibleText.includes('asset-blank'
 eq(rows.slice(1, 3).map((row) => row.componentId), ['placed-pc-1', 'placed-pc-2'], 'shared inventory asset keeps distinct stable component ids');
 eq(rows.slice(1, 3).map((row) => row.label), ['Shared Sensor Node', 'Shared Sensor Node'], 'same name rows stay distinguishable by detail ordinal');
 
+// ---------- legacy raw identifier / IP in the asset name field is not a human-readable name ----------
+
+const rawNamedAssets: Asset[] = [
+  asset('asset-same-id-sentinel', 'asset-same-id-sentinel'),
+  asset('asset-same-component-sentinel', 'legacy-component-sentinel'),
+  { ...asset('asset-same-ip-sentinel', '10.20.30.40'), ip: '10.20.30.40' },
+  asset('asset-ipv4-sentinel', '192.0.2.7'),
+  asset('asset-ipv6-sentinel', '2001:db8::1'),
+  asset('asset-host-style', 'srv-01.corp.local'),
+  asset('asset-human-name', 'Legacy Rack Host'),
+];
+const rawNamedRows = roomDirectoryEntries([
+  component({ id: 'legacy-rack-sentinel', kind: 'rack', asset_id: 'asset-same-id-sentinel' }),
+  component({ id: 'legacy-component-sentinel', kind: 'switch', asset_id: 'asset-same-component-sentinel' }),
+  component({ id: 'rack-three', kind: 'pc', asset_id: 'asset-same-ip-sentinel' }),
+  component({ id: 'rack-four', kind: 'monitor', asset_id: 'asset-ipv4-sentinel' }),
+  component({ id: 'rack-five', kind: 'nas', asset_id: 'asset-ipv6-sentinel' }),
+  component({ id: 'rack-six', kind: 'cam', asset_id: 'asset-host-style' }),
+  component({ id: 'rack-seven', kind: 'iot', asset_id: 'asset-human-name' }),
+], rawNamedAssets);
+eq(rawNamedRows.slice(0, 5).map((row) => row.name), [null, null, null, null, null], 'raw identifier/IP name fields are treated as unavailable names');
+eq(rawNamedRows.slice(0, 5).map((row) => row.binding), ['unavailable', 'unavailable', 'unavailable', 'unavailable', 'unavailable'], 'raw-named rows keep truthful unavailable binding state');
+eq(rawNamedRows.slice(0, 5).map((row) => row.detail), Array(5).fill(BINDING_UNAVAILABLE_LABEL), 'raw-named rows show unavailable binding detail');
+eq(rawNamedRows.slice(0, 5).map((row) => row.label), ['Server Rack', 'Switch', 'Workstation', 'Monitor', 'NAS'], 'raw-named rows fall back to generic kind labels');
+eq([rawNamedRows[3].name, rawNamedRows[4].name], [null, null], 'IPv4 and IPv6 literal names are rejected even without a matching ip field');
+const rawNamedText = rawNamedRows.slice(0, 5).flatMap((row) => [row.label, row.detail, row.kindLabel, row.name ?? '', row.searchText]).join(' | ');
+const rawSentinels = ['asset-same-id-sentinel', 'asset-same-component-sentinel', 'legacy-component-sentinel', 'legacy-rack-sentinel', 'asset-same-ip-sentinel', '10.20.30.40', '192.0.2.7', '2001:db8::1'];
+for (const sentinel of rawSentinels) {
+  ok(!rawNamedText.includes(sentinel), `raw name sentinel is not visible/searchable (${sentinel})`);
+  eq(queryRoomDirectory(rawNamedRows, sentinel).matches, 0, `raw name sentinel does not match search (${sentinel})`);
+}
+eq([rawNamedRows[5].name, rawNamedRows[5].binding, rawNamedRows[5].detail], ['srv-01.corp.local', 'bound', 'Camera · Bound'], 'host-style human names remain visible and bound');
+eq([rawNamedRows[6].name, rawNamedRows[6].binding, rawNamedRows[6].detail], ['Legacy Rack Host', 'bound', 'IoT Hub · Bound'], 'legitimate human names remain visible and bound');
+eq(queryRoomDirectory(rawNamedRows, 'srv-01').entries.map((row) => row.componentId), ['rack-six'], 'host-style name remains searchable');
+eq(queryRoomDirectory(rawNamedRows, 'legacy rack').entries.map((row) => row.componentId), ['rack-seven'], 'legitimate human name remains searchable');
+
 // Unknown component kind degrades without leaking an id.
 const unknownKind = roomDirectoryEntries([component({ id: 'legacy-x', kind: 'unknown' as RoomComponent['kind'] })], assets);
 eq(unknownKind[0].label, 'Device', 'unknown kind falls back to Device');
