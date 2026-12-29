@@ -352,7 +352,7 @@ export function describeEvidenceResult(raw: unknown): { ok: boolean; message: st
 
 // ---------- fallback copy ----------
 
-export type BuildingFallbackKind = 'missing' | 'load-error' | 'invalid' | 'render-error';
+export type BuildingFallbackKind = 'missing' | 'load-error' | 'invalid' | 'render-error' | 'schematic-error';
 
 export interface BuildingFallbackCopy {
   eyebrow: string;
@@ -392,13 +392,21 @@ export function buildingFallbackCopy(kind: BuildingFallbackKind): BuildingFallba
         note: 'No telemetry or room data is loaded here.',
         source: 'Shell-owned fallback · incompatible module',
       };
-    default:
+    case 'render-error':
       return {
         eyebrow: 'Building · 3D rendering',
         title: '3D rendering could not start',
         body: 'The synthetic office scene could not start in this browser, usually because WebGL is disabled or unsupported. The workspace, log import and AI tools still work.',
         note: 'Enable WebGL or hardware acceleration in this browser, then reload to try the office again.',
         source: 'Shell-owned fallback · 3D scene could not start',
+      };
+    default:
+      return {
+        eyebrow: 'Building · 2D schematic',
+        title: 'Floor plan could not be shown',
+        body: 'The 2D schematic view could not start in this browser. The workspace, log import and AI tools still work.',
+        note: 'Reload to try the synthetic office again, or go back to the workspace.',
+        source: 'Shell-owned fallback · 2D schematic could not start',
       };
   }
 }
