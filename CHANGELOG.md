@@ -39,6 +39,18 @@ commits after merge, not retroactively assigned.
 
 ---
 
+## 0.21.1 — 2026-12-29
+
+**Cleaner Workspace and more compact controls**
+
+### Changed
+
+- **Workspace.** A consistent column grid, flat tool ledger and less duplicate navigation on compact screens. Existing room actions and previews remain available.
+- **Log review.** Four filters fit into a compact two-column grid on phones, and identical source context is stated once instead of repeated on every row. Record values and local-only review are unchanged.
+- **Building and City.** Calmer inspector typography and less redundant demo labeling, with the explicit fictional-data warning retained. City shows the selected relationship in a compact strip, and the existing floor link sits beside its selector.
+
+---
+
 ## 0.21.0 — 2026-12-29
 
 **Explore City with a bounded map camera**
