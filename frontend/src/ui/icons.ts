@@ -6,6 +6,7 @@ export type IconName =
   | 'ai'
   | 'settings'
   | 'map'
+  | 'devices'
   | 'arrowLeft'
   | 'arrowRight'
   | 'plus'
@@ -24,6 +25,7 @@ const PATHS: Record<IconName, string> = {
   ai: '<rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 3v2.5M14 3v2.5M10 18.5V21M14 18.5V21M3 10h2.5M3 14h2.5M18.5 10H21M18.5 14H21"/><path d="M10.5 10.5h3v3h-3z"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.2 13a7.4 7.4 0 0 0 0-2l2-1.5-2-3.4-2.4 1a7.4 7.4 0 0 0-1.7-1L14.7 3.4h-4l-.4 2.7a7.4 7.4 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.5a7.4 7.4 0 0 0 0 2l-2 1.5 2 3.4 2.4-1a7.4 7.4 0 0 0 1.7 1l.4 2.7h4l.4-2.7a7.4 7.4 0 0 0 1.7-1l2.4 1 2-3.4z"/>',
   map: '<circle cx="5.5" cy="6.5" r="2.2"/><circle cx="18.5" cy="7" r="2.2"/><circle cx="12" cy="17.5" r="2.2"/><path d="M7.5 7.3 15.5 8M6.8 8.5l4 7M17.2 9l-4 6.6"/>',
+  devices: '<rect x="4" y="4" width="16" height="4.5" rx="1"/><rect x="4" y="9.75" width="16" height="4.5" rx="1"/><rect x="4" y="15.5" width="16" height="4.5" rx="1"/><path d="M7 6.25h.01M7 12h.01M7 17.75h.01"/>',
   arrowLeft: '<path d="M19 12H5"/><path d="m11 6-6 6 6 6"/>',
   arrowRight: '<path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',

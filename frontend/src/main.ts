@@ -15,6 +15,7 @@ import {
   type SpaceRiskComponent,
 } from './data';
 import type { CityScene } from './scene/types';
+import type { RoomComponent } from './scene/componentKinds';
 import type { RiskState, SecurityEvent } from './types/contract';
 import type { FeedStatus } from './data';
 import type { HudApi } from './ui/hud';
@@ -33,6 +34,8 @@ import { findSpace, loadSpaces, type SpaceDef } from './ui/spaces';
 import { openSettings, readSetting } from './ui/settings';
 import type { FigureTools } from './ui/figures';
 import { indexAssets, severityBucket } from './ui/assetInfo';
+import { roomDirectoryEntries } from './ui/roomDirectory';
+import type { RoomDirectoryHandle } from './ui/roomDirectoryPanel';
 import type { ExposureIndex } from './ui/exposure';
 import { mountUiMode, applyUiMode } from './ui/uiMode';
 import { mountShellHeader } from './ui/shellHeader';
@@ -67,7 +70,10 @@ const menuRoot = requireElement<HTMLElement>('#menu', '#menu');
 const pageRoot = requireElement<HTMLElement>('#page', '#page');
 const topbar = requireElement<HTMLElement>('#topbar', '#topbar');
 const modalRoot = requireElement<HTMLElement>('#modal-root', '#modal-root');
-const header = mountShellHeader(topbar, { onSettings: () => openSettingsModal() });
+const header = mountShellHeader(topbar, {
+  onSettings: () => openSettingsModal(),
+  onRoomDirectory: () => openRoomDirectoryModal(),
+});
 const { backBtn, mapBtn } = header;
 /** Room canvas gesture guard: drags orbit, they must not also select a device on the trailing click. */
 const roomGestures = createPointerGestureGuard();
@@ -88,6 +94,8 @@ let active: CityScene | null = null;
 let activeHud: HudApi | null = null;
 let activeSpaceId: string | null = null;
 let activeSpace: SpaceDef | null = null;
+let activeRoomComponents: readonly RoomComponent[] = [];
+let activeRoomDirectory: RoomDirectoryHandle | null = null;
 let activeRisk = new Map<string, SpaceRiskComponent>();
 const inventoryRequests = createRequestGeneration();
 const riskRequests = createRequestGeneration();
@@ -170,6 +178,7 @@ async function refreshInventory(): Promise<void> {
     inventory = assets.value;
     owner.hud.setInventory(inventory.assets);
     owner.timeline?.setInventory(inventory.assets);
+    activeRoomDirectory?.refresh();
   }
   if (vulnerabilities.status === 'fulfilled') {
     exposure = new Map(vulnerabilities.value.map((device) => [device.asset_id, device]));
@@ -239,6 +248,77 @@ function openMap(options: { event?: SecurityEvent; assetId?: string } = {}, ws?:
     },
     () => showNotice('The network map could not be loaded.'),
   );
+}
+
+function closeRoomDirectory(): void {
+  const directory = activeRoomDirectory;
+  activeRoomDirectory = null;
+  directory?.close();
+}
+
+/** Opens the placed-device directory for the live scene only; no fetch is made here. */
+function openRoomDirectoryModal(): void {
+  if (!active || !activeHud || document.body.dataset.route !== 'room' || document.body.classList.contains('figure-mode')) return;
+  const owner = currentRoomOwnership();
+  if (!owner) return;
+  const show = (mod: RoomWorkspaceModule): void => {
+    if (!ownsRoom(owner) || !active || !activeHud || document.body.dataset.route !== 'room' || document.body.classList.contains('figure-mode')) return;
+    closeRoomDirectory();
+    let handle: RoomDirectoryHandle | null = null;
+    handle = mod.openRoomDirectory(modalRoot, {
+      getComponents: () => activeRoomComponents,
+      getAssets: () => inventory.assets,
+      onSelect: (componentId) => {
+        if (!ownsRoom(owner)) return false;
+        const selected = selectPlacedComponent(componentId, false);
+        if (selected) document.querySelector<HTMLCanvasElement>('#scene')?.focus({ preventScroll: true });
+        return selected;
+      },
+      onClose: () => {
+        if (activeRoomDirectory === handle) activeRoomDirectory = null;
+      },
+    });
+    activeRoomDirectory = handle;
+  };
+  const seq = routeSeq;
+  void loadRoomWorkspace().then(
+    (mod) => {
+      if (seq !== routeSeq || !ownsRoom(owner)) return;
+      show(mod);
+    },
+    () => {
+      if (seq === routeSeq && ownsRoom(owner)) showNotice('Room devices could not be loaded.');
+    },
+  );
+}
+
+/** Shared selection path for canvas pointer picks and the Room device directory. */
+function selectPlacedComponent(componentId: string, refreshRisk: boolean): boolean {
+  const owner = currentRoomOwnership();
+  const scene = active;
+  if (!owner || !scene) return false;
+  const component = activeRoomComponents.find((candidate) => candidate.id === componentId);
+  if (!component) return false;
+  const heading = roomDirectoryEntries(activeRoomComponents, inventory.assets)
+    .find((entry) => entry.componentId === componentId)?.label;
+  scene.focusAsset(componentId);
+  if (component.asset_id === null || component.asset_id.trim() === '') {
+    owner.hud.selectAsset(componentId, null, false, heading ?? null);
+    return true;
+  }
+  const assetId = component.asset_id;
+  owner.timeline?.setAssetFilter(assetId);
+  const show = (): void => {
+    if (!ownsRoom(owner)) return;
+    owner.hud.selectAsset(assetId, riskStateFor(activeRisk.get(component.id)), true, heading ?? null);
+  };
+  show();
+  if (refreshRisk) {
+    void refreshActiveRisk().then((applied) => {
+      if (applied) show();
+    });
+  }
+  return true;
 }
 
 const EXPORT_LIMIT = 10_000;
@@ -341,6 +421,8 @@ let stopGraphicsWatch: (() => void) | null = null;
 const GRAPHICS_RESTORE_TIMEOUT_MS = 8_000;
 
 function disposeActive(): void {
+  closeRoomDirectory();
+  header.roomDirBtn.hidden = true;
   stopGraphicsWatch?.();
   stopGraphicsWatch = null;
   hudEvents?.abort();
@@ -374,6 +456,7 @@ function disposeActive(): void {
   replayEvents = null;
   activeSpaceId = null;
   activeSpace = null;
+  activeRoomComponents = [];
   activeRisk = new Map();
 }
 
@@ -509,9 +592,11 @@ async function openSpace(spaceId: string): Promise<void> {
   activeSpaceId = spaceId;
   // Bindings drive both the arcs and the HUD focus; set them before the scene is built.
   setRoomSpace(space);
+  const roomLayout = space.components ?? room.DEFAULT_ROOM_COMPONENTS;
   let scene: CityScene | null = null;
   let sceneError: unknown = null;
   try {
+    // Preserve the scene's existing undefined-layout fallback; the directory uses roomLayout.
     scene = room.createRoomScene(canvas, { ...settingsOptions(), layout: space.components });
     scene.start();
   } catch (error) {
@@ -531,6 +616,7 @@ async function openSpace(spaceId: string): Promise<void> {
   }
   disposePage();
   active = scene;
+  activeRoomComponents = roomLayout;
   const figureTools = figures ?? (figures = ws.createFigureTools({
     getScene: () => document.body.dataset.route === 'room' ? active : null,
     getSpaceId: () => activeSpaceId,
@@ -693,6 +779,8 @@ async function openSpace(spaceId: string): Promise<void> {
         // A replay playing behind the interruption would keep advancing invisibly; pause it
         // before stopping the renderer and let the user resume explicitly after restore.
         if (activeReplay && !activeReplay.isLive()) activeReplay.pause();
+        closeRoomDirectory();
+        header.roomDirBtn.hidden = true;
         scene.stop();
         stopFeed?.();
         stopFeed = null;
@@ -723,6 +811,7 @@ async function openSpace(spaceId: string): Promise<void> {
         scene.start();
         if (currentRoute) syncConnectionScope(currentRoute);
         startRoomFeed();
+        header.roomDirBtn.hidden = document.body.classList.contains('figure-mode');
         showNotice('3D view restored.');
       };
       canvas.addEventListener('webglcontextlost', onContextLost);
@@ -732,6 +821,7 @@ async function openSpace(spaceId: string): Promise<void> {
         canvas.removeEventListener('webglcontextlost', onContextLost);
         canvas.removeEventListener('webglcontextrestored', onContextRestored);
       };
+      header.roomDirBtn.hidden = document.body.classList.contains('figure-mode');
     }
   }
 }
@@ -887,26 +977,11 @@ canvas.addEventListener('click', (event: MouseEvent) => {
   if (!id) return;
   const owner = currentRoomOwnership();
   if (!owner) return;
-  const component = activeSpace?.components?.find((candidate) => candidate.id === id);
-  active.focusAsset(id);
-  if (!component) {
+  // Keep the old fallback for a pick that somehow has no matching placed component.
+  if (!selectPlacedComponent(id, true)) {
+    active.focusAsset(id);
     owner.hud.selectAsset(id, null, null);
-    return;
   }
-  if (component.asset_id === null) {
-    owner.hud.selectAsset(id, null, false);
-    return;
-  }
-  const assetId = component.asset_id;
-  owner.timeline?.setAssetFilter(assetId);
-  const show = (): void => {
-    if (!ownsRoom(owner)) return;
-    owner.hud.selectAsset(assetId, riskStateFor(activeRisk.get(component.id)), true);
-  };
-  show();
-  void refreshActiveRisk().then((applied) => {
-    if (applied) show();
-  });
 });
 mountUiMode();
 mapBtn.addEventListener('click', () => openMap());

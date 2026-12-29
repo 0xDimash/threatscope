@@ -14,11 +14,13 @@ import { activeNav, NAV_ITEMS, type RouteContext, type ShellRoute } from './shel
 
 export interface ShellHeaderCallbacks {
   onSettings(): void;
+  onRoomDirectory(): void;
 }
 
 export interface ShellHeader {
   backBtn: HTMLAnchorElement;
   mapBtn: HTMLButtonElement;
+  roomDirBtn: HTMLButtonElement;
   settingsBtn: HTMLButtonElement;
   spaceTitle: HTMLElement;
   setRoute(route: ShellRoute, context: RouteContext): void;
@@ -47,6 +49,9 @@ export function mountShellHeader(topbar: HTMLElement, callbacks: ShellHeaderCall
           .join('')}
       </nav>
       <div class="topbar-actions">
+        <button id="room-dir-btn" class="topbar-btn topbar-devices" type="button" aria-label="Browse devices placed in this room" title="Room devices" hidden>
+          ${icon('devices', 16)}<span class="topbar-btn-label">Devices</span>
+        </button>
         <button id="map-btn" class="topbar-btn topbar-map" type="button" aria-label="Open network map" title="Network map">
           ${icon('map', 16)}<span class="topbar-btn-label">Map</span>
         </button>
@@ -59,6 +64,7 @@ export function mountShellHeader(topbar: HTMLElement, callbacks: ShellHeaderCall
 
   const backBtn = topbar.querySelector<HTMLAnchorElement>('#back-btn')!;
   const mapBtn = topbar.querySelector<HTMLButtonElement>('#map-btn')!;
+  const roomDirBtn = topbar.querySelector<HTMLButtonElement>('#room-dir-btn')!;
   const settingsBtn = topbar.querySelector<HTMLButtonElement>('#settings-btn')!;
   const spaceTitle = topbar.querySelector<HTMLElement>('#space-title')!;
   const kindEl = topbar.querySelector<HTMLElement>('#workspace-kind')!;
@@ -67,6 +73,7 @@ export function mountShellHeader(topbar: HTMLElement, callbacks: ShellHeaderCall
   const navLinks = [...topbar.querySelectorAll<HTMLAnchorElement>('.topbar-navitem')];
 
   settingsBtn.addEventListener('click', callbacks.onSettings);
+  roomDirBtn.addEventListener('click', callbacks.onRoomDirectory);
 
   let provenance: RouteContext['provenance'] = 'none';
   let currentLink: Link = connection.snapshot().link;
@@ -128,6 +135,7 @@ export function mountShellHeader(topbar: HTMLElement, callbacks: ShellHeaderCall
   return {
     backBtn,
     mapBtn,
+    roomDirBtn,
     settingsBtn,
     spaceTitle,
     setRoute(route: ShellRoute, context: RouteContext): void {
@@ -137,6 +145,8 @@ export function mountShellHeader(topbar: HTMLElement, callbacks: ShellHeaderCall
       metaEl.textContent = context.meta ?? '';
       metaEl.hidden = !context.meta;
       mapBtn.hidden = route.name !== 'space';
+      // Visible only after main confirms a working 3D room scene on this route.
+      if (route.name !== 'space') roomDirBtn.hidden = true;
       const current = activeNav(route);
       for (const link of navLinks) {
         const active = link.dataset.nav === current;

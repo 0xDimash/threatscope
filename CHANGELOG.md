@@ -26,8 +26,8 @@ Each version has the same four headings, and a heading is left out when it is em
 
 1. Rename the `Unreleased` heading to the new version and date, and open a fresh `Unreleased` above it.
 2. Set the same number in `frontend/package.json`, `backend/pyproject.toml` and the `version=` in
-   `backend/app/main.py`. All three say `0.12.1`.
-3. Tag the merge commit: `git tag -a v0.12.1 -m "0.12.1" <commit> && git push origin v0.12.1`.
+   `backend/app/main.py`. All three say `0.13.0`.
+3. Tag the merge commit: `git tag -a v0.13.0 -m "0.13.0" <commit> && git push origin v0.13.0`.
 
 Versions 0.1.0 to 0.3.0 below were assigned afterwards, one per sprint. They are not git tags yet;
 earlier headings give the commit to tag. 0.4.0 and later are tagged normally on their merge
@@ -36,6 +36,21 @@ commits after merge, not retroactively assigned.
 ---
 
 ## Unreleased
+
+---
+
+## 0.13.0 — 2026-12-29
+
+**Placed Room device navigator**
+
+### Added
+
+- **Room devices.** A native, keyboard- and touch-accessible device directory lists only the devices already placed in the current Room layout, separate from the network-wide Network Map. Search visible device kinds and loaded human-readable names; duplicate names have stable layout ordinals, unbound devices and unavailable names/bindings are labeled honestly, and raw identifiers or IP literals are never substituted for a name. Choosing a row focuses the exact placed component in the existing 3D scene and opens its ordinary asset card, including unbound devices and distinct components that share an asset binding.
+- **Bounded and local.** The dialog uses the current in-memory room layout and already loaded inventory/risk values, with up to 64 displayed rows and honest filtering/empty states. Opening, searching and focusing through it needs no new API request, network topology query, WebSocket, storage or persistence. Ordinary pointer selection shares the same component focus path and retains its existing risk refresh. The action is available only while the Room 3D scene is usable and is hidden in figure mode; route change and graphics interruption close the dialog cleanly.
+
+### Fixed
+
+- **Compact dialog keyboard ownership.** Escape closes an open native Room devices or Map dialog without closing the underlying compact dock; ordinary dock Escape still works when no dialog is open.
 
 ---
 

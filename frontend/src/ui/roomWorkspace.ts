@@ -10,5 +10,6 @@ export { createFigureTools, downloadBlob, figureFileName } from './figures';
 export { openDeviceDetails } from './deviceDetails';
 export { eventsToCsv } from './eventExport';
 export { openNetworkMap } from './networkMap';
+export { openRoomDirectory } from './roomDirectoryPanel';
 export { collectPages } from './replayMath';
 export { mountDockSync } from './dock';

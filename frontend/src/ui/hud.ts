@@ -18,7 +18,7 @@ export interface AggregateState {
 export interface HudApi {
   addEvent(event: SecurityEvent): void;
   setState(state: AggregateState): void;
-  selectAsset(id: string | null, risk?: RiskState | null, bound?: boolean | null): void;
+  selectAsset(id: string | null, risk?: RiskState | null, bound?: boolean | null, label?: string | null): void;
   updateRisk(assetId: string, risk: RiskState): void;
   /** Inventory used to name assets in the detail card and event rows. Safe to call with `[]`. */
   setInventory(assets: readonly Asset[] | null | undefined): void;
@@ -180,6 +180,7 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
   let openedEvent: SecurityEvent | null = null;
   let lastRisk: RiskState | null = null;
   let lastBound: boolean | null = null;
+  let lastLabel: string | null = null;
   let link: Link = 'reconnecting';
   let emptyHint: string | null = null;
 
@@ -308,11 +309,12 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
   }
 
   /** Built with textContent only: inventory strings come from data and must never reach innerHTML. */
-  function renderDetail(id: string, risk: RiskState | null, bound: boolean | null): void {
+  function renderDetail(id: string, risk: RiskState | null, bound: boolean | null, label: string | null = null): void {
     const head = document.createElement('div');
     head.className = 'hud-detail-head';
     const asset = inventory.get(id);
-    const heading = assetTitle(asset, id);
+    // Unbound placed components and missing bindings use their human kind/name label, never a raw id.
+    const heading = label?.trim() || assetTitle(asset, id);
     detail.setAttribute('role', 'region');
     detail.setAttribute('aria-label', `Asset details: ${heading}`);
     const headingWrap = document.createElement('div');
@@ -449,10 +451,11 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
         .map((s) => `<span class="hud-kill" style="opacity:${(kc[s] ?? 0).toFixed(2)}">${s.replace('_', ' ')}</span>`)
         .join('');
     },
-    selectAsset(id: string | null, risk: RiskState | null = null, bound: boolean | null = null): void {
+    selectAsset(id: string | null, risk: RiskState | null = null, bound: boolean | null = null, label: string | null = null): void {
       currentId = id;
       lastRisk = risk;
       lastBound = bound;
+      lastLabel = label;
       if (!id) {
         shownId = null;
         detail.hidden = true;
@@ -469,7 +472,7 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
       }
       shownId = id;
       detail.hidden = false;
-      renderDetail(id, risk, bound);
+      renderDetail(id, risk, bound, label);
     },
     setInventory(assets: readonly Asset[] | null | undefined): void {
       inventory = indexAssets(assets);
@@ -479,7 +482,7 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
         if (ev && label) label.textContent = dstLabel(ev.dst, inventory);
       });
       paintTimes();
-      if (currentId && !detail.hidden) renderDetail(currentId, lastRisk, lastBound);
+      if (currentId && !detail.hidden) renderDetail(currentId, lastRisk, lastBound, lastLabel);
     },
     setExposure(next: ExposureIndex): void {
       exposure = next;
@@ -497,7 +500,7 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
       if (currentId !== assetId || detail.hidden) {
         return;
       }
-      api.selectAsset(assetId, risk, true);
+      api.selectAsset(assetId, risk, true, lastLabel);
     },
     selectedId(): string | null {
       return detail.hidden ? null : currentId;
