@@ -59,8 +59,8 @@ commits after merge, not retroactively assigned.
   devices in the active model, with type/floor filters, keyboard result navigation and device
   focus.
 - **Accessible loading and recovery for deferred views.** Deferred Room, room UI, Logs and AI
-  loads show explicit loading states with **Back to workspace** and **Escape**; leaving cancels
-  pending loads. Missing, download-failed, invalid and mount-failed modules get distinct recovery
+  loads show explicit loading states with **Back to workspace** and **Escape**; leaving prevents late
+  loads from mounting. Missing, download-failed, invalid and mount-failed modules get distinct recovery
   copy.
 
 ### Changed
