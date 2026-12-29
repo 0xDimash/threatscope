@@ -51,10 +51,43 @@ check(
     compact.includes('#page .bld #bld-pick-section:not(.has-value) {\n    display: none;'),
 );
 check(
-  'compact status remains a live region without taking visual fold space',
+  'compact status stays a live region and routine messages stay visually compact',
   page.includes('id="bld-status" role="status" aria-live="polite"') &&
-    /#page \.bld \.bld-status\s*\{[\s\S]*?clip-path:\s*inset\(50%\)/.test(compact),
+    page.includes("statusEl.classList.toggle('is-compact-visible', compactVisible)") &&
+    /#page \.bld \.bld-status\s*\{[\s\S]*?clip-path:\s*inset\(50%\)/.test(compact) &&
+    /#page \.bld \.bld-status\.is-compact-visible\s*\{[\s\S]*?position:\s*static;[\s\S]*?clip:\s*auto;[\s\S]*?clip-path:\s*none;/.test(compact),
 );
+const announceCalls = [...page.matchAll(/(?<!function )announce\(([\s\S]*?)\);/g)].map((match) => match[1].trim());
+check(
+  'every announce call passes an explicit compact-visible boolean flag',
+  announceCalls.length > 25 && announceCalls.every((args) => /,\s*(?:true|false),?$/.test(args)),
+);
+for (const [label, key, expected] of [
+  ['evidence unavailable', "announce(buildingT('page.evidenceUnavailable'), true)", true],
+  ['evidence show failure', "announce(buildingT('page.evidenceShowFailed'), true)", true],
+  ['evidence could not show', "buildingT('page.evidenceCouldNotShow', { label: summary.label }), true)", true],
+  ['evidence showing provenance', "buildingT('page.evidenceShowing', { label: summary.label }), true)", true],
+  ['evidence cleared', "announce(buildingT('page.evidenceCleared'), true)", true],
+  ['selected device', "announce(buildingT('page.selectedDevice', { title: desc.title, context: desc.context }), true)", true],
+  ['selected target', "announce(selectedAnnouncement(desc), true)", true],
+  ['view failure', "announce(buildingT('page.viewFailed', { view: buildingViewCopy(view, model) }), true)", true],
+  ['view unavailable', "announce(buildingT('page.viewUnavailable'), true)", true],
+  ['context interrupted', "announce(buildingT('page.contextInterruptedLive'), true)", true],
+  ['context terminal', "announce(buildingT('page.contextTerminalLive'), true)", true],
+  ['context restored', "announce(buildingT('page.contextRestoredLive'), true)", true],
+  ['floor plan failure keep', "announce(buildingT('page.floorPlanFailedKeep'), true)", true],
+  ['floor plan failure back to 3D', "announce(buildingT('page.floorPlanFailedBack3d'), true)", true],
+  ['3D failed fallback', "announce(buildingT('page.mode3dFailed2d'), true)", true],
+  ['notice fallback', "announce(`${noticeCopy(notice.kind).title}.`, true)", true],
+  ['routine ready', "false,\n    );\n  }\n\n  function announceFloorPlan", false],
+  ['routine view navigation', "announce(buildingT('page.viewAnnounce', { view: buildingViewCopy(currentView, model) }), false)", false],
+  ['routine 3D view', "announce(buildingT('page.mode3dView', { name: VARIANT_COPY[variant].name }), false)", false],
+  ['routine loading', "announce(buildingT('page.loading2d'), false)", false],
+  ['routine loading short', "announce(buildingT('page.loading2dShort'), false)", false],
+  ['routine loading model', "announce(buildingT('page.loadingModel2d', { name: VARIANT_COPY[value].name }), false)", false],
+] as const) {
+  check(`${expected ? 'important' : 'routine'} compact status: ${label}`, page.includes(key));
+}
 check(
   'topbar/stage provenance and model controls remain in the page markup',
   page.includes('bld-stage-tag') &&

@@ -410,6 +410,27 @@
     border: 0;
   }
 
+  /* Important selection/evidence/failure feedback keeps its visual live-region line. */
+  #page .bld .bld-status.is-compact-visible {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    padding: 4px 8px;
+    overflow: visible;
+    clip: auto;
+    clip-path: none;
+    white-space: normal;
+    border: 0;
+    border-left: 2px solid var(--border-strong, #7a756b);
+    border-radius: 0;
+    background: var(--surface-1, #1c1c1a);
+    color: var(--text, #f3f1e9);
+    font-size: 11px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+
   #page .bld #bld-pick-section {
     gap: 3px;
     padding-top: 6px;
