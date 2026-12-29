@@ -10,6 +10,7 @@ import {
   BUILDING_MESSAGES,
   buildingCount,
   buildingEn,
+  buildingEventDisplayLabel,
   buildingEventLabel,
   buildingFallback,
   buildingPickCopy,
@@ -136,6 +137,19 @@ check('RU fallback differs from EN', buildingFallback('load-error', 'ru').title 
 eq(buildingEventLabel({ label: 'Badge swipe' }, 'Badge swipe', 0, 'ru'), 'Badge swipe', 'raw fixture label preserved');
 eq(buildingEventLabel('raw fixture string', 'raw fixture string', 0, 'kk'), 'raw fixture string', 'raw string fixture preserved');
 eq(buildingEventLabel({}, 'Synthetic event 2', 1, 'ru'), 'Синтетическое событие 2', 'generated fallback label localized');
+eq(
+  buildingEventDisplayLabel('Synthetic demo · L0 reception terminal to riser switch'),
+  'L0 reception terminal to riser switch',
+  'display drops repeated synthetic fixture prefix',
+);
+eq(buildingEventDisplayLabel('Badge swipe'), 'Badge swipe', 'display keeps labels without prefix');
+eq(buildingEventDisplayLabel('Synthetic demo'), 'Synthetic demo', 'display keeps prefix-only label intact');
+for (const locale of ['en', 'ru', 'kk'] as const) {
+  const showing = buildingT('page.evidenceShowing', { label: 'L0 reception terminal to riser switch' }, locale);
+  check(`${locale} evidence status is concise and keeps the event label`, showing.includes('L0 reception terminal to riser switch') && !/not observed telemetry/i.test(showing) && !/Simulated demo/i.test(showing));
+  const aria = buildingT('page.eventAria', { label: 'L0 reception terminal to riser switch', target: '', summary: '' }, locale);
+  check(`${locale} event aria names the illustrative route without demo prefix`, /illustrat|иллюстр/i.test(aria) && !/Synthetic demo ·/i.test(aria));
+}
 
 // Source wiring guards
 type Fs = { readFileSync(path: string, encoding: string): string };
@@ -162,7 +176,8 @@ check('picker subscribes with local helper and keeps native floor options raw', 
 check('discovery localizes controls/empty/live copy and keeps raw model options', discovery.includes("from './buildingUiMessages'") && discovery.includes('option.value = floor.id') && !discovery.includes("'Find in building'") && !discovery.includes('Search floors, rooms and devices'));
 check('schematic localizes 2D/export/evidence UI and keeps raw names', schematic.includes("from './buildingUiMessages'") && !schematic.includes('Download floor SVG') && !schematic.includes('not observed telemetry and not a causal path') && schematic.includes('esc(room.name)') && schematic.includes('esc(device.name)'));
 check('schematic localizes continuation wording and known severity, keeping raw fallbacks', schematic.includes('continuationDescriptor(model, evidence.hopIds, floor)') && schematic.includes("'schematics.continuationUp'") && schematic.includes('buildingSeverityLabel(evidence.severity)') && !schematic.includes('${esc(evidence.severity)}'));
-check('page has no old English static building captions', !page.includes("'Synthetic office controls'") && !page.includes('Loading synthetic office') && !page.includes("'Whole building'") && !page.includes('Selected device:'));
+check('page has no old English static building captions and strips the fixture prefix only at display time', !page.includes("'Synthetic office controls'") && !page.includes('Loading synthetic office') && !page.includes("'Whole building'") && !page.includes('Selected device:') && page.includes('buildingEventDisplayLabel(') && !page.includes("'Synthetic demo'") && page.includes("t('building.fixtureCallout')") && !page.includes('bld-stage-tag'));
+check('2D overview/plan headings avoid repeated synthetic labels while keeping the contextual caveat', !schematic.includes('synthetic schematic') && !schematic.includes('hopsSub') && buildingT('schematics.planLead', undefined, 'en').includes('not a real facility plan') && buildingT('schematics.routeNote', undefined, 'en').includes('not observed telemetry'));
 check('page locale repaint updates copy without resetting view/pick/evidence', (() => {
   const start = page.indexOf('function applyLocale');
   const end = page.indexOf('applyStaticCopy();', start);

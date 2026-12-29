@@ -35,9 +35,9 @@ check(
   compact.includes('#page .bld .bld-callout') && !/#page \.bld \.bld-callout\s*\{[^}]*display:\s*none/.test(compact),
 );
 check(
-  'markup still renders fictional/not-live/not-cause trust copy',
+  'markup still renders one persistent synthetic/not-live callout with a concise caveat',
   page.includes("t('building.fixtureCallout')") &&
-    page.includes("t('building.fixtureCalloutBody')") &&
+    page.includes("buildingT('page.calloutCaveat')") &&
     page.includes('class="bld-callout" role="note"'),
 );
 check(
@@ -89,12 +89,26 @@ for (const [label, key, expected] of [
   check(`${expected ? 'important' : 'routine'} compact status: ${label}`, page.includes(key));
 }
 check(
-  'stage provenance and model controls remain in the page markup',
-  page.includes('bld-stage-tag') &&
+  'model controls remain and the repeated synthetic stage tag is removed',
+  !page.includes('bld-stage-tag') &&
     page.includes('id="bld-model-select"') &&
     page.includes("t('building.syntheticModel')") &&
     !page.includes('bld-eyebrow') &&
     !page.includes('bld-variant-badge'),
+);
+check(
+  'event rows use a severity marker plus localized meta and stripped fixture prefix',
+  page.includes('bld-event-mark') &&
+    page.includes('button.dataset.severity = eventSeverityClass(desc)') &&
+    page.includes('buildingEventDisplayLabel(') &&
+    /data-severity='critical'\] \.bld-event-mark/.test(css) &&
+    /data-severity='high'\] \.bld-event-mark/.test(css) &&
+    /data-severity='medium'\] \.bld-event-mark/.test(css) &&
+    /data-severity='low'\] \.bld-event-mark/.test(css),
+);
+check(
+  'desktop sidebar title aligns with the display brand scale',
+  /#page \.bld \.bld-heading\s*\{[\s\S]*?font-size:\s*26px;[\s\S]*?font-weight:\s*700;[\s\S]*?letter-spacing:\s*-0\.03em;/.test(css),
 );
 
 if (failures > 0) throw new Error(`${failures} compact Building hierarchy check(s) failed`);
