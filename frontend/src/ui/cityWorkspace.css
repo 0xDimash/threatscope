@@ -817,6 +817,10 @@
   border-top: 1px solid var(--city-rule);
 }
 
+.city-legend-compact {
+  display: none;
+}
+
 .city-legend-title {
   color: var(--city-ink-3);
   font-family: var(--city-mono);
@@ -1704,16 +1708,25 @@
 }
 
 /* ---------- Short landscape (e.g. 844×390, 667×375) ----------
-   One compact title/counts row and unlabeled native filter selects (labels stay for assistive
-   tech) so the map starts inside the first screen. The synthetic amber badge stays in the
-   persistent topbar. */
+   Wide two-column cockpit: a height-fitted full map on the left (no vertical crop), filters and
+   the full legend stacked on the right, one compact title/counts row above. Native filter selects
+   replace chips; labels stay for assistive tech. The synthetic amber badge stays in the persistent
+   topbar, and the rail (inspector + ledger) follows below the map. */
 @media (max-width: 1080px) and (max-height: 500px) and (orientation: landscape) {
   .city-shell {
-    padding: 0 12px 18px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    align-items: start;
+    column-gap: 10px;
+    row-gap: 4px;
+    padding: 2px 12px 4px;
   }
 
   .city-head {
-    padding: 4px 0 3px;
+    grid-column: 1 / -1;
+    grid-row: 1;
+    padding: 1px 0 2px;
   }
 
   .city-head-main {
@@ -1744,12 +1757,87 @@
     letter-spacing: 0.01em;
   }
 
+  .city-main,
+  .city-map-col {
+    display: contents;
+  }
+
+  .city-stage {
+    grid-column: 1;
+    grid-row: 2;
+    width: auto;
+    max-width: 100%;
+    height: clamp(180px, calc(100dvh - var(--topbar-h, 52px) - 100px), 340px);
+    aspect-ratio: 1000 / 580;
+    justify-self: start;
+  }
+
+  .city-stage-meta {
+    position: relative;
+    grid-column: 1;
+    grid-row: 3;
+    flex-wrap: nowrap;
+    gap: 2px 8px;
+    min-width: 0;
+    padding-top: 4px;
+    /* Keep zoomed pan tools from widening the auto map column past the stage. */
+    contain: inline-size;
+  }
+
+  .city-stage-status-wrap {
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
+    gap: 2px 8px;
+    min-width: 0;
+  }
+
+  .city-stage-status {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Reset view (with its localized label) needs the whole footer row; counts stay in the header. */
+  .city-stage-meta.has-reset .city-stage-status {
+    display: none;
+  }
+
+  .city-stage-hint {
+    display: none;
+  }
+
+  .city-map-tools {
+    flex: none;
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+
+  /* Pan buttons float over the zoomed map's lower-right corner so the footer stays one row. */
+  .city-pan-tools {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 8px);
+    z-index: 4;
+    flex-wrap: nowrap;
+    gap: 4px;
+    padding: 2px;
+    border: 1px solid var(--city-rule);
+    border-radius: 3px;
+    background: rgba(13, 13, 12, 0.94);
+  }
+
   .city-controls {
-    display: grid;
-    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-    align-items: end;
-    gap: 6px 8px;
-    padding: 4px 0 5px;
+    grid-column: 2;
+    grid-row: 2 / span 2;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    min-width: 0;
+    padding: 0;
+    border-top: 0;
+    border-bottom: 0;
   }
 
   .city-control-group {
@@ -1795,21 +1883,55 @@
     text-overflow: ellipsis;
   }
 
+  .city-map-col .city-legend {
+    display: none;
+  }
+
+  .city-legend-compact {
+    display: flex;
+    align-content: flex-start;
+    gap: 4px 10px;
+    margin-top: 0;
+    padding-top: 6px;
+    border-top: 1px solid var(--city-rule);
+  }
+
+  .city-legend-compact .city-legend-title {
+    flex-basis: 100%;
+    font-size: 9px;
+  }
+
+  .city-legend-compact .city-legend-item {
+    gap: 5px;
+    font-size: 10.5px;
+  }
+
+  .city-legend-compact .city-swatch {
+    width: 28px;
+    height: 12px;
+  }
+
+  .city-legend-compact .city-legend-note {
+    max-width: none;
+    font-size: 10.5px;
+    line-height: 1.35;
+  }
+
   .city-back,
   .city-reset {
     min-height: 44px;
   }
 
   .city-reset {
+    flex: none;
     padding: 0 3px;
   }
 
-  .city-map-col {
-    padding: 6px 0 10px;
-  }
-
-  .city-stage-meta {
-    padding-top: 5px;
+  .city-rail {
+    grid-column: 1 / -1;
+    grid-row: 4;
+    padding: 10px 0 0;
+    border-top: 1px solid var(--city-rule);
   }
 }
 
