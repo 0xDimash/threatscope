@@ -16,6 +16,7 @@ import {
   findFloor,
   findRoom,
   floorDeviceCount,
+  floorViewForLevel,
   parseBuildingModel,
   parseBuildingView,
   parsePick,
@@ -48,6 +49,7 @@ import {
   type Cleanup,
 } from './shellModules';
 import { loadBuildingScene } from './shellLoader';
+import type { BuildingFloorIntent } from './shellRoutes';
 import {
   BUILDING_GRAPHICS_RESTORE_TIMEOUT_MS,
   createBuildingGraphicsLifecycle,
@@ -58,6 +60,8 @@ import './buildingModeSwitch.css';
 
 export interface BuildingPageOptions {
   getSettings(): { bloom: boolean; labels: boolean };
+  /** Optional validated synthetic floor intent from a narrow #/building/aster/Lxx route. */
+  initialFloor?: BuildingFloorIntent;
 }
 
 function stateView(markup: string, state: string): HTMLElement {
@@ -297,6 +301,11 @@ function startBuilding(
   let sidebarSignal: AbortSignal = signal;
   let sceneGeneration = 0;
   let selectedVariant: BuildingVariant = 'tower';
+  let pendingInitialFloor: BuildingFloorIntent | null =
+    options.initialFloor?.variant === 'aster' &&
+    /^L(?:0|[1-9]|[1-3][0-9])$/.test(options.initialFloor.level)
+      ? { ...options.initialFloor }
+      : null;
   const floorCounts: Record<BuildingVariant, number> = { ...DEFAULT_FLOOR_COUNTS };
   let model: BuildingModel = { floors: [] };
   let events: unknown[] = [];
@@ -1126,6 +1135,12 @@ function startBuilding(
     }
   }
 
+  function initialRestoreForModel(targetModel: BuildingModel): RestoreSnapshot | null {
+    if (!pendingInitialFloor || pendingInitialFloor.variant !== 'aster') return null;
+    const view = floorViewForLevel(targetModel, pendingInitialFloor.level);
+    return view ? { view, pick: null, evidenceId: null } : null;
+  }
+
   function build3DRenderer(variant: BuildingVariant, restore: RestoreSnapshot | null, generation: number): void {
     if (loaderStatus !== 'ready' || !factory) throw new Error('The 3D building view is not available.');
     mode = '3d';
@@ -1144,7 +1159,7 @@ function startBuilding(
       bloom: settings.bloom,
       labels: settings.labels,
       variant,
-      startFocusedFloor: variant === 'tower' && !restore && startsFocused(),
+      startFocusedFloor: variant === 'tower' && !restore && !pendingInitialFloor && startsFocused(),
       onViewChange(view: unknown): void {
         if (isDisposed() || generation !== sceneGeneration) return;
         const parsed = parseBuildingView(view);
@@ -1231,8 +1246,9 @@ function startBuilding(
     generationCanvas.addEventListener('webglcontextrestored', onContextRestored, { signal: canvasAbort.signal });
     model = parseBuildingModel(nextScene.getModel?.());
     events = demoEventsFrom(nextScene.getDemoEvents?.());
-    if (restore) {
-      applyRestore(nextScene, restore);
+    const effectiveRestore = restore ?? initialRestoreForModel(model);
+    if (effectiveRestore) {
+      applyRestore(nextScene, effectiveRestore);
     } else {
       currentView = parseBuildingView(nextScene.getView?.()) ?? { kind: 'building' };
       selectedPick = null;
@@ -1240,6 +1256,7 @@ function startBuilding(
     }
     mountSidebarForModel(variant);
     paintModeChrome();
+    if (!restore) pendingInitialFloor = null;
     // Some scene implementations resize on start; one deferred resize covers layout after mount.
     requestAnimationFrame(() => {
       if (!isDisposed() && generation === sceneGeneration && sceneRef === nextScene) sceneRef?.resize?.();
@@ -1298,7 +1315,7 @@ function startBuilding(
     sceneAbort = hostAbort;
     const handle = createSchematic(host, {
       variant,
-      startFocusedFloor: variant === 'tower' && !restore && startsFocused(),
+      startFocusedFloor: variant === 'tower' && !restore && !pendingInitialFloor && startsFocused(),
       onViewChange(view: BuildingView): void {
         if (isDisposed() || generation !== sceneGeneration || sceneRef !== handle) return;
         const parsed = parseBuildingView(view);
@@ -1329,8 +1346,9 @@ function startBuilding(
     (page as HTMLElement & { __bldSchematic?: BuildingSchematicHandle }).__bldSchematic = handle;
     model = parseBuildingModel(handle.getModel());
     events = demoEventsFrom(handle.getDemoEvents());
-    if (restore) {
-      applyRestore(handle, restore);
+    const effectiveRestore = restore ?? initialRestoreForModel(model);
+    if (effectiveRestore) {
+      applyRestore(handle, effectiveRestore);
     } else {
       currentView = parseBuildingView(handle.getView()) ?? { kind: 'building' };
       selectedPick = null;
@@ -1339,6 +1357,7 @@ function startBuilding(
     if (modeNotice) renderNotice({ host, signal: hostAbort.signal });
     mountSidebarForModel(variant);
     paintModeChrome();
+    if (!restore) pendingInitialFloor = null;
   }
 
   /** Synchronous 3D build (factory is already loaded); throws on factory/start failure. */

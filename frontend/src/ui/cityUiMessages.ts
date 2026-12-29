@@ -78,11 +78,11 @@ export const cityEn = {
   'city.back': '← Campus index',
   'city.backAria': 'Back to campus index',
   'city.touchStat': '{touching} of {visible} visible synthetic events touch this building.',
-  'city.openOfficeModel': 'Open office model',
-  'city.openOfficeModelAria':
-    'Open office model at hash building. Opens the whole tower; no floor is selected or transferred.',
-  'city.openOfficeModelNote':
-    'Opens the whole tower at #/building. No floor is selected or transferred.',
+  'city.openFloor': 'Open floor {level}',
+  'city.openFloorAria':
+    'Open floor {level} in the fictional Aster Tower office model. Opens only that floor; no City event is transferred.',
+  'city.openFloorNote':
+    'Opens only this fictional floor in the office model; no City event or telemetry is transferred.',
   'city.floorsAria': '{name} fictional floors',
   'city.floorRowAria': '{level}, {name}: {events}',
   'city.floorDetail': '{level} · {name} — {events} on this floor.',
@@ -270,11 +270,11 @@ export const cityRu: Record<CityMessageKey, Message> = {
   'city.back': '← Индекс кампуса',
   'city.backAria': 'Назад к индексу кампуса',
   'city.touchStat': 'Совпадений: {touching} из {visible} видимых синтетических событий.',
-  'city.openOfficeModel': 'Открыть модель офиса',
-  'city.openOfficeModelAria':
-    'Открыть модель офиса по хэшу building. Открывается всё здание; этаж не выбирается и не переносится.',
-  'city.openOfficeModelNote':
-    'Открывает всё здание по #/building. Этаж не выбирается и не переносится.',
+  'city.openFloor': 'Открыть этаж {level}',
+  'city.openFloorAria':
+    'Открыть этаж {level} в вымышленной модели офиса Aster Tower. Открывается только этот этаж; событие City не переносится.',
+  'city.openFloorNote':
+    'Открывается только этот вымышленный этаж модели офиса; событие или телеметрия City не переносятся.',
   'city.floorsAria': 'Вымышленные этажи: {name}',
   'city.floorRowAria': '{level}, {name}: {events}',
   'city.floorDetail': '{level} · {name} — {events} на этом этаже.',
@@ -436,11 +436,11 @@ export const cityKk: Record<CityMessageKey, Message> = {
   'city.backAria': 'Кампус индексіне оралу',
   'city.touchStat':
     'Көрінетін синтетикалық оқиғалардың {touching} / {visible} бөлігі осы ғимаратқа қатысады.',
-  'city.openOfficeModel': 'Кеңсе моделін ашу',
-  'city.openOfficeModelAria':
-    'building хэші бойынша кеңсе моделін ашу. Бүкіл ғимарат ашылады; қабат таңдалмайды және берілмейді.',
-  'city.openOfficeModelNote':
-    '#/building бойынша бүкіл ғимарат ашылады. Қабат таңдалмайды және берілмейді.',
+  'city.openFloor': '{level} қабатын ашу',
+  'city.openFloorAria':
+    'Aster Tower ойдан шығарылған кеңсе моделінде {level} қабатын ашу. Тек сол қабат ашылады; City оқиғасы берілмейді.',
+  'city.openFloorNote':
+    'Кеңсе моделінде тек осы ойдан шығарылған қабат ашылады; City оқиғасы немесе телеметриясы берілмейді.',
   'city.floorsAria': '{name} ойдан шығарылған қабаттары',
   'city.floorRowAria': '{level}, {name}: {events}',
   'city.floorDetail': '{level} · {name} — осы қабатта {events}.',

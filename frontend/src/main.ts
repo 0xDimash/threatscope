@@ -873,7 +873,10 @@ function showPage(route: ShellRoute): void {
   if (route.name === 'city') {
     stopPage = mountCityPage(pageRoot);
   } else if (route.name === 'building') {
-    stopPage = mountBuildingPage(pageRoot, { getSettings: settingsOptions });
+    stopPage = mountBuildingPage(pageRoot, {
+      getSettings: settingsOptions,
+      initialFloor: route.initialFloor,
+    });
   } else if (route.name === 'logs') {
     // Privacy gate: no backend request here. Asset matching reads only the inventory already
     // cached by an opened Room (possibly empty until then); nothing is uploaded by the shell.
@@ -968,6 +971,9 @@ function removeBoot(): void {
 function routeKey(route: ShellRoute | null): string {
   if (!route) return '';
   if (route.name === 'space') return `space:${route.id}`;
+  if (route.name === 'building' && route.initialFloor) {
+    return `building:${route.initialFloor.variant}:${route.initialFloor.level}`;
+  }
   if (route.name === 'unknown') return `unknown:${route.path}`;
   return route.name;
 }

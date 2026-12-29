@@ -30,7 +30,7 @@ made.
 | <https://app.threatscope.dpdns.org/#/city> | City | Fictional **Northspar** campus (8 buildings, 23 authored synthetic events), filters, logical links and building inspector |
 | <https://app.threatscope.dpdns.org/?replay=demo#/space/room> | Recorded Room Demo | Bundled synthetic replay, HUD, timeline, asset card, placed-device directory, network map; hosted Room may use read-only demo API/WS |
 | <https://app.threatscope.dpdns.org/?replay=demo&at=40#/space/room> | Recorded Room Demo (paused) | Opens paused at the relative offset of 40 s (`&at=<seconds>`) |
-| <https://app.threatscope.dpdns.org/#/building> | Office building | Fictional **Aster Tower** (default) or **Meridian House**, 3D and Floor plan views |
+| <https://app.threatscope.dpdns.org/#/building> | Office building | Fictional **Aster Tower** (default) or **Meridian House**, 3D and Floor plan views; `#/building/aster/L0`–`L39` opens an exact Aster floor |
 | <https://app.threatscope.dpdns.org/#/logs> | Logs | Local browser-memory preview of supported log files and the synthetic sample |
 | <https://app.threatscope.dpdns.org/#/ai> | AI workspace | Read-only setup guide for the local stdio MCP server and skills |
 
@@ -52,10 +52,11 @@ routes, physical paths or proof of cause.
 
 Selecting **SIM-022** with category **Probe** and time window **02:00–05:30** links Signal L02
 to **Aster Tower L39** (40th floor, L0–L39). The inspector shows the destination building, its
-floor groups and a **Jump to floor** selector; the City's **Open office model** link opens the
-whole tower at `#/building` and transfers no floor or event. City keeps the selected
-relationship, filter and floor in browser-session memory, so leaving and returning (or browser
-**Back**) restores them in this session only.
+floor groups and a **Jump to floor** selector; the City's **Open floor Lxx** link follows the
+selected floor and opens that exact floor at `#/building/aster/Lxx` (L0–L39) without carrying
+the City event or telemetry into the office. City keeps the selected relationship, filter and
+floor in browser-session memory, so leaving and returning (or browser **Back**) restores them in
+this session only.
 
 Screenshots: [City to Aster L39](docs/images/releases/0.18.0/city-to-aster-L39.png) ·
 [Aster L39 3D](docs/images/releases/0.16.0/aster-L39-3d.png) ·
@@ -301,8 +302,8 @@ npm test
 npm run build
 ```
 
-These routes render without a local backend setup: `#/city`, `#/building`, `#/logs`, `#/ai` and
-`?replay=demo#/space/room`. Room Live/History and saved-space/device writes require a configured
+These routes render without a local backend setup: `#/city`, `#/building`,
+`#/building/aster/L0`–`L39`, `#/logs`, `#/ai` and `?replay=demo#/space/room`. Room Live/History and saved-space/device writes require a configured
 backend connection; for local development use the separate synthetic loopback backend below.
 The public hosted demo needs no simulator.
 
