@@ -319,6 +319,12 @@
   overflow-y: auto;
   border-left: 1px solid #1a1a1a;
 }
+.netmap-side-toggle {
+  display: none;
+}
+.netmap-side-body[hidden] {
+  display: none;
+}
 .netmap-side p {
   margin: 0 0 8px;
 }
@@ -543,7 +549,11 @@ body.figure-mode :is(.hud-export, .hud-detail-actions) {
     border-radius: 0;
     font-size: 13px;
   }
+  /* Closed pane is one 44 px summary row, so the map keeps the rest of the screen. */
   .netmap[open] {
+    grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  }
+  .netmap[open].is-details-open {
     grid-template: auto minmax(0, 45fr) minmax(0, 55fr) / minmax(0, 1fr);
   }
   .netmap-head {
@@ -576,8 +586,73 @@ body.figure-mode :is(.hud-export, .hud-detail-actions) {
     padding: 8px 12px;
   }
   .netmap-side {
-    border-top: 1px solid #2a2a2a;
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    overflow: hidden;
     border-left: 0;
+  }
+  .netmap-side-toggle {
+    box-sizing: border-box;
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    height: 44px;
+    padding: 0 12px;
+    border: 0;
+    border-top: 1px solid #2a2a2a;
+    border-radius: 0;
+    background: #0a0a0a;
+    color: #e8eaed;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .netmap-side-toggle:hover {
+    background: #141414;
+  }
+  .netmap-side-toggle:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: -2px;
+  }
+  .netmap-side-summary {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+  }
+  .netmap-side-title,
+  .netmap-side-status {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .netmap-side-title {
+    color: #ffffff;
+    font-size: 12px;
+    line-height: 15px;
+  }
+  .netmap-side-status {
+    color: #9a9ea6;
+    font-size: 11px;
+    line-height: 14px;
+  }
+  .netmap-side-action {
+    flex: 0 0 auto;
+    color: #ffffff;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .netmap-side-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 16px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
   .netmap button:not(.netmap-link),
   .hud-export .export-btn,
@@ -630,5 +705,14 @@ body.figure-mode :is(.hud-export, .hud-detail-actions) {
     flex: 1 1 180px;
     width: auto;
     max-width: 330px;
+  }
+  .netmap[open].is-details-open {
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(210px, 34%, 330px);
+  }
+  .netmap[open].is-details-open .netmap-side {
+    border-left: 1px solid #2a2a2a;
+  }
+  .netmap[open].is-details-open .netmap-side-toggle {
+    border-top: 0;
   }
 }

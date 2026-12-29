@@ -3,9 +3,11 @@ import { eventTypeLabel } from '../ui/assetInfo';
 import { COMPACT_QUERY } from '../ui/compact';
 import { ALL_FILTERS, filterRecords, type RecordFilters } from './filters';
 import { SYNTHETIC_SAMPLE } from './fixtures';
+import { pageRecords } from './paging';
 import { MAX_FILE_BYTES, MAX_LINE_CHARS, MAX_RECORDS, parseImportBytes } from './parse';
 import { REDACTED_SUMMARY_FILENAME, createRedactedSummaryExport } from './redactedSummary';
 import {
+  EVENT_TYPES,
   FORMATS,
   FORMAT_LABELS,
   type AssetMatch,
@@ -22,7 +24,6 @@ export interface LogImportOptions {
   getAssets?: () => readonly Asset[];
 }
 
-const PAGE_SIZE = 200;
 const MAX_ISSUES_SHOWN = 100;
 
 const GUIDE_FORMATS: ReadonlyArray<{ title: string; body: string }> = [
@@ -175,7 +176,7 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
     inventoryEmpty: false,
     busy: false,
     filters: { ...ALL_FILTERS } as RecordFilters,
-    visibleLimit: PAGE_SIZE,
+    page: 1,
     readRun: 0,
     activeReader: null as FileReader | null,
     pendingDownloadUrl: null as string | null,
@@ -321,7 +322,7 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
   const exportCopy = el(
     'p',
     'ts-import-export-copy',
-    'Download a counts-only JSON summary with fixed categories and aggregate integers. It contains no raw records, hosts, IPs, asset names, filenames, paths or times. Counts are aggregated and may still be sensitive if shared; you choose where to share the file manually.',
+    'Download a counts-only JSON summary with fixed categories and aggregate integers. Counts cover all unique imported records, regardless of current filters or page. It contains no raw records, hosts, IPs, asset names, filenames, paths or times. Counts are aggregated and may still be sensitive if shared; you choose where to share the file manually.',
   );
   const exportActions = el('div', 'ts-import-export-actions');
   const exportBtn = el('button', 'ts-import-btn ts-import-export-btn', 'Download redacted summary (JSON)');
@@ -357,6 +358,9 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
   const severityFilterField = makeFilter('Source severity');
   const severityFilter = severityFilterField.select;
   fillSelect(severityFilter, SEVERITY_OPTIONS, 'all');
+  const typeFilterField = makeFilter('Event type');
+  const typeFilter = typeFilterField.select;
+  fillSelect(typeFilter, [['all', 'All event types'], ...EVENT_TYPES.map((type) => [type, eventTypeLabel(type)] as const)], 'all');
   const formatFilterField = makeFilter('Source format');
   const formatFilter = formatFilterField.select;
   const matchFilterField = makeFilter('Asset link');
@@ -366,7 +370,7 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
   const clearFiltersBtn = el('button', 'ts-import-btn ts-import-btn-quiet ts-import-clear', 'Clear filters');
   clearFiltersBtn.type = 'button';
   clearFiltersBtn.hidden = true;
-  filtersBar.append(severityFilterField.label, formatFilterField.label, matchFilterField.label, filterCountEl, clearFiltersBtn);
+  filtersBar.append(severityFilterField.label, typeFilterField.label, formatFilterField.label, matchFilterField.label, filterCountEl, clearFiltersBtn);
 
   const tableWrap = el('div', 'ts-import-tablewrap');
   tableWrap.tabIndex = compactQuery.matches ? -1 : 0;
@@ -405,14 +409,33 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
   emptyClearBtn.type = 'button';
   emptyEl.append(emptyTitle, emptyHint, emptyClearBtn);
 
-  const moreWrap = el('div', 'ts-import-more');
-  moreWrap.hidden = true;
-  const moreNote = el('span', 'ts-import-hint', '');
-  const moreBtn = el('button', 'ts-import-btn ts-import-btn-quiet', 'Show more records');
-  moreBtn.type = 'button';
-  moreWrap.append(moreNote, moreBtn);
+  const createPager = (label: string, side: 'top' | 'bottom', live: boolean) => {
+    const wrap = el('div', `ts-import-more ts-import-pager ts-import-pager-${side}`);
+    wrap.hidden = true;
+    wrap.setAttribute('role', 'group');
+    wrap.setAttribute('aria-label', label);
+    const note = el('span', 'ts-import-hint', '');
+    if (live) {
+      note.setAttribute('role', 'status');
+      note.setAttribute('aria-live', 'polite');
+      note.setAttribute('aria-atomic', 'true');
+    }
+    const prev = el('button', 'ts-import-btn ts-import-btn-quiet ts-import-page-prev', 'Previous');
+    prev.type = 'button';
+    prev.disabled = true;
+    prev.setAttribute('aria-label', `Previous page (${side})`);
+    const next = el('button', 'ts-import-btn ts-import-btn-quiet ts-import-page-next', 'Next');
+    next.type = 'button';
+    next.disabled = true;
+    next.setAttribute('aria-label', `Next page (${side})`);
+    wrap.append(prev, note, next);
+    return { wrap, note, prev, next };
+  };
+  const topPager = createPager('Pagination top', 'top', true);
+  const bottomPager = createPager('Pagination bottom', 'bottom', false);
+  const pagers = [topPager, bottomPager];
 
-  successEl.append(summaryEl, exportSection, notesEl, issuesSection, filtersBar, tableWrap, emptyEl, moreWrap);
+  successEl.append(summaryEl, exportSection, notesEl, issuesSection, filtersBar, topPager.wrap, tableWrap, emptyEl, bottomPager.wrap);
   resultsEl.append(resultHead, scopeNote, errorEl, successEl);
 
   const foot = el(
@@ -505,6 +528,12 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
 
   function syncFilterControls(): void {
     severityFilter.value = state.filters.severity;
+    if ([...typeFilter.options].some((option) => option.value === state.filters.type)) {
+      typeFilter.value = state.filters.type;
+    } else {
+      typeFilter.value = 'all';
+      state.filters.type = 'all';
+    }
     if ([...formatFilter.options].some((option) => option.value === state.filters.format)) {
       formatFilter.value = state.filters.format;
     } else {
@@ -513,15 +542,25 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
     }
     matchFilter.value = state.filters.match;
     const active =
-      state.filters.severity !== 'all' || state.filters.format !== 'all' || state.filters.match !== 'all';
+      state.filters.severity !== 'all' ||
+      state.filters.type !== 'all' ||
+      state.filters.format !== 'all' ||
+      state.filters.match !== 'all';
     clearFiltersBtn.hidden = !active;
   }
 
   function clearFilters(): void {
     state.filters = { ...ALL_FILTERS };
-    state.visibleLimit = PAGE_SIZE;
+    state.page = 1;
     syncFilterControls();
     renderRecordTable();
+  }
+
+  function clearFiltersFromButton(event: Event): void {
+    const trigger = event.currentTarget as HTMLButtonElement;
+    const hadFocus = document.activeElement === trigger;
+    clearFilters();
+    if (hadFocus) severityFilter.focus({ preventScroll: true });
   }
 
   function clearSuccessDom(): void {
@@ -535,6 +574,7 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
     issuesSection.hidden = true;
     issueList.replaceChildren();
     filtersBar.hidden = true;
+    typeFilter.replaceChildren();
     formatFilter.replaceChildren();
     filterCountEl.textContent = '';
     clearFiltersBtn.hidden = true;
@@ -544,8 +584,12 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
     emptyTitle.textContent = '';
     emptyHint.textContent = '';
     emptyClearBtn.hidden = true;
-    moreWrap.hidden = true;
-    moreNote.textContent = '';
+    for (const pager of pagers) {
+      pager.wrap.hidden = true;
+      pager.note.textContent = '';
+      pager.prev.disabled = true;
+      pager.next.disabled = true;
+    }
   }
 
   function renderRecordTable(): void {
@@ -555,7 +599,12 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
       tbody.replaceChildren();
       filtersBar.hidden = true;
       tableWrap.hidden = true;
-      moreWrap.hidden = true;
+      for (const pager of pagers) {
+        pager.wrap.hidden = true;
+        pager.note.textContent = '';
+        pager.prev.disabled = true;
+        pager.next.disabled = true;
+      }
       emptyEl.hidden = false;
       emptyTitle.textContent = 'No unique records to review';
       emptyHint.textContent =
@@ -568,47 +617,73 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
     }
 
     const filtered = filterRecords(result.records, state.filters);
-    const visible = filtered.slice(0, state.visibleLimit);
     tbody.replaceChildren();
 
     if (filtered.length === 0) {
+      state.page = 1;
       filtersBar.hidden = false;
       tableWrap.hidden = true;
-      moreWrap.hidden = true;
+      for (const pager of pagers) {
+        pager.wrap.hidden = true;
+        pager.note.textContent = '';
+        pager.prev.disabled = true;
+        pager.next.disabled = true;
+      }
       emptyEl.hidden = false;
       emptyTitle.textContent = 'No records match these filters';
       emptyHint.textContent = 'Adjust or clear the filters to see the unique records.';
       emptyClearBtn.hidden = false;
-      filterCountEl.textContent = `Showing 0 of ${result.records.length}`;
       syncFilterControls();
+      filterCountEl.textContent = `Showing 0 of 0 matching (${result.records.length} total)`;
       clearFiltersBtn.hidden = true;
       return;
     }
 
+    const slice = pageRecords(filtered, state.page);
+    state.page = slice.page;
+
     filtersBar.hidden = false;
     emptyEl.hidden = true;
     tableWrap.hidden = false;
-    for (const record of visible) tbody.append(recordRow(record));
+    for (const record of slice.items) tbody.append(recordRow(record));
 
     syncFilterControls();
-    const matching =
+    const range =
       filtered.length === result.records.length
-        ? `Showing ${visible.length} of ${result.records.length}`
-        : `Showing ${visible.length} of ${filtered.length} matching (${result.records.length} total)`;
-    filterCountEl.textContent = matching;
+        ? `Showing ${slice.start}–${slice.end} of ${result.records.length}`
+        : `Showing ${slice.start}–${slice.end} of ${filtered.length} matching (${result.records.length} total)`;
+    filterCountEl.textContent = range;
 
-    const remaining = filtered.length - visible.length;
-    if (remaining > 0) {
-      moreWrap.hidden = false;
-      moreNote.textContent = `${remaining} more matching record${remaining === 1 ? '' : 's'} not shown yet.`;
-      moreBtn.textContent = `Show next ${Math.min(PAGE_SIZE, remaining)} records`;
-    } else {
-      moreWrap.hidden = true;
-      moreNote.textContent = '';
-      moreBtn.textContent = 'Show more records';
-      if (document.activeElement === moreBtn) {
-        tableWrap.focus({ preventScroll: true });
+    const multiPage = slice.pageCount > 1;
+    const pageStatus = `Page ${slice.page} of ${slice.pageCount} · ${range}`;
+    for (const pager of pagers) {
+      pager.wrap.hidden = !multiPage;
+      if (multiPage) {
+        pager.prev.disabled = slice.page <= 1;
+        pager.next.disabled = slice.page >= slice.pageCount;
+        pager.note.textContent = pageStatus;
+      } else {
+        pager.prev.disabled = true;
+        pager.next.disabled = true;
+        pager.note.textContent = '';
       }
+    }
+  }
+
+  function movePage(delta: number, trigger: HTMLButtonElement, pager: (typeof pagers)[number]): void {
+    const hadFocus = document.activeElement === trigger;
+    const scrollX = window.scrollX;
+    const scrollY = window.scrollY;
+    const wrapLeft = tableWrap.scrollLeft;
+    state.page += delta;
+    renderRecordTable();
+    if (window.scrollX !== scrollX || window.scrollY !== scrollY) {
+      window.scrollTo(scrollX, scrollY);
+    }
+    if (tableWrap.scrollLeft !== wrapLeft) tableWrap.scrollLeft = wrapLeft;
+    if (hadFocus && trigger.disabled) {
+      const fallback = trigger === pager.prev ? pager.next : pager.prev;
+      if (!fallback.disabled) fallback.focus({ preventScroll: true });
     }
   }
 
@@ -686,6 +761,12 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
     const hasRecords = result.records.length > 0;
     filtersBar.hidden = !hasRecords;
     if (hasRecords) {
+      const presentTypes = EVENT_TYPES.filter((type) => result.records.some((record) => record.type === type));
+      fillSelect(
+        typeFilter,
+        [['all', 'All event types'] as const, ...presentTypes.map((type) => [type, eventTypeLabel(type)] as const)],
+        state.filters.type,
+      );
       const presentFormats = FORMATS.filter((format) => result.records.some((record) => record.format === format));
       fillSelect(
         formatFilter,
@@ -693,6 +774,7 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
         state.filters.format,
       );
     } else {
+      typeFilter.replaceChildren();
       formatFilter.replaceChildren();
     }
     const exportAvailable = createRedactedSummaryExport(result, exportProvenance()) !== null;
@@ -770,7 +852,7 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
       state.failure = null;
       state.sourceKind = sourceKind;
       state.filters = { ...ALL_FILTERS };
-      state.visibleLimit = PAGE_SIZE;
+      state.page = 1;
       statusEl.textContent = summaryLine(result);
     } else {
       state.result = null;
@@ -792,7 +874,7 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
     state.sourceKind = null;
     state.inventoryEmpty = false;
     state.filters = { ...ALL_FILTERS };
-    state.visibleLimit = PAGE_SIZE;
+    state.page = 1;
     root.setAttribute('aria-busy', 'true');
     statusEl.textContent = message;
     renderResults();
@@ -856,7 +938,7 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
     state.sourceKind = null;
     state.inventoryEmpty = false;
     state.filters = { ...ALL_FILTERS };
-    state.visibleLimit = PAGE_SIZE;
+    state.page = 1;
     root.removeAttribute('aria-busy');
     fileInput.value = '';
     renderResults();
@@ -878,25 +960,30 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
   exportBtn.addEventListener('click', downloadRedactedSummary, { signal });
   severityFilter.addEventListener('change', () => {
     state.filters.severity = severityFilter.value as RecordFilters['severity'];
-    state.visibleLimit = PAGE_SIZE;
+    state.page = 1;
+    renderRecordTable();
+  }, { signal });
+  typeFilter.addEventListener('change', () => {
+    state.filters.type = typeFilter.value as RecordFilters['type'];
+    state.page = 1;
     renderRecordTable();
   }, { signal });
   formatFilter.addEventListener('change', () => {
     state.filters.format = formatFilter.value as ImportFormatId | 'all';
-    state.visibleLimit = PAGE_SIZE;
+    state.page = 1;
     renderRecordTable();
   }, { signal });
   matchFilter.addEventListener('change', () => {
     state.filters.match = matchFilter.value as RecordFilters['match'];
-    state.visibleLimit = PAGE_SIZE;
+    state.page = 1;
     renderRecordTable();
   }, { signal });
-  clearFiltersBtn.addEventListener('click', clearFilters, { signal });
-  emptyClearBtn.addEventListener('click', clearFilters, { signal });
-  moreBtn.addEventListener('click', () => {
-    state.visibleLimit += PAGE_SIZE;
-    renderRecordTable();
-  }, { signal });
+  clearFiltersBtn.addEventListener('click', clearFiltersFromButton, { signal });
+  emptyClearBtn.addEventListener('click', clearFiltersFromButton, { signal });
+  for (const pager of pagers) {
+    pager.prev.addEventListener('click', () => movePage(-1, pager.prev, pager), { signal });
+    pager.next.addEventListener('click', () => movePage(1, pager.next, pager), { signal });
+  }
 
   renderResults();
   updateControls();
@@ -914,7 +1001,7 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
     state.sourceKind = null;
     state.inventoryEmpty = false;
     state.filters = { ...ALL_FILTERS };
-    state.visibleLimit = PAGE_SIZE;
+    state.page = 1;
     fileInput.value = '';
     clearSuccessDom();
     errorMessageEl.textContent = '';
