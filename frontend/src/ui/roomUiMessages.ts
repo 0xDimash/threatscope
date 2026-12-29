@@ -806,4 +806,3 @@ export function roomEmptyEventsText(link: 'live' | 'reconnecting' | 'offline', l
   if (link === 'offline') return translate(locale, 'status.noEventsOffline');
   return translate(locale, 'status.noEventsReconnecting');
 }
-
