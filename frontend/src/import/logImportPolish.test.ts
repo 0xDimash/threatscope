@@ -84,7 +84,7 @@ const logCss = read('src/import/logImport.css');
 check(
   'header uses one concise local-only sentence',
   logTs.includes("tr('logs.lede')") &&
-    translate('en', 'logs.lede').includes('Files stay in this browser tab — nothing is uploaded, saved, or sent'),
+    translate('en', 'logs.lede') === 'Logs stay in this browser tab — nothing is uploaded, saved, or sent anywhere.',
 );
 check(
   'review scope keeps ingestion, confirmation and scene warnings',
