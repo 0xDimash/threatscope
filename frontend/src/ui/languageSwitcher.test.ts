@@ -176,6 +176,20 @@ check('auto ids are unique', select2.id !== select3.id && select2.id.startsWith(
 handle2.dispose();
 handle3.dispose();
 
+// Settings row can hide the visible label while keeping the programmatic association.
+const hiddenHost = new FakeElement('div');
+const hiddenHandle = mountLanguageSwitcher(hiddenHost as unknown as HTMLElement, { hideLabel: true });
+const hiddenRoot = hiddenHandle.element as unknown as FakeElement;
+const hiddenLabel = hiddenRoot.children[0];
+check(
+  'hideLabel keeps the label associated but visually hidden',
+  hiddenLabel.tagName === 'LABEL' &&
+    hiddenLabel.className.includes('ts-lang-label-hidden') &&
+    hiddenLabel.htmlFor === (hiddenHandle.select as unknown as FakeElement).id &&
+    (hiddenHandle.select as unknown as FakeElement).getAttribute('aria-label') === 'Interface language',
+);
+hiddenHandle.dispose();
+
 // Source/CSS guards: accessible focus, compact touch target, no HTML sinks
 type Fs = { readFileSync(path: string, encoding: string): string };
 const fs = (await import('node:' + 'fs')) as Fs;
@@ -187,6 +201,7 @@ check('switcher source sets option lang attributes', tsSource.includes('option.l
 check('switcher source uses a change listener', tsSource.includes("addEventListener('change'"));
 check('switcher source is standalone (does not import app shells)', !/shellRoutes|main\.ts|menu\.ts/.test(tsSource));
 check('CSS has a visible focus ring', cssSource.includes(':focus-visible'));
+check('CSS has the visually hidden label class', cssSource.includes('.ts-lang-label-hidden'));
 check('CSS uses the shell compact breakpoint', cssSource.includes('(max-width: 899px), (max-height: 500px) and (max-width: 950px)'));
 check('CSS grows the control to 44px on compact screens', /min-height:\s*44px;/.test(cssSource));
 check('CSS never fixes a width wider than 320px', !/(?<!max-|min-)width:\s*(?:3[3-9]\d|[4-9]\d\d)px/.test(cssSource));

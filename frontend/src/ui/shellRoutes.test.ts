@@ -1,3 +1,4 @@
+import { initI18n, setLocale } from '../i18n';
 import { activeNav, NAV_ITEMS, pageContext, parseRoute, routeTitle } from './shellRoutes';
 
 function eq(actual: unknown, expected: unknown, label: string): void {
@@ -74,5 +75,52 @@ if (!logsNav || !/local/i.test(logsNav.description) || !/preview|redacted/i.test
 if (/analysis/i.test(pageContext({ name: 'ai' }).meta ?? '')) {
   throw new Error('AI header meta must not claim browser analysis');
 }
+
+// Localized shell metadata is read at access time; route titles use templates and raw space names.
+initI18n({ document: null, storage: null });
+const nav = (key: string) => NAV_ITEMS.find((item) => item.key === key)!;
+function expect(condition: boolean, label: string): void {
+  if (!condition) throw new Error(label);
+}
+setLocale('ru');
+eq(nav('workspace').label, 'Рабочее пространство', 'RU nav workspace label');
+eq(nav('building').tag, 'Синтетика', 'RU nav synthetic tag');
+eq(nav('building').description, 'Демонстрация синтетического офиса', 'RU nav building description');
+eq(routeTitle({ name: 'workspace' }), 'Рабочее пространство · ThreatScope 3D', 'RU workspace title');
+eq(routeTitle({ name: 'space', id: 'room' }, 'HQ Room'), 'HQ Room · ThreatScope 3D', 'RU room title keeps raw space name');
+eq(routeTitle({ name: 'building' }), 'Офисное здание (синтетика) · ThreatScope 3D', 'RU building title');
+eq(routeTitle({ name: 'logs' }), 'Журналы · ThreatScope 3D', 'RU logs title');
+eq(routeTitle({ name: 'ai' }), 'ИИ-пространство · ThreatScope 3D', 'RU AI title');
+eq(routeTitle({ name: 'unknown', path: '/x' }), 'Страница не найдена · ThreatScope 3D', 'RU not-found title');
+const ruBuilding = pageContext({ name: 'building' });
+eq(ruBuilding.kind, 'Синтетическое демо', 'RU building kind');
+expect(ruBuilding.provenance === 'synthetic', 'RU building provenance stays synthetic');
+expect(/не живая телеметрия/i.test(ruBuilding.meta ?? ''), 'RU building meta says not live telemetry');
+const ruLogs = pageContext({ name: 'logs' });
+eq(ruLogs.provenance, 'local', 'RU logs provenance stays local');
+expect(/локальный просмотр/i.test(ruLogs.meta ?? '') && /ничего не отправляется/i.test(ruLogs.meta ?? ''), 'RU logs meta stays local-only');
+const ruAi = pageContext({ name: 'ai' });
+expect(/внешних skills/i.test(ruAi.meta ?? '') && /MCP/i.test(ruAi.meta ?? ''), 'RU AI meta describes external guide');
+
+setLocale('kk');
+eq(nav('workspace').label, 'Жұмыс кеңістігі', 'KK nav workspace label');
+eq(nav('building').tag, 'Синтетика', 'KK nav synthetic tag');
+eq(nav('logs').description, 'Жергілікті журнал алдын ала қарау және артық деректерсіз санақтар', 'KK nav logs description');
+eq(routeTitle({ name: 'workspace' }), 'Жұмыс кеңістігі · ThreatScope 3D', 'KK workspace title');
+eq(routeTitle({ name: 'space', id: 'room' }, 'HQ Room'), 'HQ Room · ThreatScope 3D', 'KK room title keeps raw space name');
+eq(routeTitle({ name: 'building' }), 'Кеңсе ғимараты (синтетика) · ThreatScope 3D', 'KK building title');
+eq(routeTitle({ name: 'logs' }), 'Журналдар · ThreatScope 3D', 'KK logs title');
+eq(routeTitle({ name: 'ai' }), 'AI кеңістігі · ThreatScope 3D', 'KK AI title');
+eq(routeTitle({ name: 'unknown', path: '/x' }), 'Бет табылмады · ThreatScope 3D', 'KK not-found title');
+const kkBuilding = pageContext({ name: 'building' });
+expect(/тікелей телеметрия емес/i.test(kkBuilding.meta ?? ''), 'KK building meta says not live telemetry');
+const kkLogs = pageContext({ name: 'logs' });
+expect(/жергілікті алдын ала қарау/i.test(kkLogs.meta ?? '') && /ештеңе жіберілмейді/i.test(kkLogs.meta ?? ''), 'KK logs meta stays local-only');
+const kkAi = pageContext({ name: 'ai' });
+expect(/сыртқы skills/i.test(kkAi.meta ?? '') && /MCP/i.test(kkAi.meta ?? ''), 'KK AI meta describes external guide');
+
+setLocale('en');
+eq(nav('workspace').label, 'Workspace', 'EN nav label returns after switching back');
+eq(routeTitle({ name: 'workspace' }), 'Workspace · ThreatScope 3D', 'EN workspace title returns');
 
 console.log('shellRoutes: ok');

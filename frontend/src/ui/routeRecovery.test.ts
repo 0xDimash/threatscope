@@ -1,3 +1,4 @@
+import { initI18n, setLocale, t } from '../i18n';
 import {
   classifySceneFailure,
   moduleLoadingCopy,
@@ -78,5 +79,58 @@ const roomLoading = roomLoadingCopy('Minimal Room');
 ok(roomLoading.title.includes('Minimal Room'), 'room loading title uses space name');
 ok(/loading/i.test(roomLoading.body), 'room loading body says loading');
 ok(!/spinner|percent|\d+%/i.test(JSON.stringify(roomLoading)), 'room loading has no fake progress');
+
+// Localized recovery/loading copy is resolved through t() on each call.
+initI18n({ document: null, storage: null });
+const englishRoomErrorTitle = roomRecoveryCopy('room-load-error').title;
+const englishLogsSource = moduleRecoveryCopy('logs', 'missing').source;
+for (const locale of ['ru', 'kk'] as const) {
+  setLocale(locale);
+  const localizedRoomTitles = new Set(roomStates.map((state) => roomRecoveryCopy(state).title));
+  eq(localizedRoomTitles.size, roomStates.length, `${locale} room recovery titles stay distinct`);
+  for (const state of roomStates) {
+    const copy = roomRecoveryCopy(state);
+    const text = `${copy.eyebrow} ${copy.title} ${copy.body} ${copy.note} ${copy.source}`;
+    ok(copy.eyebrow.length > 0 && copy.body.length > 0 && copy.note.length > 0, `${locale}/${state} copy complete`);
+    eq(copy.source, t('status.nothingChanged'), `${locale}/${state} source is localized`);
+    ok(copy.source !== 'No room data was changed', `${locale}/${state} does not fall back to English source`);
+    ok(!/frontend\/|\.ts\b|https?:\/\/|Error:|raw stack/i.test(text), `${locale}/${state} leaks no path or raw error`);
+  }
+  ok(roomRecoveryCopy('room-load-error').title !== englishRoomErrorTitle, `${locale} room error title is translated`);
+  const fallback = roomLoadingCopy('   ');
+  eq(
+    fallback.title,
+    t('status.roomLoadingTitle', { name: t('status.roomFallbackName') }),
+    `${locale} empty space title uses localized fallback`,
+  );
+  if (locale === 'ru') eq(fallback.title, 'Открытие комнаты', 'RU room loading fallback grammar');
+  if (locale === 'kk') eq(fallback.title, 'Бөлме ашылуда', 'KK room loading fallback grammar');
+  ok(roomLoadingCopy('Minimal Room').title.includes('Minimal Room'), `${locale} room loading keeps raw space name`);
+  ok(roomLoadingCopy('Minimal Room').title !== roomLoadingCopy('   ').title, `${locale} room loading templates name`);
+
+  for (const kind of ['logs', 'ai'] as ModuleKind[]) {
+    const failures: ModuleFailure[] = ['missing', 'load-error', 'invalid', 'mount-error'];
+    const titles = new Set(failures.map((failure) => moduleRecoveryCopy(kind, failure).title));
+    eq(titles.size, failures.length, `${locale} ${kind} failure titles stay distinct`);
+    const expectedSource = t(kind === 'logs' ? 'status.localSource' : 'ai.sourceLabel');
+    for (const failure of failures) {
+      const copy = moduleRecoveryCopy(kind, failure);
+      const text = `${copy.eyebrow} ${copy.title} ${copy.body} ${copy.note} ${copy.source}`;
+      eq(copy.source, expectedSource, `${locale}/${kind}/${failure} source localized`);
+      ok(copy.body.length > 0 && copy.note.length > 0, `${locale}/${kind}/${failure} has body and note`);
+      ok(!/frontend\/|\.ts\b|https?:\/\/|assets\/|\.js\b|raw stack|Error:/i.test(text), `${locale}/${kind}/${failure} leaks no path or raw error`);
+    }
+  }
+  ok(
+    moduleRecoveryCopy('logs', 'missing').source !== englishLogsSource,
+    `${locale} logs source is translated`,
+  );
+  eq(moduleLoadingCopy('logs').title, t('logs.loading'), `${locale} logs loading title localized`);
+  eq(moduleLoadingCopy('ai').title, t('ai.loading'), `${locale} AI loading title localized`);
+  eq(moduleLoadingCopy('logs').source, t('status.localSource'), `${locale} logs loading source localized`);
+  eq(moduleLoadingCopy('ai').source, t('ai.sourceLabel'), `${locale} AI loading source localized`);
+}
+setLocale('en');
+eq(roomRecoveryCopy('room-load-error').title, englishRoomErrorTitle, 'EN recovery copy returns after switching back');
 
 console.log('routeRecovery: ok');

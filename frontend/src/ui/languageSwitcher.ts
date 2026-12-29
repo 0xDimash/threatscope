@@ -20,6 +20,8 @@ import {
 export interface LanguageSwitcherOptions {
   /** Override the select id (useful for label/aria-controls integration). */
   id?: string;
+  /** Keep the label programmatically associated but visually hidden (row already names it). */
+  hideLabel?: boolean;
 }
 
 export interface LanguageSwitcherHandle {
@@ -41,7 +43,7 @@ export function mountLanguageSwitcher(
   root.className = 'ts-lang';
 
   const label = document.createElement('label');
-  label.className = 'ts-lang-label';
+  label.className = options.hideLabel ? 'ts-lang-label ts-lang-label-hidden' : 'ts-lang-label';
   label.htmlFor = id;
   label.textContent = t('locale.label');
 

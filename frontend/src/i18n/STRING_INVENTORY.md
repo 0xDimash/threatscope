@@ -1,9 +1,12 @@
 # Current user-facing app string inventory and integration checklist
 
-Snapshot of existing source on `feat/midnight-localization-20261229` (base `main` at
-`ece95b5`). Nothing in this inventory has been wired to i18n yet; every page still renders its
-current English literals. Counts are rough source-level groups, not an exhaustive line count.
-Use this to assign module owners after the next wave merges.
+Snapshot of existing source on `feat/midnight-localization-20261229`. **Shell wiring is done** in
+the second commit: shell nav/header/context/titles, provenance/status chips, Settings dialog and
+its language selector, route loading/recovery views and not-found update EN/RU/KK live. Active
+module content is intentionally left untouched on locale switch to preserve state. Menu static
+copy, Building/Logs/AI page content, Room HUD/dialogs/scene, guide and release-note content are
+still English pending module-owner integration. Counts are rough source-level groups, not an
+exhaustive line count.
 
 Rules for every integration PR:
 
@@ -23,9 +26,9 @@ Rules for every integration PR:
 
 | String group | Current source | Dictionary status | Notes |
 |---|---|---|---|
-| Brand tagline, workspace heading/subtitle, new space, Spaces/Tools headings, loading/empty, space count, room open/edit/delete aria + confirm, delete error | `menu.ts` | **Keys ready:** `app.tagline`, `workspace.*`, `nav.*`, `button.close`, `provenance.*` | Plural floor for `workspace.spaceCount` ready; replace ternary at `menu.ts:266`. |
-| Sidebar nav, tool cards, active nav, route titles, page context/provenance | `shellRoutes.ts`, `shellHeader.ts`, `menu.ts` | **Keys ready:** `nav.*`, `nav.*Desc`, `route.*`, `context.*`, `provenance.*` | `NAV_ITEMS` currently carries English literals; later expose key-based lookup instead of changing data contract. |
-| Data provenance list and demo-inventory note | `menu.ts` | **Keys ready:** `provenance.dataTitle/rooms/roomsBody/building/buildingBody/logsAi/logsAiBody/demoInventory` | Keep `strong` labels via keys. |
+| Brand tagline, workspace heading/subtitle, new space, Spaces/Tools headings, loading/empty, space count, room open/edit/delete aria + confirm, delete error | `menu.ts` | **Keys ready, not wired:** `app.tagline`, `workspace.*`, `nav.*`, `button.close`, `provenance.*` | `menu.ts` is outside this shell writer's owned files; menu static copy stays English until menu integration. Plural floor ready; replace ternary at `menu.ts:266`. |
+| Sidebar nav, tool cards, active nav, route titles, page context/provenance | `shellRoutes.ts`, `shellHeader.ts`, `menu.ts` | **Wired:** `nav.*`, `nav.*Desc`, `route.*`, `context.*`, `provenance.*` | `NAV_ITEMS` uses locale-aware getters; workspace re-render updates nav/tool labels. Header/context/title update immediately. |
+| Data provenance list and demo-inventory note | `menu.ts` | **Keys ready, not wired:** `provenance.dataTitle/rooms/roomsBody/building/buildingBody/logsAi/logsAiBody/demoInventory` | Still English in `menu.ts`; wire with menu owner. |
 | Space editor modal (`newSpace.ts`): Edit/New space titles, aria labels, hints, component kind labels (`Rack`, `Switch`, `Monitor`…), save/create/loading/status/undo strings, validation/API errors | `newSpace.ts` (~80+ strings) | **Partial:** generic `button.save`, `workspace.newSpace`, `nav.backToWorkspace` only | P1: add keys for editor copy/kind labels/status messages; keep device names/IDs/bindings raw. |
 | Saved-space offline/sync/delete errors and notices | `spaces.ts` | **Partial:** `workspace.roomMissing`, `workspace.deleteFailed` | P1: add keys for create/update/readable/offline/error strings; keep space titles raw. |
 | Notices (`notice.ts`), first-run Guide trigger/panel | `notice.ts`, `productGuide.ts` | **Partial:** `button.guide` | P2: guide is long-form prose; translate after core shell. |
@@ -75,16 +78,16 @@ Rules for every integration PR:
 
 | String group | Current source | Dictionary status | Notes |
 |---|---|---|---|
-| Settings dialog title/close/note, Bloom/Labels/Easy rows and descriptions, language row, Figures/figure mode, footer, What's new heading | `settings.ts`, `whatsNew.ts` | **Keys ready:** `settings.*`, `locale.*`, `button.close` | P0: add language row + `mountLanguageSwitcher` in Settings (coordinator decision; languageSwitcher is standalone). |
-| Figure export buttons, confirmation panel/copy, cancel/download statuses, synthetic timeline notes, state JSON warnings | `settings.ts`, `figureExportState.ts` | **Partial:** `settings.figures/figureMode*` | P1: add keys; long privacy notices need careful review; keep filename `threatscope-…` and HTTP route text verbatim. |
-| Release notes: "What's new" groups/items, `Unreleased`, `in progress`, dates, version line, changelog prose | `whatsNew.ts`, `changelog.ts`, root `CHANGELOG.md` | **Partial:** `settings.whatsNew`, `settings.footer` | P2: `CHANGELOG.md` is repository content; don't machine-translate or hot-translate in browser. Only localize UI framing unless localized changelog sources are added. |
+| Settings dialog title/close/note, Bloom/Labels/Easy rows and descriptions, language row, Figures/figure mode, footer, What's new heading | `settings.ts`, `whatsNew.ts` | **Wired:** `settings.*`, `locale.*`, `button.close` | Native accessible language row added in Settings; copy updates in place and keeps checkboxes/figures state. `whatsNew.ts` release content stays English. |
+| Figure export buttons, confirmation panel/copy, cancel/download statuses, synthetic timeline notes, state JSON warnings | `settings.ts`, `figureExportState.ts` | **Wired in settings:** `settings.figureNotice`, `syntheticTimelineNote`, `scenePng*`, `sceneHud*`, `timelineSvg`, `syntheticTimelineSvg`, `stateJson`, `stateConfirm*`, `statusSaved`, `statusFailed`, `stateCancelled` | Dictionary keys mirror the unowned constants in `figureExportState.ts`; keep them in sync if those notices change. Unknown thrown error text stays raw. |
+| Release notes: "What's new" groups/items, `Unreleased`, `in progress`, dates, version line, changelog prose | `whatsNew.ts`, `changelog.ts`, root `CHANGELOG.md` | **Partial:** heading/footer wired; release content remains English | P2: `CHANGELOG.md` is repository content; don't machine-translate or hot-translate in browser. Only localize UI framing unless localized changelog sources are added. |
 
 ### 7. Global recovery, connection, not found, provenance — files: `ui/modulePages.ts`, `ui/routeRecovery.ts`, `ui/connectionState.ts`, `ui/connection.ts`, `ui/apiMessages.ts`, `ui/notice.ts`, `ui/shellModules.ts`
 
 | String group | Current source | Dictionary status | Notes |
 |---|---|---|---|
-| Route titles/contexts, module loading/failure views, not-found page | `shellRoutes.ts`, `modulePages.ts`, `routeRecovery.ts` | **Partial:** `route.*`, `context.*`, `status.notFound*`, room load/WebGL/scene titles+bodies, Logs missing/fail | P0/P1: add keys for all remaining recovery eyebrow/body/note/source variants, destination link labels, 404 eyebrow/note. |
-| Connection chip labels/hints, offline banner text/retry/reconnected notice, empty event/replay texts | `connectionState.ts`, `connection.ts` | **Partial:** `status.connected/reconnecting/connecting/offlineMock/*Hint/noEvents*/noReplayEvents/noHistoryEvents/noEventsPlayed`, `button.retry` | P0/P1: wire; add keys for offline banner sentence/retrying/reconnected. |
+| Route titles/contexts, module loading/failure views, not-found page | `shellRoutes.ts`, `modulePages.ts`, `routeRecovery.ts` | **Wired:** `route.*`, `context.*`, `status.*` room/module loading/failure/not-found keys, `nav.*Destinations` | Shell views repaint in place on locale change; mounted Logs/AI modules are not remounted. |
+| Connection chip labels/hints, offline banner text/retry/reconnected notice, empty event/replay texts | `connectionState.ts`, `connection.ts`, `shellHeader.ts` | **Partial:** shell header chip wired; `connectionState`/`connection` and menu/HUD copies remain English | P1: wire offline banner/retry/reconnected and replay empty/badge copy in a later module PR. |
 | API status/failure sentences (`describeStatus`, `describeFailure`) | `apiMessages.ts` | **Not covered** | P1: add templates for 404/409/422/401/403/429/5xx/transport with `{what}`/`{status}`/`{detail}`; keep server detail as placeholder text, no translation of server values. |
 | Space editor/device dialog validation & API errors, notices | `newSpace.ts`, `spaces.ts`, `deviceDetails.ts`, `main.ts` | **Partial** (`workspace.*`, generic buttons) | P1/P2: add fixed error keys; never translate raw server detail blindly. |
 
@@ -99,28 +102,29 @@ Rules for every integration PR:
 
 ## Prioritized mapping checklist for coordinator
 
-### P0 — shell + master dictionary wiring (assign to one integrator after concurrent writers finish)
+### P0 — shell wiring status (this wave)
 
-- [ ] `main.ts`: call `initI18n()` once at startup; bind `document.lang` via init.
-- [ ] `menu.ts` / `shellHeader.ts`: mount `mountLanguageSwitcher` in an agreed slot (Workspace
-      sidebar/footer and/or Settings row); dispose on menu teardown/re-render; import
-      `languageSwitcher.css` from host entry.
-- [ ] `shellRoutes.ts` / `shellHeader.ts`: route titles + page context via `route.*`,
-      `context.*`; nav labels/descriptions/tags via `nav.*`; update on `subscribeLocale`
-      (or re-render on locale change).
-- [ ] `menu.ts`: workspace title/subtitle/new space/spaces/tools/loading/empty/space count,
-      open/edit/delete aria + confirm, provenance list; `t()` output via `textContent` or
-      `escapeHtml` in existing templates.
-- [ ] `settings.ts`: title/close/note/Bloom/Labels/Easy labels+descriptions, footer,
-      What's new heading; add Language row using `settings.language*` + switcher mount.
+- [x] `main.ts`: explicit `initI18n()`, boot status, localized route titles/header contexts,
+      safe workspace re-render on locale change (skips open guide/dialog/unsaved editor), focus
+      handoff after Settings closes.
+- [x] `settings.ts` + `shellHeader.ts` / `languageSwitcher`: native accessible language select
+      in Settings (`ts.ui.locale` guarded, `document.lang`, default English), in-place localized
+      Settings/header/status, disposal, no rebuild of open Room/Building on language change.
+- [x] `shellRoutes.ts`: localized getter-based nav/tool labels/descriptions/tags, route titles,
+      page contexts.
+- [x] `routeRecovery.ts` / `modulePages.ts`: localized room/module loading & failure copy,
+      not-found page, destination links; views repaint in place; mounted Logs/AI modules are not
+      remounted.
+- [ ] `menu.ts` static copy (workspace title/subtitle/new space/spaces/tools/loading/empty/
+      space count, open/edit/delete aria + confirm, provenance list, provenance note) — not owned
+      by this shell writer; nav/tool labels already come from localized `NAV_ITEMS`.
+- [ ] `menu.ts` guide button/panel and other unowned global copy when its owner integrates.
 - [ ] `buildingPage.ts` + `buildingData.ts`: static chrome, fallback titles/notes, notice
       titles, empty states, actions; keep model/room/device names raw.
 - [ ] `import/logImport.ts`: header/lede/source card/buttons/status/guide summary/review/footer/
       filters/table headers/pager/empty/error/export card; replace `toLocaleString('en-US')`.
 - [ ] `aiWorkspace.ts`: title/intro/status/privacy/safety summary+tabs labels/copy states/
       preview labels; keep code/snippet blocks untouched.
-- [ ] `modulePages.ts` / `routeRecovery.ts`: wire existing `status.*` keys for loading/failure/
-      not-found; add missing keys for remaining variants in the same PR (all 3 locales).
 
 ### P1 — state, dialogs, mocks, and high-traffic room/building controls
 
