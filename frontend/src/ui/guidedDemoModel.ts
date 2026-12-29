@@ -5,8 +5,8 @@
  *
  * Nothing here touches user data, backend state or saved preferences. Copy is looked up from the
  * isolated EN/RU/KK `guideMessages` dictionaries for the requested/active locale (default
- * `getLocale()`). The `city` topic is a concept only and deliberately has no route link until a
- * city view is integrated.
+ * `getLocale()`). The `city` topic links to the real #/city route; its three steps stay
+ * illustrative and describe the fictional campus without claiming observed traffic.
  */
 import { getLocale, type Locale } from '../i18n';
 import { guideText, type GuideMessageKey } from './guideMessages';
@@ -85,9 +85,9 @@ const TOPIC_META: Record<GuidedDemoTopic, GuidedDemoTopicMeta> = {
   },
   city: {
     labelKey: 'gd.topic.city',
-    badgeKey: 'gd.badge.concept',
+    badgeKey: 'gd.badge.illustrative',
     noteKey: 'gd.topic.city.note',
-    link: null,
+    link: { href: '#/city', labelKey: 'gd.topic.city.link' },
     steps: [
       { caption: 'gd.topic.city.step1.caption', visual: 'gd.topic.city.step1.visual' },
       { caption: 'gd.topic.city.step2.caption', visual: 'gd.topic.city.step2.visual' },

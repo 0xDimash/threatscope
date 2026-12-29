@@ -76,7 +76,7 @@ export const guideEn = {
   'pg.recovery.title': 'Provenance, empty & offline recovery',
   'pg.recovery.provenance.term': 'Provenance',
   'pg.recovery.provenance.def':
-    'Office = synthetic fixtures. Room Demo = recorded replay. Logs = local browser preview. AI page = local guide, no connection. None is live evidence.',
+    'City = fictional campus. Office = synthetic fixtures. Room Demo = recorded replay. Logs = local browser preview. AI page = local guide, no connection. None is live evidence.',
   'pg.recovery.empty.term': 'Empty lists',
   'pg.recovery.empty.def':
     'History window empty: choose a longer window or Demo. Events filtered out: turn a severity back on or use Show all severities. Log filters hide rows: Clear filters. Empty office: the building module did not provide floors or events in this build.',
@@ -85,7 +85,7 @@ export const guideEn = {
     'If 3D graphics are interrupted, Room and Building pause and wait to restore. Room pauses any replay and resumes the same scene; Building preserves the same floor, camera and selected evidence and offers Open floor plan. If graphics do not return (about 8 s), use the floor plan (no WebGL), Reload or Back to workspace.',
   'pg.recovery.offline.term': 'Offline',
   'pg.recovery.offline.def':
-    'Office, Logs, the AI guide and recorded Demo still play offline; Live and History need the backend. If History errors, stay on Demo or restore the local backend and retry.',
+    'City, Office, Logs, the AI guide and recorded Demo still play offline; Live and History need the backend. If History errors, stay on Demo or restore the local backend and retry.',
   'pg.recovery.rule.term': 'Rule of thumb',
   'pg.recovery.rule.def':
     'Read provenance before acting: synthetic or previewed records are never confirmed evidence.',
@@ -139,19 +139,20 @@ export const guideEn = {
 
   'gd.topic.city': 'City',
   'gd.topic.city.note':
-    'Concept only — the city route is not integrated in this build, so there is no link.',
+    'Illustrative — the fictional Northspar campus; events are logical, not live traffic.',
+  'gd.topic.city.link': 'Open fictional city',
   'gd.topic.city.step1.caption':
-    'Concept: the city view maps sites as buildings and events as links.',
+    'Open City for the fictional Northspar campus.',
   'gd.topic.city.step1.visual':
-    'Three sites drawn as buildings with dashed event links between them.',
+    'Eight fictional campus buildings with Aster Tower rising on the right.',
   'gd.topic.city.step2.caption':
-    'Concept: selecting a link would highlight that event and both sites.',
+    'Filter Probe and dawn, then select SIM-022 in the ledger.',
   'gd.topic.city.step2.visual':
-    'A pointer selects the dashed link between Site A and Site B; the link and both sites highlight.',
+    'A pointer selects Probe and dawn; SIM-022 links Signal L02 to Aster L39.',
   'gd.topic.city.step3.caption':
-    'Concept: a readout would name the event link and both endpoints.',
+    'Select the link for its directional flow and Aster floor L39.',
   'gd.topic.city.step3.visual':
-    'A selected-link readout names Site A and Site B while their link stays highlighted.',
+    'The Signal → Aster link shows directional flow; the inspector shows L39.',
 
   'gd.topic.logs': 'Logs',
   'gd.topic.logs.note':
@@ -204,12 +205,10 @@ export const guideEn = {
   'gd.svg.floorTag3': '3F',
   'gd.svg.floorTag2': '2F',
   'gd.svg.floorTag1': '1F',
-  'gd.svg.siteA': 'Site A',
-  'gd.svg.siteB': 'Site B',
-  'gd.svg.siteC': 'Site C',
+  'gd.svg.siteA': 'Signal',
+  'gd.svg.siteB': 'Aster',
   'gd.svg.selectedLink': 'Selected link · {siteA} → {siteB}',
-  'gd.svg.conceptOnly': 'CONCEPT ONLY',
-  'gd.svg.conceptPreview': 'CONCEPT PREVIEW — NOT IN THIS BUILD',
+  'gd.svg.campus': 'FICTIONAL CAMPUS',
   'gd.svg.logs': 'Logs',
   'gd.svg.loadSample': 'Load sample',
   'gd.svg.orChooseFile': 'or choose a local file',
@@ -299,7 +298,7 @@ export const guideRu: Record<GuideMessageKey, string> = {
   'pg.recovery.title': 'Источники данных, пустые списки и офлайн-восстановление',
   'pg.recovery.provenance.term': 'Источники данных',
   'pg.recovery.provenance.def':
-    'Офис = синтетические фикстуры. Demo комнаты = записанный повтор. Журналы = локальный предпросмотр в браузере. Страница ИИ = локальное руководство без подключения. Ничто из этого не является живыми доказательствами.',
+    'Город = вымышленный кампус. Офис = синтетические фикстуры. Demo комнаты = записанный повтор. Журналы = локальный предпросмотр в браузере. Страница ИИ = локальное руководство без подключения. Ничто из этого не является живыми доказательствами.',
   'pg.recovery.empty.term': 'Пустые списки',
   'pg.recovery.empty.def':
     'Пустое окно истории: выберите окно длиннее или Demo. События скрыты фильтрами: включите важность обратно или используйте «Показать все важности». Фильтры журналов скрывают строки: «Сбросить фильтры». Пустой офис: модуль здания не предоставил этажи или события в этой сборке.',
@@ -308,7 +307,7 @@ export const guideRu: Record<GuideMessageKey, string> = {
     'Если 3D-графика прервана, комната и здание ставятся на паузу и ждут восстановления. Комната приостанавливает любой повтор и возобновляет ту же сцену; здание сохраняет тот же этаж, камеру и выбранные доказательства и предлагает «Открыть план этажа». Если графика не возвращается (около 8 с), используйте план этажа (без WebGL), «Перезагрузить» или «Назад в рабочее пространство».',
   'pg.recovery.offline.term': 'Офлайн',
   'pg.recovery.offline.def':
-    'Офис, журналы, руководство ИИ и записанный Demo по-прежнему работают офлайн; Live и «История» требуют бэкенд. Если «История» выдаёт ошибку, оставайтесь на Demo или восстановите локальный бэкенд и повторите попытку.',
+    'Город, офис, журналы, руководство ИИ и записанный Demo по-прежнему работают офлайн; Live и «История» требуют бэкенд. Если «История» выдаёт ошибку, оставайтесь на Demo или восстановите локальный бэкенд и повторите попытку.',
   'pg.recovery.rule.term': 'Короткое правило',
   'pg.recovery.rule.def':
     'Читайте источники данных перед действиями: синтетические или предпросмотренные записи никогда не являются подтверждёнными доказательствами.',
@@ -365,19 +364,20 @@ export const guideRu: Record<GuideMessageKey, string> = {
 
   'gd.topic.city': 'Город',
   'gd.topic.city.note':
-    'Только концепция — маршрут города не интегрирован в эту сборку, поэтому ссылки нет.',
+    'Иллюстрация — вымышленный кампус Northspar; события логические, не живой трафик.',
+  'gd.topic.city.link': 'Открыть вымышленный город',
   'gd.topic.city.step1.caption':
-    'Концепция: городской вид показывает объекты как здания, а события — как связи.',
+    'Откройте «Город» — вымышленный кампус Northspar.',
   'gd.topic.city.step1.visual':
-    'Три объекта в виде зданий с пунктирными связями событий между ними.',
+    'Восемь вымышленных зданий кампуса; справа возвышается Aster Tower.',
   'gd.topic.city.step2.caption':
-    'Концепция: выбор связи подсветил бы это событие и оба объекта.',
+    'Фильтры Probe и dawn, затем выберите SIM-022 в списке.',
   'gd.topic.city.step2.visual':
-    'Указатель выбирает пунктирную связь между объектами A и B; связь и оба объекта подсвечиваются.',
+    'Указатель выбирает Probe и dawn; SIM-022 связывает Signal L02 и Aster L39.',
   'gd.topic.city.step3.caption':
-    'Концепция: строка выбора назвала бы связь события и оба её конца.',
+    'Выберите связь: направленный поток и этаж L39 в Aster.',
   'gd.topic.city.step3.visual':
-    'Строка выбранной связи называет объекты A и B, пока их связь остаётся подсвеченной.',
+    'У выбранной связи Signal → Aster виден направленный поток; инспектор показывает L39.',
 
   'gd.topic.logs': 'Журналы',
   'gd.topic.logs.note':
@@ -432,12 +432,10 @@ export const guideRu: Record<GuideMessageKey, string> = {
   'gd.svg.floorTag3': '3Э',
   'gd.svg.floorTag2': '2Э',
   'gd.svg.floorTag1': '1Э',
-  'gd.svg.siteA': 'Объект A',
-  'gd.svg.siteB': 'Объект B',
-  'gd.svg.siteC': 'Объект C',
+  'gd.svg.siteA': 'Signal',
+  'gd.svg.siteB': 'Aster',
   'gd.svg.selectedLink': 'Связь · {siteA} → {siteB}',
-  'gd.svg.conceptOnly': 'ТОЛЬКО КОНЦЕПЦИЯ',
-  'gd.svg.conceptPreview': 'КОНЦЕПЦИЯ — НЕТ В ЭТОЙ СБОРКЕ',
+  'gd.svg.campus': 'ВЫМЫШЛЕННЫЙ КАМПУС',
   'gd.svg.logs': 'Журналы',
   'gd.svg.loadSample': 'Загрузить образец',
   'gd.svg.orChooseFile': 'или локальный файл',
@@ -525,7 +523,7 @@ export const guideKk: Record<GuideMessageKey, string> = {
   'pg.recovery.title': 'Деректер көзі, бос тізімдер және офлайн қалпына келтіру',
   'pg.recovery.provenance.term': 'Деректердің шығу тегі',
   'pg.recovery.provenance.def':
-    'Кеңсе = синтетикалық фикстуралар. Бөлме Demo = жазылған қайталау. Журналдар = браузердегі жергілікті алдын ала қарау. AI беті = жергілікті нұсқаулық, байланыс жоқ. Ешқайсысы тікелей дәлел емес.',
+    'Қала = ойдан шығарылған кампус. Кеңсе = синтетикалық фикстуралар. Бөлме Demo = жазылған қайталау. Журналдар = браузердегі жергілікті алдын ала қарау. AI беті = жергілікті нұсқаулық, байланыс жоқ. Ешқайсысы тікелей дәлел емес.',
   'pg.recovery.empty.term': 'Бос тізімдер',
   'pg.recovery.empty.def':
     'Тарих терезесі бос: ұзағырақ терезені немесе Demo-ны таңдаңыз. Оқиғалар сүзгіде қалды: маңыздылықты қайта қосыңыз немесе «Барлық маңыздылықтарды көрсету» опциясын пайдаланыңыз. Журнал сүзгілері жолдарды жасырды: «Сүзгілерді тазалау». Кеңсе бос: ғимарат модулі бұл жинақта қабаттар немесе оқиғалар бермеді.',
@@ -534,7 +532,7 @@ export const guideKk: Record<GuideMessageKey, string> = {
     '3D графика үзілсе, бөлме мен ғимарат кідіріп, қалпына келуін күтеді. Бөлме кез келген қайталауды тоқтатып, сол сахнаны жалғастырады; ғимарат сол қабатты, камераны және таңдалған дәлелдерді сақтап, «Қабат жоспарын ашу» опциясын ұсынады. Графика қайтпаса (шамамен 8 с), қабат жоспарын (WebGL-сыз), «Жаңартуды» немесе «Жұмыс кеңістігіне оралуды» пайдаланыңыз.',
   'pg.recovery.offline.term': 'Офлайн',
   'pg.recovery.offline.def':
-    'Кеңсе, журналдар, AI нұсқаулығы және жазылған Demo офлайн жұмысын жалғастырады; Live және «Тарих» бэкендті қажет етеді. «Тарих» қате берсе, Demo-да қалыңыз немесе жергілікті бэкендті қалпына келтіріп, қайталаңыз.',
+    'Қала, кеңсе, журналдар, AI нұсқаулығы және жазылған Demo офлайн жұмысын жалғастырады; Live және «Тарих» бэкендті қажет етеді. «Тарих» қате берсе, Demo-да қалыңыз немесе жергілікті бэкендті қалпына келтіріп, қайталаңыз.',
   'pg.recovery.rule.term': 'Қысқа ереже',
   'pg.recovery.rule.def':
     'Әрекет етпес бұрын деректердің шығу тегін оқыңыз: синтетикалық немесе алдын ала қаралған жазбалар ешқашан расталған дәлел болмайды.',
@@ -593,19 +591,20 @@ export const guideKk: Record<GuideMessageKey, string> = {
 
   'gd.topic.city': 'Қала',
   'gd.topic.city.note':
-    'Тек концепция — қала бағыты бұл жинаққа интеграцияланбаған, сондықтан сілтеме жоқ.',
+    'Иллюстрация — ойдан шығарылған Northspar кампусы; оқиғалар логикалық, тікелей трафик емес.',
+  'gd.topic.city.link': 'Ойдан шығарылған қаланы ашу',
   'gd.topic.city.step1.caption':
-    'Концепция: қала көрінісі нысандарды ғимарат, оқиғаларды байланыс ретінде көрсетеді.',
+    '«Қала» бөлімінде ойдан шығарылған Northspar кампусын ашыңыз.',
   'gd.topic.city.step1.visual':
-    'Араларында пунктирлі оқиға байланыстары бар ғимарат түрінде салынған үш нысан.',
+    'Сегіз ойдан шығарылған кампус ғимараты; оң жақта Aster Tower биік.',
   'gd.topic.city.step2.caption':
-    'Концепция: байланысты таңдау сол оқиғаны және екі нысанды да ерекшелер еді.',
+    'Probe және dawn сүзгілерін қойып, тізімде SIM-022 таңдаңыз.',
   'gd.topic.city.step2.visual':
-    'Меңзер A және B нысандары арасындағы пунктирлі байланысты таңдайды; байланыс пен екі нысан ерекшеленеді.',
+    'Меңзер Probe мен dawn таңдайды; SIM-022 Signal L02 мен Aster L39 байланыстырады.',
   'gd.topic.city.step3.caption':
-    'Концепция: таңдау жолы оқиға байланысы мен оның екі ұшын көрсетер еді.',
+    'Байланысты таңдаңыз: бағытталған ағын және Aster L39 қабаты.',
   'gd.topic.city.step3.visual':
-    'Таңдалған байланыс жолы A және B нысандарын атап, олардың байланысы ерекшеленген күйде қалады.',
+    'Signal → Aster байланысы бағытталған ағынды көрсетеді; инспектор L39 көрсетеді.',
 
   'gd.topic.logs': 'Журналдар',
   'gd.topic.logs.note':
@@ -660,12 +659,10 @@ export const guideKk: Record<GuideMessageKey, string> = {
   'gd.svg.floorTag3': '3Қ',
   'gd.svg.floorTag2': '2Қ',
   'gd.svg.floorTag1': '1Қ',
-  'gd.svg.siteA': 'Нысан A',
-  'gd.svg.siteB': 'Нысан B',
-  'gd.svg.siteC': 'Нысан C',
+  'gd.svg.siteA': 'Signal',
+  'gd.svg.siteB': 'Aster',
   'gd.svg.selectedLink': 'Байланыс · {siteA} → {siteB}',
-  'gd.svg.conceptOnly': 'ТЕК КОНЦЕПЦИЯ',
-  'gd.svg.conceptPreview': 'КОНЦЕПЦИЯ — БҰЛ ЖИНАҚТА ЖОҚ',
+  'gd.svg.campus': 'ОЙДАН ШЫҒАРЫЛҒАН КАМПУС',
   'gd.svg.logs': 'Журналдар',
   'gd.svg.loadSample': 'Үлгіні жүктеу',
   'gd.svg.orChooseFile': 'немесе жергілікті файл',

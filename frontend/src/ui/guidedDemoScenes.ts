@@ -160,61 +160,93 @@ function buildingScene(step: number, t: Translate): string {
   `;
 }
 
-// ---------- city: concept only, sites as buildings and events as links ----------
+// ---------- city: fictional Northspar campus, logical Signal → Aster link ----------
 
-interface CitySite {
-  id: 'a' | 'b' | 'c';
+interface CampusBuilding {
+  id: string;
   x: number;
+  width: number;
   top: number;
-  labelKey: GuideMessageKey;
+  style?: 'dishes' | 'barrel' | 'stepped' | 'highrise';
 }
 
-const CITY_SITES: readonly CitySite[] = [
-  { id: 'a', x: 38, top: 102, labelKey: 'gd.svg.siteA' },
-  { id: 'b', x: 140, top: 84, labelKey: 'gd.svg.siteB' },
-  { id: 'c', x: 242, top: 110, labelKey: 'gd.svg.siteC' },
+const CAMPUS_BUILDINGS: readonly CampusBuilding[] = [
+  { id: 'relay', x: 16, width: 22, top: 118 },
+  { id: 'grid', x: 42, width: 24, top: 112 },
+  { id: 'archive', x: 70, width: 20, top: 86 },
+  { id: 'clinic', x: 94, width: 24, top: 108 },
+  { id: 'transit', x: 122, width: 30, top: 122, style: 'barrel' },
+  { id: 'signal', x: 160, width: 22, top: 98, style: 'dishes' },
+  { id: 'permit', x: 186, width: 20, top: 114, style: 'stepped' },
+  { id: 'aster', x: 214, width: 24, top: 54, style: 'highrise' },
 ];
 
-function citySite(site: CitySite, selected: boolean, strongLabel: boolean, t: Translate): string {
-  const height = 148 - site.top;
-  const body = selected ? 'gd-s-sel' : 'gd-s-panel-2';
-  const windowClass = selected ? 'gd-s-window-on' : 'gd-s-window';
-  const labelClass = strongLabel ? 'gd-t' : 'gd-t-2';
-  let windows = '';
-  for (const dy of [10, 20, 30]) {
-    for (const dx of [8, 22]) {
-      windows += `<rect class="${windowClass}" x="${site.x + dx}" y="${site.top + dy}" width="5" height="5" rx="1"/>`;
-    }
+function campusBuilding(building: CampusBuilding, highlighted: boolean, t: Translate): string {
+  const base = 148;
+  const height = base - building.top;
+  const body = highlighted ? 'gd-s-sel' : 'gd-s-panel-2';
+  const windowClass = highlighted ? 'gd-s-window-on' : 'gd-s-window';
+  const rows = Math.max(1, Math.floor(height / 16));
+  const rowsMarkup = Array.from({ length: rows }, (_, row) =>
+    Array.from({ length: building.width >= 24 ? 2 : 1 }, (__, col) =>
+      `<rect class="${windowClass}" x="${building.x + 6 + col * 9}" y="${building.top + 10 + row * 14}" width="5" height="6" rx="1"/>`,
+    ).join(''),
+  ).join('');
+  let detail = '';
+  if (building.style === 'dishes') {
+    detail = `<path class="gd-s-line" d="M${building.x + 11} ${building.top} v-16"/>
+      <ellipse class="gd-s-sel" cx="${building.x + 6}" cy="${building.top - 20}" rx="8" ry="4" transform="rotate(-28 ${building.x + 6} ${building.top - 20})"/>`;
+  } else if (building.style === 'barrel') {
+    detail = `<path class="gd-s-dash" d="M${building.x} ${building.top} q15 -12 30 0"/>`;
+  } else if (building.style === 'stepped') {
+    detail = `<path class="gd-s-ghost" d="M${building.x + 4} ${building.top - 6} h12 v6 M${building.x + 8} ${building.top - 12} h4 v6"/>`;
+  } else if (building.style === 'highrise') {
+    detail = `<path class="gd-s-line" d="M${building.x + 12} ${building.top} v-20"/>
+      <circle class="gd-s-accent" cx="${building.x + 12}" cy="${building.top - 22}" r="2.5"/>`;
   }
-  return `
-    <rect class="${body}" x="${site.x}" y="${site.top}" width="40" height="${height}" rx="3"/>
-    ${windows}
-    <text class="${labelClass}" x="${site.x + 20}" y="166" text-anchor="middle">${esc(t(site.labelKey))}</text>
-  `;
+  const label =
+    building.id === 'signal'
+      ? `<text class="${highlighted ? 'gd-t-accent' : 'gd-t-2'}" x="${building.x + building.width / 2}" y="170" text-anchor="middle">${esc(t('gd.svg.siteA'))}</text>`
+      : building.id === 'aster'
+        ? `<text class="${highlighted ? 'gd-t-accent' : 'gd-t-2'}" x="${building.x + building.width / 2}" y="170" text-anchor="middle">${esc(t('gd.svg.siteB'))}</text>`
+        : '';
+  return `<rect class="${body}" x="${building.x}" y="${building.top}" width="${building.width}" height="${height}" rx="3"/>
+    ${detail}${rowsMarkup}${label}`;
 }
 
 function cityScene(step: number, t: Translate): string {
   const selected = step >= 1;
-  const linkAB = selected
-    ? `<path class="gd-s-accent-line gd-anim-draw" d="M78 112 C100 94 122 90 142 102"/>
-       <circle class="gd-s-accent" cx="78" cy="112" r="3"/>
-       <circle class="gd-s-accent" cx="142" cy="102" r="3"/>`
-    : `<path class="gd-s-dash" d="M78 112 C100 94 122 90 142 102"/>`;
+  const linked = step >= 2;
+  const linkPath = 'M171 98 Q198 74 226 54';
+  const link = linked
+    ? `<path class="gd-s-accent-line gd-anim-draw" d="${linkPath}"/>
+       <polygon class="gd-s-accent" points="226,54 218,55 222,62"/>
+       <circle class="gd-s-accent" cx="171" cy="98" r="3"/>`
+    : `<path class="gd-s-dash" d="${linkPath}"/>`;
   const banner =
     step === 2
       ? `<rect class="gd-s-panel-2" x="14" y="10" width="292" height="26" rx="4"/>
-         <text class="gd-t" x="26" y="27">${esc(t('gd.svg.selectedLink', { siteA: t('gd.svg.siteA'), siteB: t('gd.svg.siteB') }))}</text>
-         <text class="gd-mono" x="294" y="26.5" text-anchor="end">${esc(t('gd.svg.conceptOnly'))}</text>`
-      : `<text class="gd-mono" x="16" y="20">${esc(t('gd.svg.conceptPreview'))}</text>`;
+         <text class="gd-t" x="26" y="27">${esc(t('gd.svg.selectedLink', { siteA: t('gd.svg.siteA'), siteB: t('gd.svg.siteB') }))} · L39</text>`
+      : step === 1
+        ? `<rect class="gd-s-sel" x="14" y="10" width="52" height="22" rx="4"/>
+           <text class="gd-t-accent" x="40" y="24.5" text-anchor="middle">Probe</text>
+           <rect class="gd-s-sel" x="72" y="10" width="76" height="22" rx="4"/>
+           <text class="gd-t-accent" x="110" y="24.5" text-anchor="middle">02:00–05:30</text>`
+        : '';
+  const campusLabel = `<text class="gd-mono" x="16" y="180">${esc(t('gd.svg.campus'))}</text>`;
   const pointerLayer =
-    step === 1 ? `${ring(110, 96, 9)}${pointer(102, 88)}` : step === 2 ? `${pointer(102, 88)}` : '';
+    step === 1
+      ? `${ring(110, 21, 10)}${pointer(136, 20)}`
+      : step === 2
+        ? `${ring(201, 74, 9)}${pointer(194, 68)}`
+        : '';
   return `
     ${banner}
-    ${CITY_SITES.map((site) =>
-      citySite(site, selected && (site.id === 'a' || site.id === 'b'), selected && (site.id === 'a' || site.id === 'b'), t),
+    ${campusLabel}
+    ${CAMPUS_BUILDINGS.map((building) =>
+      campusBuilding(building, selected && (building.id === 'signal' || building.id === 'aster'), t),
     ).join('')}
-    <path class="gd-s-dash" d="M182 118 C206 128 222 132 246 126"/>
-    ${linkAB}
+    ${link}
     ${pointerLayer}
   `;
 }

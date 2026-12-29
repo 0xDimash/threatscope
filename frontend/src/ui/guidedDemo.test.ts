@@ -100,8 +100,9 @@ for (const locale of LOCALES) {
   }
 }
 
-// ---------- route links: only existing routes; city has none ----------
+// ---------- route links: only existing routes, including the real City route ----------
 eq(topicDef('workspace', 'en').link, { href: '#/', label: 'Open workspace' }, 'workspace link (EN)');
+eq(topicDef('city', 'en').link, { href: '#/city', label: 'Open fictional city' }, 'city link (EN)');
 eq(topicDef('building', 'en').link, { href: '#/building', label: 'Open synthetic office' }, 'building link (EN)');
 eq(topicDef('logs', 'en').link, { href: '#/logs', label: 'Open local log preview' }, 'logs link (EN)');
 eq(
@@ -110,9 +111,10 @@ eq(
   'replay link (EN)',
 );
 for (const locale of LOCALES) {
-  eq(topicDef('city', locale).link, null, `${locale}: city has no link until a city view is integrated`);
+  eq(topicDef('city', locale).link?.href, '#/city', `${locale}: city links to the real #/city route`);
   for (const [topic, href] of [
     ['workspace', '#/'],
+    ['city', '#/city'],
     ['building', '#/building'],
     ['logs', '#/logs'],
     ['replay', '?replay=demo&at=32#/space/room'],
@@ -122,6 +124,7 @@ for (const locale of LOCALES) {
   }
 }
 check('workspace link parses', parseRoute('#/').name === 'workspace');
+check('city link parses', parseRoute('#/city').name === 'city');
 check('building link parses', parseRoute('#/building').name === 'building');
 check('logs link parses', parseRoute('#/logs').name === 'logs');
 check(
@@ -129,14 +132,18 @@ check(
   parseReplayLink('?replay=demo&at=32').demo && parseReplayLink('?replay=demo&at=32').at === 32,
 );
 const hrefs = [...modelSource.matchAll(/href:\s*'([^']+)'/g)].map((m) => m[1]);
-eq(hrefs, ['#/', '#/building', '#/logs', '?replay=demo&at=32#/space/room'], 'module links are only the four existing routes');
+eq(hrefs, ['#/', '#/building', '#/city', '#/logs', '?replay=demo&at=32#/space/room'], 'module links are exactly the five existing routes');
 for (const locale of LOCALES) {
   const city = topicDef('city', locale);
   check(
-    `${locale}: city copy is concept-only, not integrated and points out no route`,
-    /concept|концепц/i.test(city.badge) &&
-      /not integrated|no link|не интегрирован|ссылки нет|интеграцияланбаған|сілтеме жоқ/i.test(city.note) &&
-      !/#\/city/.test(JSON.stringify(city)),
+    `${locale}: city is an illustrative three-step tour of the fictional campus with a real link`,
+    /illustrative|иллюстрац/i.test(city.badge) &&
+      /fictional|вымышлен|ойдан шығарылған/i.test(city.note) &&
+      /not live traffic|не живой трафик|тікелей трафик емес/i.test(city.note) &&
+      city.steps.length === 3 &&
+      /SIM-022/.test(city.steps[1].caption) &&
+      /L39/.test(city.steps[2].caption) &&
+      city.link?.href === '#/city',
   );
 }
 
@@ -263,10 +270,13 @@ for (const locale of LOCALES) {
       guidedDemoScene('replay', 2, locale).includes(guideText('gd.svg.seconds32', locale)),
   );
   check(
-    `${locale}: city frames stay concept-labelled with localized site names and no route`,
-    [0, 1, 2].every((s) => guidedDemoScene('city', s, locale).includes(guideText('gd.svg.conceptPreview', locale)) || guidedDemoScene('city', s, locale).includes(guideText('gd.svg.conceptOnly', locale))) &&
+    `${locale}: city frames show the fictional campus, eight buildings and no route URL`,
+    [0, 1, 2].every((s) => guidedDemoScene('city', s, locale).includes(guideText('gd.svg.campus', locale))) &&
+      [0, 1, 2].every((s) => (guidedDemoScene('city', s, locale).match(/y="\d+" width="\d+" height="\d+" rx="3"/g) ?? []).length >= 8) &&
       guidedDemoScene('city', 2, locale).includes(`${guideText('gd.svg.siteA', locale)} → ${guideText('gd.svg.siteB', locale)}`) &&
-      !/#\/city/.test(guidedDemoScene('city', 2, locale)),
+      guidedDemoScene('city', 2, locale).includes('L39') &&
+      !/#\/city/.test(guidedDemoScene('city', 2, locale)) &&
+      !/CONCEPT|NOT IN THIS BUILD/i.test(guidedDemoScene('city', 2, locale)),
   );
   check(
     `${locale}: building frame names the tower fictional`,

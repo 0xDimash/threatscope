@@ -1,6 +1,6 @@
 /**
  * Optional guided micro-demos: short, replayable step-by-step illustrations for Workspace,
- * Building, City (concept only), Logs and Replay. Mounts into any host element and returns a
+ * Building, City, Logs and Replay. Mounts into any host element and returns a
  * cleanup function; starts paused, makes no network, storage, telemetry or AI calls, and touches
  * no real workspace state.
  *

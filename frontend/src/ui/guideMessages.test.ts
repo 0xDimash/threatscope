@@ -1,6 +1,6 @@
 /**
  * Contract checks for the isolated Guide EN/RU/KK dictionaries: key and placeholder parity,
- * plain-text safety, preserved snippets/provenance, model-independent copy, concept-only City
+ * plain-text safety, preserved snippets/provenance, model-independent copy, the real City route
  * and getLocale integration. Run from frontend/: `npm test -- guideMessages`.
  */
 import { getLocale, setLocale, type Locale } from '../i18n';
@@ -152,15 +152,16 @@ check(
     /Aster Tower немесе Meridian House/.test(guideText('pg.office.model', 'kk')),
 );
 
-// City stays concept-only with no route link and no "ready" claim in any locale.
+// City links to the real route, stays illustrative and makes no live/ready claim.
 for (const locale of ['en', 'ru', 'kk'] as const) {
   const city = topicDef('city', locale);
-  check(`${locale} city has no link`, city.link === null);
-  check(`${locale} city is concept-only`, /concept|концепц/i.test(city.badge) && /concept|концепц/i.test(city.note));
-  check(`${locale} city note says no route is integrated/no link`, /not integrated|no link|не интегрирован|ссылки нет|интеграцияланбаған|сілтеме жоқ/i.test(city.note));
-  check(`${locale} city makes no ready claim`, !/\bready\b|готова|дайын/i.test(city.note + ' ' + city.badge));
+  check(`${locale} city links to the real route`, city.link?.href === '#/city' && city.link.label.length > 0);
+  check(`${locale} city is illustrative, not concept-only`, /illustrative|иллюстрац/i.test(city.badge) && /fictional|вымышлен|ойдан шығарылған/i.test(city.note));
+  check(`${locale} city note names logical, non-live events`, /logical|логическ|логикалық/i.test(city.note) && /not live traffic|не живой трафик|тікелей трафик емес/i.test(city.note));
+  check(`${locale} city keeps three concise truthful steps`, city.steps.length === 3 && city.steps.every((step) => step.caption.length > 0 && step.caption.length <= 95 && step.visual.length > 0));
+  check(`${locale} city makes no ready or live claim`, !/\bready\b|готова|дайын/i.test(city.note + ' ' + city.badge));
 }
-check('no #/city route anywhere in guide sources', !Object.values(sources).some((src) => /#\/city/.test(src)));
+check('City route link lives in the guide model and localized label, never in SVG scenes', /href:\s*'#\/city'/.test(sources.model) && /'gd\.topic\.city\.link'/.test(sources.messages) && !/#\/city/.test(sources.guide + sources.demo + sources.scenes));
 
 // SVG scenes preserve raw record fields and times verbatim in every locale.
 for (const locale of ['en', 'ru', 'kk'] as const) {
@@ -169,7 +170,7 @@ for (const locale of ['en', 'ru', 'kk'] as const) {
   const replay = guidedDemoScene('replay', 2, locale);
   check(`${locale} replay frame keeps exact times and scrub value`, replay.includes('00:32 / 00:59') && replay.includes('00:59') && replay.includes('32'));
   check(`${locale} replay frame localizes simulated-demo provenance`, replay.includes(guideText('gd.svg.simulatedDemo', locale)));
-  check(`${locale} city frame keeps the concept warning`, guidedDemoScene('city', 1, locale).includes(guideText('gd.svg.conceptPreview', locale)));
+  check(`${locale} city frame keeps the fictional campus label`, guidedDemoScene('city', 1, locale).includes(guideText('gd.svg.campus', locale)) && guidedDemoScene('city', 2, locale).includes('L39'));
 }
 
 // Runtime lookup: explicit locale, default getLocale(), missing placeholders and unknown locale fallback.

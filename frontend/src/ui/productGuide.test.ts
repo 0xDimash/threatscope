@@ -6,6 +6,7 @@ import { COMPACT_QUERY } from './compact';
 import { parseReplayLink } from './replayLink';
 import { parseRoute } from './shellRoutes';
 import { guideEn, guideKk, guideRu, guideText, type GuideMessageKey, type GuideParams } from './guideMessages';
+import { topicDef } from './guidedDemoModel';
 
 type Fs = {
   readFileSync(path: string, encoding: 'utf8'): string;
@@ -67,9 +68,11 @@ check(
 );
 check('links to the local logs route', source.includes("href: '#/logs'"));
 check('links to the AI workspace route', source.includes("href: '#/ai'"));
+check('guided City topic links to the real City route', guidedModel.includes("href: '#/city'"));
 check(
   'every guide route matches the existing shell route parser',
-  parseRoute('#/building').name === 'building' &&
+  parseRoute('#/city').name === 'city' &&
+    parseRoute('#/building').name === 'building' &&
     parseRoute('#/logs').name === 'logs' &&
     parseRoute('#/ai').name === 'ai' &&
     parseRoute('#/space/room').name === 'space' &&
@@ -209,7 +212,7 @@ for (const [name, pattern] of forbidden) {
   check(`source avoids ${name}`, !pattern.test(source));
 }
 check('English copy avoids the misleading cost caveat', !/cost money only when optional backend analysis|only when optional backend analysis is enabled/i.test(enText));
-check('no guide source claims a City route or link', !/#\/city/i.test(source + messagesSource + guidedSource + guidedModel + guidedScenes));
+check('City route link lives only in the guide model and its localized label, parsed by the shell', guidedModel.includes("href: '#/city'") && /#\/city/.test(messagesSource) === false && !/#\/city/.test(source + guidedSource + guidedScenes) && parseRoute('#/city').name === 'city');
 
 // ---- keyboard, focus and accessible labels
 const accessibility: ReadonlyArray<readonly [string, RegExp]> = [
@@ -367,10 +370,13 @@ check(
     /let locale: Locale = getLocale\(\);/.test(source),
 );
 check(
-  'city stays concept-only with no guide route link',
-  (guidedModel.match(/href:\s*'([^']+)'/g) ?? []).length === 4 &&
-    /city: \{[\s\S]*?link: null,/.test(guidedModel) &&
-    /not integrated in this build, so there is no link/.test(guideEn['gd.topic.city.note']),
+  'city is an illustrative three-step tour linked to the real #/city route',
+  (guidedModel.match(/href:\s*'([^']+)'/g) ?? []).length === 5 &&
+    /city: \{[\s\S]*?badgeKey: 'gd\.badge\.illustrative'/.test(guidedModel) &&
+    /city: \{[\s\S]*?href: '#\/city'/.test(guidedModel) &&
+    /not live traffic/.test(guideEn['gd.topic.city.note']) &&
+    topicDef('city', 'en').steps.length === 3 &&
+    !/#\/city/.test(guidedScenes),
 );
 check(
   'detailed guide keeps its real route links alongside the lazy demo',
