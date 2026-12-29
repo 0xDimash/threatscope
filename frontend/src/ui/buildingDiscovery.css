@@ -60,11 +60,12 @@
 
 .bd-title {
   margin: 0;
-  font-size: 10px;
+  font-family: var(--bd-ui);
+  font-size: 11.5px;
   font-weight: 650;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--bd-text-3);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--bd-text-2);
 }
 
 /* The placeholder repeats the search affordance; screen readers still get this hint. */
@@ -121,10 +122,11 @@
 }
 
 .bd-field-label {
-  font-family: var(--bd-mono);
-  font-size: 9.5px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-family: var(--bd-ui);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--bd-text-3);
 }
 
@@ -156,7 +158,7 @@
 .bd-summary {
   margin: 0;
   min-width: 0;
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--bd-text-3);
   overflow-wrap: anywhere;
 }
@@ -261,10 +263,11 @@
 
 .bd-result-kind {
   flex: none;
-  font-family: var(--bd-mono);
-  font-size: 9.5px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-family: var(--bd-ui);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--bd-text-3);
 }
 
@@ -298,11 +301,12 @@
 
 .bd-quick-label {
   margin: 0;
-  font-family: var(--bd-mono);
-  font-size: 9.5px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--bd-text-3);
+  font-family: var(--bd-ui);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--bd-text-2);
 }
 
 .bd-quick-more {
@@ -358,7 +362,7 @@
   .bd-result-kind,
   .bd-field-label,
   .bd-quick-label {
-    font-size: 10px;
+    font-size: 11px;
   }
 
   .bd-results {

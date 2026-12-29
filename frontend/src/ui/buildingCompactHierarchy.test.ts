@@ -25,10 +25,10 @@ const compactStart = css.indexOf('@media (max-width: 899px), (max-height: 500px)
 const compactEnd = css.indexOf('@media (prefers-reduced-motion: reduce)', compactStart);
 const compact = compactStart >= 0 && compactEnd > compactStart ? css.slice(compactStart, compactEnd) : '';
 
-check('compact Building styles exist and are scoped under #page .bld', compact.length > 0 && compact.includes('#page .bld .bld-eyebrow'));
+check('compact Building styles exist and are scoped under #page .bld', compact.length > 0 && compact.includes('#page .bld .bld-heading'));
 check(
-  'compact hides duplicate sidebar eyebrow, heading and model line',
-  /#page \.bld \.bld-eyebrow,\s*#page \.bld \.bld-heading,\s*#page \.bld \.bld-model\s*\{\s*display:\s*none;/.test(compact),
+  'compact hides duplicate sidebar heading and model line',
+  /#page \.bld \.bld-heading,\s*#page \.bld \.bld-model\s*\{\s*display:\s*none;/.test(compact),
 );
 check(
   'compact keeps the trust callout visible',
@@ -89,11 +89,12 @@ for (const [label, key, expected] of [
   check(`${expected ? 'important' : 'routine'} compact status: ${label}`, page.includes(key));
 }
 check(
-  'topbar/stage provenance and model controls remain in the page markup',
+  'stage provenance and model controls remain in the page markup',
   page.includes('bld-stage-tag') &&
     page.includes('id="bld-model-select"') &&
     page.includes("t('building.syntheticModel')") &&
-    page.includes("t('building.fictional')"),
+    !page.includes('bld-eyebrow') &&
+    !page.includes('bld-variant-badge'),
 );
 
 if (failures > 0) throw new Error(`${failures} compact Building hierarchy check(s) failed`);

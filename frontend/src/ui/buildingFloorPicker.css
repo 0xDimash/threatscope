@@ -319,13 +319,16 @@
 #page .bld .bld-stage-tag {
   left: 12px;
   bottom: 10px;
-  padding: 3px 6px;
+  padding: 2px 6px;
   border: 0;
   border-radius: 0;
   background: rgba(11, 11, 10, 0.72);
-  color: #e9b45c;
-  font-size: 9.5px;
-  letter-spacing: 0.06em;
+  color: #c9c5ba;
+  font-family: var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 #page .bld .bld-stage-variant {
@@ -342,14 +345,6 @@
   color-scheme: dark;
 }
 
-#page .bld .bld-variant-row {
-  order: 2;
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
 #page .bld .bld-variant-label {
   position: absolute;
   width: 1px;
@@ -361,20 +356,6 @@
   clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
-}
-
-#page .bld .bld-variant-badge {
-  flex: none;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--synthetic, #e9b45c);
-  font-family: var(--font-mono, ui-monospace, Menlo, monospace);
-  font-size: 9.5px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 #page .bld .bld-variant-select {
@@ -574,11 +555,6 @@
     font-size: 16px; /* avoids iOS zoom on focus */
   }
 
-  #page .bld .bld-stage--picker .bld-variant-badge {
-    display: inline;
-    font-size: 9px;
-  }
-
   #page .bld .bld-stage--picker .bld-floor-picker-host {
     width: 100%;
     min-width: 0;
@@ -676,8 +652,8 @@
     left: 10px;
     bottom: 5px;
     padding: 2px 6px;
-    font-size: 9px;
-    letter-spacing: 0.04em;
+    font-size: 10px;
+    letter-spacing: 0;
   }
 }
 
@@ -726,10 +702,6 @@
     min-width: 0;
     padding: 0;
     border-bottom: 0;
-  }
-
-  #page .bld .bld-stage--picker .bld-variant-row {
-    display: none;
   }
 
   #page .bld .bld-stage--picker .bld-floor-picker-host {
