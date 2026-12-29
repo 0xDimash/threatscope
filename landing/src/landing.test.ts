@@ -38,26 +38,47 @@ for (const statement of [
   'fictional office',
   'simulated 3D model',
   'modeled network links, not guaranteed physical cable routes',
+  'works without WebGL',
+  'explicit synthetic geometry',
+  'same model, selection and explicit synthetic event fixture',
+  'Cross-floor continuation is text only',
   'browser-local preview, not a public upload or ingestion',
   'Aster Tower',
   'Meridian House',
   '60 rooms, 67 devices and 66 modeled links',
+  'search already-loaded device names and types',
+  'no extra API request and saves nothing',
   'counts-only redacted aggregate',
   'browser does not connect to an AI or MCP service',
   'external AI client may receive data if you choose',
   'recorded synthetic demo',
   'not live telemetry',
   'not observed physical cables',
+  'Download floor SVG',
+  'validated modeled segments',
+  'no raw IDs, logs, real facility plan, telemetry or external references',
   'synthetic timeline SVG',
+  'never in Live or History',
+  'Current release: v0.11.0',
+  '0.11.0 · Print-ready synthetic floor figures',
+  '0.10.0 · Accessible floor plans and map search',
+  '0.9.1 · Figure download privacy and graphics recovery',
+  '0.9.0 · Synthetic timeline and Room recovery',
   'English UI',
 ]) {
   check(html.includes(statement), `index.html states: ${statement}`);
 }
 
+for (const stale of ['prototype', 'candidate', '0.8.0', '0.7.0', '0.6.1', '0.6.0', 'adaptive map detail', 'Logs paging', 'evidence navigator', 'live incident detection', 'real causal paths']) {
+  check(!html.toLowerCase().includes(stale.toLowerCase()), `index.html omits stale or unverified wording: ${stale}`);
+}
+
 const images = [
   ['/src/product/tower-desktop.webp', '1024', '768'],
-  ['/src/product/tower-mobile.webp', '390', '844'],
+  ['/src/product/floor-plan-mobile.webp', '600', '1298'],
   ['/src/product/logs-sample.webp', '1440', '900'],
+  ['/src/product/network-search-mobile.webp', '390', '600'],
+  ['/src/product/synthetic-floor.webp', '720', '996'],
   ['/src/product/synthetic-figure.webp', '1200', '740'],
 ];
 for (const [src, width, height] of images) {

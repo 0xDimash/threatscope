@@ -199,7 +199,7 @@
       <div class="ground">
         <section class="overview" id="overview" tabindex="-1" aria-labelledby="overview-title">
           <div class="overview-head">
-            <p class="kicker">Product overview · v0.9.0</p>
+            <p class="kicker">Product overview · v0.11.0</p>
             <h2 id="overview-title">A clear view of a simulated security incident.</h2>
           </div>
           <div class="overview-body">
@@ -208,14 +208,14 @@
               <li>
                 <div>
                   <h3>Explore the fictional office</h3>
-                  <p>See Aster Tower, a simulated 3D model of a fictional ten-floor office with 60 rooms, 67 devices and 66 modeled links, or switch to the three-floor Meridian House. Lines are modeled network links, not guaranteed physical cable routes, a real site or causal proof.</p>
+                  <p>See Aster Tower, a simulated 3D model of a fictional ten-floor office with 60 rooms, 67 devices and 66 modeled links, or switch to the three-floor Meridian House. Toggle 3D and 2D Floor plan views; the schematic uses explicit synthetic geometry and works without WebGL with the same model, selection and explicit synthetic fixture. Lines are modeled network links, not guaranteed physical cable routes, a real site or causal proof.</p>
                   <a class="link flow-link" href="https://app.threatscope.dpdns.org/#/building">Open the office</a>
                 </div>
               </li>
               <li>
                 <div>
                   <h3>Replay the recorded demo</h3>
-                  <p>Open the separate Room view for a bundled synthetic incident, move through 39 events and read each event beside the 3D scene. Replay is a recorded fictional demo, not live telemetry or the office model.</p>
+                  <p>Open the separate Room view for a bundled synthetic incident, move through 39 events and read each event beside the 3D scene. In the Network Map, search already-loaded device names and types and reveal matches on the active layer, with no extra request or save. Replay is a recorded fictional demo, not live telemetry or the office model.</p>
                   <a class="link flow-link" href="https://app.threatscope.dpdns.org/?replay=demo#/space/room">Open the demo replay</a>
                 </div>
               </li>
@@ -239,31 +239,31 @@
 
         <section class="product" id="app" tabindex="-1" aria-labelledby="app-title">
           <div class="product-head">
-            <p class="product-kicker">Inside the app · v0.9.0 prototype</p>
+            <p class="product-kicker">Inside the app · v0.11.0</p>
             <h2 id="app-title">Modeled, local and explicitly synthetic.</h2>
-            <p class="product-intro">These are actual captures of the 0.9 prototype using only synthetic demo data. The app interface is in English.</p>
+            <p class="product-intro">Actual captures of the app using only synthetic demo data. The app interface is in English.</p>
           </div>
 
           <div class="product-row tower-row">
             <div class="product-copy">
               <p class="product-label">01 · Office building</p>
-              <h3>Aster Tower, a fictional high-rise.</h3>
-              <p>Explore a ten-floor synthetic model with 60 rooms, 67 devices and 66 modeled links. Desktop opens on the whole tower; compact screens start focused on floor L0. Meridian House, the original three-floor fictional office, stays selectable.</p>
+              <h3>Aster Tower, from 3D to floor plan.</h3>
+              <p>Explore a ten-floor synthetic model with 60 rooms, 67 devices and 66 modeled links, or switch to the three-floor Meridian House. The 3D view and 2D Floor plan show the same model, selection and explicit synthetic event fixture; the 2D Floor plan uses explicit synthetic geometry and works without WebGL.</p>
               <ul class="specs">
                 <li><strong>10 floors</strong><span>in one fictional tower</span></li>
                 <li><strong>60 rooms</strong><span>across the floors</span></li>
                 <li><strong>67 devices</strong><span>in the model inventory</span></li>
                 <li><strong>66 modeled links</strong><span>not observed cables</span></li>
               </ul>
-              <p class="fine">The model, fixtures and links are illustrative: lines show modeled topology, not observed physical cables, a real site or proof of causation.</p>
+              <p class="fine">The model, fixtures and links are illustrative: lines show modeled topology, not observed physical cables, a real site or proof of causation. Cross-floor continuation is text only.</p>
               <p class="product-action"><a class="product-link" href="https://app.threatscope.dpdns.org/#/building">Open the office building</a></p>
             </div>
             <figure class="product-shot tower-shot">
               <div class="tower-pair">
                 <img class="tower-wide" src="/src/product/tower-desktop.webp" width="1024" height="768" loading="lazy" decoding="async" alt="Actual app screenshot: English Office building interface with the fictional Aster Tower, its ten-floor 3D model and floor list." />
-                <img class="tower-phone" src="/src/product/tower-mobile.webp" width="390" height="844" loading="lazy" decoding="async" alt="Actual phone app screenshot: English Office building interface focused on Aster Tower floor L0 Reception and Meeting, with labeled rooms." />
+                <img class="tower-phone" src="/src/product/floor-plan-mobile.webp" width="600" height="1298" loading="lazy" decoding="async" alt="Actual phone app screenshot: English Office building interface in Floor plan mode, showing the synthetic Aster Tower L9 floor with numbered rooms, device symbols and a highlighted modeled route." />
               </div>
-              <figcaption>Actual app screenshots, English UI, synthetic model: Aster Tower overview on desktop and focused L0 rooms on a phone.</figcaption>
+              <figcaption>Actual app screenshots, English UI, synthetic model: Aster Tower 3D overview on desktop and the 2D Floor plan on a phone.</figcaption>
             </figure>
           </div>
 
@@ -285,13 +285,21 @@
             </div>
           </div>
 
-          <div class="product-notes">
-            <div class="note-block">
-              <p class="product-label">03 · Recorded Room replay</p>
-              <h3>A separate synthetic demo.</h3>
+          <div class="product-row room-row">
+            <div class="product-copy">
+              <p class="product-label">03 · Room replay and map search</p>
+              <h3>A recorded demo, plus map search in the Room.</h3>
               <p>The Room view replays a bundled fictional incident of 39 events over 59 seconds, with play, pause, speeds and a draggable timeline. It is recorded synthetic data, not live telemetry and not the office model.</p>
+              <p>In the Network Map, search already-loaded device names and types — not raw IDs, IP addresses or tags — on the Physical or Logical layer. Choosing a result reveals it at readable scale; search makes no extra API request and saves nothing.</p>
               <p class="note-links"><a class="product-link" href="https://app.threatscope.dpdns.org/?replay=demo#/space/room">Open the recorded Room replay</a> <a class="product-link quiet" href="https://app.threatscope.dpdns.org/?replay=demo&amp;at=40#/space/room">Open paused at 0:40</a></p>
             </div>
+            <figure class="product-shot room-shot">
+              <img src="/src/product/network-search-mobile.webp" width="390" height="600" loading="lazy" decoding="async" alt="Actual phone app screenshot: English Room Network Map with the Logical layer selected, a search for Synthetic listing loaded synthetic device names and types, and the search field highlighted." />
+              <figcaption>Actual phone app screenshot, English UI, synthetic fixture: Room Network Map searching loaded device names and types on the Logical layer.</figcaption>
+            </figure>
+          </div>
+
+          <div class="product-notes single">
             <div class="note-block">
               <p class="product-label">04 · AI and MCP</p>
               <h3>Setup guidance, not a browser AI.</h3>
@@ -300,16 +308,25 @@
             </div>
           </div>
 
-          <div class="product-row timeline-row">
-            <figure class="product-shot figure-shot">
-              <img src="/src/product/synthetic-figure.webp" width="1200" height="740" loading="lazy" decoding="async" alt="Actual exported vector figure: a white synthetic demo timeline with kill-chain stage rows, shape-coded severity marks and a relative playhead." />
-              <figcaption>Actual synthetic timeline SVG, English labels: full 39-event bundled demo at a relative position, not observed telemetry.</figcaption>
-            </figure>
+          <div class="product-row timeline-row figures-row">
+            <div class="product-shot figures-shot">
+              <div class="figures-pair">
+                <figure class="figure-item">
+                  <img src="/src/product/synthetic-floor.webp" width="720" height="996" loading="lazy" decoding="async" alt="Actual exported synthetic floor plan SVG: white print-ready Aster Tower L9 floor plan with room labels, generic device symbols, legend and a dashed modeled route with text-only cross-floor continuation." />
+                  <figcaption>Actual synthetic floor SVG, English labels: fictional Aster Tower L9 with generic symbols and only validated floor-level modeled segments.</figcaption>
+                </figure>
+                <figure class="figure-item">
+                  <img src="/src/product/synthetic-figure.webp" width="1200" height="740" loading="lazy" decoding="async" alt="Actual exported vector figure: a white synthetic demo timeline with kill-chain stage rows, shape-coded severity marks and a relative playhead." />
+                  <figcaption>Actual synthetic timeline SVG, English labels: full 39-event bundled demo at a relative position, not observed telemetry.</figcaption>
+                </figure>
+              </div>
+            </div>
             <div class="product-copy">
-              <p class="product-label">05 · Synthetic timeline SVG</p>
-              <h3>A print-ready figure from the recorded demo only.</h3>
-              <p>In Demo mode, Settings &rarr; Figures downloads a local synthetic timeline SVG named threatscope-synthetic-timeline.svg, with kill-chain stage rows, shape-coded severities, relative offsets and a relative playhead. It exports the full demo without timeline filters and contains no event IDs, hosts, IPs, raw fields, absolute times, scripts or external references.</p>
-              <p class="fine">It is available only while the exact bundled recorded Demo is active, never in Live or History. The download is local and makes no network or storage call.</p>
+              <p class="product-label">05 · Print-ready synthetic figures</p>
+              <h3>Local SVG figures, explicitly synthetic.</h3>
+              <p>In Building &rarr; Floor plan, choose a focused floor or room and press Download floor SVG (threatscope-synthetic-floor.svg). The local print-ready vector is rebuilt from the fictional model with generic device symbols, room labels and only validated modeled segments on that floor; cross-floor continuation stays text only. It contains no raw IDs, logs, real facility plan, telemetry or external references.</p>
+              <p>In Room Demo, Settings &rarr; Figures still offers the separate synthetic timeline SVG (threatscope-synthetic-timeline.svg): all 39 recorded demo events, relative times and no event IDs, hosts, IPs, raw fields, scripts or external references. It appears only with the exact bundled Demo active, never in Live or History. Downloads are local with no network or storage call.</p>
+              <p class="fine">Other current-room exports are not redacted and may include room identifiers or backend state; only the synthetic timeline is standalone Demo fixture data.</p>
             </div>
           </div>
         </section>
@@ -337,29 +354,25 @@
               <div><dt>On the server</dt><dd>Python with FastAPI, SQLAlchemy and SQLite. New events reach open browsers over a WebSocket.</dd></div>
               <div><dt>Around it</dt><dd>One Linux server with Nginx, published over HTTPS through a Cloudflare tunnel. This landing page is static and makes no API calls.</dd></div>
             </dl>
-            <p class="version-line">Current prototype: v0.9.0 · 29 December 2026</p>
+            <p class="version-line">Current release: v0.11.0 · 29 December 2026</p>
             <details>
               <summary>Release notes</summary>
               <ol class="news-list">
                 <li>
                   <time datetime="2026-12-29">29 December 2026</time>
+                  <div><h3>0.11.0 · Print-ready synthetic floor figures</h3><p>Building &rarr; Floor plan exports a local print-ready floor SVG from the focused floor: generic device symbols, validated floor-level modeled segments, text-only cross-floor continuation and no raw IDs, logs, real facility plan, telemetry or external references.</p></div>
+                </li>
+                <li>
+                  <time datetime="2026-12-29">29 December 2026</time>
+                  <div><h3>0.10.0 · Accessible floor plans and map search</h3><p>3D and 2D Floor plan views for Aster Tower and Meridian House keep the same model, selection and explicit synthetic fixture, and the floor plan works without WebGL. Room Network Map search covers loaded device names and types, reveals matches on the active layer and makes no extra request or save.</p></div>
+                </li>
+                <li>
+                  <time datetime="2026-12-29">29 December 2026</time>
+                  <div><h3>0.9.1 · Figure download privacy and graphics recovery</h3><p>Synthetic-only labels and explicit confirmation for non-redacted current-room exports, stale-export guards and Building graphics recovery without automatic reload.</p></div>
+                </li>
+                <li>
+                  <time datetime="2026-12-29">29 December 2026</time>
                   <div><h3>0.9.0 · Synthetic timeline and Room recovery</h3><p>Settings &rarr; Figures exports a local synthetic timeline SVG only from the bundled Demo; state JSON adds relative replay metadata; the focused floor view is taller, labels are sharper, and Room recovers from WebGL context loss.</p></div>
-                </li>
-                <li>
-                  <time datetime="2026-12-29">29 December 2026</time>
-                  <div><h3>0.8.0 · Lossless room editor</h3><p>Accessible device list, keyboard grid navigation, explicit move, one-level draft undo and saves that keep exact coordinates.</p></div>
-                </li>
-                <li>
-                  <time datetime="2026-12-29">29 December 2026</time>
-                  <div><h3>0.7.0 · Aster Tower high-rise</h3><p>Fictional ten-floor default with 60 rooms, 67 devices and 66 modeled links; Meridian House stays selectable; floor picker and building search; explicit synthetic boundaries.</p></div>
-                </li>
-                <li>
-                  <time datetime="2026-12-29">29 December 2026</time>
-                  <div><h3>0.6.1 · Warm graphite and jade</h3><p>Restrained graphite surfaces, jade state accents, flatter tool pages and clearer local-import versus hosted-metrics wording.</p></div>
-                </li>
-                <li>
-                  <time datetime="2026-12-29">29 December 2026</time>
-                  <div><h3>0.6.0 · Redacted aggregate summary</h3><p>Optional counts-only JSON summary built locally with no raw records, hosts, IPs, names, filenames, paths or times; room UI loads only when needed.</p></div>
                 </li>
               </ol>
             </details>
