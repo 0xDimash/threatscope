@@ -28,10 +28,12 @@ npm run build      # typecheck, then dist/
   `src/i18n/ui.ts`. Log lines stay in English in every language, as in a real log.
 - On the dev server, `/?s=4.5` opens the page at that point of the story.
 - `src/product/` holds the verified actual captures of the app with synthetic demo data used by
-  the product section (captured from v0.11.0 or earlier): `tower-desktop`, `floor-plan-mobile`,
-  `logs-sample`, `network-search-mobile`, `synthetic-floor` and `synthetic-figure`. `tower-mobile`
-  is kept as an approved earlier capture. `src/captures/` keeps earlier app captures
-  (`?replay=demo&at=<seconds>`) untouched.
+  the product section (selected captures from v0.13.0 or earlier): `tower-desktop`,
+  `floor-plan-mobile`, `logs-sample`, `room-device-directory-mobile` (v0.13.0 Room devices dialog
+  over a wholly fictional local Custom Synthetic Room fixture, 780×1688), `synthetic-floor` and
+  `synthetic-figure`. `tower-mobile` and `network-search-mobile` are kept as approved earlier
+  captures; the older map-search capture is no longer referenced by the page. `src/captures/`
+  keeps earlier app captures (`?replay=demo&at=<seconds>`) untouched.
 - The 13 risk points in "How one line becomes a picture" follow `backend/app/services/risk.py`.
   Change them together.
 - Old app links (`#/space…` or `?replay=`) are forwarded to the app by the script at the top of

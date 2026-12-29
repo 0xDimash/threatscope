@@ -1,16 +1,16 @@
-# Diploma demo walkthrough — ThreatScope 3D (verified v0.12.1)
+# Diploma demo walkthrough — ThreatScope 3D (verified v0.13.0)
 
 A 5–8 minute, read-only walkthrough for a diploma audience using only the bundled synthetic
 fixtures and browser previews. It requires no **local backend setup**, local install, simulator,
 real log file or external AI service. Bundled Demo, Building, Logs and the AI guide render
 without a local setup; the hosted Room may issue normal read-only demo API/WebSocket requests,
-and no zero-network claim is made. Verified against public release **v0.12.1** — check
+and no zero-network claim is made. Verified against public release **v0.13.0** — check
 **Settings → What's new** and `CHANGELOG.md` for newer releases.
 
 ## Public entry points
 
 - Landing site: <https://threatscope.dpdns.org>
-- App: <https://app.threatscope.dpdns.org> — verified public release **v0.12.1** (check
+- App: <https://app.threatscope.dpdns.org> — verified public release **v0.13.0** (check
   **Settings → What's new** for newer releases)
 - Routes:
   - Workspace: <https://app.threatscope.dpdns.org/#/>
@@ -29,8 +29,8 @@ synthetic fixtures, recorded replay or local previews as live telemetry or confi
 
 Open the app home and point out:
 
-- **Workspace**, the sidebar version **v0.12.1**, and **Settings → What's new** showing
-  **ThreatScope 3D v0.12.1**.
+- **Workspace**, the sidebar version **v0.13.0**, and **Settings → What's new** showing
+  **ThreatScope 3D v0.13.0**.
 - The connection chip (`CONNECTED`, `CONNECTING`/`RECONNECTING`, or `OFFLINE · MOCK`) describes
   the feed link only, not whether events are real telemetry.
 - **Spaces** lists the built-in **Room** plus any custom spaces; leave custom-space edit and
@@ -43,7 +43,7 @@ Open the app home and point out:
   **Tab** reaches it, **Enter/Space** opens it, and **Escape** or the close button returns
   focus.
 
-**Say:** this is a student diploma prototype and public demo at verified release v0.12.1, not a
+**Say:** this is a student diploma prototype and public demo at verified release v0.13.0, not a
 production detection service. The app UI is English-only; the landing site has English, Russian
 and Kazakh pages.
 
@@ -67,12 +67,25 @@ Open the paused deep link so the moment is repeatable. Point out:
 - The **Timeline** under the room has one row per kill-chain stage. **Tab** to a mark,
   **Enter/Space** selects it (highlighting the device, arc and detail), **←/→** steps between
   events and **Escape** clears. Clicking an asset filters the timeline; **All assets** clears it.
+- In the room header, **Devices** (devices icon; available only while the Room 3D scene is usable
+  and hidden in figure mode) opens the placed-device directory. It lists only components already
+  placed in the current in-memory room layout, separate from the network-wide **Map**, and
+  searches visible kinds and loaded human-readable names. Type a kind or name, then choose a row
+  with the native button, **Tab** and **Enter** (or touch/pointer) to close the dialog, focus that
+  exact existing component in the 3D scene, open its ordinary asset card and return focus to the
+  scene. Duplicate labels get
+  stable layout ordinals; unbound devices and unavailable names or bindings are labelled honestly,
+  and raw identifiers or IP literals are not substituted as directory labels or search fields
+  (ordinary app views and asset cards still show existing asset information and may be
+  non-redacted). It makes no new API, WebSocket, storage or topology query. **Escape** closes the
+  dialog without closing the underlying compact dock.
 - In the room header, **Map** opens the network map. **Physical** and **Logical** lines depict
   configured/recorded inventory fixture links (cables / conversations respectively), not
   directly observed real cabling or traffic; a redundant pair counts as one router.
   **Search devices** matches only already-loaded names and types, not IDs, IPs, interfaces or
   tags, and makes no extra API request; **↑/↓** moves results, **Enter** selects/reveals and
-  **Escape** clears the query before closing. With an event, the highlighted path is a
+  **Escape** clears the query before closing. Focused network nodes pan into view without changing
+  zoom or selection. With an event, the highlighted path is a
   **calculated, model-based likely path** over those links — illustrative, not observed — and
   “reachable” does not mean attacked.
 - On compact screens the bottom dock has **Replay**, **Timeline** and **Events**; Easy mode is
@@ -85,6 +98,9 @@ available to MCP lookup. It is **not live detection**, and it is separate from t
 fixtures and from the separate `ransomware-municipal` simulator scenario. **History** windows
 (5m / 15m / 1h / 24h) require a configured backend connection; **Demo** renders without a local
 backend setup.
+
+Screenshot: [Room devices mobile](images/releases/0.13.0/room-device-directory-mobile.png)
+(wholly fictional local Custom Synthetic Room fixture, English UI).
 
 ## 3. Synthetic office building (`#/building`) — about 1.75 minutes
 
@@ -202,9 +218,11 @@ Screenshot: [Synthetic timeline preview](images/releases/0.9.0/synthetic-timelin
 
 ## 6. Close and known limits — about 1 minute
 
-- **Status:** verified public release **v0.12.1** (check **Settings → What's new** and
+- **Status:** verified public release **v0.13.0** (check **Settings → What's new** and
   `CHANGELOG.md` for newer releases); diploma prototype, not production. No claim of production
-  auth hardening, real telemetry or universal detection.
+  auth hardening, real telemetry or universal detection. The v0.12.1 fixes cover route-scoped
+  Room dialog cleanup, stale response/export ownership, Building renderer intent and keyboard map
+  focus.
 - **Provenance:** Room Demo is a recorded synthetic fixture; Building is a standalone local
   synthetic Aster Tower / Meridian House model with explicit fixtures, never the API event stream
   or real topology; Logs is a local browser preview; AI is a local setup guide. None is live
@@ -231,21 +249,24 @@ Screenshot: [Synthetic timeline preview](images/releases/0.9.0/synthetic-timelin
 | Events | Header collapse; focus separator with **←/→** (16 px steps) / **Home**; double-click resets |
 | Replay | Native buttons and range input; play/pause, speed, scrub |
 | Timeline | **Tab** to marks, **Enter/Space** select, **←/→** step, **Escape** clear |
-| Network map | **Enter/Space** activates nodes; search **↑/↓**, **Enter**, **Escape** clears before closing |
+| Room devices | **Tab** to **Devices**, **Enter/Space** opens; type to filter; **Tab** and **Enter** choose a row; **Escape** closes the dialog |
+| Network map | **Enter/Space** activates nodes; focused nodes pan into view; search **↑/↓**, **Enter**, **Escape** clears before closing |
 | Dialogs / AI | Dialogs trap **Tab** and close on **Escape**; AI tabs use arrow keys and **Home/End** |
 | Building | Native floor, room and device controls; **3D / Floor plan** switch and floor picker |
 | Logs | Native selects; **Previous** / **Next** pager groups above and below; **Discard results** clears |
-| Compact | Bottom dock **Replay / Timeline / Events**; one panel open at a time; **Escape** closes |
+| Compact | Bottom dock **Replay / Timeline / Events**; one panel open at a time; **Escape** closes an open dialog first, otherwise the dock |
 
 ## Committed synthetic screenshots
 
 These are existing release captures from synthetic data. Older release numbers are historical
-captures, not pixel-for-pixel current UI.
+captures, not pixel-for-pixel current UI; the 0.13.0 Room devices capture uses a wholly fictional
+local Custom Synthetic Room fixture with English UI.
 
 | Topic | Screenshot |
 |---|---|
 | Workspace | [Desktop](images/releases/0.6.1/workspace-desktop.png) · [Mobile](images/releases/0.6.1/workspace-mobile.png) |
 | Aster Tower | [Overview](images/releases/0.7.0/aster-tower-overview.png) · [Mobile](images/releases/0.9.0/aster-tower-mobile-refined.png) |
+| Room devices | [Mobile](images/releases/0.13.0/room-device-directory-mobile.png) |
 | Floor plan and search | [2D floor mobile](images/releases/0.10.0/aster-2d-floor-mobile.png) · [Network search mobile](images/releases/0.10.0/synthetic-network-search-mobile.png) |
 | Synthetic floor export | [SVG preview](images/releases/0.11.0/synthetic-aster-floor-preview.png) |
 | Synthetic timeline export | [SVG preview](images/releases/0.9.0/synthetic-timeline-preview.png) |
