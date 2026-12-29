@@ -36,7 +36,7 @@ import { roomBindings } from './roomMap';
 import { UNKNOWN_TARGET } from '../viz/arcEndpoints';
 import { CAMERA_LIMITS, NARROW_ASPECT, focusPose, roomPose, stepCameraKey, type PoseInput } from './framing';
 import { disposeObjectTree } from './dispose';
-import { COMPONENT_KINDS, type RoomComponent } from './componentKinds';
+import { COMPONENT_KINDS, type ComponentKind, type RoomComponent } from './componentKinds';
 
 export { COMPONENT_KINDS, type ComponentKind, type RoomComponent } from './componentKinds';
 export { clearRoomArcs } from '../viz/roomArcs';
@@ -72,6 +72,20 @@ const DEVICES: Device[] = [
   { id: 'room-cam', name: 'Camera', pos: { x: 0, y: 3.6, z: -4.5 }, size: { x: 0.5, y: 0.5, z: 0.5 } },
   { id: 'room-iot', name: 'IoT Hub', pos: { x: -1, y: 0.3, z: 1 }, size: { x: 0.7, y: 0.4, z: 0.7 } },
 ];
+
+const DEFAULT_KINDS: Record<string, ComponentKind> = {
+  'room-rack': 'rack', 'room-switch': 'switch', 'room-pc1': 'pc', 'room-pc2': 'pc',
+  'room-monitor': 'monitor', 'room-nas': 'nas', 'room-cam': 'cam', 'room-iot': 'iot',
+};
+
+/** The built-in scene layout used only when a space has no components array at all. */
+export const DEFAULT_ROOM_COMPONENTS: readonly RoomComponent[] = DEVICES.map((device) => ({
+  id: device.id,
+  kind: DEFAULT_KINDS[device.id] ?? 'pc',
+  x: device.pos.x,
+  z: device.pos.z,
+  asset_id: null,
+}));
 
 const ROOM = { w: 12, d: 10, h: 5 };
 
