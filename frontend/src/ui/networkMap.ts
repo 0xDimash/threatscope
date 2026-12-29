@@ -16,6 +16,7 @@ import { renderInvestigation } from './investigation';
 import {
   INTERNET, NODE, clampView, edgePath, layoutNetwork, nodeIdOf, type MapEdge, type MapLayout, type MapLayoutOptions, type MapNode, type MapView,
 } from './netLayout';
+import { detailsOpenFor, resizeMapView, type DetailPreference } from './networkPane';
 import { revealViewForNode } from './networkReveal';
 import { searchNetworkDevices } from './networkSearch';
 
@@ -54,6 +55,7 @@ function clip(text: string, length: number): string {
 
 const pairKey = (a: string, b: string): string => [a, b].sort().join('|');
 let searchFieldSeq = 0;
+let detailPaneSeq = 0;
 
 export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): void {
   const { event } = options;
@@ -89,6 +91,19 @@ export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): v
   searchInput.setAttribute('aria-controls', searchResults.id);
   const search = el('div', 'netmap-search', searchInput, searchClear, searchCount, searchResults);
 
+  const sideTitle = el('span', 'netmap-side-title');
+  const sideStatus = el('span', 'netmap-side-status');
+  sideStatus.setAttribute('role', 'status');
+  sideStatus.setAttribute('aria-live', 'polite');
+  const sideAction = el('span', 'netmap-side-action');
+  const sideToggle = el('button', 'netmap-side-toggle');
+  sideToggle.type = 'button';
+  sideToggle.append(el('span', 'netmap-side-summary', sideTitle, sideStatus), sideAction);
+  const sideBody = el('div', 'netmap-side-body');
+  sideBody.id = `netmap-side-body-${++detailPaneSeq}`;
+  sideToggle.setAttribute('aria-controls', sideBody.id);
+  side.append(sideToggle, sideBody);
+
   dialog.append(
     el(
       'header', 'netmap-head',
@@ -107,8 +122,32 @@ export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): v
   let query = '';
   let searchOpen = false;
   let suppressFocusOpen = false;
+  let detailPreference: DetailPreference = null;
   const isCompact = (): boolean => window.matchMedia(compactQuery).matches;
   const margin = (): number => (isCompact() ? 12 : MARGIN);
+
+  function detailsOpen(): boolean {
+    return detailsOpenFor({
+      compact: isCompact(),
+      preference: detailPreference,
+      hasEvent: Boolean(event),
+      hasSelection: Boolean(selected),
+    });
+  }
+
+  function applyDetailState(): void {
+    const open = detailsOpen();
+    dialog.classList.toggle('is-details-open', open);
+    sideToggle.setAttribute('aria-expanded', String(open));
+    sideBody.hidden = !open;
+    sideAction.textContent = open ? 'Hide details' : 'Show details';
+  }
+
+  function toggleDetails(): void {
+    detailPreference = detailsOpen() ? 'closed' : 'open';
+    applyDetailState();
+  }
+  sideToggle.addEventListener('click', toggleDetails);
   const layoutOptions = (): MapLayoutOptions => {
     if (!isCompact()) return {};
     // Two 156 px cards plus gap (22) and side padding (2×16) = 366 map units; on a 390 px phone
@@ -175,6 +214,13 @@ export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): v
     }
     view = clampView(view, layout, pad);
     applyView();
+    recordStageSize();
+  }
+
+  let lastStage = { width: 0, height: 0 };
+  let lastCompact = isCompact();
+  function recordStageSize(): void {
+    lastStage = { width: Math.max(1, stage.clientWidth), height: Math.max(1, stage.clientHeight) };
   }
 
   /** Zoom around a point given as a fraction of the stage, so what is under the pointer stays put. */
@@ -212,6 +258,7 @@ export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): v
   function revealSelected(): void {
     if (!selected) return;
     revealNode(nodeIdOf(options.inventory().assets, layer)(selected));
+    recordStageSize();
   }
 
   function draw(): void {
@@ -310,6 +357,7 @@ export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): v
     selected = id;
     draw();
     if (id) {
+      handleStageResize();
       revealSelected();
       focusNode(nodeIdOf(options.inventory().assets, layer)(id));
     }
@@ -470,10 +518,19 @@ export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): v
         el('p', 'netmap-note', 'The number on a device is how many known CVEs are still open on its exact version.'),
       );
     }
-    if (assets.length && !layout.edges.some((edge) => edge.source !== INTERNET && edge.target !== INTERNET)) {
-      parts.unshift(el('p', 'netmap-note is-warning', `No ${layer} links are recorded. Run "make seed" once to load the updated inventory.`));
+    const linksWarning = assets.length > 0 && !layout.edges.some((edge) => edge.source !== INTERNET && edge.target !== INTERNET);
+    if (linksWarning) {
+      parts.unshift(el('p', 'netmap-note is-warning', `No ${layer} links are recorded.`));
     }
-    side.replaceChildren(...parts);
+    const selectedName = members.map((asset) => asset.name || 'Unnamed device').join(' + ');
+    sideTitle.textContent = selectedName || (event ? 'Event details' : 'Details');
+    sideStatus.textContent = linksWarning
+      ? `No ${layer} links recorded`
+      : event
+        ? 'Event investigation'
+        : selectedName ? 'Selected device' : 'No device selected';
+    sideBody.replaceChildren(...parts);
+    applyDetailState();
     if (found && event) paintEvent();
   }
 
@@ -608,10 +665,38 @@ export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): v
     choose(id);
   });
 
+  function handleStageResize(): void {
+    if (!dialog.isConnected || !dialog.hasAttribute('open')) return;
+    const next = { width: Math.max(1, stage.clientWidth), height: Math.max(1, stage.clientHeight) };
+    if (next.width === lastStage.width && next.height === lastStage.height) return;
+    const compact = isCompact();
+    if (compact !== lastCompact) {
+      lastCompact = compact;
+      draw();
+      fit();
+      if (selected) revealSelected();
+      return;
+    }
+    const selectedNode = selected
+      ? layout.nodes.find((node) => node.id === nodeIdOf(options.inventory().assets, layer)(selected!))
+      : undefined;
+    const safe = { top: compact ? COMPACT_TOP_INSET : 16, right: 16, bottom: 16, left: 16 };
+    view = resizeMapView(view, layout, lastStage, next, {
+      pad: margin(),
+      oldSafe: safe,
+      newSafe: safe,
+      anchor: compact ? 'top' : 'center',
+      node: selectedNode ? { x: selectedNode.x, y: selectedNode.y, width: NODE.width, height: NODE.height } : null,
+    });
+    lastStage = next;
+    applyView();
+  }
+
   let lastInventoryAssets = options.inventory().assets;
   let lastInventoryLinks = options.inventory().links;
   let inventoryWatch = 0;
   let closeWatcher: MutationObserver | null = null;
+  let resizeWatcher: ResizeObserver | null = null;
   let cleanedUp = false;
   function cleanupMap(): void {
     if (cleanedUp) return;
@@ -619,6 +704,7 @@ export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): v
     window.clearInterval(inventoryWatch);
     document.removeEventListener('pointerdown', onDocumentPointerDown, true);
     closeWatcher?.disconnect();
+    resizeWatcher?.disconnect();
     dialog.removeEventListener('close', cleanupMap);
   }
   dialog.addEventListener('close', cleanupMap);
@@ -626,6 +712,10 @@ export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): v
     if (!dialog.hasAttribute('open')) cleanupMap();
   });
   closeWatcher.observe(dialog, { attributes: true, attributeFilter: ['open'] });
+  if (typeof ResizeObserver !== 'undefined') {
+    resizeWatcher = new ResizeObserver(handleStageResize);
+    resizeWatcher.observe(stage);
+  }
   // In-memory only: notices the inventory arriving or refreshing through the existing getter;
   // it never calls the API.
   inventoryWatch = window.setInterval(() => {
@@ -658,5 +748,6 @@ export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): v
     revealSelected();
     focusNode(nodeId);
   }
+  recordStageSize();
   void load();
 }
