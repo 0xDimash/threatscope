@@ -10,8 +10,8 @@
       })(location);
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>ThreatScope: see a cyberattack happen in 3D</title>
-    <meta name="description" content="ThreatScope turns security logs into a 3D city, so anyone can watch a cyberattack spread, rewind it and find where it came in. A university diploma project." />
+    <title>ThreatScope 3D: a workspace for simulated security incidents</title>
+    <meta name="description" content="ThreatScope 3D is a university diploma project: fictional office models, a recorded synthetic demo replay, browser-local log preview and local AI/MCP setup guidance. No live telemetry." />
     <link rel="canonical" href="https://threatscope.dpdns.org/" />
     <link rel="alternate" hreflang="en" href="https://threatscope.dpdns.org/" />
     <link rel="alternate" hreflang="ru" href="https://threatscope.dpdns.org/ru/" />
@@ -24,13 +24,13 @@
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="en_GB" />
     <meta property="og:site_name" content="ThreatScope" />
-    <meta property="og:title" content="ThreatScope: see a cyberattack happen in 3D" />
-    <meta property="og:description" content="Security logs as a 3D city. Watch an attack spread, rewind it, and find where it came in." />
+    <meta property="og:title" content="ThreatScope 3D: a workspace for simulated security incidents" />
+    <meta property="og:description" content="Explore a fictional office model, replay a recorded synthetic demo, preview logs locally and read local AI/MCP setup guidance." />
     <meta property="og:url" content="https://threatscope.dpdns.org/" />
     <meta property="og:image" content="https://threatscope.dpdns.org/og.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="A white model city at dusk with red wires landing on the buildings that were attacked." />
+    <meta property="og:image:alt" content="A white model city at dusk with red wires crossing modeled buildings in a fictional explanatory story." />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="preload" href="/src/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/src/fonts/geist-mono-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
@@ -45,8 +45,10 @@
         <a href="#overview">Overview</a>
         <a href="#how">How it works</a>
         <a href="#explore">Try it here</a>
+        <a href="#app">Inside the app</a>
         <a href="https://github.com/0xDimash/threatscope">GitHub</a>
       </nav>
+      <a class="skip-story" href="#overview">Skip story</a>
       <button type="button" class="sound" hidden aria-pressed="false" aria-label="Sound" title="Sound">
         <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M3 9h4l5-4v14l-5-4H3z"/>
@@ -83,38 +85,39 @@
         <div class="chapters">
           <section class="chapter open" data-chapter>
             <div class="caption">
-              <h1><span>There is an attack</span> <span>in here.</span></h1>
-              <p class="story-intro"><span>This is a security log, one line for everything a city&rsquo;s computers do. ThreatScope turns it into a 3D city, so anyone can see an attack happen.</span></p>
+              <p class="story-kicker">Explanatory story · fictional scenario</p>
+              <h1><span>There is an incident</span> <span>in here.</span></h1>
+              <p class="story-intro"><span>This is a fictional security log: one line for everything a city&rsquo;s computers do. ThreatScope turns security events into a 3D city, and this scroll story uses it to explain one simulated incident.</span></p>
               <div class="brief">
-                <p class="brief-intro">ThreatScope is a defensive security workspace for simulated incident replay, a fictional office, browser-local log preview and local MCP and Skills guidance.</p>
+                <p class="brief-intro">A defensive security workspace for a fictional office model, a recorded synthetic demo replay, browser-local log preview and local AI and MCP setup guidance. The scroll story is an illustration, separate from the modeled app.</p>
                 <nav class="entries" aria-label="Open app sections">
                   <a href="https://app.threatscope.dpdns.org/#/building">
                     <span class="entry-name">Fictional office</span>
-                    <span class="entry-note">Simulated multi-floor model</span>
+                    <span class="entry-note">Aster Tower · 10 floors · synthetic</span>
                   </a>
                   <a href="https://app.threatscope.dpdns.org/?replay=demo#/space/room">
                     <span class="entry-name">Room replay</span>
-                    <span class="entry-note">Recorded fictional demo incident</span>
+                    <span class="entry-note">Recorded synthetic demo · 39 events</span>
                   </a>
                   <a href="https://app.threatscope.dpdns.org/#/logs">
                     <span class="entry-name">Log preview</span>
-                    <span class="entry-note">Preview on this device; not uploaded</span>
+                    <span class="entry-note">Local preview · counts-only export</span>
                   </a>
                   <a href="https://app.threatscope.dpdns.org/#/ai">
                     <span class="entry-name">AI workspace</span>
-                    <span class="entry-note">Local MCP and Skills guidance; no cloud access</span>
+                    <span class="entry-note">Local guide to external Skills and MCP setup</span>
                   </a>
                 </nav>
-                <p class="brief-more"><a class="link" href="#overview">Product overview</a></p>
+                <p class="brief-more"><a class="link" href="#overview">Skip story · product overview</a></p>
               </div>
-              <p class="cue" aria-hidden="true"><span>Scroll to find it</span></p>
+              <p class="cue" aria-hidden="true"><span>Scroll to follow the story</span></p>
             </div>
           </section>
 
           <section class="chapter" data-chapter>
             <div class="caption">
               <h2>The same log, seen from the side</h2>
-              <p>The red lines were the attack. Now every word is a house, and the tall buildings are the devices the log talks about: websites, servers, databases.</p>
+              <p>In this fictional scenario, the red lines are the incident. Now every word is a house, and the tall buildings are the devices the log talks about: websites, servers, databases.</p>
               <p>Nothing has happened yet, so nothing has colour.</p>
             </div>
           </section>
@@ -122,7 +125,7 @@
           <section class="chapter" data-chapter>
             <div class="caption">
               <h2>It starts with an email</h2>
-              <p>A fake message reaches Akimat Portal, the website of the city hall. On its own, it looks harmless.</p>
+              <p>In the story, a fake message reaches Akimat Portal, the website of the city hall. On its own, it looks harmless.</p>
               <p class="term">Security teams call this phishing.</p>
             </div>
           </section>
@@ -130,7 +133,7 @@
           <section class="chapter" data-chapter>
             <div class="caption">
               <h2>Then a password</h2>
-              <p>Three tries at the login. Seconds later the portal is talking to someone outside the city, and the attacker is in.</p>
+              <p>In the story, three tries at the login. Seconds later the portal is talking to someone outside the city, and the attacker is in.</p>
               <p class="term">Password guessing, then a hidden connection known as command and control.</p>
             </div>
           </section>
@@ -138,7 +141,7 @@
           <section class="chapter" data-chapter>
             <div class="caption">
               <h2>From one machine to the next</h2>
-              <p>The portal leads to the gateway, the gateway to the data centre, and the data centre to the database with every citizen&rsquo;s records.</p>
+              <p>The story follows the log from the portal to the gateway, then to the data centre and the database of citizen records.</p>
               <p class="term">This is lateral movement.</p>
             </div>
           </section>
@@ -146,7 +149,7 @@
           <section class="chapter" data-chapter>
             <div class="caption">
               <h2>The records leave</h2>
-              <p>Copies of the registry go out to the attacker. By now there have been 22 warnings. In a list, they looked like all the other lines.</p>
+              <p>In the story, copies of the registry go out to the attacker. By now there have been 22 warnings. In a list, they looked like all the other lines.</p>
               <p class="term">This is data exfiltration.</p>
             </div>
           </section>
@@ -154,7 +157,7 @@
           <section class="chapter" data-chapter>
             <div class="caption">
               <h2>The city locks up</h2>
-              <p>The attacker encrypts one system after another. Where the lights go out, nobody can work until the data is restored.</p>
+              <p>The story&rsquo;s attacker encrypts one system after another. Where the lights go out, nobody can work until the data is restored.</p>
               <p class="term">This is ransomware.</p>
             </div>
           </section>
@@ -162,7 +165,7 @@
           <section class="chapter tall" data-chapter id="why">
             <div class="caption">
               <h2>Now run it backwards</h2>
-              <p>This is what ThreatScope is for. Rewind the incident and follow the wires to where they began: one email, eight seconds in.</p>
+              <p>Rewind this fictional incident and the wires lead back to where they began: one email, eight seconds in. The app&rsquo;s Room replay does the same with a separate recorded synthetic demo.</p>
               <p>That is the door to close.</p>
             </div>
           </section>
@@ -171,10 +174,10 @@
             <div class="caption">
               <h2>How one line becomes a picture</h2>
               <ol class="steps">
-                <li><h3>Read</h3><p>A security tool writes a line. ThreatScope reads Zeek, Suricata, syslog and Windows logs.</p></li>
+                <li><h3>Read</h3><p>A security tool writes a line. ThreatScope&rsquo;s parsers handle Zeek, Suricata, syslog and Windows Event records.</p></li>
                 <li><h3>Translate</h3><p>The line becomes plain facts: what happened, how serious it is, which device was hit.</p></li>
                 <li><h3>Score</h3><p>The same attack counts for more on an important device. This one adds 13 points of risk.</p></li>
-                <li><h3>Draw</h3><p>A wire lands on the building, on every screen that is watching.</p></li>
+                <li><h3>Draw</h3><p>A wire lands on the building in each open browser view as the event arrives.</p></li>
               </ol>
             </div>
           </section>
@@ -182,11 +185,11 @@
           <section class="chapter last" data-chapter id="explore">
             <div class="caption">
               <h2>Your turn</h2>
-              <p class="hint">Drag to turn the city. Pull the marker below to any second. Pick a building to see what hit it.</p>
+              <p class="hint">Drag to turn the city. Pull the marker below to any second. Pick a building to see what hit it in this fictional story.</p>
               <p class="picked" aria-live="polite" hidden></p>
               <div class="actions">
-                <button class="btn play" type="button">Play the attack</button>
-                <a class="btn btn-solid" href="https://app.threatscope.dpdns.org/?replay=demo#/space/room">Replay it in the app</a>
+                <button class="btn play" type="button">Play the story</button>
+                <a class="btn btn-solid" href="https://app.threatscope.dpdns.org/?replay=demo#/space/room">Replay the demo in the app</a>
               </div>
             </div>
           </section>
@@ -196,36 +199,37 @@
       <div class="ground">
         <section class="overview" id="overview" tabindex="-1" aria-labelledby="overview-title">
           <div class="overview-head">
-            <h2 id="overview-title">What you can do in ThreatScope</h2>
+            <p class="kicker">Product overview · v0.9.0</p>
+            <h2 id="overview-title">A clear view of a simulated security incident.</h2>
           </div>
           <div class="overview-body">
-            <p class="overview-intro">ThreatScope is a defensive security workspace. It turns security events into a 3D view of a fictional network so you can replay an incident, inspect modeled links and preview logs locally.</p>
+            <p class="overview-intro">ThreatScope 3D is a university diploma project: a defensive security workspace for exploring a fictional office model, replaying a recorded synthetic demo, previewing logs locally and reading local AI and MCP setup guidance. Nothing here is live telemetry, and modeled links are not proof of causation.</p>
             <ol class="workflow">
               <li>
                 <div>
                   <h3>Explore the fictional office</h3>
-                  <p>See the whole multi-floor office as a simulated 3D model. Lines in the 3D views represent modeled network links, not guaranteed physical cable routes.</p>
+                  <p>See Aster Tower, a simulated 3D model of a fictional ten-floor office with 60 rooms, 67 devices and 66 modeled links, or switch to the three-floor Meridian House. Lines are modeled network links, not guaranteed physical cable routes, a real site or causal proof.</p>
                   <a class="link flow-link" href="https://app.threatscope.dpdns.org/#/building">Open the office</a>
                 </div>
               </li>
               <li>
                 <div>
-                  <h3>Replay the demo incident</h3>
-                  <p>Open the recorded demo in the room view, move through the incident and read each event beside the scene. The devices and incident are fictional and simulated.</p>
-                  <a class="link flow-link" href="https://app.threatscope.dpdns.org/?replay=demo#/space/room">Replay the demo room</a>
+                  <h3>Replay the recorded demo</h3>
+                  <p>Open the separate Room view for a bundled synthetic incident, move through 39 events and read each event beside the 3D scene. Replay is a recorded fictional demo, not live telemetry or the office model.</p>
+                  <a class="link flow-link" href="https://app.threatscope.dpdns.org/?replay=demo#/space/room">Open the demo replay</a>
                 </div>
               </li>
               <li>
                 <div>
-                  <h3>Preview your log file locally</h3>
-                  <p>Choose a log file in the browser to preview its events on this device. This is a browser-local preview, not a public upload or ingestion.</p>
+                  <h3>Preview logs on this device</h3>
+                  <p>Preview normalized contract JSON, Suricata eve.json, Zeek notice.log TSV or Syslog RFC 5424 in browser memory, then optionally download a counts-only redacted aggregate summary. This is a browser-local preview, not a public upload or ingestion: raw input is never uploaded, stored or ingested.</p>
                   <a class="link flow-link" href="https://app.threatscope.dpdns.org/#/logs">Open log preview</a>
                 </div>
               </li>
               <li>
                 <div>
-                  <h3>Use local AI guidance</h3>
-                  <p>Read local guidance for MCP servers and Skills. The AI workspace offers local MCP and Skills guidance and has no connected cloud access.</p>
+                  <h3>Read AI and MCP guidance</h3>
+                  <p>Read local setup instructions for the Python stdio MCP server and Agent Skills. The browser does not connect to an AI or MCP service; an external AI client may receive data if you choose to connect it.</p>
                   <a class="link flow-link" href="https://app.threatscope.dpdns.org/#/ai">Open AI workspace</a>
                 </div>
               </li>
@@ -233,72 +237,137 @@
           </div>
         </section>
 
+        <section class="product" id="app" tabindex="-1" aria-labelledby="app-title">
+          <div class="product-head">
+            <p class="product-kicker">Inside the app · v0.9.0 prototype</p>
+            <h2 id="app-title">Modeled, local and explicitly synthetic.</h2>
+            <p class="product-intro">These are actual captures of the 0.9 prototype using only synthetic demo data. The app interface is in English.</p>
+          </div>
+
+          <div class="product-row tower-row">
+            <div class="product-copy">
+              <p class="product-label">01 · Office building</p>
+              <h3>Aster Tower, a fictional high-rise.</h3>
+              <p>Explore a ten-floor synthetic model with 60 rooms, 67 devices and 66 modeled links. Desktop opens on the whole tower; compact screens start focused on floor L0. Meridian House, the original three-floor fictional office, stays selectable.</p>
+              <ul class="specs">
+                <li><strong>10 floors</strong><span>in one fictional tower</span></li>
+                <li><strong>60 rooms</strong><span>across the floors</span></li>
+                <li><strong>67 devices</strong><span>in the model inventory</span></li>
+                <li><strong>66 modeled links</strong><span>not observed cables</span></li>
+              </ul>
+              <p class="fine">The model, fixtures and links are illustrative: lines show modeled topology, not observed physical cables, a real site or proof of causation.</p>
+              <p class="product-action"><a class="product-link" href="https://app.threatscope.dpdns.org/#/building">Open the office building</a></p>
+            </div>
+            <figure class="product-shot tower-shot">
+              <div class="tower-pair">
+                <img class="tower-wide" src="/src/product/tower-desktop.webp" width="1024" height="768" loading="lazy" decoding="async" alt="Actual app screenshot: English Office building interface with the fictional Aster Tower, its ten-floor 3D model and floor list." />
+                <img class="tower-phone" src="/src/product/tower-mobile.webp" width="390" height="844" loading="lazy" decoding="async" alt="Actual phone app screenshot: English Office building interface focused on Aster Tower floor L0 Reception and Meeting, with labeled rooms." />
+              </div>
+              <figcaption>Actual app screenshots, English UI, synthetic model: Aster Tower overview on desktop and focused L0 rooms on a phone.</figcaption>
+            </figure>
+          </div>
+
+          <div class="product-row logs-row">
+            <figure class="product-shot logs-shot">
+              <img src="/src/product/logs-sample.webp" width="1440" height="900" loading="lazy" decoding="async" alt="Actual app screenshot: English Logs import page reviewing a synthetic sample locally, showing record counts and the redacted aggregate summary panel." />
+              <figcaption>Actual app screenshot, English UI, synthetic sample: local preview counts and the optional counts-only redacted summary.</figcaption>
+            </figure>
+            <div class="product-copy">
+              <p class="product-label">02 · Local Logs</p>
+              <h3>Preview a log on this device. Nothing is uploaded.</h3>
+              <p>Choose a supported file in the browser, or load the synthetic sample. Records stay in browser memory: there is no raw input upload, storage or ingest, and the scene and risk scores do not change.</p>
+              <ul class="product-points">
+                <li>Formats: normalized contract JSON, Suricata eve.json, Zeek notice.log TSV and Syslog RFC 5424.</li>
+                <li>Limits: UTF-8 text up to 2 MiB, 5,000 records and 16,384 characters per line.</li>
+                <li>Optional export: a fixed-schema, counts-only redacted aggregate JSON built locally, with no raw records, hosts, IPs, names, filenames, paths or times. Aggregate counts may still be sensitive if shared.</li>
+              </ul>
+              <p class="product-action"><a class="product-link" href="https://app.threatscope.dpdns.org/#/logs">Open log preview</a></p>
+            </div>
+          </div>
+
+          <div class="product-notes">
+            <div class="note-block">
+              <p class="product-label">03 · Recorded Room replay</p>
+              <h3>A separate synthetic demo.</h3>
+              <p>The Room view replays a bundled fictional incident of 39 events over 59 seconds, with play, pause, speeds and a draggable timeline. It is recorded synthetic data, not live telemetry and not the office model.</p>
+              <p class="note-links"><a class="product-link" href="https://app.threatscope.dpdns.org/?replay=demo#/space/room">Open the recorded Room replay</a> <a class="product-link quiet" href="https://app.threatscope.dpdns.org/?replay=demo&amp;at=40#/space/room">Open paused at 0:40</a></p>
+            </div>
+            <div class="note-block">
+              <p class="product-label">04 · AI and MCP</p>
+              <h3>Setup guidance, not a browser AI.</h3>
+              <p>The AI workspace is a local guide to the repository&rsquo;s Python stdio MCP server and four Agent Skills, with copyable read-only snippets. It does not connect to an AI or MCP service in the browser. An external AI client you configure may receive data you choose to let it read, under its own pricing and data policy.</p>
+              <p class="note-links"><a class="product-link" href="https://app.threatscope.dpdns.org/#/ai">Open AI workspace</a></p>
+            </div>
+          </div>
+
+          <div class="product-row timeline-row">
+            <figure class="product-shot figure-shot">
+              <img src="/src/product/synthetic-figure.webp" width="1200" height="740" loading="lazy" decoding="async" alt="Actual exported vector figure: a white synthetic demo timeline with kill-chain stage rows, shape-coded severity marks and a relative playhead." />
+              <figcaption>Actual synthetic timeline SVG, English labels: full 39-event bundled demo at a relative position, not observed telemetry.</figcaption>
+            </figure>
+            <div class="product-copy">
+              <p class="product-label">05 · Synthetic timeline SVG</p>
+              <h3>A print-ready figure from the recorded demo only.</h3>
+              <p>In Demo mode, Settings &rarr; Figures downloads a local synthetic timeline SVG named threatscope-synthetic-timeline.svg, with kill-chain stage rows, shape-coded severities, relative offsets and a relative playhead. It exports the full demo without timeline filters and contains no event IDs, hosts, IPs, raw fields, absolute times, scripts or external references.</p>
+              <p class="fine">It is available only while the exact bundled recorded Demo is active, never in Live or History. The download is local and makes no network or storage call.</p>
+            </div>
+          </div>
+        </section>
+
         <section class="who" id="who" tabindex="-1" aria-labelledby="who-title">
-          <h2 id="who-title">Who it helps</h2>
+          <div class="who-head">
+            <p class="kicker">Why it is shaped this way</p>
+            <h2 id="who-title">Who it helps</h2>
+          </div>
           <dl>
-            <div><dt>People on watch</dt><dd>see which device is in trouble first, without reading every line.</dd></div>
-            <div><dt>People who have to explain</dt><dd>can replay an attack to a manager who has never opened a log.</dd></div>
-            <div><dt>People who are learning</dt><dd>can follow an attack from the first email to the last locked system, with no real network at risk.</dd></div>
+            <div><dt>People on watch</dt><dd>see which modeled device is affected first, without reading every line of the simulated feed.</dd></div>
+            <div><dt>People who have to explain</dt><dd>can replay a synthetic incident to a manager who has never opened a log.</dd></div>
+            <div><dt>People who are learning</dt><dd>can follow a fictional incident from the first email to the last locked system, with no real network at risk.</dd></div>
           </dl>
         </section>
 
-        <section class="app" aria-labelledby="app-title">
-          <div>
-            <h2 id="app-title">Inside the app</h2>
-            <p>The city on this page is an illustration. The app shows the same incident as a room of devices, in black and white, with every event listed beside it.</p>
-            <p><a class="link" href="https://app.threatscope.dpdns.org/?replay=demo&amp;at=40#/space/room">Open this moment in the app</a></p>
-          </div>
-          <figure class="shot">
-            <a href="https://app.threatscope.dpdns.org/?replay=demo&amp;at=40#/space/room" tabindex="-1" aria-hidden="true">
-              <picture>
-                <source media="(max-width: 700px)" srcset="/src/captures/room-40-crop.webp" width="780" height="849" />
-                <img src="/src/captures/room-40.webp" width="1600" height="1000" loading="lazy" decoding="async" alt="" />
-              </picture>
-            </a>
-            <figcaption>Room view of the recorded demo incident, not the multi-floor office.</figcaption>
-          </figure>
-        </section>
-
         <section class="under" aria-labelledby="under-title">
-          <h2 id="under-title">What it is made of</h2>
-          <div>
-            <p><b>In the browser:</b> TypeScript and Three.js, built with Vite.</p>
-            <p><b>On the server:</b> Python with FastAPI, SQLAlchemy and SQLite. New events reach open browsers over a WebSocket.</p>
-            <p><b>Around it:</b> one Linux server with Nginx, published over HTTPS through a Cloudflare tunnel.</p>
+          <div class="under-head">
+            <p class="kicker">Under the hood</p>
+            <h2 id="under-title">What it is made of</h2>
+          </div>
+          <div class="under-body">
+            <dl class="stack">
+              <div><dt>In the browser</dt><dd>TypeScript and Three.js, built with Vite.</dd></div>
+              <div><dt>On the server</dt><dd>Python with FastAPI, SQLAlchemy and SQLite. New events reach open browsers over a WebSocket.</dd></div>
+              <div><dt>Around it</dt><dd>One Linux server with Nginx, published over HTTPS through a Cloudflare tunnel. This landing page is static and makes no API calls.</dd></div>
+            </dl>
+            <p class="version-line">Current prototype: v0.9.0 · 29 December 2026</p>
             <details>
               <summary>Release notes</summary>
               <ol class="news-list">
-          <li>
-            <time datetime="2026-12-15">15 December</time>
-            <div><h3>Phone layout</h3><p>One bar at the bottom opens Replay, Timeline and Events. Landscape gets its own arrangement.</p></div>
-          </li>
-          <li>
-            <time datetime="2026-12-15">15 December</time>
-            <div><h3>Easy mode</h3><p>Shows only the main controls. It is on by default on phones and can be switched in Settings.</p></div>
-          </li>
-          <li>
-            <time datetime="2026-12-10">10 December</time>
-            <div><h3>Attack timeline</h3><p>One row per kill-chain stage. Select a mark to see the source, target and ATT&amp;CK technique.</p></div>
-          </li>
-          <li>
-            <time datetime="2026-12-10">10 December</time>
-            <div><h3>Connection status</h3><p>The screen always says whether the feed is live, reconnecting or offline.</p></div>
-          </li>
-          <li>
-            <time datetime="2026-12-10">10 December</time>
-            <div><h3>Adjustable panels</h3><p>Hide or resize the side panels to give the 3D scene more room.</p></div>
-          </li>
-          <li>
-            <time datetime="2026-12-10">10 December</time>
-            <div><h3>More log sources</h3><p>The ingestion API now accepts syslog and Windows Event XML next to Zeek and Suricata.</p></div>
-          </li>
-        </ol>
+                <li>
+                  <time datetime="2026-12-29">29 December 2026</time>
+                  <div><h3>0.9.0 · Synthetic timeline and Room recovery</h3><p>Settings &rarr; Figures exports a local synthetic timeline SVG only from the bundled Demo; state JSON adds relative replay metadata; the focused floor view is taller, labels are sharper, and Room recovers from WebGL context loss.</p></div>
+                </li>
+                <li>
+                  <time datetime="2026-12-29">29 December 2026</time>
+                  <div><h3>0.8.0 · Lossless room editor</h3><p>Accessible device list, keyboard grid navigation, explicit move, one-level draft undo and saves that keep exact coordinates.</p></div>
+                </li>
+                <li>
+                  <time datetime="2026-12-29">29 December 2026</time>
+                  <div><h3>0.7.0 · Aster Tower high-rise</h3><p>Fictional ten-floor default with 60 rooms, 67 devices and 66 modeled links; Meridian House stays selectable; floor picker and building search; explicit synthetic boundaries.</p></div>
+                </li>
+                <li>
+                  <time datetime="2026-12-29">29 December 2026</time>
+                  <div><h3>0.6.1 · Warm graphite and jade</h3><p>Restrained graphite surfaces, jade state accents, flatter tool pages and clearer local-import versus hosted-metrics wording.</p></div>
+                </li>
+                <li>
+                  <time datetime="2026-12-29">29 December 2026</time>
+                  <div><h3>0.6.0 · Redacted aggregate summary</h3><p>Optional counts-only JSON summary built locally with no raw records, hosts, IPs, names, filenames, paths or times; room UI loads only when needed.</p></div>
+                </li>
+              </ol>
             </details>
           </div>
         </section>
 
         <footer class="foot">
-          <p>ThreatScope is a university diploma project by a team of three. Every device and incident on this page is simulated.</p>
+          <p>ThreatScope is a university diploma project by a team of three. Every device, model and incident on this page is simulated; the app screenshots use synthetic demo data.</p>
           <nav aria-label="Footer">
             <a href="https://app.threatscope.dpdns.org">Open the app</a>
             <a href="https://github.com/0xDimash/threatscope">GitHub</a>

@@ -27,8 +27,9 @@ npm run build      # typecheck, then dist/
   both files, or the build stops. Names on the buildings and text written by scripts are in
   `src/i18n/ui.ts`. Log lines stay in English in every language, as in a real log.
 - On the dev server, `/?s=4.5` opens the page at that point of the story.
-- `src/captures/` holds real captures of the public app (`?replay=demo&at=<seconds>`), named by the
-  replay second they show. The page uses `room-40` and its `-crop` for small screens.
+- `src/product/` holds the verified actual captures of the 0.9 app with synthetic demo data
+  (`tower-desktop`, `tower-mobile`, `logs-sample`, `synthetic-figure`) used by the product section.
+  `src/captures/` keeps earlier app captures (`?replay=demo&at=<seconds>`) untouched.
 - The 13 risk points in "How one line becomes a picture" follow `backend/app/services/risk.py`.
   Change them together.
 - Old app links (`#/space…` or `?replay=`) are forwarded to the app by the script at the top of
