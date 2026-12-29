@@ -192,7 +192,7 @@ export const en = {
   'logs.eyebrow': 'Local evidence review',
   'logs.title': 'Import logs',
   'logs.lede':
-    'Inspect supported log exports locally. Files stay in this browser tab — nothing is uploaded, saved, or sent to the live scene, risk scores, or a backend.',
+    'Logs stay in this browser tab — nothing is uploaded, saved, or sent anywhere.',
   'logs.sourceFile': 'Source file',
   'logs.chooseSource': 'Choose a source',
   'logs.localOnly': 'Local only',
@@ -203,9 +203,9 @@ export const en = {
   'logs.nothingImported':
     'Nothing imported yet. Files stay in memory until you discard them or leave this page.',
   'logs.guideSummary': 'Supported formats, limits & privacy',
-  'logs.reviewTitle': 'Local evidence review',
+  'logs.reviewTitle': 'Review results',
   'logs.scopeNote':
-    'Reviewed in browser memory only. Nothing is ingested, no attack is confirmed, and the scene and risk scores are unchanged.',
+    'Nothing is ingested, no attack is confirmed, and the scene and risk scores are unchanged.',
   'logs.errorTitle': 'Could not import this file',
   'logs.exportTitle': 'Redacted aggregate summary',
   'logs.exportButton': 'Download redacted summary (JSON)',
