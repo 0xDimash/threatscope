@@ -321,6 +321,8 @@ export function createSchematicSession(
     dispose(): void {
       if (disposed) return;
       disposed = true;
+      view = { kind: 'building' };
+      selected = null;
       evidence = null;
       snapshotCache = null;
     },
