@@ -24,13 +24,27 @@ eq(classifySceneFailure(new Error('Error creating WebGL context.'), true), 'webg
 eq(classifySceneFailure(new Error('Cannot read properties of null'), true), 'scene', 'generic scene error');
 eq(classifySceneFailure('weird', false), 'webgl', 'non-error WebGL probe false');
 
-// Room copy is distinct between download failure, WebGL unavailability and scene start failure.
-const roomStates = ['room-load-error', 'webgl-unavailable', 'scene-start-error'] as const;
+// Room copy is distinct between download failure, WebGL unavailability, scene start failure
+// and a graphics context lost after startup.
+const roomStates = [
+  'room-load-error',
+  'webgl-unavailable',
+  'scene-start-error',
+  'graphics-interrupted',
+  'graphics-lost',
+] as const;
 const roomTitles = new Set(roomStates.map((state) => roomRecoveryCopy(state).title));
 eq(roomTitles.size, roomStates.length, 'room recovery titles are distinct');
 ok(/didn't finish downloading/i.test(roomRecoveryCopy('room-load-error').body), 'room download copy says download failed');
 ok(/WebGL/.test(roomRecoveryCopy('webgl-unavailable').body), 'WebGL copy names WebGL');
 ok(/couldn't start/i.test(roomRecoveryCopy('scene-start-error').title), 'scene copy says could not start');
+for (const state of ['graphics-interrupted', 'graphics-lost'] as const) {
+  const copy = roomRecoveryCopy(state);
+  const text = `${copy.eyebrow} ${copy.title} ${copy.body} ${copy.note} ${copy.source}`;
+  ok(/reload/i.test(copy.note), `${state} offers an explicit reload`);
+  ok(/go back to the workspace/i.test(copy.note), `${state} offers an explicit back`);
+  ok(!/frontend\/|\.ts\b|https?:\/\/|Error:|raw stack/i.test(text), `${state} leaks no path, URL or raw error`);
+}
 
 // Module copy distinguishes unavailable, failed download, invalid export and mount failure.
 for (const kind of ['logs', 'ai'] as ModuleKind[]) {
