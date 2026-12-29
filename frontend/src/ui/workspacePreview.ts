@@ -203,3 +203,39 @@ export function renderBuildingThumb(): string {
     '</svg>',
   ].join('');
 }
+
+/** Static axonometric silhouette of the fictional Northspar campus; no route or event claims. */
+export function renderCityThumb(): string {
+  const windows = (x: number, y: number, cols: number, rows: number, stepX = 8, stepY = 9): string => {
+    let out = '';
+    for (let row = 0; row < rows; row += 1) {
+      for (let col = 0; col < cols; col += 1) {
+        out += `<rect class="wsh-city-win" x="${x + col * stepX}" y="${y + row * stepY}" width="4" height="5" rx="0.8"/>`;
+      }
+    }
+    return out;
+  };
+  return [
+    '<svg class="wsh-city" viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">',
+    '<ellipse class="wsh-city-ground" cx="120" cy="132" rx="108" ry="11"/>',
+    '<path class="wsh-city-link" d="M178 86 Q214 66 228 54"/>',
+    '<g class="wsh-city-bld" data-building="relay"><path class="wsh-city-side" d="M18 104l12 6v15l-12-6z"/><path class="wsh-city-face" d="M30 110l16-5v15l-16 6z"/><path class="wsh-city-slab" d="M18 104l16-6 12 6-16 6z"/><circle class="wsh-city-vault" cx="38" cy="116" r="4"/></g>',
+    '<g class="wsh-city-bld" data-building="archive"><path class="wsh-city-side" d="M46 62l12 6v56l-12-6z"/><path class="wsh-city-face" d="M58 68l15-6v56l-15 7z"/><path class="wsh-city-slab" d="M46 62l15-7 12 7-15 6z"/>',
+    windows(60, 74, 2, 6, 6, 8),
+    '<path class="wsh-city-mast" d="M52 62V49"/><circle class="wsh-city-beacon" cx="52" cy="48" r="2.6"/></g>',
+    '<g class="wsh-city-bld" data-building="grid"><path class="wsh-city-side" d="M72 104l10 5v18l-10-5z"/><path class="wsh-city-face" d="M82 109l20-6v18l-20 6z"/><path class="wsh-city-slab" d="M72 104l20-7 10 7-20 7z"/><rect class="wsh-city-stack" x="84" y="82" width="6" height="18"/><rect class="wsh-city-stack" x="93" y="78" width="6" height="22"/></g>',
+    '<g class="wsh-city-bld" data-building="clinic"><path class="wsh-city-side" d="M102 88l12 6v36l-12-6z"/><path class="wsh-city-face" d="M114 94l20-6v36l-20 7z"/><path class="wsh-city-slab" d="M102 88l20-5 12 5-20 6z"/>',
+    '<path class="wsh-city-cross" d="M122 98v12M116 104h12"/>',
+    windows(116, 112, 2, 2, 7, 8),
+    '</g>',
+    '<g class="wsh-city-bld" data-building="transit"><path class="wsh-city-side" d="M136 116l10 5v12l-10-5z"/><path class="wsh-city-face" d="M146 121l24-7v12l-24 7z"/><path class="wsh-city-barrel" d="M136 114q14-14 34-10l-24 8z"/></g>',
+    '<g class="wsh-city-bld" data-building="signal"><path class="wsh-city-side" d="M162 84l11 5v38l-11-5z"/><path class="wsh-city-face" d="M173 89l16-6v38l-16 6z"/><path class="wsh-city-slab" d="M162 84l16-6 11 6-16 5z"/>',
+    windows(176, 94, 2, 3, 6, 9),
+    '<path class="wsh-city-mast" d="M173 78v-14"/><ellipse class="wsh-city-dish" cx="169" cy="62" rx="8" ry="4.5" transform="rotate(-28 169 62)"/><circle class="wsh-city-beacon" cx="186" cy="76" r="2.4"/></g>',
+    '<g class="wsh-city-bld" data-building="permit"><path class="wsh-city-side" d="M192 108l9 5v20l-9-5z"/><path class="wsh-city-face" d="M201 113l17-5v20l-17 5z"/><path class="wsh-city-slab" d="M192 108l17-5 9 5-17 5z"/><path class="wsh-city-tier" d="M198 98l14-4 7 4-14 4z"/></g>',
+    '<g class="wsh-city-bld wsh-city-aster" data-building="aster"><path class="wsh-city-side wsh-city-highrise" d="M206 40l10 5v75l-10-5z"/><path class="wsh-city-face wsh-city-highrise" d="M216 45l10-4v75l-10 5z"/><path class="wsh-city-slab" d="M206 40l10-4 10 4-10 5z"/>',
+    windows(219, 48, 1, 11, 5, 6),
+    '<path class="wsh-city-mast" d="M212 40V27"/><circle class="wsh-city-beacon" cx="212" cy="26" r="2.8"/></g>',
+    '</svg>',
+  ].join('');
+}

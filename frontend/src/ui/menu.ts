@@ -8,7 +8,7 @@ import { appVersion } from './whatsNew';
 import { brandMark, icon } from './icons';
 import { NAV_ITEMS, type NavKey } from './shellRoutes';
 import { mountProductGuide } from './productGuide';
-import { previewDeviceCount, renderBuildingThumb } from './workspacePreview';
+import { previewDeviceCount, renderBuildingThumb, renderCityThumb } from './workspacePreview';
 import {
   connectionChipText,
   deviceCountLabel,
@@ -30,6 +30,7 @@ export interface MenuCallbacks {
 
 /** Short, honest labels for the three tool links; the full description stays in the title/aria. */
 const TOOL_COPY: Partial<Record<NavKey, WorkspaceKey>> = {
+  city: 'toolCityDesc',
   building: 'toolBuildingDesc',
   logs: 'toolLogsDesc',
   ai: 'toolAiDesc',
@@ -37,6 +38,7 @@ const TOOL_COPY: Partial<Record<NavKey, WorkspaceKey>> = {
 
 const NAV_LABELS: Record<NavKey, MessageKey> = {
   workspace: 'nav.workspace',
+  city: 'nav.city',
   building: 'nav.building',
   logs: 'nav.logs',
   ai: 'nav.ai',
@@ -44,6 +46,7 @@ const NAV_LABELS: Record<NavKey, MessageKey> = {
 
 const NAV_DESCS: Record<NavKey, MessageKey> = {
   workspace: 'nav.workspaceDesc',
+  city: 'nav.cityDesc',
   building: 'nav.buildingDesc',
   logs: 'nav.logsDesc',
   ai: 'nav.aiDesc',
@@ -83,6 +86,25 @@ function toolLink(key: NavKey): HTMLAnchorElement {
   link.title = t(NAV_DESCS[key]);
   const toolDescription = TOOL_COPY[key];
   const description = toolDescription ? workspaceT(toolDescription) : t(NAV_DESCS[key]);
+
+  if (key === 'city') {
+    link.className = 'wsh-tool wsh-tool-building wsh-tool-city';
+    link.innerHTML = `
+      <span class="wsh-tool-body">
+        <span class="wsh-tool-head">
+          <span class="wsh-tool-title"></span>
+          <span class="wsh-tool-note"></span>
+        </span>
+        <span class="wsh-tool-desc"></span>
+      </span>
+      <span class="wsh-building-frame wsh-city-frame" aria-hidden="true">${renderCityThumb()}</span>
+      <span class="wsh-tool-arrow" aria-hidden="true">${icon('arrowRight', 16)}</span>
+    `;
+    link.querySelector<HTMLElement>('.wsh-tool-title')!.textContent = t(NAV_LABELS[key]);
+    link.querySelector<HTMLElement>('.wsh-tool-note')!.textContent = t('context.kindSynthetic');
+    link.querySelector<HTMLElement>('.wsh-tool-desc')!.textContent = description;
+    return link;
+  }
 
   if (key === 'building') {
     link.className = 'wsh-tool wsh-tool-building';
@@ -130,7 +152,7 @@ function buildToolsSection(): HTMLElement {
   head.append(title);
   const list = document.createElement('div');
   list.className = 'wsh-tool-list';
-  list.append(toolLink('building'), toolLink('logs'), toolLink('ai'));
+  list.append(toolLink('city'), toolLink('building'), toolLink('logs'), toolLink('ai'));
   section.append(head, list);
   return section;
 }
@@ -316,7 +338,13 @@ export function renderMenu(root: HTMLElement, callbacks: MenuCallbacks, options:
   const nav = document.createElement('nav');
   nav.className = 'wsh-nav';
   nav.setAttribute('aria-label', t('nav.label'));
-  nav.append(navLink('workspace', true), navLink('building', false), navLink('logs', false), navLink('ai', false));
+  nav.append(
+    navLink('workspace', true),
+    navLink('city', false),
+    navLink('building', false),
+    navLink('logs', false),
+    navLink('ai', false),
+  );
 
   const foot = document.createElement('div');
   foot.className = 'wsh-side-foot';

@@ -860,6 +860,89 @@
   fill: var(--synthetic);
 }
 
+#menu .wsh-tool-city {
+  margin-bottom: 8px;
+}
+
+#menu .wsh-city {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#menu .wsh-city-ground {
+  fill: var(--bg-deep);
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+#menu .wsh-city-face {
+  fill: var(--surface-2);
+  stroke: var(--border-strong);
+  stroke-width: 0.9;
+  stroke-linejoin: round;
+}
+
+#menu .wsh-city-side {
+  fill: var(--surface-1);
+  stroke: var(--border-strong);
+  stroke-width: 0.9;
+  stroke-linejoin: round;
+}
+
+#menu .wsh-city-slab,
+#menu .wsh-city-tier,
+#menu .wsh-city-barrel,
+#menu .wsh-city-stack {
+  fill: var(--surface-3);
+  stroke: var(--border-strong);
+  stroke-width: 0.9;
+  stroke-linejoin: round;
+}
+
+#menu .wsh-city-highrise {
+  fill: var(--surface-2);
+}
+
+#menu .wsh-city-slab + .wsh-city-side,
+#menu .wsh-city-slab + .wsh-city-face {
+  fill: var(--surface-2);
+}
+
+#menu .wsh-city-win {
+  fill: var(--text-3);
+}
+
+#menu .wsh-city-vault {
+  fill: var(--surface-3);
+  stroke: var(--accent);
+  stroke-width: 1;
+}
+
+#menu .wsh-city-cross,
+#menu .wsh-city-mast,
+#menu .wsh-city-link {
+  fill: none;
+  stroke: var(--text-3);
+  stroke-width: 1.1;
+  stroke-linecap: round;
+}
+
+#menu .wsh-city-link {
+  stroke: var(--synthetic);
+  stroke-dasharray: 4 3;
+}
+
+#menu .wsh-city-dish {
+  fill: var(--surface-3);
+  stroke: var(--border-strong);
+  stroke-width: 0.9;
+}
+
+#menu .wsh-city-beacon {
+  fill: var(--synthetic);
+}
+
 /* ---------- concise contextual provenance ---------- */
 
 #menu .wsh-prov {
@@ -949,7 +1032,7 @@
   }
 
   #menu .wsh-nav .wk-nav-item {
-    flex: 1 1 auto;
+    flex: 1 1 0;
     flex-direction: column;
     align-items: center;
     justify-content: center;
@@ -1157,6 +1240,10 @@
     column-gap: 0;
   }
 
+  #menu .wsh-tool-city {
+    margin-bottom: 0;
+  }
+
   #menu .wsh-tool-building {
     grid-column: 1 / -1;
     grid-template-columns: minmax(0, 1fr) 112px 16px;
@@ -1240,6 +1327,14 @@
   #menu .wsh-prov-text {
     font-size: 11.5px;
     line-height: 1.55;
+  }
+}
+
+@media (max-width: 399px) {
+  #menu .wsh-nav .wk-nav-item {
+    gap: 3px;
+    padding: 5px 3px;
+    font-size: 11px;
   }
 }
 

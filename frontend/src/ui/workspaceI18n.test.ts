@@ -110,6 +110,11 @@ check(
   workspaceTranslate('xx' as Locale, 'previewDevicesAria', { count: 2 }).includes('2 devices'),
 );
 
+// City tool copy is localized and describes the fictional synthetic campus.
+eq(workspaceTranslate('en', 'toolCityDesc'), 'Fictional campus with synthetic events', 'EN city tool desc');
+eq(workspaceTranslate('ru', 'toolCityDesc'), 'Вымышленный кампус с синтетическими событиями', 'RU city tool desc');
+eq(workspaceTranslate('kk', 'toolCityDesc'), 'Синтетикалық оқиғалары бар ойдан шығарылған кампус', 'KK city tool desc');
+
 // Shared dictionary plural counts used by the workspace
 eq(spaceCountLabel(1, 'en'), '1 space', 'EN space count one');
 eq(spaceCountLabel(2, 'ru'), '2 пространства', 'RU space count few');

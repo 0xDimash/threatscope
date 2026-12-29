@@ -21,6 +21,7 @@ const en = {
   sideAria: 'Workspace navigation',
   moreRoomsAria: 'More rooms',
   openRoomCue: 'Open room',
+  toolCityDesc: 'Fictional campus with synthetic events',
   toolBuildingDesc: 'Simulated office fixtures',
   toolLogsDesc: 'Local preview & redacted counts',
   toolAiDesc: 'Skills & MCP setup guide',
@@ -30,7 +31,7 @@ const en = {
   stateShared: 'Shared',
   stateCached: 'Cached',
   provenanceSummary:
-    'Rooms read backend state (offline: bundled mock). Building is synthetic; Logs stay local; AI is a setup guide.',
+    'Rooms read backend state (offline: bundled mock). City and Building are synthetic; Logs stay local; AI is a setup guide.',
   previewEmptyAria: 'Room plan preview: an empty 12 by 10 metre room.',
   previewDevicesAria: {
     one: 'Room preview: {count} device placed in a 12 by 10 metre room.',
@@ -46,6 +47,7 @@ const ru: Record<WorkspaceKey, WorkspaceMessage> = {
   sideAria: 'Навигация по рабочему пространству',
   moreRoomsAria: 'Другие комнаты',
   openRoomCue: 'Открыть комнату',
+  toolCityDesc: 'Вымышленный кампус с синтетическими событиями',
   toolBuildingDesc: 'Смоделированные офисные фикстуры',
   toolLogsDesc: 'Локальный просмотр и обезличенные счётчики',
   toolAiDesc: 'Руководство по skills и MCP',
@@ -55,7 +57,7 @@ const ru: Record<WorkspaceKey, WorkspaceMessage> = {
   stateShared: 'Общее',
   stateCached: 'В кэше',
   provenanceSummary:
-    'Комнаты читают состояние бэкенда (офлайн: встроенный макет). Здание синтетическое; журналы остаются локальными; ИИ — руководство по настройке.',
+    'Комнаты читают состояние бэкенда (офлайн: встроенный макет). Город и здание синтетические; журналы остаются локальными; ИИ — руководство по настройке.',
   previewEmptyAria: 'Предпросмотр плана комнаты: пустая комната 12 на 10 метров.',
   previewDevicesAria: {
     one: 'Предпросмотр комнаты: {count} устройство размещено в комнате 12 на 10 метров.',
@@ -71,6 +73,7 @@ const kk: Record<WorkspaceKey, WorkspaceMessage> = {
   sideAria: 'Жұмыс кеңістігі бойынша навигация',
   moreRoomsAria: 'Басқа бөлмелер',
   openRoomCue: 'Бөлмені ашу',
+  toolCityDesc: 'Синтетикалық оқиғалары бар ойдан шығарылған кампус',
   toolBuildingDesc: 'Модельденген кеңсе фикстуралары',
   toolLogsDesc: 'Жергілікті алдын ала қарау және артық деректерсіз санақтар',
   toolAiDesc: 'Skills және MCP баптау нұсқаулығы',
@@ -80,7 +83,7 @@ const kk: Record<WorkspaceKey, WorkspaceMessage> = {
   stateShared: 'Ортақ',
   stateCached: 'Кэштегі',
   provenanceSummary:
-    'Бөлмелер бэкенд күйін оқиды (офлайн: кіріктірілген макет). Ғимарат синтетикалық; журналдар жергілікті болып қалады; AI — баптау нұсқаулығы.',
+    'Бөлмелер бэкенд күйін оқиды (офлайн: кіріктірілген макет). Қала мен ғимарат синтетикалық; журналдар жергілікті болып қалады; AI — баптау нұсқаулығы.',
   previewEmptyAria: 'Бөлме жоспарының алдын ала қарауы: 12×10 метрлік бос бөлме.',
   previewDevicesAria: {
     one: 'Бөлме алдын ала қарауы: 12×10 метрлік бөлмеде {count} құрылғы орналастырылған.',
