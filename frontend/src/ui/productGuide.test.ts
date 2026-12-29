@@ -63,6 +63,18 @@ const requiredCopy: ReadonlyArray<readonly [string, RegExp]> = [
   ['elevator-style floor bar', /elevator-style floor bar/i],
   ['floor, room and device selection', /floors?[^.]*rooms?[^.]*devices?/i],
   ['selected target readout', /Selected target/],
+  ['3D / Floor plan switch', /3D \/ Floor plan switch/],
+  ['floor plan no-WebGL fallback', /If WebGL is unavailable or 3D fails, the floor plan opens without WebGL/i],
+  ['same fictional model, selection and fixture', /same fictional model, selection and synthetic event fixture/i],
+  ['floor plan not a real facility layout', /not a real facility layout/i],
+  ['text-only cross-floor continuation', /cross-floor continuation is text only/i],
+  ['no causal route inference', /no causal route is inferred/i],
+  ['Room network map search', /Room network map search/i],
+  ['map search uses loaded names and types only', /already-loaded device names and types only/i],
+  ['map search excludes raw IDs, IPs and tags', /not raw IDs, IP addresses or tags/i],
+  ['map search reveals on active layer', /reveals it on the active Physical or Logical layer/i],
+  ['map search clear keeps selection', /Clear removes the query without changing your selection/i],
+  ['map search makes no additional requests', /Search makes no additional requests/i],
   ['explicit synthetic event choice', /Synthetic events[\s\S]*select one explicit event/i],
   ['illustrative path, not evidence', /illustrative, not actual evidence/i],
   ['recorded Demo replay', /recorded Demo replay/i],
@@ -105,7 +117,7 @@ const requiredCopy: ReadonlyArray<readonly [string, RegExp]> = [
   ['empty list recovery', /Empty lists[\s\S]*longer window or Demo/i],
   [
     'Room and Building 3D graphics recovery',
-    /3D recovery[\s\S]*Room and Building pause and wait to restore[\s\S]*Room pauses any replay and resumes the same scene[\s\S]*Building preserves the same floor, camera and selected evidence[\s\S]*Reload or Back to workspace/i,
+    /3D recovery[\s\S]*Room and Building pause and wait to restore[\s\S]*Room pauses any replay and resumes the same scene[\s\S]*Building preserves the same floor, camera and selected evidence[\s\S]*Open floor plan[\s\S]*floor plan \(no WebGL\)[\s\S]*Reload or Back to workspace/i,
   ],
   ['offline recovery', /Offline[\s\S]*still play offline[\s\S]*retry/i],
 ];
@@ -135,7 +147,9 @@ const forbidden: ReadonlyArray<readonly [string, RegExp]> = [
   ['misleading cost caveat', /cost money only when optional backend analysis|only when optional backend analysis is enabled/i],
   ['fake progress UI', /progressbar|role="progress"|Step \d+ of/i],
   ['stale Demo time-window instruction', /Use Demo, a time window/i],
-  ['future or unshipped building/search claims', /under development|coming soon|2D floor|2D map|network-map search/i],
+  ['future or unshipped claims', /under development|coming soon/i],
+  ['real facility plan claim', /\b(?:is|are|uses|shows) (?:a |the )?real (?:facility|building) (?:plan|layout)/i],
+  ['map search claims IP/tag matching', /search[^.]*(?:IP addresses?|tags?)[^.]*match(?:es|ing)|(?:match(?:es|ing))[^.]*(?:IP addresses?|tags?)/i],
 ];
 for (const [name, pattern] of forbidden) {
   check(`source avoids ${name}`, !pattern.test(source));

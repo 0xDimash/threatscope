@@ -116,12 +116,16 @@ export function mountProductGuide(host: HTMLElement, panelHost: HTMLElement = ho
     setOpen(false, 'trigger');
   }
 
-  // 1. Synthetic office: model choice, elevator floor toolbar, explicit demo event.
+  // 1. Synthetic office: model choice, 3D/floor plan, elevator floor toolbar, explicit demo event.
   const office = section('Synthetic office', true);
   office.body.append(
     paragraph(
       'pg-text',
       'Open the office and choose a model: Aster Tower (10 floors, default) or Meridian House (3 floors). Use the elevator-style floor bar beside the scene (Overview, previous/next, direct floor) or the View tree, then click a floor, room or device. Selected target names what you picked.',
+    ),
+    paragraph(
+      'pg-text',
+      'Use the 3D / Floor plan switch. If WebGL is unavailable or 3D fails, the floor plan opens without WebGL and keeps the same fictional model, selection and synthetic event fixture. It is not a real facility layout; cross-floor continuation is text only and no causal route is inferred.',
     ),
     paragraph(
       'pg-fine',
@@ -134,7 +138,16 @@ export function mountProductGuide(host: HTMLElement, panelHost: HTMLElement = ho
     ),
   );
 
-  // 2. Recorded Demo replay: relative deep link, transport, and History-only time windows.
+  // 2. Room Network Map search: loaded names/types, active layer, no extra requests.
+  const mapSearch = section('Room network map search');
+  mapSearch.body.append(
+    paragraph(
+      'pg-text',
+      'In a Room, open Map and use Search devices on already-loaded device names and types only — not raw IDs, IP addresses or tags. Selecting a result reveals it on the active Physical or Logical layer; Clear removes the query without changing your selection. Search makes no additional requests.',
+    ),
+  );
+
+  // 3. Recorded Demo replay: relative deep link, transport, and History-only time windows.
   const replay = section('Recorded Demo replay');
   replay.body.append(
     paragraph(
@@ -157,7 +170,7 @@ export function mountProductGuide(host: HTMLElement, panelHost: HTMLElement = ho
     ),
   );
 
-  // 3. Local log preview: supported formats, local-only boundary, redacted summary caveat.
+  // 4. Local log preview: supported formats, local-only boundary, redacted summary caveat.
   const logs = section('Local log preview');
   logs.body.append(
     paragraph(
@@ -176,7 +189,7 @@ export function mountProductGuide(host: HTMLElement, panelHost: HTMLElement = ho
     el('code', 'pg-snippet', 'normalized JSON · suricata eve.json · zeek notice.log · syslog RFC 5424'),
   );
 
-  // 4. AI / MCP: external read-only setup, no calls from this guide.
+  // 5. AI / MCP: external read-only setup, no calls from this guide.
   const ai = section('External AI & MCP');
   ai.body.append(
     paragraph(
@@ -191,7 +204,7 @@ export function mountProductGuide(host: HTMLElement, panelHost: HTMLElement = ho
     el('code', 'pg-snippet', 'THREATSCOPE_ALLOW_CHANGES=false'),
   );
 
-  // 5. Figures: safe synthetic vector from bundled Demo only; current-room exports are not redacted.
+  // 6. Figures: safe synthetic vector from bundled Demo only; current-room exports are not redacted.
   const figures = section('Figures & exports');
   figures.body.append(
     paragraph(
@@ -204,7 +217,7 @@ export function mountProductGuide(host: HTMLElement, panelHost: HTMLElement = ho
     ),
   );
 
-  // 6. Provenance, empty states, graphics and offline recovery.
+  // 7. Provenance, empty states, graphics and offline recovery.
   const recovery = section('Provenance, empty & offline recovery');
   const keys = el('dl', 'pg-kv');
   const rows: ReadonlyArray<readonly [string, string]> = [
@@ -218,7 +231,7 @@ export function mountProductGuide(host: HTMLElement, panelHost: HTMLElement = ho
     ],
     [
       '3D recovery',
-      'If 3D graphics are interrupted, Room and Building pause and wait to restore. Room pauses any replay and resumes the same scene; Building preserves the same floor, camera and selected evidence. If graphics do not return (about 8 s), use Reload or Back to workspace.',
+      'If 3D graphics are interrupted, Room and Building pause and wait to restore. Room pauses any replay and resumes the same scene; Building preserves the same floor, camera and selected evidence and offers Open floor plan. If graphics do not return (about 8 s), use the floor plan (no WebGL), Reload or Back to workspace.',
     ],
     [
       'Offline',
@@ -236,7 +249,7 @@ export function mountProductGuide(host: HTMLElement, panelHost: HTMLElement = ho
   }
   recovery.body.append(keys);
 
-  body.append(office.details, replay.details, logs.details, ai.details, figures.details, recovery.details);
+  body.append(office.details, mapSearch.details, replay.details, logs.details, ai.details, figures.details, recovery.details);
   panel.append(head, body);
   root.append(trigger);
   panelHost.append(panel);
