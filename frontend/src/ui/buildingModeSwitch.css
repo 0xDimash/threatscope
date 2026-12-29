@@ -366,6 +366,81 @@
   }
 }
 
+/* Compact first fold: the shell topbar already carries the page title and synthetic chip, and
+   the stage rail carries model + fictional provenance. Keep only the trust note, then selected
+   target and building search ahead of the longer event/view lists. */
+@media (max-width: 899px), (max-height: 500px) and (max-width: 950px) {
+  #page .bld .bld-side {
+    gap: 6px;
+    padding: 8px 14px calc(24px + env(safe-area-inset-bottom, 0px));
+  }
+
+  #page .bld .bld-intro {
+    gap: 0;
+  }
+
+  #page .bld .bld-eyebrow,
+  #page .bld .bld-heading,
+  #page .bld .bld-model {
+    display: none;
+  }
+
+  #page .bld .bld-callout {
+    margin-top: 0;
+    font-size: 11px;
+    line-height: 1.4;
+  }
+
+  #page .bld .bld-callout .icon {
+    width: 12px;
+    height: 12px;
+  }
+
+  /* Status stays a live region for screen readers but the visual first fold is for controls. */
+  #page .bld .bld-status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  #page .bld #bld-pick-section {
+    gap: 3px;
+    padding-top: 6px;
+  }
+
+  #page .bld #bld-pick-section:not(.has-value) {
+    display: none;
+  }
+
+  #page .bld .bld-pick {
+    gap: 0;
+  }
+
+  #page .bld .bld-pick-title {
+    font-size: 12.5px;
+  }
+
+  #page .bld .bld-pick-context {
+    font-size: 11.5px;
+  }
+
+  #page .bld .bd {
+    gap: 4px;
+    padding-top: 6px;
+  }
+
+  #page .bld .bd-head {
+    gap: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bld-mode-btn,
   .bld-view-btn,

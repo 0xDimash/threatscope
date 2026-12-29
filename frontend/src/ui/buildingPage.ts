@@ -334,7 +334,7 @@ function startBuilding(
           <p class="bld-callout" role="note">${icon('info', 14)}<span><strong id="bld-callout-title">${escapeHtml(t('building.fixtureCallout'))}</strong> <span id="bld-callout-body">${escapeHtml(t('building.fixtureCalloutBody'))}</span></span></p>
         </div>
         <p class="bld-status" id="bld-status" role="status" aria-live="polite"></p>
-        <section class="bld-section" aria-labelledby="bld-pick-title">
+        <section class="bld-section" id="bld-pick-section" aria-labelledby="bld-pick-title">
           <div class="bld-section-head">
             <h3 id="bld-pick-title">${escapeHtml(t('building.selectedTarget'))}</h3>
           </div>
@@ -419,6 +419,7 @@ function startBuilding(
   const clearBtn = page.querySelector<HTMLButtonElement>('#bld-clear-evidence')!;
   const viewSceneBtn = page.querySelector<HTMLButtonElement>('#bld-view-scene')!;
   const pickEl = page.querySelector<HTMLElement>('#bld-pick')!;
+  const pickSection = page.querySelector<HTMLElement>('#bld-pick-section')!;
   const modelLabel = page.querySelector<HTMLElement>('#bld-model-label')!;
   const stageTag = page.querySelector<HTMLElement>('.bld-stage-tag')!;
   const modelSelect = page.querySelector<HTMLSelectElement>('#bld-model-select')!;
@@ -853,6 +854,7 @@ function startBuilding(
   function paintPick(desc: PickDescription | null): void {
     pickEl.replaceChildren();
     pickEl.classList.toggle('has-value', Boolean(desc));
+    pickSection.classList.toggle('has-value', Boolean(desc));
     if (!desc) {
       pickEl.textContent = t('building.selectHint');
       return;
