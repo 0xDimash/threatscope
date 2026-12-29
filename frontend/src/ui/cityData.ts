@@ -2,15 +2,16 @@
  * Authored model for the optional City simulation view.
  *
  * Northspar is a fictional campus. Every building, floor and event below is invented for this
- * view; nothing is read from the API, the room scene, the inventory or browser storage. Events
+ * view; Aster Tower's 40 relative floors are generated from its authored floor-use groups. Nothing
+ * is read from the API, the room scene, the inventory, the real Office model or browser storage. Events
  * describe logical relationships in that synthetic record, never observed traffic, real places,
  * network topology, ingress details or operational techniques.
  */
 
 export type CityCategoryId = 'probe' | 'access' | 'transfer' | 'disruption' | 'policy';
-export type CityBuildingId = 'archive' | 'signal' | 'relay' | 'grid' | 'clinic' | 'transit' | 'permit';
+export type CityBuildingId = 'archive' | 'signal' | 'relay' | 'grid' | 'clinic' | 'transit' | 'permit' | 'aster';
 export type CityTimeWindowId = 'all' | 'evening' | 'late' | 'dawn';
-export type CitySceneStyle = 'tower' | 'dishes' | 'vault' | 'stacks' | 'cross' | 'barrel' | 'stepped';
+export type CitySceneStyle = 'tower' | 'dishes' | 'vault' | 'stacks' | 'cross' | 'barrel' | 'stepped' | 'highrise';
 export type CityShape = 'circle' | 'diamond' | 'square' | 'triangle' | 'ring';
 
 export interface CityCategory {
@@ -35,6 +36,14 @@ export interface CityFloor {
   name: string;
 }
 
+/** Authored floor-use stack for Aster Tower. Covers all 40 floors with no gaps or overlaps. */
+export interface CityFloorGroup {
+  id: string;
+  from: number;
+  to: number;
+  use: string;
+}
+
 export interface CityBuilding {
   id: CityBuildingId;
   index: number;
@@ -49,6 +58,8 @@ export interface CityBuilding {
   depth: number;
   anchorZ: number;
   label: { x: number; y: number };
+  /** Optional short suffix for the map label, e.g. the tower's floor count. */
+  labelDetail?: string;
   /** Bottom to top. */
   floors: readonly CityFloor[];
 }
@@ -115,6 +126,31 @@ export const CITY_WINDOWS: readonly CityTimeWindow[] = [
   { id: 'dawn', label: '02:00–05:30', from: 360, to: null, ariaLabel: 'Time window 02:00 to 05:30' },
 ];
 
+export const ASTER_FLOOR_GROUPS: readonly CityFloorGroup[] = [
+  { id: 'lobby', from: 1, to: 1, use: 'Lobby & reception' },
+  { id: 'client', from: 2, to: 10, use: 'Client suites' },
+  { id: 'operations', from: 11, to: 20, use: 'Operations' },
+  { id: 'studio', from: 21, to: 30, use: 'Design studio' },
+  { id: 'leadership', from: 31, to: 38, use: 'Leadership' },
+  { id: 'terrace', from: 39, to: 40, use: 'Terrace & plant' },
+];
+
+export function asterFloorLevel(floorNumber: number): string {
+  return `L${String(floorNumber).padStart(2, '0')}`;
+}
+
+export function asterFloorRange(group: CityFloorGroup): string {
+  const from = asterFloorLevel(group.from);
+  return group.from === group.to ? from : `${from}–${asterFloorLevel(group.to)}`;
+}
+
+const ASTER_FLOORS: readonly CityFloor[] = ASTER_FLOOR_GROUPS.flatMap((group) =>
+  Array.from({ length: group.to - group.from + 1 }, (_, offset) => ({
+    level: asterFloorLevel(group.from + offset),
+    name: group.use,
+  })),
+);
+
 export const CITY_BUILDINGS: readonly CityBuilding[] = [
   {
     id: 'archive',
@@ -122,14 +158,14 @@ export const CITY_BUILDINGS: readonly CityBuilding[] = [
     name: 'Archive Tower',
     shortName: 'Archive',
     kind: 'Civic archive',
-    summary: 'Fictional records stack and reading rooms. No real archive or holdings are described.',
+    summary: 'Fictional records stack and reading rooms.',
     style: 'tower',
-    gx: -1.6,
-    gy: -6.4,
+    gx: -2.3,
+    gy: -6.0,
     width: 2.6,
     depth: 2.6,
     anchorZ: 4.35,
-    label: { x: 684, y: 78 },
+    label: { x: 655, y: 78 },
     floors: [
       { level: 'L01', name: 'Intake desk' },
       { level: 'L02', name: 'Records store' },
@@ -144,14 +180,14 @@ export const CITY_BUILDINGS: readonly CityBuilding[] = [
     name: 'Signal House',
     shortName: 'Signal',
     kind: 'Communications',
-    summary: 'Fictional dispatch and relay rooms with two authored antenna masts on the roof.',
+    summary: 'Fictional dispatch and relay rooms.',
     style: 'dishes',
-    gx: 6.6,
-    gy: -3.8,
+    gx: 6.9,
+    gy: -4.0,
     width: 2.4,
     depth: 2.6,
     anchorZ: 3.05,
-    label: { x: 790, y: 226 },
+    label: { x: 800, y: 228 },
     floors: [
       { level: 'L01', name: 'Equipment bay' },
       { level: 'L02', name: 'Relay room' },
@@ -164,7 +200,7 @@ export const CITY_BUILDINGS: readonly CityBuilding[] = [
     name: 'Relay Vault',
     shortName: 'Relay',
     kind: 'Offline storage',
-    summary: 'Fictional vault and loading bay. The round door is decorative, not a real control.',
+    summary: 'Fictional vault and loading bay.',
     style: 'vault',
     gx: -6.4,
     gy: -4.8,
@@ -183,7 +219,7 @@ export const CITY_BUILDINGS: readonly CityBuilding[] = [
     name: 'Grid Hall',
     shortName: 'Grid',
     kind: 'Utilities',
-    summary: 'Fictional plant hall, switch room and control gallery with two authored stacks.',
+    summary: 'Fictional plant, switch room and control gallery.',
     style: 'stacks',
     gx: -6.2,
     gy: 1.4,
@@ -203,7 +239,7 @@ export const CITY_BUILDINGS: readonly CityBuilding[] = [
     name: 'Clinic Block',
     shortName: 'Clinic',
     kind: 'Health services',
-    summary: 'Fictional clinic, pharmacy and two ward levels arranged around a central tower.',
+    summary: 'Fictional clinic, pharmacy and wards.',
     style: 'cross',
     gx: -1.2,
     gy: 3.4,
@@ -224,7 +260,7 @@ export const CITY_BUILDINGS: readonly CityBuilding[] = [
     name: 'Transit Shed',
     shortName: 'Transit',
     kind: 'Fleet depot',
-    summary: 'Fictional vehicle hall and dispatch mezzanine under a curved authored roof.',
+    summary: 'Fictional vehicle hall and dispatch mezzanine.',
     style: 'barrel',
     gx: 3.8,
     gy: 1.0,
@@ -243,7 +279,7 @@ export const CITY_BUILDINGS: readonly CityBuilding[] = [
     name: 'Permit Annex',
     shortName: 'Permit',
     kind: 'Public counter',
-    summary: 'Fictional public hall, counters and hearing room in three stepped tiers.',
+    summary: 'Fictional public hall, counters and hearing room.',
     style: 'stepped',
     gx: 7.4,
     gy: 5.0,
@@ -257,6 +293,23 @@ export const CITY_BUILDINGS: readonly CityBuilding[] = [
       { level: 'L03', name: 'Hearing room' },
     ],
   },
+  {
+    id: 'aster',
+    index: 8,
+    name: 'Aster Tower',
+    shortName: 'Aster',
+    kind: 'Office tower',
+    summary: 'Fictional 40-floor office tower; grouped uses and height compressed for this overview.',
+    style: 'highrise',
+    gx: 8.2,
+    gy: 0.8,
+    width: 1.9,
+    depth: 1.9,
+    anchorZ: 8.97,
+    label: { x: 700, y: 170 },
+    labelDetail: '40F',
+    floors: ASTER_FLOORS,
+  },
 ];
 
 export const CITY_BUILDINGS_BY_ID: Readonly<Record<CityBuildingId, CityBuilding>> = {
@@ -267,6 +320,7 @@ export const CITY_BUILDINGS_BY_ID: Readonly<Record<CityBuildingId, CityBuilding>
   clinic: CITY_BUILDINGS[4],
   transit: CITY_BUILDINGS[5],
   permit: CITY_BUILDINGS[6],
+  aster: CITY_BUILDINGS[7],
 };
 
 export const CITY_EVENTS: readonly CityEvent[] = [
@@ -290,6 +344,9 @@ export const CITY_EVENTS: readonly CityEvent[] = [
   { id: 'SIM-018', minute: 464, category: 'access', sourceId: 'archive', sourceFloor: 'L05', targetId: 'permit', targetFloor: 'L03', note: 'Synthetic reading-room sign-in recorded at the hearing room.' },
   { id: 'SIM-019', minute: 498, category: 'transfer', sourceId: 'permit', sourceFloor: 'L01', targetId: 'transit', targetFloor: 'L02', note: 'Authored permit batch sent from the public hall to dispatch.' },
   { id: 'SIM-020', minute: 520, category: 'disruption', sourceId: 'signal', sourceFloor: 'L01', targetId: 'grid', targetFloor: 'L03', note: 'Fictional equipment-bay silence flagged to the control gallery.' },
+  { id: 'SIM-021', minute: 532, category: 'transfer', sourceId: 'aster', sourceFloor: 'L28', targetId: 'archive', targetFloor: 'L04', note: 'Authored design-index batch from the fictional tower to the archive.' },
+  { id: 'SIM-022', minute: 544, category: 'probe', sourceId: 'aster', sourceFloor: 'L40', targetId: 'signal', targetFloor: 'L02', note: 'Synthetic roof-plant poll from the fictional tower to dispatch.' },
+  { id: 'SIM-023', minute: 556, category: 'disruption', sourceId: 'aster', sourceFloor: 'L12', targetId: 'grid', targetFloor: 'L03', note: 'Fictional power-check gap flagged from the tower operations floor to the control gallery.' },
 ];
 
 export type CityCategoryFilter = CityCategoryId | 'all';
@@ -348,6 +405,20 @@ export function buildingFloorCounts(
 
 export function cityFloor(buildingId: CityBuildingId, level: string): CityFloor | undefined {
   return CITY_BUILDINGS_BY_ID[buildingId].floors.find((floor) => floor.level === level);
+}
+
+/** Visible synthetic-event counts for each authored Aster Tower floor-use group. */
+export function asterGroupEventCounts(events: readonly CityEvent[]): Record<string, number> {
+  const floorCounts = buildingFloorCounts('aster', events);
+  const counts: Record<string, number> = {};
+  for (const group of ASTER_FLOOR_GROUPS) {
+    let total = 0;
+    for (let floor = group.from; floor <= group.to; floor += 1) {
+      total += floorCounts[asterFloorLevel(floor)] ?? 0;
+    }
+    counts[group.id] = total;
+  }
+  return counts;
 }
 
 export function cityAnchor(buildingId: CityBuildingId): CityPoint {

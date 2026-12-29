@@ -8,13 +8,15 @@
  *
  *   const unmount = mountCityWorkspace(hostElement);
  *
- * The only navigation target is the existing verified `#/building` hash route, offered as a
- * plain link with a note that it opens a separate synthetic office, not this fictional campus.
+ * The only navigation target is the existing verified `#/building` hash route, offered only for
+ * Aster Tower as "Open office model" with a note that it opens the whole tower and transfers no
+ * floor selection. Other sites stay city-only fictional summaries.
  * Mounting replaces the host's children; the returned cleanup aborts every listener and, if the
  * root is still mounted, clears the host again. Calling it more than once is safe.
  */
 import './cityWorkspace.css';
 import {
+  ASTER_FLOOR_GROUPS,
   CITY_BUILDINGS,
   CITY_BUILDINGS_BY_ID,
   CITY_BUILDING_LINK,
@@ -26,6 +28,8 @@ import {
   CITY_VIEWBOX,
   CITY_WINDOWS,
   CITY_WINDOW_LABEL,
+  asterFloorRange,
+  asterGroupEventCounts,
   buildingEventCount,
   buildingFloorCounts,
   cityAnchor,
@@ -346,6 +350,14 @@ function drawRoofDetails(parent: Element, building: CityBuilding): void {
       polygon(parent, faces.top, 'city-bld-edge city-bld-top city-roof-cap');
       break;
     }
+    case 'highrise': {
+      // 40 authored floors are drawn as 1 podium + 36 shaft + 2 setback + 1 crown bands.
+      const mastBase = cityIso(gx, gy, 8.95);
+      const mastTop = cityIso(gx, gy, 9.42);
+      addMast(parent, mastBase, mastTop, true);
+      line(parent, cityIso(gx - 0.15, gy, 9.25), cityIso(gx + 0.15, gy, 9.25), 'city-mast-thin');
+      break;
+    }
   }
 }
 
@@ -381,10 +393,15 @@ function drawBuilding(g: SVGGElement, building: CityBuilding): void {
     drawBox(g, { gx, gy: gy - 0.1, w: 1.45, d: 1.45, z0: 2.35, z1: 2.9, rows: 1, colsLeft: 2, colsRight: 2, seed: 13, part: 'city-tier' });
   } else if (style === 'barrel') {
     drawBox(g, { gx, gy, w: 4.4, d: 2.2, z0: 0, z1: 1.2, rows: 2, colsLeft: 3, colsRight: 5, seed: 14 });
-  } else {
+  } else if (style === 'stepped') {
     drawBox(g, { gx, gy, w: 3.0, d: 2.6, z0: 0, z1: 1.1, rows: 1, colsLeft: 3, colsRight: 3, seed: 15 });
     drawBox(g, { gx, gy, w: 2.4, d: 2.0, z0: 1.1, z1: 1.85, rows: 1, colsLeft: 2, colsRight: 2, seed: 16, part: 'city-tier' });
     drawBox(g, { gx, gy, w: 1.8, d: 1.4, z0: 1.85, z1: 2.65, rows: 1, colsLeft: 2, colsRight: 2, seed: 17, part: 'city-tier' });
+  } else {
+    drawBox(g, { gx, gy, w: 1.9, d: 1.9, z0: 0, z1: 1.0, rows: 1, colsLeft: 3, colsRight: 3, seed: 18 });
+    drawBox(g, { gx, gy, w: 1.35, d: 1.35, z0: 1.0, z1: 7.9, rows: 36, colsLeft: 2, colsRight: 2, seed: 19, part: 'city-tier city-tower-shaft' });
+    drawBox(g, { gx, gy, w: 1.05, d: 1.05, z0: 7.9, z1: 8.45, rows: 2, colsLeft: 2, colsRight: 2, seed: 20, part: 'city-tier' });
+    drawBox(g, { gx, gy, w: 0.72, d: 0.72, z0: 8.45, z1: 8.95, rows: 1, colsLeft: 1, colsRight: 1, seed: 21, part: 'city-tier' });
   }
 
   drawRoofDetails(g, building);
@@ -495,6 +512,7 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
   let selectedBuildingId: CityBuildingId | null = null;
   let activeEventId: string | null = null;
   let hotEventId: string | null = null;
+  let asterSelectedFloor = 'L01';
   let visibleIds = new Set<string>(CITY_EVENTS.map((event) => event.id));
   const visibleBuildingCounts = new Map<CityBuildingId, number>(
     CITY_BUILDINGS.map((building) => [building.id, buildingEventCount(building.id, CITY_EVENTS)]),
@@ -534,23 +552,18 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
   // ---------- Header ----------
   const header = el('header', 'city-head');
   const headMain = el('div', 'city-head-main');
-  const kicker = el('p', 'city-kicker', 'ThreatScope · City simulation');
   const title = el('h1', 'city-title', 'Northspar after hours');
   title.id = titleId;
   const lead = el(
     'p',
     'city-lead',
-    'Read authored events across a fictional campus. Arcs are logical links in synthetic records — not live telemetry, physical routes, or proof of cause.',
+    'Fictional campus. Authored events are shown as logical links, not live routes.',
   );
-  headMain.append(kicker, title, lead);
+  headMain.append(title, lead);
 
   const headMeta = el('aside', 'city-head-meta');
   headMeta.setAttribute('aria-label', 'Provenance and dataset size');
-  const badges = el('p', 'city-badges');
-  badges.append(
-    el('span', 'city-badge city-badge-synthetic', 'Synthetic · not observed'),
-    el('span', 'city-badge', 'No live feed'),
-  );
+  const provenance = el('p', 'city-provenance', 'Synthetic · not observed');
   const facts = el('ul', 'city-facts');
   const factBuildings = el('li');
   factBuildings.append(el('strong', '', pad2(totalBuildings)), document.createTextNode(' buildings'));
@@ -559,7 +572,7 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
   const factWindow = el('li');
   factWindow.append(el('strong', '', CITY_WINDOW_LABEL), document.createTextNode(' window'));
   facts.append(factBuildings, factEvents, factWindow);
-  headMeta.append(badges, facts);
+  headMeta.append(provenance, facts);
   header.append(headMain, headMeta);
 
   // ---------- Controls ----------
@@ -627,19 +640,12 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
   }
   windowGroup.append(winLabel, windowChips);
 
-  const resetButton = el('button', 'city-reset city-reset-top', 'Reset filters');
-  resetButton.type = 'button';
-  resetButton.addEventListener('click', () => resetFilters(false), { signal });
-
-  controls.append(categoryGroup, windowGroup, resetButton);
+  controls.append(categoryGroup, windowGroup);
 
   // ---------- Main grid: map column + rail ----------
   const main = el('div', 'city-main');
   const mapCol = el('div', 'city-map-col');
   const stage = el('div', 'city-stage');
-  const plate = el('div', 'city-stage-plate');
-  plate.setAttribute('aria-hidden', 'true');
-  plate.append(el('span', 'city-plate-fig', 'Fig. 01'), el('span', 'city-plate-note', 'Logical links · not physical routes'));
 
   const clipId = `city-ws-${instance}-ground-clip`;
   const map = svgEl('svg', {
@@ -647,8 +653,7 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
     viewBox: `${CITY_VIEWBOX.x} ${CITY_VIEWBOX.y} ${CITY_VIEWBOX.width} ${CITY_VIEWBOX.height}`,
     preserveAspectRatio: 'xMidYMid meet',
     role: 'group',
-    'aria-label':
-      'Isometric map of seven fictional Northspar campus buildings. Arcs show logical links in authored synthetic events, not observed routes. Select a building to inspect its fictional floors.',
+    'aria-label': `Isometric map of ${totalBuildings} fictional Northspar campus buildings. Arcs show logical links in authored synthetic events, not observed routes. Select a building to inspect it.`,
   });
 
   const defs = svgEl('defs');
@@ -782,19 +787,26 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
   const labelsLayer = el('div', 'city-labels');
   labelsLayer.setAttribute('aria-hidden', 'true');
   for (const building of CITY_BUILDINGS) {
-    const label = el('span', 'city-label', `${pad2(building.index)} ${building.shortName}`);
+    const text = `${pad2(building.index)} ${building.shortName}${building.labelDetail ? ` · ${building.labelDetail}` : ''}`;
+    const label = el('span', 'city-label', text);
     label.dataset.buildingId = building.id;
     labelsLayer.append(label);
     labelEls.set(building.id, label);
   }
 
-  stage.append(plate, map, labelsLayer);
+  stage.append(map, labelsLayer);
 
   const stageMeta = el('div', 'city-stage-meta');
   const stageStatus = el('p', 'city-stage-status', `${totalEvents} of ${totalEvents} synthetic events shown`);
   stageStatus.setAttribute('aria-hidden', 'true');
-  const stageHint = el('p', 'city-stage-hint', 'Select a building with tap, click or Enter.');
-  stageMeta.append(stageStatus, stageHint);
+  const resetButton = el('button', 'city-reset', 'Reset filters');
+  resetButton.type = 'button';
+  resetButton.hidden = true;
+  resetButton.addEventListener('click', () => resetFilters(), { signal });
+  const stageStatusWrap = el('div', 'city-stage-status-wrap');
+  stageStatusWrap.append(stageStatus, resetButton);
+  const stageHint = el('p', 'city-stage-hint', 'Select a building.');
+  stageMeta.append(stageStatusWrap, stageHint);
 
   const legend = el('div', 'city-legend');
   legend.setAttribute('role', 'group');
@@ -809,7 +821,7 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
     el(
       'p',
       'city-legend-note',
-      'Logical connection only: not a cable, physical route, observed traffic, or proof that one event caused another.',
+      'Logical links only — not physical routes, live traffic or proof of cause.',
     ),
   );
 
@@ -826,17 +838,12 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
   ledger.setAttribute('aria-labelledby', `city-ws-${instance}-ledger-title`);
   const ledgerHead = el('div', 'city-ledger-head');
   const ledgerHeadText = el('div');
-  const ledgerKicker = el('p', 'city-kicker', 'Recorded synthetic ledger');
   const ledgerTitle = el('h2', 'city-ledger-title', 'Synthetic event ledger');
   ledgerTitle.id = `city-ws-${instance}-ledger-title`;
-  ledgerHeadText.append(ledgerKicker, ledgerTitle);
+  ledgerHeadText.append(ledgerTitle);
   const ledgerCount = el('span', 'city-ledger-count', `${pad2(totalEvents)} / ${totalEvents} shown`);
   ledgerHead.append(ledgerHeadText, ledgerCount);
-  const ledgerNote = el(
-    'p',
-    'city-ledger-note',
-    'Each row is one authored fictional event. Source → destination is a logical relationship in the dataset, not a network path.',
-  );
+  const ledgerNote = el('p', 'city-ledger-note', 'Authored fictional events; source → destination is logical.');
   const eventList = el('ol', 'city-event-list');
   eventList.setAttribute('aria-label', 'Filtered synthetic events');
   const emptyState = el('div', 'city-ledger-empty');
@@ -844,30 +851,19 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
   const emptyText = el('p', 'city-ledger-empty-text');
   const emptyReset = el('button', 'city-reset city-reset-empty', 'Reset filters');
   emptyReset.type = 'button';
-  emptyReset.addEventListener('click', () => resetFilters(true), { signal });
+  emptyReset.addEventListener('click', () => resetFilters(), { signal });
   emptyState.append(emptyText, emptyReset);
   ledger.append(ledgerHead, ledgerNote, emptyState, eventList);
 
   rail.append(inspector, ledger);
   main.append(mapCol, rail);
 
-  // ---------- Footer ----------
-  const footer = el('footer', 'city-foot');
-  footer.append(
-    el('span', 'city-foot-mark', 'Northspar civic campus · fictional'),
-    el(
-      'span',
-      'city-foot-note',
-      'No API, storage or live feed is used. All buildings, floors and events are authored for this view; the campus is not a real place or network.',
-    ),
-  );
-
   const announcer = el('p', 'city-visually-hidden');
   announcer.setAttribute('role', 'status');
   announcer.setAttribute('aria-live', 'polite');
   announcer.setAttribute('aria-atomic', 'true');
 
-  shell.append(header, controls, main, footer, announcer);
+  shell.append(header, controls, main, announcer);
   root.append(shell);
   host.replaceChildren(root);
 
@@ -906,7 +902,7 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
     for (const [id, button] of windowButtons) {
       button.setAttribute('aria-pressed', String(timeWindowId === id));
     }
-    resetButton.dataset.idle = String(category === 'all' && timeWindowId === 'all');
+    resetButton.hidden = category === 'all' && timeWindowId === 'all';
   }
 
   function updateStageStatus(visible: readonly CityEvent[]): void {
@@ -978,12 +974,11 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
     const building = selectedBuildingId ? CITY_BUILDINGS_BY_ID[selectedBuildingId] : null;
 
     if (!building) {
-      const overKicker = el('p', 'city-kicker', `Campus index · ${totalBuildings} buildings`);
-      const heading = el('h2', 'city-inspector-title', 'Choose a building');
+      const heading = el('h2', 'city-inspector-title', 'Campus index');
       const summary = el(
         'p',
         'city-inspector-summary',
-        'Select a building on the map or in this index to inspect its fictional floors and the visible synthetic events that touch it.',
+        'Select a building to inspect its authored floors and synthetic events.',
       );
       const list = el('ul', 'city-building-list');
       for (const item of CITY_BUILDINGS) {
@@ -1008,7 +1003,7 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
         li.append(button);
         list.append(li);
       }
-      inspectorBody.append(overKicker, heading, summary, list);
+      inspectorBody.append(heading, summary, list);
       if (focusAfter?.kind === 'overview-building') {
         inspectorBody
           .querySelector<HTMLButtonElement>(`.city-building-btn[data-building-id="${focusAfter.id}"]`)
@@ -1036,26 +1031,34 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
       'city-inspector-stat',
       `${touching} of ${visible.length} visible synthetic events touch this building.`,
     );
-    const floors = el('ul', 'city-floors');
-    floors.setAttribute('aria-label', `${building.name} fictional floors`);
-    for (const floor of [...building.floors].reverse()) {
-      const count = counts[floor.level] ?? 0;
-      const item = floorRow(floor, count);
-      floors.append(item);
-    }
-    const actions = el('div', 'city-inspector-actions');
-    const link = el('a', 'city-nav-link');
-    link.href = CITY_BUILDING_LINK;
-    link.append(document.createTextNode('Open existing building workspace '), el('span', 'city-nav-arrow', '↗'));
-    link.setAttribute('aria-label', 'Open the existing building workspace, hash building. Separate synthetic office demo.');
-    const linkNote = el(
-      'p',
-      'city-nav-note',
-      'Goes to #/building, the separate synthetic office demo. It is not this fictional campus building.',
-    );
-    actions.append(link, linkNote);
 
-    inspectorBody.append(back, detailKicker, heading, summary, stat, floors, actions);
+    inspectorBody.append(back, detailKicker, heading, summary, stat);
+
+    if (building.id === 'aster') {
+      inspectorBody.append(asterFloorStack(building, visible, counts));
+      const actions = el('div', 'city-inspector-actions');
+      const link = el('a', 'city-nav-link');
+      link.href = CITY_BUILDING_LINK;
+      link.append(document.createTextNode('Open office model '), el('span', 'city-nav-arrow', '↗'));
+      link.setAttribute(
+        'aria-label',
+        'Open office model at hash building. Opens the whole tower; no floor is selected or transferred.',
+      );
+      const linkNote = el(
+        'p',
+        'city-nav-note',
+        'Opens the whole tower at #/building. No floor is selected or transferred.',
+      );
+      actions.append(link, linkNote);
+      inspectorBody.append(actions);
+    } else {
+      const floors = el('ul', 'city-floors');
+      floors.setAttribute('aria-label', `${building.name} fictional floors`);
+      for (const floor of [...building.floors].reverse()) {
+        floors.append(floorRow(floor, counts[floor.level] ?? 0));
+      }
+      inspectorBody.append(floors);
+    }
 
     if (focusAfter?.kind === 'detail-back') back.focus({ preventScroll: true });
   }
@@ -1072,6 +1075,71 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
       el('span', 'city-floor-count', `${count} ${count === 1 ? 'event' : 'events'}`),
     );
     return item;
+  }
+
+  function asterFloorDetail(floor: CityFloor, count: number): string {
+    return `${floor.level} · ${floor.name} — ${plural(count, 'visible event')} on this floor.`;
+  }
+
+  /** Compact 40-floor summary: grouped uses, a jump select and one selected-floor readout. */
+  function asterFloorStack(
+    building: CityBuilding,
+    visible: readonly CityEvent[],
+    counts: Record<string, number>,
+  ): HTMLElement {
+    const wrap = el('div', 'city-tower-floors');
+    const jump = el('div', 'city-floor-jump');
+    const selectId = `city-ws-${instance}-floor-jump`;
+    const label = el('label', 'city-floor-jump-label', 'Jump to floor');
+    label.htmlFor = selectId;
+    const selectWrap = el('span', 'city-select-wrap');
+    const select = el('select', 'city-floor-select');
+    select.id = selectId;
+    for (const floor of [...building.floors].reverse()) {
+      const option = el('option', '', `${floor.level} · ${floor.name}`);
+      option.value = floor.level;
+      select.append(option);
+    }
+    if (!building.floors.some((floor) => floor.level === asterSelectedFloor)) asterSelectedFloor = 'L01';
+    select.value = asterSelectedFloor;
+    const detail = el('p', 'city-floor-detail');
+    detail.setAttribute('role', 'status');
+    const initialFloor = building.floors.find((floor) => floor.level === select.value) ?? building.floors[0];
+    detail.textContent = asterFloorDetail(initialFloor, counts[initialFloor.level] ?? 0);
+    select.addEventListener(
+      'change',
+      () => {
+        asterSelectedFloor = select.value;
+        const floor = building.floors.find((item) => item.level === asterSelectedFloor) ?? building.floors[0];
+        detail.textContent = asterFloorDetail(floor, counts[floor.level] ?? 0);
+      },
+      { signal },
+    );
+    selectWrap.append(select);
+    jump.append(label, selectWrap);
+
+    const groups = asterGroupEventCounts(visible);
+    const list = el('ul', 'city-floors city-floor-groups');
+    list.setAttribute('aria-label', `${building.name} grouped floor uses across ${building.floors.length} floors`);
+    for (const group of [...ASTER_FLOOR_GROUPS].reverse()) {
+      const groupCount = groups[group.id] ?? 0;
+      const floorCount = group.to - group.from + 1;
+      const item = el('li', `city-floor city-floor-group${groupCount > 0 ? ' is-hit' : ''}`);
+      item.setAttribute(
+        'aria-label',
+        `${asterFloorRange(group)}, ${group.use}: ${plural(floorCount, 'floor')}, ${plural(groupCount, 'visible synthetic event')}.`,
+      );
+      const text = el('span', 'city-group-main');
+      text.append(
+        el('span', 'city-floor-name', group.use),
+        el('span', 'city-group-meta', `${plural(floorCount, 'floor')} · ${plural(groupCount, 'event')}`),
+      );
+      item.append(el('span', 'city-floor-level', asterFloorRange(group)), text);
+      list.append(item);
+    }
+
+    wrap.append(jump, detail, list);
+    return wrap;
   }
 
   function eventRow(event: CityEvent): HTMLLIElement {
@@ -1114,7 +1182,7 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
     emptyState.hidden = !empty;
     eventList.hidden = empty;
     if (empty) {
-      emptyText.textContent = `No authored events match ${categoryLabel(category)} in ${windowLabel(timeWindowId)}. Reset to see all ${totalEvents} synthetic events.`;
+      emptyText.textContent = `No authored events match ${categoryLabel(category)} in ${windowLabel(timeWindowId)}.`;
       return;
     }
     const fragment = document.createDocumentFragment();
@@ -1139,11 +1207,11 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
     }
   }
 
-  function resetFilters(focusFirstFilter: boolean): void {
+  function resetFilters(): void {
     category = 'all';
     timeWindowId = 'all';
     applyFilters(true);
-    if (focusFirstFilter) categoryButtons.get('all')?.focus({ preventScroll: true });
+    categoryButtons.get('all')?.focus({ preventScroll: true });
   }
 
   function clearSelection(focusAfter: InspectorFocus = null): void {
