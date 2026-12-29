@@ -1,0 +1,919 @@
+/* 2D schematic alternative for the synthetic building page.
+   Scoped to .bld-schematic / .bs and the stage mode switch; no gradients, no animation.
+   Tokens mirror the shell palette in dark mode and follow the OS light preference with a
+   warm paper schematic surface. */
+
+.bld-schematic,
+.bs {
+  --bs-paper: #111110;
+  --bs-surface: #191917;
+  --bs-surface-2: #22211e;
+  --bs-line: #34332f;
+  --bs-line-soft: #262521;
+  --bs-line-strong: #7a756b;
+  --bs-floor: #161614;
+  --bs-room: #1d1c1a;
+  --bs-room-alt: #22201c;
+  --bs-corridor: #181816;
+  --bs-riser: #242019;
+  --bs-room-hover: #292823;
+  --bs-room-active: rgba(124, 217, 189, 0.12);
+  --bs-wall: #8d887c;
+  --bs-wall-strong: #b3ada0;
+  --bs-ink: #f3f1e9;
+  --bs-ink-2: #c9c5ba;
+  --bs-ink-3: #a6a195;
+  --bs-accent: #7cd9bd;
+  --bs-synthetic: #e9b45c;
+  --bs-device-fill: #242320;
+  --bs-device-stroke: #e2ded3;
+  --bs-device-net: #20302c;
+  --bs-route-casing: rgba(10, 10, 9, 0.9);
+  --bs-callout-bg: #0e0e0d;
+  --bs-callout-ink: #f3f1e9;
+  --bs-chip-bg: #1b1b19;
+  --bs-notice-bg: #201c14;
+  --bs-sev-critical: #ff8a7e;
+  --bs-sev-high: #f6aa66;
+  --bs-sev-medium: #e6cd73;
+  --bs-sev-low: #a9c0d6;
+  --bs-sev-info: #bdb8ac;
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: light) {
+  .bld-schematic,
+  .bs {
+    --bs-paper: #f2efe5;
+    --bs-surface: #e9e5d9;
+    --bs-surface-2: #dfdacd;
+    --bs-line: #c9c3b3;
+    --bs-line-soft: #d9d3c4;
+    --bs-line-strong: #6f6a5d;
+    --bs-floor: #f7f4ec;
+    --bs-room: #f1ede1;
+    --bs-room-alt: #ebe5d5;
+    --bs-corridor: #e9e4d6;
+    --bs-riser: #e6dfcd;
+    --bs-room-hover: #e2ddce;
+    --bs-room-active: rgba(29, 106, 87, 0.12);
+    --bs-wall: #6c6759;
+    --bs-wall-strong: #393730;
+    --bs-ink: #1b1b18;
+    --bs-ink-2: #38372f;
+    --bs-ink-3: #5a574c;
+    --bs-accent: #17614f;
+    --bs-synthetic: #7a4d0c;
+    --bs-device-fill: #fbf9f2;
+    --bs-device-stroke: #26251f;
+    --bs-device-net: #e3ece7;
+    --bs-route-casing: rgba(247, 244, 236, 0.92);
+    --bs-callout-bg: #1b1b18;
+    --bs-callout-ink: #f7f4ec;
+    --bs-chip-bg: #f7f4ec;
+    --bs-notice-bg: #f0e7d2;
+    --bs-sev-critical: #a62a20;
+    --bs-sev-high: #9a4a0c;
+    --bs-sev-medium: #7a5a05;
+    --bs-sev-low: #36566f;
+    --bs-sev-info: #55524a;
+    color-scheme: light;
+  }
+}
+
+/* ---------- stage overlay: 3D / Floor plan switch ---------- */
+
+.bld-mode {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 4;
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border, #34332f);
+  border-radius: 6px;
+  background: rgba(15, 15, 14, 0.92);
+  font-family: var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif);
+}
+
+.bld-mode-btn {
+  min-width: 44px;
+  min-height: 36px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-2, #c9c5ba);
+  font: 600 12px/1 var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif);
+  cursor: pointer;
+}
+
+.bld-mode-btn:hover:not(:disabled) {
+  color: var(--text, #f3f1e9);
+  background: rgba(243, 241, 233, 0.07);
+}
+
+.bld-mode-btn[aria-pressed='true'] {
+  background: var(--action, #efece3);
+  color: var(--action-ink, #171715);
+}
+
+.bld-mode-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.bld-stage-canvas .bld-stage-tag {
+  z-index: 3;
+}
+
+@media (max-width: 899px), (pointer: coarse), (max-height: 500px) and (max-width: 950px) {
+  .bld-mode {
+    top: 6px;
+    right: 8px;
+  }
+
+  .bld-mode-btn {
+    min-height: 44px;
+    padding: 0 12px;
+    font-size: 13px;
+  }
+
+  /* The mode switch owns the top-right corner; keep the synthetic tag clear at the bottom-left. */
+  #page .bld-stage--picker .bld-stage-canvas .bld-stage-tag {
+    top: auto;
+    bottom: 4px;
+  }
+}
+
+/* ---------- 2D host inside the stage canvas wrapper ---------- */
+
+.bld-schematic {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 56px 16px 56px;
+  background: var(--bs-paper);
+  color: var(--bs-ink);
+  font-family: var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.bld-schematic:focus-visible {
+  outline: 2px solid var(--focus, #f3f1e9);
+  outline-offset: -3px;
+}
+
+.bld-schematic *,
+.bld-schematic *::before,
+.bld-schematic *::after {
+  box-sizing: border-box;
+}
+
+.bld-mode-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto 14px;
+  padding: 10px 12px;
+  border: 0;
+  border-left: 3px solid var(--bs-synthetic);
+  border-radius: 0 4px 4px 0;
+  background: var(--bs-notice-bg);
+  color: var(--bs-ink);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.bld-mode-notice p {
+  flex: 1 1 220px;
+  margin: 0;
+}
+
+.bld-mode-notice strong {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+.bld-mode-notice button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--bs-line-strong);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--bs-ink);
+  font: 600 12.5px/1.2 var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif);
+  cursor: pointer;
+}
+
+.bld-mode-notice button:hover {
+  background: var(--bs-surface-2);
+}
+
+/* ---------- schematic content ---------- */
+
+.bs {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  color: var(--bs-ink);
+  font-family: var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.bs *,
+.bs *::before,
+.bs *::after {
+  box-sizing: border-box;
+}
+
+.bs-eyebrow {
+  margin: 0;
+  font-family: var(--font-mono, ui-monospace, Menlo, monospace);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--bs-synthetic);
+}
+
+.bs-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--bs-ink);
+  overflow-wrap: anywhere;
+}
+
+.bs-lead {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--bs-ink-3);
+}
+
+.bs-empty {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--bs-ink-3);
+}
+
+/* overview floor directory */
+.bs-overview {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bs-floor-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bs-floor-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 10px;
+  border: 1px solid var(--bs-line);
+  border-radius: 6px;
+  background: var(--bs-surface);
+  color: var(--bs-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bs-floor-btn:hover {
+  border-color: var(--bs-line-strong);
+  background: var(--bs-surface-2);
+}
+
+.bs-floor-btn.has-route {
+  border-left: 3px solid var(--bs-synthetic);
+}
+
+.bs-floor-code {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 38px;
+  padding: 2px 6px;
+  border: 1px solid var(--bs-line);
+  border-radius: 4px;
+  font-family: var(--font-mono, ui-monospace, Menlo, monospace);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--bs-ink-2);
+}
+
+.bs-floor-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.bs-floor-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--bs-ink);
+  overflow-wrap: anywhere;
+}
+
+.bs-floor-meta {
+  font-family: var(--font-mono, ui-monospace, Menlo, monospace);
+  font-size: 10px;
+  color: var(--bs-ink-3);
+}
+
+.bs-floor-route {
+  flex: none;
+  padding: 2px 5px;
+  border: 1px dashed currentColor;
+  border-radius: 4px;
+  color: var(--bs-synthetic);
+  font-family: var(--font-mono, ui-monospace, Menlo, monospace);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* floor plan */
+.bs-plan-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bs-plan-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bs-room-context {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--bs-ink-2);
+}
+
+.bs-room-context-label {
+  margin-right: 4px;
+  color: var(--bs-accent);
+  font-family: var(--font-mono, ui-monospace, Menlo, monospace);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.bs-plan-frame {
+  width: 100%;
+  padding: clamp(6px, 1.4vw, 12px);
+  border: 1px solid var(--bs-line);
+  border-radius: 6px;
+  background: var(--bs-surface);
+}
+
+.bs-plan {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 52vh;
+  overflow: visible;
+}
+
+.bs-floor {
+  fill: var(--bs-floor);
+  stroke: var(--bs-wall-strong);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.bs-room {
+  fill: var(--bs-room);
+  stroke: none;
+  cursor: pointer;
+}
+
+.bs-room--corridor {
+  fill: var(--bs-corridor);
+}
+
+.bs-room--riser {
+  fill: var(--bs-riser);
+}
+
+.bs-room--equipment,
+.bs-room--storage {
+  fill: var(--bs-room-alt);
+}
+
+.bs-room:hover {
+  fill: var(--bs-room-hover);
+}
+
+.bs-room.is-current {
+  fill: var(--bs-room-active);
+}
+
+.bs-walls {
+  fill: none;
+  stroke: var(--bs-wall);
+  stroke-width: 1.5;
+  stroke-linecap: square;
+}
+
+.bs-room-outline {
+  fill: none;
+  stroke: var(--bs-accent);
+  stroke-width: 2.2;
+  stroke-linejoin: round;
+}
+
+.bs-room-label {
+  fill: var(--bs-ink-2);
+  font-family: var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  user-select: none;
+}
+
+.bs-route-casing {
+  fill: none;
+  stroke: var(--bs-route-casing);
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.bs-route {
+  fill: none;
+  stroke-width: 2.6;
+  stroke-dasharray: 6 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.bs-route--critical {
+  stroke: var(--bs-sev-critical);
+}
+
+.bs-route--high {
+  stroke: var(--bs-sev-high);
+}
+
+.bs-route--medium {
+  stroke: var(--bs-sev-medium);
+}
+
+.bs-route--low {
+  stroke: var(--bs-sev-low);
+}
+
+.bs-route--info {
+  stroke: var(--bs-sev-info);
+}
+
+.bs-device {
+  cursor: pointer;
+}
+
+.bs-symbol {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.bs-hit {
+  fill: transparent;
+  stroke: none;
+}
+
+.bs-device-shape {
+  fill: var(--bs-device-fill);
+  stroke: var(--bs-device-stroke);
+  stroke-width: 1.6;
+}
+
+.bs-device--switch .bs-device-shape,
+.bs-device--router .bs-device-shape,
+.bs-device--ap .bs-device-shape {
+  fill: var(--bs-device-net);
+}
+
+.bs-device--ap .bs-device-shape {
+  fill: var(--bs-device-fill);
+}
+
+.bs-device-detail {
+  fill: none;
+  stroke: var(--bs-device-stroke);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+
+.bs-device.is-hop .bs-device-shape {
+  stroke: var(--bs-synthetic);
+}
+
+.bs-hop-ring {
+  fill: none;
+  stroke: var(--bs-synthetic);
+  stroke-width: 1.4;
+  stroke-dasharray: 2.5 2.5;
+}
+
+.bs-select-ring {
+  fill: none;
+  stroke: var(--bs-accent);
+  stroke-width: 2.6;
+}
+
+.bs-callout rect {
+  fill: var(--bs-callout-bg);
+  stroke: var(--bs-accent);
+  stroke-width: 1;
+}
+
+.bs-callout text {
+  fill: var(--bs-callout-ink);
+  font-family: var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* native HTML controls: rooms + selected room's devices */
+.bs-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.bs-picker-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bs-picker-title {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+  color: var(--bs-ink-3);
+  font-family: var(--font-mono, ui-monospace, Menlo, monospace);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.bs-picker-count {
+  font-weight: 500;
+}
+
+.bs-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bs-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--bs-line);
+  border-radius: 6px;
+  background: var(--bs-chip-bg);
+  color: var(--bs-ink);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bs-chip:hover {
+  border-color: var(--bs-line-strong);
+  background: var(--bs-surface-2);
+}
+
+.bs-chip.is-current {
+  border-color: var(--bs-accent);
+  background: var(--bs-room-active);
+  box-shadow: inset 3px 0 0 var(--bs-accent);
+}
+
+.bs-chip-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.bs-chip-meta {
+  flex: none;
+  color: var(--bs-ink-3);
+  font-family: var(--font-mono, ui-monospace, Menlo, monospace);
+  font-size: 10px;
+}
+
+.bs-chip--device .bs-chip-meta {
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* route legend + logical hop list */
+.bs-route-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--bs-line);
+  border-left: 3px solid var(--bs-synthetic);
+  border-radius: 6px;
+  background: var(--bs-surface);
+}
+
+.bs-route-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--bs-ink);
+}
+
+.bs-swatch {
+  display: inline-block;
+  flex: none;
+  width: 22px;
+  height: 0;
+  border-top: 3px dashed var(--bs-sev-info);
+}
+
+.bs-swatch--critical {
+  border-color: var(--bs-sev-critical);
+}
+
+.bs-swatch--high {
+  border-color: var(--bs-sev-high);
+}
+
+.bs-swatch--medium {
+  border-color: var(--bs-sev-medium);
+}
+
+.bs-swatch--low {
+  border-color: var(--bs-sev-low);
+}
+
+.bs-swatch--info {
+  border-color: var(--bs-sev-info);
+}
+
+.bs-sev {
+  margin-left: auto;
+  padding: 2px 5px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font-family: var(--font-mono, ui-monospace, Menlo, monospace);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.bs-sev--critical {
+  color: var(--bs-sev-critical);
+}
+
+.bs-sev--high {
+  color: var(--bs-sev-high);
+}
+
+.bs-sev--medium {
+  color: var(--bs-sev-medium);
+}
+
+.bs-sev--low {
+  color: var(--bs-sev-low);
+}
+
+.bs-sev--info {
+  color: var(--bs-sev-info);
+}
+
+.bs-route-note,
+.bs-continuation,
+.bs-route-empty {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--bs-ink-2);
+}
+
+.bs-continuation {
+  color: var(--bs-ink);
+  font-weight: 600;
+}
+
+.bs-hops-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin: 4px 0 0;
+  color: var(--bs-ink-3);
+  font-family: var(--font-mono, ui-monospace, Menlo, monospace);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.bs-hops-sub {
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.bs-hops {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bs-hops li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 3px 0;
+  border-top: 1px solid var(--bs-line-soft);
+  font-size: 12px;
+  color: var(--bs-ink-2);
+}
+
+.bs-hops li:first-child {
+  border-top: 0;
+}
+
+.bs-hop-floor {
+  flex: none;
+  min-width: 24px;
+  color: var(--bs-accent);
+  font-family: var(--font-mono, ui-monospace, Menlo, monospace);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.bs-hop-name {
+  font-weight: 600;
+  color: var(--bs-ink);
+}
+
+.bs-hop-room {
+  margin-left: auto;
+  color: var(--bs-ink-3);
+  font-size: 11px;
+  text-align: right;
+}
+
+/* compact phones/tablets: the schematic flows with the page; touch targets stay 44 px+ */
+@media (max-width: 899px), (pointer: coarse), (max-height: 500px) and (max-width: 950px) {
+  #page .bld-stage--schematic {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 0;
+  }
+
+  #page .bld-stage--schematic .bld-stage-rail {
+    order: 1;
+    flex: none;
+  }
+
+  #page .bld-stage--schematic .bld-stage-canvas {
+    order: 2;
+    flex: none;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    overflow: visible;
+  }
+
+  #page .bld-stage--schematic .bld-schematic {
+    position: static;
+    inset: auto;
+    overflow: visible;
+    padding: 54px 12px 58px;
+  }
+
+  .bs-plan {
+    max-height: none;
+  }
+}
+
+/* narrow phones: hide SVG micro-labels, enlarge symbols and route marks, keep HTML chips primary */
+@media (max-width: 599px) {
+  .bs-room-label,
+  .bs-callout {
+    display: none;
+  }
+
+  .bs-symbol {
+    transform: scale(1.25);
+  }
+
+  .bs-route {
+    stroke-width: 3.2;
+    stroke-dasharray: 5 3.5;
+  }
+
+  .bs-route-casing {
+    stroke-width: 7;
+  }
+
+  .bs-room-outline {
+    stroke-width: 3;
+  }
+
+  .bs-floor-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bs-floor-route {
+    white-space: normal;
+    text-align: right;
+  }
+
+  .bs-title {
+    font-size: 17px;
+  }
+
+  .bs-hop-room {
+    display: none;
+  }
+}
+
+/* short landscape phones: stage stays in the viewport and the schematic scrolls inside it */
+@media (max-height: 500px) and (max-width: 950px) and (orientation: landscape) {
+  #page .bld-stage--schematic {
+    height: 100%;
+    max-height: calc(100dvh - var(--topbar-h));
+    overflow: hidden;
+  }
+
+  #page .bld-stage--schematic .bld-stage-canvas {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  #page .bld-stage--schematic .bld-schematic {
+    overflow: visible;
+    padding-bottom: 54px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bld-mode-btn,
+  .bs-floor-btn,
+  .bs-chip {
+    transition: none;
+  }
+}
