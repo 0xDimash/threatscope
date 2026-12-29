@@ -1,8 +1,10 @@
 # Thesis figures
 
 How to regenerate every figure of the thesis from the running app. Nothing here needs a
-screenshot tool: the app exports the files itself, from Settings → **Figures**. That section is
-only rendered while a room is open (`main.ts` passes the figure tools only when `active` is set).
+screenshot tool: the app exports the files itself. Room figure tools are under Settings →
+**Figures**, only rendered while a room is open (`main.ts` passes the figure tools only when
+`active` is set). The synthetic office floor vector is exported directly from Building →
+**Floor plan** → **Download floor SVG** after choosing a floor.
 
 ![Example: scene + HUD in figure mode](examples/threatscope-room-scene-hud-2400x1350-20261125-1754.png)
 
