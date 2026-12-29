@@ -1,0 +1,59 @@
+/* Standalone accessible language selector for later shell/settings integration. */
+.ts-lang {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--text, #f3f1e9);
+  font-family: var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
+  font-size: 12px;
+  line-height: 1.25;
+}
+
+.ts-lang-label {
+  color: var(--text-3, #a6a195);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.ts-lang-select {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid var(--border, #34332f);
+  border-radius: var(--radius-sm, 4px);
+  background: var(--surface-1, #1c1c1a);
+  color: var(--text, #f3f1e9);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ts-lang-select:hover {
+  border-color: var(--border-strong, #7a756b);
+}
+
+.ts-lang-select:focus-visible {
+  outline: 2px solid var(--focus, #f3f1e9);
+  outline-offset: 2px;
+}
+
+.ts-lang-select:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+/* Same compact breakpoint as the shell; touch target grows to 44 px on phones. */
+@media (max-width: 899px), (max-height: 500px) and (max-width: 950px) {
+  .ts-lang-select {
+    min-height: 44px;
+  }
+}
