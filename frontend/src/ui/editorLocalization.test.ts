@@ -843,6 +843,13 @@ for (const locale of ['en', 'ru', 'kk'] as const) {
   recordButton(modal, 'rack-keep').click();
   one(modal, '.room-move').click();
   check(`${locale} move mode activates and shows local help`, grid.classList.contains('is-moving') && !one(modal, '.room-cancel-move').hidden);
+  eq(one(modal, '.room-cancel-move').textContent, editorTranslate(locale, 'actions.cancelMove'), `${locale} cancel move control label`);
+  if (locale === 'ru') {
+    check(
+      'RU move guide quotes the actual cancel move control',
+      one(modal, '.room-grid-guide').textContent.includes(`«${one(modal, '.room-cancel-move').textContent}»`),
+    );
+  }
   eq(one(modal, '.room-grid-guide').textContent, editorTranslate(locale, 'grid.guideMove'), `${locale} move guide`);
   panel.emit('keydown', { key: 'Escape' });
   check(`${locale} Escape cancels move and keeps record selected`, !grid.classList.contains('is-moving') && one(modal, '.room-cancel-move').hidden);

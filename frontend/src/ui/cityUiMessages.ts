@@ -226,7 +226,7 @@ export const cityRu: Record<CityMessageKey, Message> = {
   'city.mapAria':
     'Изометрическая карта вымышленного кампуса Northspar: {buildings} зданий. Дуги показывают логические связи авторских синтетических событий, а не наблюдаемые маршруты. Выберите здание для осмотра.',
   'city.shownEvents': 'Показано {visible} из {total} синтетических событий',
-  'city.noMatches': 'Нет синтетических событий под этот фильтр',
+  'city.noMatches': 'Нет синтетических событий по этому фильтру',
   'city.reset': 'Сбросить вид',
   'city.stageHint': 'Выберите здание.',
   'city.legend': 'Легенда',
@@ -260,9 +260,9 @@ export const cityRu: Record<CityMessageKey, Message> = {
     'Выбрано. Нажмите Enter или Пробел, чтобы вернуться к индексу кампуса.',
   'city.ariaInspect': 'Нажмите Enter или Пробел, чтобы осмотреть.',
   'city.buildingAria':
-    '{name}, вымышленное здание: {kind}, {floors}, {events} затрагивают это здание. {action}',
+    '{name}, вымышленное здание: {kind}, {floors}. События, затрагивающие здание: {events}. {action}',
   'city.inspectBuildingAria':
-    'Осмотреть {name}, вымышленное здание: {kind}, {floors}, {events} затрагивают его.',
+    'Осмотреть {name}, вымышленное здание: {kind}, {floors}. События, затрагивающие здание: {events}.',
   'city.campusIndex': 'Индекс кампуса',
   'city.campusIndexSummary':
     'Выберите здание, чтобы осмотреть его авторские этажи и синтетические события.',
@@ -294,7 +294,7 @@ export const cityRu: Record<CityMessageKey, Message> = {
   'city.announce.selectionClearedIndex':
     'Выделение здания снято. Показан индекс кампуса.',
   'city.announce.buildingSelected':
-    '{name} выбрано. {events} затрагивают это здание из {visible} показанных.',
+    '{name} выбрано. События, затрагивающие здание: {events} из {visible} показанных.',
   'city.announce.linkCleared': 'Фокус связи {id} снят.',
   'city.announce.linkSelected':
     '{id} выбрано: событие «{category}» в {time}, {source} → {target}. {target} показано в инспекторе.',

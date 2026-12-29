@@ -565,11 +565,20 @@ export function evidenceFloorOrder(model: BuildingModel, hopIds: readonly string
   return ordered;
 }
 
+export type ContinuationDescriptor =
+  | { readonly kind: 'up' | 'down' | 'to'; readonly floor: string }
+  | { readonly kind: 'arrives'; readonly floor: string }
+  | { readonly kind: 'from-to'; readonly from: string; readonly to: string };
+
 /**
- * Continuation wording for a cross-floor route on `floor`. Returns null for a floor that is not
- * part of the hop order or when the route stays on one floor. Never invents intermediate floors.
+ * Typed continuation meaning for a cross-floor route on `floor`. Returns null for a floor that is
+ * not part of the hop order or when the route stays on one floor. Never invents intermediate floors.
  */
-export function continuationLabel(model: BuildingModel, hopIds: readonly string[], floor: BuildingFloor): string | null {
+export function continuationDescriptor(
+  model: BuildingModel,
+  hopIds: readonly string[],
+  floor: BuildingFloor,
+): ContinuationDescriptor | null {
   const floors = evidenceFloorOrder(model, hopIds);
   const index = floors.findIndex((candidate) => candidate.id === floor.id);
   if (index < 0 || floors.length < 2) return null;
@@ -577,16 +586,28 @@ export function continuationLabel(model: BuildingModel, hopIds: readonly string[
   const after = floors.slice(index + 1);
   if (after.length > 0 && before.length === 0) {
     const destination = after[after.length - 1];
-    const direction = destination.level > floor.level ? 'up' : destination.level < floor.level ? 'down' : '';
-    return `Continues ${direction ? `${direction} ` : ''}to ${destination.shortName} via riser`;
+    const kind = destination.level > floor.level ? 'up' : destination.level < floor.level ? 'down' : 'to';
+    return { kind, floor: destination.shortName };
   }
   if (before.length > 0 && after.length === 0) {
     const origin = before[0];
-    return `Arrives from ${origin.shortName} via riser`;
+    return { kind: 'arrives', floor: origin.shortName };
   }
   const origin = before[0];
   const destination = after[after.length - 1];
-  return `Continues from ${origin.shortName} to ${destination.shortName} via riser`;
+  return { kind: 'from-to', from: origin.shortName, to: destination.shortName };
+}
+
+/** Canonical EN continuation wording used by the print export. */
+export function continuationLabel(model: BuildingModel, hopIds: readonly string[], floor: BuildingFloor): string | null {
+  const descriptor = continuationDescriptor(model, hopIds, floor);
+  if (!descriptor) return null;
+  if (descriptor.kind === 'from-to') {
+    return `Continues from ${descriptor.from} to ${descriptor.to} via riser`;
+  }
+  if (descriptor.kind === 'arrives') return `Arrives from ${descriptor.floor} via riser`;
+  const direction = descriptor.kind === 'to' ? '' : `${descriptor.kind} `;
+  return `Continues ${direction}to ${descriptor.floor} via riser`;
 }
 
 /** World-y band used for one floor; identical to the 3D scene's floor scoping. */

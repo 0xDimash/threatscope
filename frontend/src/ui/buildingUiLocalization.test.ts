@@ -13,6 +13,7 @@ import {
   buildingEventLabel,
   buildingFallback,
   buildingPickCopy,
+  buildingSeverityLabel,
   buildingT,
   buildingViewCopy,
   type BuildingMessageKey,
@@ -78,6 +79,20 @@ eq(buildingCount('device', 2, 'kk'), '2 құрылғы', 'KK devices');
 eq(buildingCount('event', 3, 'ru'), '3 события', 'RU few events');
 eq(buildingCount('result', 1, 'kk'), '1 нәтиже', 'KK one result');
 eq(buildingT('discovery.quickMore', { count: 1234 }, 'en'), '+1,234 more — search to narrow.', 'EN Intl number formatting');
+eq(buildingT('discovery.unavailable', { kind: 'Комната', title: 'Переговорная' }, 'ru'), 'В этой сборке сцены недоступно: Комната Переговорная.', 'RU discovery unavailable keeps kind/title without gender mismatch');
+eq(buildingT('discovery.unavailable', { kind: 'Room', title: 'Meeting' }, 'en'), 'Room Meeting is not available from this scene build.', 'EN discovery unavailable unchanged');
+eq(buildingT('discovery.unavailable', { kind: 'Бөлме', title: 'Жиналыс' }, 'kk'), 'Бөлме Жиналыс бұл сахна жинағында қолжетімсіз.', 'KK discovery unavailable keeps raw kind/title');
+
+// Localized 2D presentation keeps raw floor codes and unknown severity values.
+eq(buildingT('schematics.continuationUp', { floor: 'L2' }, 'en'), 'Continues up to L2 via riser', 'EN continuation up keeps floor code');
+eq(buildingT('schematics.continuationUp', { floor: 'L2' }, 'ru'), 'Продолжается вверх до L2 по стояку', 'RU continuation up keeps floor code');
+eq(buildingT('schematics.continuationDown', { floor: 'L0' }, 'kk'), 'Тік баған арқылы төмен қарай L0 қабатына дейін жалғасады', 'KK continuation down keeps floor code');
+eq(buildingT('schematics.continuationFromTo', { from: 'L9', to: 'L0' }, 'ru'), 'Продолжается с L9 до L0 по стояку', 'RU continuation from-to keeps floor codes');
+eq(buildingT('schematics.continuationArrives', { floor: 'L9' }, 'kk'), 'Тік баған арқылы L9 қабатынан келеді', 'KK continuation arrives keeps floor code');
+eq(buildingSeverityLabel('high', 'en'), 'High', 'EN known severity localized');
+eq(buildingSeverityLabel('high', 'ru'), 'Высокая', 'RU known high severity localized');
+eq(buildingSeverityLabel('critical', 'kk'), 'Сыни', 'KK known critical severity localized');
+eq(buildingSeverityLabel('custom-level', 'ru'), 'custom-level', 'Unknown severity stays raw');
 check('RU and KK differ from EN on page/schematic copy', buildingT('schematics.routeNote', undefined, 'ru') !== buildingT('schematics.routeNote', undefined, 'en') && buildingT('schematics.routeNote', undefined, 'kk') !== buildingT('schematics.routeNote', undefined, 'en'));
 
 // 40-floor tower: L0/L19/L39 raw IDs/names survive localized pick/view copy.
@@ -146,6 +161,7 @@ for (const [name, source] of [
 check('picker subscribes with local helper and keeps native floor options raw', picker.includes("from './buildingUiMessages'") && picker.includes('option.value = floor.id') && !picker.includes("'Whole building'") && !picker.includes('Could not switch the view.'));
 check('discovery localizes controls/empty/live copy and keeps raw model options', discovery.includes("from './buildingUiMessages'") && discovery.includes('option.value = floor.id') && !discovery.includes("'Find in building'") && !discovery.includes('Search floors, rooms and devices'));
 check('schematic localizes 2D/export/evidence UI and keeps raw names', schematic.includes("from './buildingUiMessages'") && !schematic.includes('Download floor SVG') && !schematic.includes('not observed telemetry and not a causal path') && schematic.includes('esc(room.name)') && schematic.includes('esc(device.name)'));
+check('schematic localizes continuation wording and known severity, keeping raw fallbacks', schematic.includes('continuationDescriptor(model, evidence.hopIds, floor)') && schematic.includes("'schematics.continuationUp'") && schematic.includes('buildingSeverityLabel(evidence.severity)') && !schematic.includes('${esc(evidence.severity)}'));
 check('page has no old English static building captions', !page.includes("'Synthetic office controls'") && !page.includes('Loading synthetic office') && !page.includes("'Whole building'") && !page.includes('Selected device:'));
 check('page locale repaint updates copy without resetting view/pick/evidence', (() => {
   const start = page.indexOf('function applyLocale');

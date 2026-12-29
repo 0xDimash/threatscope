@@ -86,6 +86,23 @@ eq(editorTranslate('ru', 'selection.note.stale', { id: 'asset-missing-<x>' }), '
 eq(editorTranslate('kk', 'space.pushConflict', { title: 'HQ «Lab» <02> & Co' }), '«HQ «Lab» <02> & Co» серверде бар. Сервер көшірмесі көрсетілді.', 'raw title stays unchanged in KK');
 eq(editorTranslate('en', 'undo.removed', { kind: componentKindLabel('switch', 'en'), id: 'switch-17' }), 'Removed Switch (switch-17).', 'EN undo message uses localized kind and raw id');
 
+// Move-mode guides quote the real cancel button; KK cancellation says stopped, not failed.
+const ruCancelMove = editorTranslate('ru', 'actions.cancelMove');
+eq(ruCancelMove, 'Отменить перемещение', 'RU cancel-move button label');
+for (const key of ['grid.guideMove', 'selection.note.moving', 'status.moveMode'] as const) {
+  const text = editorTranslate('ru', key);
+  check(
+    `RU ${key} quotes the actual cancel-move button`,
+    text.includes(`«${ruCancelMove}»`) && !text.includes('«Отмена перемещения»'),
+    text,
+  );
+}
+eq(
+  editorTranslate('kk', 'status.moveCancelled'),
+  'Жылжыту тоқтатылды. Құрылғы бастапқы позициясында қалады.',
+  'KK move-cancelled status says stopped and keeps position',
+);
+
 // Number/plural formatting via Intl and EN fallback for unknown locales.
 const groupedRu = new Intl.NumberFormat('ru').format(1234);
 eq(editorTranslate('ru', 'deviceCount', { count: 1234 }), `${groupedRu} устройства`, 'RU count uses Intl and few form');
