@@ -2,36 +2,132 @@
 
 > Development of an Interactive 3D Platform for Cybersecurity Threat Visualization and Analysis
 
-**Live project: [threatscope.dpdns.org](https://threatscope.dpdns.org)** ·
-[Open the app](https://app.threatscope.dpdns.org) ·
-[Watch the demo](https://app.threatscope.dpdns.org/?replay=demo#/space/room)
+**Live public product:** [Landing site](https://threatscope.dpdns.org) ·
+[App](https://app.threatscope.dpdns.org) ·
+[Recorded Room Demo](https://app.threatscope.dpdns.org/?replay=demo#/space/room)
 
-Real diploma project (replaces the `threat-3d-mvp` prototype). The MVP proved the 3D idea;
-this repository is the actual product: real data ingestion, a backend with an event store,
-and a maintainable 3D frontend.
+**Current app release: v0.12.1** (also shown in the app sidebar and **Settings → What's new**;
+full history in [`CHANGELOG.md`](CHANGELOG.md)).
 
-**Status:** phase 1 — contract, skeleton, SQLite, synthetic feed running end to end. Real
-ingestion (Zeek / Suricata / syslog) is next.
+ThreatScope 3D is a student diploma prototype and public demo, not a production detection
+service. It combines a browser workspace, a recorded synthetic Room replay, a fictional synthetic
+office building, local browser-only log review, and a local setup guide for the repository's
+MCP server and skills. The FastAPI backend, SQLite store, parsers, risk engine and network map
+support local synthetic development; Live/History modes and write actions need that local
+backend. No real telemetry, production auth hardening or universal detection is claimed.
 
----
+## Public routes
 
-## Project showcase
+| Address | Page | What it is |
+|---|---|---|
+| <https://app.threatscope.dpdns.org/#/> | Workspace | Saved spaces, backend status, optional **Guide**, tool cards, Settings |
+| <https://app.threatscope.dpdns.org/?replay=demo#/space/room> | Recorded Room Demo | Bundled offline synthetic replay, HUD, timeline, asset card, network map |
+| <https://app.threatscope.dpdns.org/?replay=demo&at=40#/space/room> | Recorded Room Demo (paused) | Opens paused at the relative offset of 40 s (`&at=<seconds>`) |
+| <https://app.threatscope.dpdns.org/#/building> | Office building | Fictional **Aster Tower** (default) or **Meridian House**, 3D and Floor plan views |
+| <https://app.threatscope.dpdns.org/#/logs> | Logs | Local browser-memory preview of supported log files and the synthetic sample |
+| <https://app.threatscope.dpdns.org/#/ai> | AI workspace | Read-only setup guide for the local stdio MCP server and skills |
 
-[![The ThreatScope 3D room: white arcs run from an uplink ring to a server rack and a storage box](showcase/public/media/og.jpg)](showcase/)
+A 5–8 minute read-only diploma walkthrough with current UI labels, keyboard options and warnings
+is in [`docs/demo-walkthrough.md`](docs/demo-walkthrough.md).
 
-[`showcase/`](showcase/) is a small static website that presents the project: what it does, the
-design case study, how it is built, and which features work today, are in review or are planned.
-Its captures come from the app running locally on synthetic data.
+## What the current app includes
 
-[Open the live demo](https://app.threatscope.dpdns.org/?replay=demo#/space/room) ·
-[Preview and build instructions](showcase/README.md)
+### Recorded Room Demo
 
-To run the showcase locally (Node 20+), then open <http://localhost:5190>:
+The Room's **Demo** mode (or `?replay=demo#/space/room`) plays the bundled `defence-demo` fixture:
+**39 events** from 2026-03-12 09:00:01–09:01:00 UTC, sensor `demo-scenario`, covered by the
+**SIMULATED · DEMO** badge. It runs offline, is not stored in the backend and cannot be looked up
+by MCP. It is a recorded synthetic fixture, not live detection; it is separate from the Building
+fixtures and from the separate `ransomware-municipal` simulator scenario. **History** windows
+(5m/15m/1h/24h) and **Live** need a local backend.
+
+### Synthetic office building
+
+The **Building** route is explicitly tagged **Synthetic · not live telemetry** and makes no
+backend or live-feed calls. The default fictional model is **Aster Tower**: **10 floors, 60
+rooms, 67 devices, 66 modeled cable links** and four synthetic fixture events. The original
+fictional **Meridian House** (3 floors, 62 devices, four fixtures) remains selectable as the
+**Synthetic model** alternative. Both are invented; no real facility plans, real inventory or
+telemetry are used.
+
+The **3D / Floor plan** switch shows the same fictional model, selection and explicit synthetic
+evidence fixture in both views. If WebGL is unavailable or the 3D view fails, the floor plan
+opens without WebGL and keeps the context. The floor plan's **Download floor SVG** action (in a
+focused floor or room) is a canonical synthetic export: fictional geometry, generic device
+symbols, only depicted floor-level modeled segments and text-only cross-floor continuation,
+with no network or storage call and no raw records, internal IDs or real telemetry.
+
+In the Room's network map, **Physical** lines show recorded cables and **Logical** lines show
+recorded conversations; an event's highlighted path is a **calculated likely path** over those
+recorded links, not an observed path. In Building, highlighted fixture routes are explicit
+fictional modeled cable paths. Neither is real observed telemetry, and neither is proof of
+causation. Imported logs remain separate and do not establish physical incident movement.
+
+### Local Logs (`#/logs`)
+
+The Logs route is a **local browser-memory preview**, not server ingest. It accepts supported
+normalized contract JSON, Suricata `eve.json` alert rows, Zeek `notice.log` TSV notices and
+Syslog RFC 5424 (not RFC 3164, CSV, Zeek conn/dns or Zeek JSON), up to **2 MiB**, **5,000
+records** and **16,384 characters per line**. Files and records are never uploaded, stored,
+sent to the scene or database, or used to change risk scores; leaving the page or **Discard
+results** clears them. Asset matching uses only inventory already cached in the session by an
+opened Room, and opening `#/logs` directly makes no backend request.
+
+Review offers filters (source severity, event type, source format, asset link) and a fixed
+**200-row** page with **Previous / Next** controls above and below the list. The explicit
+**Download redacted summary (JSON)** action creates a fixed-schema, counts-only local file
+(`threatscope-log-summary.json`) covering all unique imported records regardless of filter or
+page: no raw records, hosts, IPs, asset names, filenames, paths or times. Counts may still be
+sensitive if shared.
+
+Other current-room exports — **Scene PNG**, **Scene + HUD PNG**, **State JSON (not
+redacted)…**, and the on-screen **Timeline SVG** if shown — are **not redacted** and may contain
+room identifiers, device names, backend state and visible events. State JSON requires explicit
+confirmation and may call read-only `/api/state` plus selected asset risk; cancelling makes no
+request. The standalone safe vectors are the Building **floor SVG** and the Room **Synthetic
+timeline SVG** (offered under **Settings → Figures** only while the exact bundled Demo is
+loaded, never in Live or History). The timeline export is a canonical fixture-only, print-ready
+SVG with relative offsets, timeline filters not applied, and the label **Fictional recorded
+demo · not observed telemetry**; it requires an explicit click and contains no raw records,
+event IDs, hosts or real telemetry.
+
+### AI / Skills / MCP workspace (`#/ai`)
+
+The AI workspace is a **local setup guide and clipboard helper only** — it is not connected to
+an AI service or MCP server, cannot start the local stdio server, makes no network request, runs
+no commands, and stores no settings. It documents the repository's local Python stdio MCP
+package in [`mcp-server/`](mcp-server/) and four Agent Skills (`threatscope-triage`,
+`threatscope-investigate`, `threatscope-report`, `threatscope-record-fix`).
+
+Setup snippets target an external client on the same computer with the loopback API
+`http://127.0.0.1:8000` and `THREATSCOPE_ALLOW_CHANGES=false`. Use a privately configured local
+`INGEST_TOKEN`, a separate local synthetic database via `DATABASE_URL`, `AI_ANALYSIS=false make
+backend`, and demo data only — never production or real records. No token values are shown and
+the workspace never enables writes. The three write tools stay off by default; analysis uses
+built-in rules unless optional backend AI analysis is enabled separately. An external AI client
+has its own pricing and data policies, and data it reads can leave your network; no universal
+detection is claimed. Recorded Demo events are not stored, so MCP lookups cannot find them.
+Details: [`mcp-server/README.md`](mcp-server/README.md).
+
+## Historical prototype and showcase
+
+This repository replaced the earlier `threat-3d-mvp` prototype. The [`showcase/`](showcase/)
+directory is a **historical static project showcase** whose facts and captures were checked at
+`b94365a` on 23 December 2026; its older city-model view, feature status lists and test counts
+are historical and do not describe the current product. See
+[`showcase/README.md`](showcase/README.md) for that historical site.
+
+The current public landing site lives in [`landing/`](landing/): a separate static Vite +
+TypeScript + Three.js site (English, Russian and Kazakh, no API calls) served at
+<https://threatscope.dpdns.org>. It is not the application and is separate from `frontend/`.
+Local preview and build instructions are in [`landing/README.md`](landing/README.md):
 
 ```bash
-cd showcase
+cd landing
 npm install
-npm run dev
+npm run dev     # http://localhost:5180
+npm test
+npm run build
 ```
 
 ---
@@ -53,22 +149,25 @@ between the three areas.
 
 ## Architecture (one paragraph)
 
-Browser (Three.js/Vite) ⇄ REST + WebSocket ⇄ FastAPI backend ⇄ SQLite (single file).
-A parser layer normalises heterogeneous security feeds (Zeek, Suricata, syslog, Windows Event,
-CSV/JSON) into a single **`SecurityEvent`** contract; a service layer enriches it (severity,
-MITRE ATT&CK technique, asset mapping, risk score); the API streams events to the frontend,
-which renders them as animated attack arcs on a 3D city model.
+Browser (Vite + TypeScript + Three.js) ⇄ REST + WebSocket ⇄ FastAPI backend ⇄ SQLite (single
+file). A parser layer normalises heterogeneous security feeds (Zeek, Suricata, syslog, Windows
+Event, CSV/JSON) into a single **`SecurityEvent`** contract; a service layer enriches it
+(severity, MITRE ATT&CK technique, asset mapping, risk score); the API streams events to the
+frontend, which renders them in the Room 3D/network-map/timeline views and the synthetic office.
+The browser can also run the bundled recorded Demo, fictional office, local Logs preview and AI
+guide without a backend; Live/History, saved-space writes, device/CVE changes and ingest need a
+local backend.
 
 ```
  ┌────────────┐   REST/WS    ┌──────────────┐   SQL   ┌───────────────────┐
  │  frontend  │ ───────────▶ │   backend    │ ──────▶ │  SQLite            │
- │  (Three.js)│ ◀─────────── │  (FastAPI)   │         │  backend/data/*.db │
- └────────────┘              └──────┬───────┘         └───────────────────┘
-                                    │ ingest
+ │  (Vite/TS/ │ ◀─────────── │  (FastAPI)   │         │  backend/data/*.db │
+ │  Three.js) │              └──────┬───────┘         └───────────────────┘
+ └────────────┘                     │ ingest
                               ┌─────▼──────┐
                               │ parsers    │ ◀── Zeek / Suricata / syslog /
                               │ normalise  │     Windows Event / CSV / JSON
-                              └────────────┘ ◀── simulator/ (demo feed)
+                              └────────────┘ ◀── simulator/ (synthetic feed)
 ```
 
 Full detail: [`docs/architecture.md`](docs/architecture.md) ·
@@ -76,7 +175,8 @@ Stack decision: [`docs/adr/0001-stack.md`](docs/adr/0001-stack.md), [`0002-sqlit
 Shared data contract: [`docs/api-contract.md`](docs/api-contract.md) ·
 Contract fixtures: [`contract/`](contract/) ·
 How we work in parallel: [`docs/parallel-work.md`](docs/parallel-work.md) ·
-Current backlog: [`docs/backlog.md`](docs/backlog.md)
+Current backlog: [`docs/backlog.md`](docs/backlog.md) ·
+Changelog: [`CHANGELOG.md`](CHANGELOG.md)
 
 ---
 
@@ -84,56 +184,113 @@ Current backlog: [`docs/backlog.md`](docs/backlog.md)
 
 ```
 threatscope/
-├── frontend/        # Vite + TypeScript + Three.js 3D UI
+├── frontend/        # Vite + TypeScript + Three.js app: Workspace, Room, Building, Logs, AI
 ├── backend/         # FastAPI: API, ingestion, risk engine, SQLite file
-├── mcp-server/      # MCP server and skills, so AI tools can use ThreatScope
-├── simulator/       # synthetic attack feed for demos & tests
+├── landing/         # Current public static landing site (threatscope.dpdns.org)
+├── mcp-server/      # Local stdio MCP server and four Agent Skills
+├── simulator/       # Synthetic feed and recorded demo fixtures
 ├── infra/           # docker-compose, Dockerfiles
 ├── contract/        # executable fixtures shared by backend and frontend
-├── showcase/        # static website that presents the project
-├── docs/            # architecture, threat model, API contract, ADRs, backlog
+├── data/            # Synthetic asset inventory and shipped CVE data
+├── showcase/        # Historical static project showcase (not current product)
+├── docs/            # architecture, threat model, API contract, ADRs, design, backlog
 ├── .github/         # PR template, CI
 └── Makefile         # one-liners for the whole team
 ```
 
 ---
 
-## Getting started
+## Getting started (local development)
 
-Prerequisites: Node 20+, Python 3.9+, Docker Desktop (optional).
+No local setup is needed to view the public app, landing site or bundled synthetic walkthrough.
+Use the live links at the top. The commands below are for running and checking the code locally;
+they do not deploy anything.
 
-```bash
-git clone git@github.com:0xDimash/threatscope.git
-cd threatscope
-cp .env.example .env
-# Set INGEST_TOKEN in .env (required for POST /api/ingest and /api/ingest/batch).
-# For local demo only, you can instead set DEMO_FEED=1 or ALLOW_UNAUTHENTICATED_INGEST=1.
-make up                       # docker: backend + frontend
-make simulate                 # stream synthetic attacks
-```
+Toolchain used in this repo: **Node 20+** (CI and static sites) and **Python 3.11+** for the
+backend/MCP workflows (CI uses 3.11; local MCP and integration smoke docs use 3.12; the backend
+package metadata still allows 3.9).
 
-Without Docker:
+### Frontend (works without a backend for the bundled Demo, Building, Logs and AI routes)
 
 ```bash
-# backend/.env or repo .env must provide INGEST_TOKEN, or an explicit demo escape hatch.
-make backend      # uvicorn on :8000
-make frontend     # vite on :5173
-make simulate     # stream fake attacks; set INGEST_TOKEN to the same value as backend
+cd frontend
+npm install
+npm run dev        # http://localhost:5173
+npm run typecheck
+npm test
+npm run build
 ```
 
----
+The offline routes are `#/building`, `#/logs`, `#/ai` and `?replay=demo#/space/room`. Live,
+History and saved-space/device writes need the optional local backend below.
 
-### After pulling an update
+### Optional local backend (local synthetic data, auth required)
+
+Keep any local backend loopback-only, on a separate local synthetic/disposable database, and
+never pointed at production, shared or real data. `INGEST_TOKEN` is required by startup and for
+`POST /api/ingest` and `POST /api/ingest/batch`; never commit token values or enable
+unauthenticated ingest/demo bypass flags.
 
 ```bash
-make seed         # reload devices, links and CVE data; risk scores start again, events stay
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev]"
 ```
 
-`make seed` replaces the inventory with `data/assets.json`, so device details and patch marks edited
-in the app are lost. `backend/.venv/bin/python data/refresh_cves.py` rebuilds the shipped CVE data
-from NVD.
+Create an untracked local env file from [`.env.example`](.env.example) and fill in your own
+private values: set `INGEST_TOKEN` to a secret you generate, set `DATABASE_URL` to a separate
+local synthetic SQLite file, and keep `AI_ANALYSIS=false`. For `make backend` (run from the repo
+root), Pydantic reads `backend/.env`; Docker Compose (`make up`) reads the repo-root `.env` via
+`--env-file ../.env` and also requires `INGEST_TOKEN` there.
 
-The devices, versions and cables in `data/assets.json` are invented for the demo. The CVEs are real.
+From the repo root:
+
+```bash
+make backend     # FastAPI on :8000, interactive API docs at /docs
+# In another shell, export the same private INGEST_TOKEN, then:
+make simulate    # stream synthetic events into the local backend
+```
+
+Backend startup applies Alembic migrations and ensures the built-in **Room** space exists. On a
+brand-new disposable synthetic database, `make seed` can populate the demo inventory and shipped
+CVE data once; see the warning below before using it.
+
+### Checks and builds
+
+```bash
+# Backend (with backend/.venv active)
+cd backend && ruff check . && pytest -q
+
+# Frontend
+cd frontend && npm run typecheck && npm test && npm run build
+
+# Convenience wrappers from the repo root
+make lint
+make test
+```
+
+MCP server (optional; requires `uv` and Python 3.11+):
+
+```bash
+cd mcp-server
+uv venv -p 3.12 .venv && uv pip install -p .venv -e ".[dev]"
+.venv/bin/ruff check . && .venv/bin/pytest -q
+```
+
+### Local database and reseed warning
+
+`make seed` is an explicit **local disposable reseed**, not a routine update step:
+
+- It replaces the inventory with `data/assets.json`; device details and patch marks edited in the
+  app are lost.
+- It resets risk scores while stored events remain.
+- **Never run it on production or shared data.**
+- It is never needed for the public demo.
+
+The devices, versions and cables in `data/assets.json` are invented for the demo; the CVE
+records are real. `cd backend && python ../data/refresh_cves.py` rebuilds the shipped CVE data
+from NVD (network access; not needed for the demo).
 
 ---
 
@@ -196,13 +353,15 @@ teammates may merge their own PRs once the checks are green.
 
 ---
 
-## Roadmap (high level)
+## Status and boundaries
 
-| Phase | Goal | Lead |
-|---|---|---|
-| 1 | Contracts + skeleton + docker + sample data flowing end-to-end | all |
-| 2 | Real ingestion (Zeek/Suricata/syslog), asset inventory, event store | Cyber A + B |
-| 3 | Risk engine, MITRE ATT&CK mapping, correlation, kill-chain state | Cyber A |
-| 4 | 3D visualization polish: city model, arcs, impact FX, HUD | Design |
-| 5 | Analysis views: timelines, drill-down, filtering, replay, export | Design + Cyber A |
-| 6 | Auth, deployment, hardening, performance, thesis figures | Cyber B + Design |
+- **Public release:** app **v0.12.1**, with shipped features listed in [`CHANGELOG.md`](CHANGELOG.md);
+  the app's **Settings → What's new** reads the same changelog.
+- **Student prototype:** the public app is a diploma demo, not a production service. No
+  production auth-hardening, real-telemetry or universal-detection claims are made.
+- **Provenance:** recorded Room Demo, Building fixtures, local Logs previews and the AI guide are
+  not live evidence, not confirmed detections and not proof of cause. The API has no per-event
+  synthetic/real flag, so do not present a live feed row as proof of real telemetry.
+- **Platform:** browser UI is English-only; the landing site has English, Russian and Kazakh
+  pages. The backend defaults to loopback CORS origins and local SQLite; optional backend AI
+  analysis is off by default and falls back to built-in rules.
