@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1384" viewBox="0 0 1000 1384" role="img">
+<title>ThreatScope 3D synthetic floor plan — Aster Tower, L9 · Equipment &amp; Common</title>
+<desc>Synthetic floor plan of the fictional Aster Tower, L9 · Equipment &amp; Common, relative floor 10 of 10. Fictional synthetic model · not observed telemetry · not a real facility plan. Active synthetic fixture route overlay: Continues down to L0 via riser. Only the validated floor-level cable segment is drawn; cross-floor continuation is text only. Route overlays are illustrative modeled links, not proof of causation. Selected room: L9 Equipment Room. Selected device type: Router.</desc>
+<rect x="0" y="0" width="1000" height="1384" fill="#ffffff"/>
+<text x="40" y="44" font-family="Helvetica, Arial, sans-serif" font-size="21" font-weight="700" text-anchor="start" fill="#111111">ThreatScope 3D · Synthetic floor plan</text>
+<text x="40" y="69" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="700" text-anchor="start" fill="#111111">Aster Tower · L9 · Equipment &amp; Common</text>
+<text x="40" y="90" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#45514c">Relative floor 10 of 10 · L9 · 6 rooms · 10 devices</text>
+<text x="40" y="110" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="700" text-anchor="start" fill="#111111">Fictional synthetic model · not observed telemetry · not a real facility plan</text>
+<text x="40" y="127" font-family="Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#45514c">Built deterministically from the bundled fictional model · relative floor index only · no live data, identifiers, hosts, addresses,</text>
+<text x="40" y="142" font-family="Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#45514c">timestamps or external references.</text>
+<text x="40" y="161" font-family="Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" text-anchor="start" fill="#111111">Selected room: L9 Equipment Room · Selected device: Router (generic symbol ringed)</text>
+<text x="40" y="180" font-family="Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" text-anchor="start" fill="#111111">Synthetic fixture route on this floor · severity: high · illustrative modeled links, not proof of causation.</text>
+<text x="40" y="197" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="400" text-anchor="start" fill="#333333">Continues down to L0 via riser. Only the validated floor-level cable segment is drawn; cross-floor continuation is text only.</text>
+<g transform="translate(40 219) scale(1.53333)">
+<rect x="23.684" y="23.684" width="552.632" height="473.684" fill="#fbfbf8" stroke="#111111" stroke-width="1.6"/>
+<rect x="23.684" y="307.895" width="276.316" height="189.474" fill="#e2f1ea"/>
+<rect x="300" y="307.895" width="276.316" height="189.474" fill="#faf9f5"/>
+<rect x="23.684" y="213.158" width="489.474" height="94.737" fill="#f0efe9"/>
+<rect x="513.158" y="213.158" width="63.158" height="94.737" fill="#eceae3"/>
+<rect x="23.684" y="23.684" width="276.316" height="189.474" fill="#faf9f5"/>
+<rect x="300" y="23.684" width="276.316" height="189.474" fill="#faf9f5"/>
+<path d="M23.684 497.368 L300 497.368 M23.684 307.895 L230.921 307.895 M274.342 307.895 L300 307.895 M23.684 307.895 L23.684 497.368 M300 307.895 L300 497.368 M300 497.368 L576.316 497.368 M300 307.895 L475.658 307.895 M519.079 307.895 L576.316 307.895 M300 307.895 L300 497.368 M576.316 307.895 L576.316 497.368 M23.684 307.895 L513.158 307.895 M23.684 213.158 L513.158 213.158 M23.684 213.158 L23.684 307.895 M513.158 213.158 L513.158 307.895 M513.158 307.895 L576.316 307.895 M513.158 213.158 L576.316 213.158 M513.158 213.158 L513.158 238.816 M513.158 282.237 L513.158 307.895 M576.316 213.158 L576.316 307.895 M23.684 213.158 L230.921 213.158 M274.342 213.158 L300 213.158 M23.684 23.684 L300 23.684 M23.684 23.684 L23.684 213.158 M300 23.684 L300 213.158 M300 213.158 L475.658 213.158 M519.079 213.158 L576.316 213.158 M300 23.684 L576.316 23.684 M300 23.684 L300 213.158 M576.316 23.684 L576.316 213.158" fill="none" stroke="#333333" stroke-width="1.5" stroke-linecap="square"/>
+<rect x="23.684" y="307.895" width="276.316" height="189.474" fill="none" stroke="#0f5c46" stroke-width="2.6" stroke-linejoin="round"/>
+<polyline points="134.21,465.79 252.63,307.89 252.63,260.53 499.34,260.53 544.74,260.53" fill="none" stroke="#ffffff" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="134.21,465.79 252.63,307.89 252.63,260.53 499.34,260.53 544.74,260.53" fill="none" stroke="#111111" stroke-width="2.6" stroke-dasharray="7 4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="29.684" y="327.695" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#111111"><tspan x="29.684" dy="0">L9 Equipment Room</tspan></text>
+<text x="306" y="327.695" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#111111"><tspan x="306" dy="0">L9 Common Lounge</tspan></text>
+<text x="29.684" y="232.958" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#111111"><tspan x="29.684" dy="0">L9 Corridor</tspan></text>
+<text x="29.684" y="43.484" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#111111"><tspan x="29.684" dy="0">L9 Facilities Office</tspan></text>
+<text x="306" y="123.221" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#111111"><tspan x="306" dy="0">L9 Meeting Room G</tspan></text>
+<g transform="translate(78.947 465.789)"><circle cx="0" cy="0" r="19" fill="none" stroke="#0f5c46" stroke-width="2.4"/><path d="M0 -13 L13 0 L0 13 L-13 0 Z" fill="#eef4f0" stroke="#111111" stroke-width="1.3"/><path d="M-5.46 0 H5.46" fill="none" stroke="#111111" stroke-width="1.1" stroke-linecap="round"/></g>
+<g transform="translate(78.947 426.316)"><path d="M0 -13 L13 0 L0 13 L-13 0 Z" fill="#eef4f0" stroke="#111111" stroke-width="1.3"/><path d="M-5.46 0 H5.46" fill="none" stroke="#111111" stroke-width="1.1" stroke-linecap="round"/></g>
+<g transform="translate(134.21 465.789)"><circle cx="0" cy="0" r="17" fill="none" stroke="#111111" stroke-width="1.4" stroke-dasharray="2.5 2.5"/><rect x="-9.36" y="-11.18" width="18.72" height="22.36" rx="1.6" fill="#ffffff" stroke="#111111" stroke-width="1.3"/><path d="M-4.68 -3.12 H4.68 M-4.68 2.6 H4.68" fill="none" stroke="#111111" stroke-width="1.1" stroke-linecap="round"/></g>
+<g transform="translate(181.579 465.789)"><rect x="-9.36" y="-11.18" width="18.72" height="22.36" rx="1.6" fill="#ffffff" stroke="#111111" stroke-width="1.3"/><path d="M-4.68 -3.12 H4.68 M-4.68 2.6 H4.68" fill="none" stroke="#111111" stroke-width="1.1" stroke-linecap="round"/></g>
+<g transform="translate(225 465.789)"><rect x="-9.237" y="-11.033" width="18.474" height="22.066" rx="1.6" fill="#ffffff" stroke="#111111" stroke-width="1.3"/><path d="M-4.618 -3.079 H4.618 M-4.618 2.566 H4.618" fill="none" stroke="#111111" stroke-width="1.1" stroke-linecap="round"/></g>
+<g transform="translate(426.316 489.474)"><rect x="-11.7" y="-8.84" width="23.4" height="15.34" rx="1.4" fill="#ffffff" stroke="#111111" stroke-width="1.3"/><path d="M-4.16 10.92 H4.16" fill="none" stroke="#111111" stroke-width="1.1" stroke-linecap="round"/></g>
+<g transform="translate(394.737 355.263)"><circle cx="0" cy="0" r="6.24" fill="#ffffff" stroke="#111111" stroke-width="1.3"/><circle cx="0" cy="0" r="2.24" fill="#111111" stroke="none"/></g>
+<g transform="translate(544.737 260.526)"><circle cx="0" cy="0" r="17" fill="none" stroke="#111111" stroke-width="1.4" stroke-dasharray="2.5 2.5"/><path d="M0 -13 L13 0 L0 13 L-13 0 Z" fill="#eef4f0" stroke="#111111" stroke-width="1.3"/><path d="M-5.46 0 H5.46" fill="none" stroke="#111111" stroke-width="1.1" stroke-linecap="round"/></g>
+<g transform="translate(134.21 110.526)"><rect x="-11.7" y="-8.84" width="23.4" height="15.34" rx="1.4" fill="#ffffff" stroke="#111111" stroke-width="1.3"/><path d="M-4.16 10.92 H4.16" fill="none" stroke="#111111" stroke-width="1.1" stroke-linecap="round"/></g>
+<g transform="translate(426.316 31.579)"><rect x="-11.7" y="-8.84" width="23.4" height="15.34" rx="1.4" fill="#ffffff" stroke="#111111" stroke-width="1.3"/><path d="M-4.16 10.92 H4.16" fill="none" stroke="#111111" stroke-width="1.1" stroke-linecap="round"/></g>
+<circle cx="534.158" cy="234.158" r="16" fill="#ffffff" stroke="#111111" stroke-width="1.4"/>
+<text x="534.158" y="234.158" dy="0.35em" font-family="Helvetica, Arial, sans-serif" font-size="23" font-weight="700" text-anchor="middle" fill="#111111">4</text>
+</g>
+<text x="40" y="1035.947" font-family="Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#45514c">Room key: 4 L9 Service Riser</text>
+<line x1="40" y1="1062.947" x2="960" y2="1062.947" stroke="#c9c7c0" stroke-width="1"/>
+<text x="40" y="1084.947" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="700" text-anchor="start" fill="#111111">Legend</text>
+<g transform="translate(51 1104.947)"><path d="M0 -7.5 L7.5 0 L0 7.5 L-7.5 0 Z" fill="#eef4f0" stroke="#111111" stroke-width="1.3"/><path d="M-3.15 0 H3.15" fill="none" stroke="#111111" stroke-width="1.1" stroke-linecap="round"/></g>
+<text x="66" y="1108.947" font-family="Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#333333">Router</text>
+<g transform="translate(357.667 1104.947)"><path d="M0 -7.5 L7.5 0 L0 7.5 L-7.5 0 Z" fill="#eef4f0" stroke="#111111" stroke-width="1.3"/><path d="M-3.15 0 H3.15" fill="none" stroke="#111111" stroke-width="1.1" stroke-linecap="round"/></g>
+<text x="372.667" y="1108.947" font-family="Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#333333">Network switch</text>
+<g transform="translate(664.333 1104.947)"><rect x="-5.4" y="-6.45" width="10.8" height="12.9" rx="1.6" fill="#ffffff" stroke="#111111" stroke-width="1.3"/><path d="M-2.7 -1.8 H2.7 M-2.7 1.5 H2.7" fill="none" stroke="#111111" stroke-width="1.1" stroke-linecap="round"/></g>
+<text x="679.333" y="1108.947" font-family="Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#333333">Server</text>
+<g transform="translate(51 1130.947)"><rect x="-5.4" y="-6.45" width="10.8" height="12.9" rx="1.6" fill="#ffffff" stroke="#111111" stroke-width="1.3"/><path d="M-2.7 -1.8 H2.7 M-2.7 1.5 H2.7" fill="none" stroke="#111111" stroke-width="1.1" stroke-linecap="round"/></g>
+<text x="66" y="1134.947" font-family="Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#333333">UPS</text>
+<g transform="translate(357.667 1130.947)"><rect x="-5.4" y="-6.45" width="10.8" height="12.9" rx="1.6" fill="#ffffff" stroke="#111111" stroke-width="1.3"/><path d="M-2.7 -1.8 H2.7 M-2.7 1.5 H2.7" fill="none" stroke="#111111" stroke-width="1.1" stroke-linecap="round"/></g>
+<text x="372.667" y="1134.947" font-family="Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#333333">Storage appliance (NAS)</text>
+<g transform="translate(664.333 1130.947)"><rect x="-6.75" y="-5.1" width="13.5" height="8.85" rx="1.4" fill="#ffffff" stroke="#111111" stroke-width="1.3"/><path d="M-2.4 6.3 H2.4" fill="none" stroke="#111111" stroke-width="1.1" stroke-linecap="round"/></g>
+<text x="679.333" y="1134.947" font-family="Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#333333">Display</text>
+<g transform="translate(51 1156.947)"><circle cx="0" cy="0" r="5.85" fill="#ffffff" stroke="#111111" stroke-width="1.3"/><circle cx="0" cy="0" r="2.1" fill="#111111" stroke="none"/></g>
+<text x="66" y="1160.947" font-family="Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#333333">Wireless access point</text>
+<g transform="translate(357.667 1156.947)"><rect x="-6.75" y="-5.1" width="13.5" height="8.85" rx="1.4" fill="#ffffff" stroke="#111111" stroke-width="1.3"/><path d="M-2.4 6.3 H2.4" fill="none" stroke="#111111" stroke-width="1.1" stroke-linecap="round"/></g>
+<text x="372.667" y="1160.947" font-family="Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#333333">Workstation</text>
+<line x1="42" y1="1186.947" x2="76" y2="1186.947" stroke="#ffffff" stroke-width="6.5" stroke-linecap="round"/><line x1="42" y1="1186.947" x2="76" y2="1186.947" stroke="#111111" stroke-width="2.6" stroke-dasharray="7 4" stroke-linecap="round"/>
+<text x="82" y="1190.947" font-family="Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#333333">Synthetic route on this floor — 1 depicted floor-level cable segment (severity: high).</text>
+<circle cx="59" cy="1207.947" r="9" fill="none" stroke="#111111" stroke-width="1.4" stroke-dasharray="2.5 2.5"/>
+<text x="82" y="1211.947" font-family="Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#333333">Synthetic route hop device on this floor (dashed ring)</text>
+<rect x="46" y="1221.947" width="26" height="14" fill="#e2f1ea" stroke="#0f5c46" stroke-width="2"/>
+<text x="82" y="1232.947" font-family="Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#333333">Selected room — L9 Equipment Room</text>
+<circle cx="59" cy="1249.947" r="9" fill="none" stroke="#0f5c46" stroke-width="2.4"/>
+<text x="82" y="1253.947" font-family="Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#333333">Selected device — generic router symbol ringed</text>
+<line x1="40" y1="1278.947" x2="960" y2="1278.947" stroke="#c9c7c0" stroke-width="1"/>
+<text x="40" y="1298.947" font-family="Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#333333">Route overlays are illustrative modeled links, not proof of causation. Only canonical physically depicted model cable segments on this</text>
+<text x="40" y="1313.947" font-family="Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" text-anchor="start" fill="#333333">floor are drawn; cross-floor continuation is text only and no connection is invented across floors.</text>
+<text x="40" y="1331.947" font-family="Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" text-anchor="start" fill="#111111">Fictional synthetic model · not observed telemetry · not a real facility plan.</text>
+<text x="40" y="1349.947" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="400" text-anchor="start" fill="#45514c">Relative floor index only · no device identifiers, names, hosts, addresses, absolute timestamps, file names or external references.</text>
+</svg>
