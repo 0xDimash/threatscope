@@ -26,7 +26,25 @@ const DESKTOP = '@media (min-width: 900px) and (min-height: 501px), (min-width: 
 check('dock.css scopes display:contents to desktop', new RegExp(`${DESKTOP.replace(/[()]/g, '\\$&')}\\s*\\{\\s*\\.dock-bar\\s*\\{\\s*display:\\s*contents;`).test(dock));
 check('dock.css has no unguarded compact .dock-bar rule', !/^\.dock-bar\s*\{/m.test(dock.trim()));
 check('replay.css keeps desktop positioning inside the desktop query', replay.indexOf(DESKTOP) >= 0 && replay.indexOf('.replay {\n    position: fixed;') > replay.indexOf(DESKTOP));
-check('replay.css no longer overrides compact with a phone media block', !/@media\s*\(max-width:\s*899px\)/.test(replay));
+const COMPACT = '@media (max-width: 899px), (max-height: 500px) and (max-width: 950px)';
+const replayCompact = replay.slice(replay.indexOf(COMPACT));
+check('replay.css scopes compact adjustments to the compact query after mobile.css', replayCompact.length > 0 && replayCompact.includes('.replay-modes'));
+check(
+  'compact replay keeps 44px touch targets for controls and scrub',
+  /\.replay button\s*\{[^}]*min-width:\s*var\(--tap\);[^}]*min-height:\s*var\(--tap\);/s.test(replayCompact) &&
+    /\.replay-scrub\s*\{[^}]*height:\s*var\(--tap\);/s.test(replayCompact),
+);
+check(
+  'replay.css keeps the simulated badge and provenance note visible',
+  !/\.replay-badge[^{]*\{[^}]*display:\s*none/.test(replay) &&
+    !/\.replay-note(?!:empty)[^{]*\{[^}]*display:\s*none/.test(replay),
+);
+check(
+  'replay.css sentence-cases the window label and uses the focus token',
+  !/text-transform:\s*uppercase/.test(replay) &&
+    /\.replay-label\s*\{[^}]*text-transform:\s*capitalize/.test(replay) &&
+    /\.replay button:focus-visible,\s*\.replay-scrub:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--focus\)/.test(replay),
+);
 check('replay.css hides fold/toggle controls on desktop only', replay.indexOf('.replay-fold,\n  .replay-toggle') > replay.indexOf(DESKTOP));
 check('mobile.css overrides lazy timeline rules inside the room grid', /body\[data-route='room'\] \.timeline\s*\{[^}]*position:\s*static;[^}]*grid-area:\s*dock;[^}]*display:\s*none;/s.test(mobile));
 check('mobile.css shows the open timeline with no fixed transform', /body\[data-route='room'\] \.timeline\.open\s*\{[^}]*display:\s*flex;[^}]*transform:\s*none;[^}]*visibility:\s*visible;/s.test(mobile));

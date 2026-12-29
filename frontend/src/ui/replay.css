@@ -1,16 +1,118 @@
-/* ---------- replay and time controls (monochrome) ----------
-   Desktop-only floating bar. Compact layout (grid dock sheet) is owned by styles/mobile.css;
-   this file is lazy-loaded after it, so desktop positioning is scoped to the desktop query. */
+/* ---------- replay and time controls (warm neutral instruments) ----------
+   Shared control chrome is token-based; desktop positioning lives in the desktop query and the
+   compact sheet layout in the compact query (which loads after styles/mobile.css). */
 
 .replay-row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   min-width: 0;
 }
 
 .replay-row[hidden],
 .replay-scrub[hidden] {
+  display: none;
+}
+
+.replay button {
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.replay button.replay-play {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+@media (hover: hover) {
+  .replay button:hover:not(:disabled):not(.active) {
+    background: var(--surface-2);
+    color: var(--text);
+  }
+}
+
+.replay button.active {
+  background: var(--surface-3);
+  border-color: transparent;
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.replay button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.replay button:focus-visible,
+.replay-scrub:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.replay-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: auto;
+  padding: 3px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.4;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+/* inverted cream chip = the screen is showing a simulation, never live data */
+.replay.is-replay .replay-badge {
+  background: var(--action);
+  border-color: var(--action);
+  color: var(--action-ink);
+}
+
+.replay-label {
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: capitalize;
+}
+
+.replay-time {
+  margin-left: auto;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.replay-scrub {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+  touch-action: none;
+}
+
+.replay-note {
+  min-height: 12px;
+  color: var(--text-3);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.replay-note:empty {
   display: none;
 }
 
@@ -28,100 +130,30 @@
     flex-direction: column;
     gap: 6px;
     padding: 8px 10px;
-    border: 1px solid #1a1a1a;
-    border-radius: 6px;
-    background: rgba(0, 0, 0, 0.9);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--hud-strong);
     backdrop-filter: blur(6px);
-    color: #b0b3b8;
-    font-family: 'SF Mono', Consolas, Menlo, monospace;
-    font-size: 11px;
-    letter-spacing: 0.06em;
+    color: var(--text-2);
+    font-family: var(--font-ui);
+    font-size: 12px;
+    letter-spacing: 0.01em;
     pointer-events: auto;
   }
 
   .replay.is-replay {
-    border-color: #ffffff;
+    border-color: var(--border-strong);
   }
 
   .replay button {
-    min-width: 32px;
+    min-width: 30px;
     min-height: 28px;
-    padding: 3px 8px;
-    border: 1px solid #2a2a2a;
-    border-radius: 4px;
-    background: #000000;
-    color: #b0b3b8;
-    font: inherit;
-    cursor: pointer;
-  }
-
-  .replay button:hover:not(:disabled) {
-    border-color: #555555;
-    color: #ffffff;
-  }
-
-  .replay button.active {
-    background: #ffffff;
-    border-color: #ffffff;
-    color: #000000;
-  }
-
-  .replay button:disabled {
-    opacity: 0.4;
-    cursor: default;
-  }
-
-  .replay button:focus-visible,
-  .replay-scrub:focus-visible {
-    outline: 2px solid #ffffff;
-    outline-offset: 2px;
-  }
-
-  .replay-badge {
-    margin-left: auto;
-    padding: 3px 8px;
-    border: 1px solid #555555;
-    border-radius: 4px;
-    color: #ffffff;
-    text-transform: uppercase;
-    white-space: nowrap;
-  }
-
-  .replay.is-replay .replay-badge {
-    background: #ffffff;
-    border-color: #ffffff;
-    color: #000000;
-  }
-
-  .replay-label {
-    color: #9aa0a6;
-    text-transform: uppercase;
-  }
-
-  .replay-time {
-    margin-left: auto;
-    color: #ffffff;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
+    padding: 3px 9px;
+    font-size: 12px;
   }
 
   .replay-scrub {
-    width: 100%;
-    height: 28px;
-    margin: 0;
-    accent-color: #ffffff;
-    cursor: pointer;
-    touch-action: none;
-  }
-
-  .replay-note {
-    min-height: 12px;
-    color: #9aa0a6;
-    font-size: 11px;
-  }
-
-  .replay-note:empty {
-    display: none;
+    height: 24px;
   }
 
   /* the fold button and the dock button only exist on phones (see styles/mobile.css) */
@@ -135,6 +167,86 @@
   .replay {
     width: min(520px, calc(100vw - 340px));
     min-width: 330px;
+  }
+}
+
+@media (pointer: coarse) {
+  .replay button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+/* compact phones: flat segmented-style controls, close pinned to the corner, warning chip kept
+   inline so the simulated scenario stays explicit without a full-width reversed banner. */
+@media (max-width: 899px), (max-height: 500px) and (max-width: 950px) {
+  .replay {
+    gap: 4px;
+    padding: 6px 8px;
+  }
+
+  .replay > * {
+    flex-shrink: 0;
+  }
+
+  .replay-row {
+    gap: 4px;
+  }
+
+  .replay-modes {
+    position: relative;
+    flex-wrap: wrap;
+    gap: 4px 3px;
+    padding-right: 48px;
+  }
+
+  .replay-fold {
+    position: absolute;
+    top: 0;
+    right: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-left: 0;
+  }
+
+  .replay button {
+    min-width: var(--tap);
+    min-height: var(--tap);
+    padding: 0 6px;
+    font-size: 13px;
+  }
+
+  .replay-badge {
+    order: 0;
+    flex: 0 1 auto;
+    margin-left: 0;
+    padding: 2px 7px;
+    font-size: 11px;
+    line-height: 1.45;
+    text-align: left;
+  }
+
+  .replay-label,
+  .replay-note {
+    color: var(--ink-soft);
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .replay-time {
+    font-size: 12.5px;
+  }
+
+  .replay-scrub {
+    height: var(--tap);
+  }
+}
+
+/* portrait compact: full controls (scrub + speeds) still fit on a 320px phone without clipping */
+@media (max-width: 899px) and (min-height: 501px) {
+  .replay {
+    max-height: 46dvh;
   }
 }
 
