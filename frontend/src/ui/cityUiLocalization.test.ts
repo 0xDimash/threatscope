@@ -166,6 +166,7 @@ check('City workspace imports the scoped City message helper', workspace.include
 check('City workspace subscribes to locale changes and unsubscribes on unmount', workspace.includes('subscribeLocale(') && /stopLocale\(\);\s*viewController\?\.abort\(\);/.test(workspace));
 check('City workspace rebuilds localized view without touching remembered route memory', /subscribeLocale\([\s\S]*?hotEventId = null;[\s\S]*?buildView\(\);/.test(workspace) && !/subscribeLocale\([\s\S]*?rememberedCity\.(?:set|delete)/.test(workspace));
 check('City workspace repaint sets root lang from getLocale', /root\.lang = getLocale\(\)/.test(workspace));
+check('phone filter selects use localized category and window labels', /labelText = filter === 'all' \? cityAllCategoriesLabel\(\) : cityCategoryLabel\(filter\)/.test(workspace) && /el\('option', '', cityWindowLabel\(window\.id\)\)/.test(workspace));
 check('City workspace has no old English static captions', !/'Northspar after hours'|'Reset view'|'Jump to floor'|'Synthetic event ledger'|'Campus index'|'Select a building\.'/.test(workspace));
 check('City messages avoid HTML sinks and network/storage calls', !/\.(?:inner|outer)HTML\s*=|insertAdjacentHTML\s*\(/.test(messages) && !/\bfetch\s*\(|XMLHttpRequest|WebSocket|EventSource|localStorage|sessionStorage|indexedDB|sendBeacon/.test(messages));
 check('City helper does not edit shared dictionaries', !messages.includes("from '../i18n/en'") && !messages.includes("from '../i18n/ru'") && !messages.includes("from '../i18n/kk'") && !messages.includes('setLocale('));

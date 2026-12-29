@@ -635,25 +635,33 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
   const controls = el('section', 'city-controls');
   controls.setAttribute('aria-label', cityT('city.controlsAria'));
 
+  const categorySelectId = `city-ws-${instance}-category-select`;
+  const windowSelectId = `city-ws-${instance}-window-select`;
   const categoryGroup = el('div', 'city-control-group');
-  const catLabel = el('span', 'city-control-label', cityT('city.categoryLabel'));
+  const catLabel = el('label', 'city-control-label', cityT('city.categoryLabel'));
   catLabel.id = categoryLabelId;
+  catLabel.htmlFor = categorySelectId;
   const categoryChips = el('div', 'city-chips');
   categoryChips.setAttribute('role', 'group');
   categoryChips.setAttribute('aria-labelledby', categoryLabelId);
+  const categorySelect = el(
+    'select',
+    'city-floor-select city-filter-select city-category-select',
+  );
+  categorySelect.id = categorySelectId;
 
   const categoryFilters: CityCategoryFilter[] = ['all', ...CITY_CATEGORIES.map((item) => item.id)];
   for (const filter of categoryFilters) {
     const button = el('button', 'city-chip city-chip-category');
     button.type = 'button';
     button.dataset.category = filter;
-    const label = el(
-      'span',
-      'city-chip-label',
-      filter === 'all' ? cityAllCategoriesLabel() : cityCategoryLabel(filter),
-    );
+    const labelText = filter === 'all' ? cityAllCategoriesLabel() : cityCategoryLabel(filter);
+    const label = el('span', 'city-chip-label', labelText);
     const count = filter === 'all' ? totalEvents : countCityEvents(CITY_EVENTS, filter as CityCategoryId);
     const countEl = el('span', 'city-chip-count', pad2(count));
+    const option = el('option', '', `${labelText} · ${pad2(count)}`);
+    option.value = filter;
+    categorySelect.append(option);
     if (filter === 'all') {
       button.setAttribute('aria-label', cityT('city.allCategoriesAria', { count: totalEvents }));
       button.append(label, countEl);
@@ -676,14 +684,32 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
     categoryButtons.set(filter, button);
     categoryChips.append(button);
   }
-  categoryGroup.append(catLabel, categoryChips);
+  categorySelect.addEventListener(
+    'change',
+    () => {
+      const next = categorySelect.value as CityCategoryFilter;
+      if (next === category || !categoryFilters.includes(next)) return;
+      category = next;
+      applyFilters(true);
+    },
+    { signal },
+  );
+  const categorySelectWrap = el('span', 'city-select-wrap city-filter-field');
+  categorySelectWrap.append(categorySelect);
+  categoryGroup.append(catLabel, categoryChips, categorySelectWrap);
 
   const windowGroup = el('div', 'city-control-group');
-  const winLabel = el('span', 'city-control-label', cityT('city.windowLabel'));
+  const winLabel = el('label', 'city-control-label', cityT('city.windowLabel'));
   winLabel.id = windowLabelId;
+  winLabel.htmlFor = windowSelectId;
   const windowChips = el('div', 'city-chips');
   windowChips.setAttribute('role', 'group');
   windowChips.setAttribute('aria-labelledby', windowLabelId);
+  const windowSelect = el(
+    'select',
+    'city-floor-select city-filter-select city-window-select',
+  );
+  windowSelect.id = windowSelectId;
   for (const window of CITY_WINDOWS) {
     const button = el('button', 'city-chip city-chip-window', cityWindowLabel(window.id));
     button.type = 'button';
@@ -700,8 +726,23 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
     );
     windowButtons.set(window.id, button);
     windowChips.append(button);
+    const option = el('option', '', cityWindowLabel(window.id));
+    option.value = window.id;
+    windowSelect.append(option);
   }
-  windowGroup.append(winLabel, windowChips);
+  windowSelect.addEventListener(
+    'change',
+    () => {
+      const next = windowSelect.value as CityTimeWindowId;
+      if (next === timeWindowId || !CITY_WINDOWS.some((window) => window.id === next)) return;
+      timeWindowId = next;
+      applyFilters(true);
+    },
+    { signal },
+  );
+  const windowSelectWrap = el('span', 'city-select-wrap city-filter-field');
+  windowSelectWrap.append(windowSelect);
+  windowGroup.append(winLabel, windowChips, windowSelectWrap);
 
   controls.append(categoryGroup, windowGroup);
 
@@ -977,6 +1018,8 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
   }
 
   function updateFilterControls(): void {
+    categorySelect.value = category;
+    windowSelect.value = timeWindowId;
     for (const [id, button] of categoryButtons) {
       button.setAttribute('aria-pressed', String(category === id));
     }
@@ -1346,7 +1389,10 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
     asterSelectedFloor = 'L0';
     rememberedCity.delete(host);
     applyFilters(false);
-    categoryButtons.get('all')?.focus({ preventScroll: true });
+    const focusTarget = window.matchMedia(COMPACT_QUERY).matches
+      ? categorySelect
+      : categoryButtons.get('all');
+    focusTarget?.focus({ preventScroll: true });
     announce(cityT('city.announce.reset', { visible: totalEvents, total: totalEvents }));
   }
 

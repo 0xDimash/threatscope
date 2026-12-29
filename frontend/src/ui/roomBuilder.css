@@ -21,6 +21,10 @@
 .room-builder-modal .btn-ghost,
 .room-builder-modal .btn-solid {
   min-height: 44px;
+  line-height: 1.25;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .room-builder {
@@ -69,7 +73,9 @@
   color: var(--text-2);
   font: inherit;
   font-size: 13px;
+  line-height: 1.25;
   text-align: left;
+  overflow-wrap: anywhere;
   cursor: pointer;
   transition: color 0.12s ease, background 0.12s ease;
 }
@@ -268,6 +274,8 @@
 .room-cell-label {
   display: block;
   max-width: 100%;
+  line-height: 1.05;
+  overflow-wrap: anywhere;
 }
 
 .room-cell-badge {
@@ -401,6 +409,18 @@
   gap: 2px;
 }
 
+.room-builder-modal .modal-note,
+.room-builder-modal .modal-error,
+.room-builder-modal .room-grid-guide,
+.room-builder-modal .room-status,
+.room-builder-modal .room-undo-text,
+.room-builder-modal .room-selection-line,
+.room-builder-modal .room-selection-note,
+.room-builder-modal .room-asset-status,
+.room-builder-modal .room-records-empty {
+  overflow-wrap: anywhere;
+}
+
 .room-selection-note {
   margin: 0;
   font-size: 11.5px;
@@ -431,6 +451,17 @@
 
 .room-builder-modal .room-edit-actions .btn-ghost {
   flex: 1 1 130px;
+  min-width: 0;
+}
+
+.room-builder-modal .modal-actions {
+  flex-wrap: wrap;
+}
+
+.room-builder-modal .modal-actions .btn-ghost,
+.room-builder-modal .modal-actions .btn-solid {
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 /* Phone and narrow dialog: stack the two columns, keep every control ≥44px except grid cells. */
@@ -489,6 +520,11 @@
   }
 
   .room-builder-modal .room-edit-actions .btn-ghost {
+    flex-basis: 100%;
+  }
+
+  .room-builder-modal .modal-actions .btn-ghost,
+  .room-builder-modal .modal-actions .btn-solid {
     flex-basis: 100%;
   }
 }

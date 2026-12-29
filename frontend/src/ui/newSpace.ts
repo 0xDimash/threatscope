@@ -4,9 +4,16 @@
  * the stored components. A component here is a 3D device the room scene renders.
  * Persistence (backend first, local cache second) lives in `spaces.ts`.
  */
+import { subscribeLocale } from '../i18n';
 import { fetchInventory } from '../data';
 import { COMPONENT_KINDS, type ComponentKind, type RoomComponent } from '../scene/componentKinds';
 import { focusOpener, restoreFocus, trapFocus } from './dom';
+import {
+  componentKindLabel,
+  componentKindShortLabel,
+  editorModelError,
+  editorT,
+} from './editorUiMessages';
 import { showNotice } from './notice';
 import {
   COLS,
@@ -41,15 +48,6 @@ export interface SpaceEditorCallbacks {
 }
 
 const KINDS = Object.keys(COMPONENT_KINDS) as ComponentKind[];
-const KIND_SHORT: Record<ComponentKind, string> = {
-  rack: 'Rack',
-  switch: 'Switch',
-  pc: 'PC',
-  monitor: 'Monitor',
-  nas: 'NAS',
-  cam: 'Cam',
-  iot: 'IoT',
-};
 
 const START: Array<[number, ComponentKind]> = [
   [11, 'rack'],
@@ -84,7 +82,7 @@ export function openSpaceEditor(root: HTMLElement, callbacks: SpaceEditorCallbac
   let brush: ComponentKind = 'pc';
   let rovingSlot = 0;
   let saving = false;
-  let undo: { state: EditorState; message: string } | null = null;
+  let undo: { state: EditorState; message: () => string } | null = null;
   let inventoryState: 'loading' | 'ready' | 'error' = 'loading';
   let inventoryAssets: Array<{ id: string; name: string }> = [];
   const inventoryNames = new Map<string, string>();
@@ -92,54 +90,50 @@ export function openSpaceEditor(root: HTMLElement, callbacks: SpaceEditorCallbac
   const modal = document.createElement('div');
   modal.className = 'modal-backdrop';
   modal.innerHTML = `
-    <div class="modal wide room-builder-modal" role="dialog" aria-modal="true" aria-label="${editing ? 'Edit space' : 'New space'}">
+    <div class="modal wide room-builder-modal" role="dialog" aria-modal="true">
       <div class="modal-head">
-        <h2>${editing ? 'Edit space' : 'New space'}</h2>
-        <button type="button" class="modal-close" aria-label="Close">×</button>
+        <h2 class="room-builder-title"></h2>
+        <button type="button" class="modal-close" aria-label="">×</button>
       </div>
-      <p class="modal-note">${
-        editing
-          ? 'Rename the room, bind devices, or explicitly move them. Untouched devices keep their exact saved positions.'
-          : 'Pick a component type, choose an empty grid slot, then bind it to an asset.'
-      }</p>
+      <p class="modal-note"></p>
 
       <label class="field room-name-field">
-        <span class="field-label">Name</span>
-        <input class="field-input" type="text" maxlength="${MAX_TITLE}" placeholder="e.g. HQ · floor 3" />
+        <span class="field-label"></span>
+        <input class="field-input" type="text" maxlength="${MAX_TITLE}" />
       </label>
 
       <div class="room-builder">
-        <aside class="room-side" aria-label="Component tools">
+        <aside class="room-side">
           <div class="room-block">
-            <span class="field-label" id="room-palette-label">Add component</span>
+            <span class="field-label" id="room-palette-label"></span>
             <div class="room-palette" role="group" aria-labelledby="room-palette-label"></div>
-            <p class="room-palette-hint">Pick a type, then choose an empty grid slot.</p>
+            <p class="room-palette-hint"></p>
           </div>
           <div class="room-block">
             <div class="room-records-head">
-              <span class="field-label" id="room-records-label">Devices</span>
+              <span class="field-label" id="room-records-label"></span>
               <span class="room-records-count">0 / ${MAX_COMPONENTS}</span>
             </div>
             <div class="room-records" role="group" aria-labelledby="room-records-label"></div>
           </div>
-          <button type="button" class="btn-ghost room-clear">Clear all devices</button>
+          <button type="button" class="btn-ghost room-clear"></button>
         </aside>
 
-        <section class="room-stage" aria-label="Room grid and selected device">
+        <section class="room-stage">
           <div class="room-grid-wrap">
-            <div class="room-grid" role="group" aria-label="Room grid, ${COLS} columns by ${ROWS} rows"></div>
+            <div class="room-grid" role="group"></div>
             <p class="room-grid-guide"></p>
           </div>
           <div class="room-summary">
-            <div class="room-count">0 devices · 0 bound</div>
+            <div class="room-count"></div>
           </div>
           <div class="room-undo-bar" hidden>
             <span class="room-undo-text"></span>
-            <button type="button" class="btn-ghost room-undo-btn">Undo</button>
+            <button type="button" class="btn-ghost room-undo-btn"></button>
           </div>
           <p class="room-status" role="status" aria-live="polite"></p>
           <div class="room-selection" aria-live="polite">
-            <p class="room-selection-empty">No device selected. Choose one on the grid or in the devices list.</p>
+            <p class="room-selection-empty"></p>
             <div class="room-selection-body" hidden>
               <div class="room-selection-head">
                 <strong class="room-selection-name"></strong>
@@ -151,36 +145,42 @@ export function openSpaceEditor(root: HTMLElement, callbacks: SpaceEditorCallbac
             </div>
           </div>
           <label class="field room-asset-field">
-            <span class="field-label">Asset binding</span>
+            <span class="field-label"></span>
             <select class="field-input room-asset" disabled></select>
           </label>
-          <p class="room-asset-status" aria-live="polite">Loading inventory…</p>
+          <p class="room-asset-status" aria-live="polite"></p>
           <div class="room-edit-actions">
-            <button type="button" class="btn-ghost room-move" disabled>Move selected</button>
-            <button type="button" class="btn-ghost room-cancel-move" hidden>Cancel move</button>
-            <button type="button" class="btn-ghost room-remove" disabled>Remove selected</button>
+            <button type="button" class="btn-ghost room-move" disabled></button>
+            <button type="button" class="btn-ghost room-cancel-move" hidden></button>
+            <button type="button" class="btn-ghost room-remove" disabled></button>
           </div>
         </section>
       </div>
 
       <div class="modal-error" role="alert" hidden></div>
       <div class="modal-actions">
-        <button type="button" class="btn-ghost" data-action="cancel">Cancel</button>
-        <button type="button" class="btn-solid" data-action="create" disabled>${
-          editing ? 'Save changes' : 'Create space'
-        }</button>
+        <button type="button" class="btn-ghost" data-action="cancel"></button>
+        <button type="button" class="btn-solid" data-action="create" disabled></button>
       </div>
     </div>
   `;
   root.append(modal);
 
   const panel = modal.querySelector<HTMLElement>('.room-builder-modal')!;
+  const titleEl = modal.querySelector<HTMLElement>('.room-builder-title')!;
+  const noteEl = modal.querySelector<HTMLElement>('.modal-note')!;
+  const nameLabel = modal.querySelector<HTMLElement>('.room-name-field .field-label')!;
   const input = modal.querySelector<HTMLInputElement>('.room-name-field .field-input')!;
   const error = modal.querySelector<HTMLElement>('.modal-error')!;
   const closeBtn = modal.querySelector<HTMLButtonElement>('.modal-close')!;
   const cancelBtn = modal.querySelector<HTMLButtonElement>('[data-action="cancel"]')!;
   const createBtn = modal.querySelector<HTMLButtonElement>('[data-action="create"]')!;
+  const sideEl = modal.querySelector<HTMLElement>('.room-side')!;
+  const stageEl = modal.querySelector<HTMLElement>('.room-stage')!;
+  const paletteLabel = modal.querySelector<HTMLElement>('#room-palette-label')!;
+  const paletteHint = modal.querySelector<HTMLElement>('.room-palette-hint')!;
   const palette = modal.querySelector<HTMLElement>('.room-palette')!;
+  const recordsLabel = modal.querySelector<HTMLElement>('#room-records-label')!;
   const grid = modal.querySelector<HTMLElement>('.room-grid')!;
   const gridGuide = modal.querySelector<HTMLElement>('.room-grid-guide')!;
   const recordsEl = modal.querySelector<HTMLElement>('.room-records')!;
@@ -197,13 +197,13 @@ export function openSpaceEditor(root: HTMLElement, callbacks: SpaceEditorCallbac
   const selectionCoords = modal.querySelector<HTMLElement>('.room-selection-coords')!;
   const selectionBinding = modal.querySelector<HTMLElement>('.room-selection-binding')!;
   const selectionNotes = modal.querySelector<HTMLElement>('.room-selection-notes')!;
+  const assetLabel = modal.querySelector<HTMLElement>('.room-asset-field .field-label')!;
   const assetSelect = modal.querySelector<HTMLSelectElement>('.room-asset')!;
   const assetStatus = modal.querySelector<HTMLElement>('.room-asset-status')!;
   const moveBtn = modal.querySelector<HTMLButtonElement>('.room-move')!;
   const cancelMoveBtn = modal.querySelector<HTMLButtonElement>('.room-cancel-move')!;
   const removeBtn = modal.querySelector<HTMLButtonElement>('.room-remove')!;
   const clearBtn = modal.querySelector<HTMLButtonElement>('.room-clear')!;
-  const saveLabel = editing ? 'Save changes' : 'Create space';
 
   if (editing) {
     input.value = editing.title;
@@ -211,31 +211,55 @@ export function openSpaceEditor(root: HTMLElement, callbacks: SpaceEditorCallbac
 
   let closed = false;
   let routeClosed = false;
+  let stopLocale = (): void => {};
+  let statusMessage: (() => string) | null = null;
+  let statusTone: 'info' | 'error' = 'info';
+  let errorMessage: (() => string) | null = null;
+
+  const renderStatus = (): void => {
+    statusEl.textContent = statusMessage ? statusMessage() : '';
+    statusEl.classList.toggle('is-error', statusTone === 'error');
+  };
+  const setStatus = (message: (() => string) | null, tone: 'info' | 'error' = 'info'): void => {
+    statusMessage = message;
+    statusTone = tone;
+    renderStatus();
+  };
+  const setError = (message: (() => string) | null): void => {
+    errorMessage = message;
+    if (!message) {
+      error.hidden = true;
+      error.textContent = '';
+      return;
+    }
+    error.textContent = message();
+    error.hidden = false;
+  };
+  const renderError = (): void => {
+    if (errorMessage && !error.hidden) error.textContent = errorMessage();
+  };
+
   const close = (fromRoute = false): void => {
     if (closed) return;
     if (saving && !fromRoute) return;
     closed = true;
     routeClosed ||= fromRoute;
+    stopLocale();
     stopTrap();
     modal.remove();
     if (!fromRoute) restoreFocus(opener);
   };
   const stopTrap = trapFocus(panel, (reason) => close(reason === 'route'));
 
-  const setStatus = (message: string, tone: 'info' | 'error' = 'info'): void => {
-    statusEl.textContent = message;
-    statusEl.classList.toggle('is-error', tone === 'error');
-  };
-
   const setInventoryStatus = (): void => {
     if (inventoryState === 'loading') {
-      assetStatus.textContent = 'Loading inventory…';
+      assetStatus.textContent = editorT('inventory.loading');
     } else if (inventoryState === 'error') {
-      assetStatus.textContent = 'Inventory unavailable. Saved bindings stay visible and unchanged; you can still edit or save.';
+      assetStatus.textContent = editorT('inventory.error');
     } else if (inventoryAssets.length === 0) {
-      assetStatus.textContent = 'Inventory is empty. Devices can stay unbound; saved bindings remain visible.';
+      assetStatus.textContent = editorT('inventory.empty');
     } else {
-      assetStatus.textContent = `${inventoryAssets.length} inventory assets available. Saved bindings not in inventory stay visible.`;
+      assetStatus.textContent = editorT('inventory.ready', { count: inventoryAssets.length });
     }
   };
 
@@ -249,14 +273,14 @@ export function openSpaceEditor(root: HTMLElement, callbacks: SpaceEditorCallbac
     assetSelect.append(option);
   };
   const missingBindingLabel = (id: string): string => {
-    if (inventoryState === 'loading') return `${id} (loading inventory…)`;
-    if (inventoryState === 'error') return `${id} (inventory unavailable)`;
-    return `${id} (not in inventory)`;
+    if (inventoryState === 'loading') return editorT('binding.missingLoading', { id });
+    if (inventoryState === 'error') return editorT('binding.missingUnavailable', { id });
+    return editorT('binding.missingNotInInventory', { id });
   };
   const bindingLabel = (assetId: string | null): string => {
-    if (!assetId) return 'Not bound to an asset';
+    if (!assetId) return editorT('binding.unbound');
     const name = inventoryNames.get(assetId);
-    return name ? `${name} · ${assetId}` : missingBindingLabel(assetId);
+    return name ? editorT('binding.assetWithId', { name, id: assetId }) : missingBindingLabel(assetId);
   };
 
   const rebuildAssetOptions = (): void => {
@@ -264,12 +288,12 @@ export function openSpaceEditor(root: HTMLElement, callbacks: SpaceEditorCallbac
     const options: HTMLOptionElement[] = [];
     const unbound = document.createElement('option');
     unbound.value = '';
-    unbound.textContent = 'Not bound to an asset';
+    unbound.textContent = editorT('binding.unbound');
     options.push(unbound);
     for (const asset of inventoryAssets) {
       const option = document.createElement('option');
       option.value = asset.id;
-      option.textContent = `${asset.name} · ${asset.id}`;
+      option.textContent = editorT('binding.assetWithId', { name: asset.name, id: asset.id });
       options.push(option);
     }
     const unknown = new Set<string>();
@@ -300,18 +324,55 @@ export function openSpaceEditor(root: HTMLElement, callbacks: SpaceEditorCallbac
     button.type = 'button';
     button.className = 'room-palette-btn';
     button.dataset.kind = kind;
-    button.textContent = COMPONENT_KINDS[kind].label;
+    button.textContent = componentKindLabel(kind);
     button.addEventListener('click', () => {
       if (saving) return;
       brush = kind;
       syncPalette();
-      setStatus('');
+      setStatus(null);
       paint();
     });
     brushes.set(kind, button);
     palette.append(button);
   }
   syncPalette();
+
+  const applyStaticCopy = (): void => {
+    const dialogTitle = editorT(editing ? 'dialog.editTitle' : 'dialog.newTitle');
+    panel.setAttribute('aria-label', dialogTitle);
+    titleEl.textContent = dialogTitle;
+    closeBtn.setAttribute('aria-label', editorT('dialog.closeAria'));
+    noteEl.textContent = editorT(editing ? 'dialog.editNote' : 'dialog.newNote');
+    nameLabel.textContent = editorT('field.name');
+    input.placeholder = editorT('field.namePlaceholder');
+    sideEl.setAttribute('aria-label', editorT('palette.toolsAria'));
+    paletteLabel.textContent = editorT('palette.addLabel');
+    paletteHint.textContent = editorT('palette.hint');
+    recordsLabel.textContent = editorT('records.label');
+    clearBtn.textContent = editorT('records.clear');
+    stageEl.setAttribute('aria-label', editorT('stage.aria'));
+    grid.setAttribute('aria-label', editorT('grid.aria', { cols: COLS, rows: ROWS }));
+    selectionEmpty.textContent = editorT('selection.empty');
+    assetLabel.textContent = editorT('field.assetBinding');
+    moveBtn.textContent = editorT('actions.move');
+    cancelMoveBtn.textContent = editorT('actions.cancelMove');
+    removeBtn.textContent = editorT('actions.remove');
+    cancelBtn.textContent = editorT('actions.cancel');
+    createBtn.textContent = editorT(
+      saving
+        ? editing
+          ? 'actions.savingEdit'
+          : 'actions.savingNew'
+        : editing
+          ? 'actions.saveEdit'
+          : 'actions.saveNew',
+    );
+    undoBtn.textContent = editorT('actions.undo');
+  };
+
+  const applyPaletteCopy = (): void => {
+    for (const [kind, button] of brushes) button.textContent = componentKindLabel(kind);
+  };
 
   void fetchInventory()
     .then((inventory) => {
@@ -349,9 +410,10 @@ export function openSpaceEditor(root: HTMLElement, callbacks: SpaceEditorCallbac
   };
 
   const addAtSlot = (slot: number): void => {
-    const result = addRecord(state, slot, brush, nextComponentId());
+    const kind = brush;
+    const result = addRecord(state, slot, kind, nextComponentId());
     if (!result.ok) {
-      setStatus(result.error ?? 'Could not add the device.', 'error');
+      setStatus(() => editorModelError(result.error) ?? editorT('error.addFallback'), 'error');
       paint();
       return;
     }
@@ -359,7 +421,9 @@ export function openSpaceEditor(root: HTMLElement, callbacks: SpaceEditorCallbac
     undo = null;
     rovingSlot = slot;
     const address = slotAddress(slot);
-    setStatus(`Added ${COMPONENT_KINDS[brush].label} at row ${address.row}, column ${address.col}.`);
+    setStatus(() =>
+      editorT('status.added', { kind: componentKindLabel(kind), row: address.row, col: address.col }),
+    );
     paint();
   };
 
@@ -367,7 +431,7 @@ export function openSpaceEditor(root: HTMLElement, callbacks: SpaceEditorCallbac
     const item = recordById(state, state.selectedId);
     const result = moveSelectedTo(state, slot);
     if (!result.ok) {
-      setStatus(result.error ?? 'Choose an empty slot.', 'error');
+      setStatus(() => editorModelError(result.error) ?? editorT('error.moveFallback'), 'error');
       paint();
       return;
     }
@@ -377,11 +441,13 @@ export function openSpaceEditor(root: HTMLElement, callbacks: SpaceEditorCallbac
     rovingSlot = slot;
     const address = slotAddress(slot);
     const moved = recordById(state, state.selectedId);
-    setStatus(
-      changed && moved
-        ? `Moved ${COMPONENT_KINDS[moved.kind].label} to row ${address.row}, column ${address.col}. Its ID and binding are unchanged.`
-        : 'Move cancelled. The device stays at its original position.',
-    );
+    if (changed && moved) {
+      setStatus(() =>
+        editorT('status.moved', { kind: componentKindLabel(moved.kind), row: address.row, col: address.col }),
+      );
+    } else {
+      setStatus(() => editorT('status.moveCancelled'));
+    }
     paint();
   };
 
@@ -395,7 +461,7 @@ export function openSpaceEditor(root: HTMLElement, callbacks: SpaceEditorCallbac
     }
     if (occupants.length > 0) {
       state = selectSlot(state, slot);
-      setStatus('');
+      setStatus(null);
       paint();
     } else {
       addAtSlot(slot);
@@ -461,33 +527,29 @@ export function openSpaceEditor(root: HTMLElement, callbacks: SpaceEditorCallbac
     const address = slot === null ? null : slotAddress(slot);
     const center = slot === null ? null : slotPosition(slot);
     const centered = Boolean(center && item.x === center.x && item.z === center.z);
-    selectionName.textContent = COMPONENT_KINDS[item.kind].label;
-    selectionId.textContent = `ID ${item.id}`;
-    selectionCoords.textContent = `x ${item.x}, z ${item.z} · ${
-      address ? `row ${address.row}, column ${address.col}` : 'off-grid'
-    }${center && !centered ? ' · exact saved position' : ''}`;
-    selectionBinding.textContent = `Binding: ${bindingLabel(item.asset_id)}`;
+    selectionName.textContent = componentKindLabel(item.kind);
+    selectionId.textContent = editorT('selection.id', { id: item.id });
+    const coords = address
+      ? editorT('selection.coordsOnGrid', { x: item.x, z: item.z, row: address.row, col: address.col })
+      : editorT('selection.coordsOffGrid', { x: item.x, z: item.z });
+    selectionCoords.textContent = `${coords}${center && !centered ? editorT('selection.exactSuffix') : ''}`;
+    selectionBinding.textContent = editorT('selection.binding', { binding: bindingLabel(item.asset_id) });
 
     const notes: Array<{ text: string; warn?: boolean }> = [];
     if (slot === null) {
-      notes.push({
-        text: 'Off-grid: kept at its exact saved position and never dropped. Use Move selected to place it on the grid.',
-        warn: true,
-      });
+      notes.push({ text: editorT('selection.note.offGrid'), warn: true });
     } else if (!centered) {
-      notes.push({ text: 'Exact position kept (not a grid centre). Viewing or binding does not snap it; moving snaps to the chosen slot centre.' });
+      notes.push({ text: editorT('selection.note.exact') });
     }
     const sameSlot = slot === null ? 0 : slotOccupants(state, slot).length;
     if (sameSlot > 1) {
-      notes.push({
-        text: `Shares this slot with ${sameSlot - 1} other device${sameSlot - 1 === 1 ? '' : 's'}; all ${sameSlot} records are kept separately in the devices list.`,
-      });
+      notes.push({ text: editorT('selection.note.shared', { count: sameSlot - 1, total: sameSlot }) });
     }
     if (item.asset_id && inventoryState === 'ready' && !inventoryNames.has(item.asset_id)) {
-      notes.push({ text: `Saved binding ${item.asset_id} is not in the current inventory and stays visible.` });
+      notes.push({ text: editorT('selection.note.stale', { id: item.asset_id }) });
     }
     if (state.moving) {
-      notes.push({ text: 'Move mode: choose an empty slot in the grid. Occupied slots are refused; Cancel move keeps the original position.' });
+      notes.push({ text: editorT('selection.note.moving') });
     }
     for (const note of notes) {
       const element = document.createElement('p');
@@ -506,7 +568,7 @@ export function openSpaceEditor(root: HTMLElement, callbacks: SpaceEditorCallbac
     if (state.records.length === 0) {
       const empty = document.createElement('p');
       empty.className = 'room-records-empty';
-      empty.textContent = 'No devices yet. Pick a type and click an empty grid slot.';
+      empty.textContent = editorT('records.empty');
       recordsEl.append(empty);
       return;
     }
@@ -520,33 +582,47 @@ export function openSpaceEditor(root: HTMLElement, callbacks: SpaceEditorCallbac
       button.className = `room-record${isSelected ? ' selected' : ''}`;
       button.dataset.recordId = record.id;
       button.setAttribute('aria-pressed', String(isSelected));
-      const flags: string[] = [];
-      if (occupants > 1) flags.push('shared slot');
-      if (slot === null) flags.push('off-grid');
-      const meta = `${record.id} · x ${record.x}, z ${record.z} · ${
-        address ? `row ${address.row}, column ${address.col}` : 'off-grid'
-      } · ${bindingLabel(record.asset_id)}`;
-      button.append(span('room-record-name', COMPONENT_KINDS[record.kind].label), span('room-record-meta', meta));
+      const flags: Array<{ text: string; warn?: boolean }> = [];
+      if (occupants > 1) flags.push({ text: editorT('flags.shared') });
+      if (slot === null) flags.push({ text: editorT('flags.offGrid'), warn: true });
+      const addressLabel = address
+        ? editorT('address.rowCol', { row: address.row, col: address.col })
+        : editorT('address.offGrid');
+      const binding = bindingLabel(record.asset_id);
+      const meta = editorT('record.meta', {
+        id: record.id,
+        x: record.x,
+        z: record.z,
+        address: addressLabel,
+        binding,
+      });
+      button.append(span('room-record-name', componentKindLabel(record.kind)), span('room-record-meta', meta));
       if (flags.length > 0) {
         const flagRow = document.createElement('span');
         flagRow.className = 'room-record-flags';
         for (const flag of flags) {
-          flagRow.append(span(`room-flag${flag === 'off-grid' ? ' warn' : ''}`, flag));
+          flagRow.append(span(`room-flag${flag.warn ? ' warn' : ''}`, flag.text));
         }
         button.append(flagRow);
       }
-      const flagText = flags.length > 0 ? `, ${flags.join(', ')}` : '';
+      const flagText = flags.length > 0 ? `, ${flags.map((flag) => flag.text).join(', ')}` : '';
       button.setAttribute(
         'aria-label',
-        `${COMPONENT_KINDS[record.kind].label}, ${record.id}, x ${record.x}, z ${record.z}, ${
-          address ? `row ${address.row}, column ${address.col}` : 'off grid'
-        }, ${bindingLabel(record.asset_id)}${flagText}, select device`,
+        editorT('record.aria', {
+          kind: componentKindLabel(record.kind),
+          id: record.id,
+          x: record.x,
+          z: record.z,
+          address: addressLabel,
+          binding,
+          flags: flagText,
+        }),
       );
       button.addEventListener('click', () => {
         if (saving) return;
         state = selectRecord(state, record.id);
         if (slot !== null) rovingSlot = slot;
-        setStatus('');
+        setStatus(null);
         paint();
       });
       recordsEl.append(button);
@@ -564,15 +640,14 @@ export function openSpaceEditor(root: HTMLElement, callbacks: SpaceEditorCallbac
     const selected = recordById(state, state.selectedId);
     const selectedSlot = selected ? state.placements.get(selected.id) ?? null : null;
 
-    let summary = `${counts.total} device${counts.total === 1 ? '' : 's'} · ${counts.bound} bound`;
-    if (counts.sharedSlots > 0) summary += ` · ${counts.sharedSlots} shared slot${counts.sharedSlots === 1 ? '' : 's'}`;
-    if (counts.offGrid > 0) summary += ` · ${counts.offGrid} off-grid`;
+    const devices = editorT('deviceCount', { count: counts.total });
+    let summary = editorT('summary.base', { devices, bound: counts.bound });
+    if (counts.sharedSlots > 0) summary += editorT('summary.shared', { count: counts.sharedSlots });
+    if (counts.offGrid > 0) summary += editorT('summary.offGrid', { count: counts.offGrid });
     count.textContent = summary;
 
     grid.classList.toggle('is-moving', state.moving);
-    gridGuide.textContent = state.moving
-      ? 'Move mode: choose an empty slot as the new position. Occupied slots are refused; Cancel move or Escape keeps the original position unchanged.'
-      : 'Click an empty slot to add the selected component type, or a filled slot to select its device. Arrow keys move between slots; Home/End go to row ends, Ctrl+Home/End to grid ends.';
+    gridGuide.textContent = state.moving ? editorT('grid.guideMove') : editorT('grid.guideIdle');
 
     cells.forEach((cell, slot) => {
       const occupants = slotOccupants(state, slot);
@@ -583,26 +658,31 @@ export function openSpaceEditor(root: HTMLElement, callbacks: SpaceEditorCallbac
       cell.classList.toggle('selected', selectedHere);
       cell.replaceChildren();
       if (display) {
-        cell.append(span('room-cell-label', KIND_SHORT[display.kind]));
+        cell.append(span('room-cell-label', componentKindShortLabel(display.kind)));
         if (occupants.length > 1) {
           cell.append(span('room-cell-badge', `×${occupants.length}`));
         }
       }
-      const base = `Row ${address.row}, column ${address.col}`;
+      const base = editorT('cell.base', { row: address.row, col: address.col });
       let label: string;
       if (occupants.length === 0) {
-        label = `${base}, empty slot, ${state.moving ? 'move selected device here' : `add ${COMPONENT_KINDS[brush].label}`}`;
+        const action = state.moving
+          ? editorT('cell.moveHereAction')
+          : editorT('cell.addAction', { kind: componentKindLabel(brush) });
+        label = `${base}, ${editorT('cell.emptySlot')}, ${action}`;
       } else {
+        const nameFor = (record: RoomComponent): string =>
+          editorT('cell.item', { kind: componentKindLabel(record.kind), id: record.id });
         const names =
           occupants.length <= 3
-            ? occupants.map((record) => `${COMPONENT_KINDS[record.kind].label} (${record.id})`).join(', ')
-            : `${occupants
-                .slice(0, 3)
-                .map((record) => `${COMPONENT_KINDS[record.kind].label} (${record.id})`)
-                .join(', ')}, and ${occupants.length - 3} more`;
-        label = `${base}, ${occupants.length === 1 ? 'device' : `${occupants.length} devices`}: ${names}${
-          selectedHere ? ', selected' : ''
-        }, ${state.moving ? 'occupied; choose an empty slot' : 'select device'}`;
+            ? occupants.map(nameFor).join(', ')
+            : `${occupants.slice(0, 3).map(nameFor).join(', ')}${editorT('cell.more', {
+                count: occupants.length - 3,
+              })}`;
+        const occupancy = editorT('cell.occupancy', { count: occupants.length });
+        const selectedSuffix = selectedHere ? editorT('cell.selectedSuffix') : '';
+        const action = state.moving ? editorT('cell.moveOccupiedAction') : editorT('cell.selectAction');
+        label = `${base}, ${occupancy}: ${names}${selectedSuffix}, ${action}`;
       }
       cell.setAttribute('aria-label', label);
       if (occupants.length === 0) cell.removeAttribute('aria-pressed');
@@ -624,9 +704,20 @@ export function openSpaceEditor(root: HTMLElement, callbacks: SpaceEditorCallbac
     assetSelect.disabled = !selected || saving;
 
     undoBar.hidden = !undo;
-    undoText.textContent = undo?.message ?? '';
+    const undoLabel = undo ? undo.message() : '';
+    undoText.textContent = undoLabel;
     undoBtn.disabled = !undo || saving;
-    undoBtn.setAttribute('aria-label', undo ? `Undo: ${undo.message}` : 'Undo');
+    undoBtn.setAttribute('aria-label', undo ? editorT('undo.aria', { message: undoLabel }) : editorT('actions.undo'));
+  };
+
+  const repaintLocale = (): void => {
+    applyStaticCopy();
+    applyPaletteCopy();
+    setInventoryStatus();
+    rebuildAssetOptions();
+    renderStatus();
+    renderError();
+    paint();
   };
 
   const setBusy = (busy: boolean): void => {
@@ -636,20 +727,20 @@ export function openSpaceEditor(root: HTMLElement, callbacks: SpaceEditorCallbac
       panel.querySelectorAll<HTMLButtonElement | HTMLInputElement | HTMLSelectElement>('button, input, select').forEach((control) => {
         control.disabled = true;
       });
-      createBtn.textContent = editing ? 'Saving changes…' : 'Creating space…';
+      createBtn.textContent = editorT(editing ? 'actions.savingEdit' : 'actions.savingNew');
       return;
     }
     input.disabled = false;
     closeBtn.disabled = false;
     cancelBtn.disabled = false;
-    createBtn.textContent = saveLabel;
+    createBtn.textContent = editorT(editing ? 'actions.saveEdit' : 'actions.saveNew');
     for (const button of brushes.values()) button.disabled = false;
     paint();
     validate();
   };
 
   input.addEventListener('input', () => {
-    error.hidden = true;
+    setError(null);
     validate();
   });
 
@@ -661,7 +752,7 @@ export function openSpaceEditor(root: HTMLElement, callbacks: SpaceEditorCallbac
     if (value === item.asset_id) return;
     state = setBinding(state, item.id, value);
     undo = null;
-    setStatus(value ? 'Asset binding updated.' : 'Asset binding cleared.');
+    setStatus(() => editorT(value ? 'status.assetBound' : 'status.assetCleared'));
     paint();
   });
 
@@ -670,7 +761,7 @@ export function openSpaceEditor(root: HTMLElement, callbacks: SpaceEditorCallbac
     const message = undo.message;
     state = undo.state;
     undo = null;
-    setStatus(`Restored: ${message.replace(/\.$/, '')}.`);
+    setStatus(() => editorT('status.restored', { what: message().replace(/\.$/, '') }));
     paint();
     if (state.selectedId) {
       const selectedRecord = [...recordsEl.querySelectorAll<HTMLButtonElement>('.room-record')].find(
@@ -687,12 +778,13 @@ export function openSpaceEditor(root: HTMLElement, callbacks: SpaceEditorCallbac
     const before = state;
     const result = removeSelected(state);
     if (!result.removed) return;
+    const removed = result.removed;
     undo = {
       state: before,
-      message: `Removed ${COMPONENT_KINDS[result.removed.kind].label} (${result.removed.id}).`,
+      message: () => editorT('undo.removed', { kind: componentKindLabel(removed.kind), id: removed.id }),
     };
     state = result.state;
-    setStatus(`Removed ${COMPONENT_KINDS[result.removed.kind].label}. Use Undo to restore it at its exact position.`);
+    setStatus(() => editorT('status.removed', { kind: componentKindLabel(removed.kind) }));
     paint();
     focusCell(rovingSlot);
   });
@@ -702,9 +794,12 @@ export function openSpaceEditor(root: HTMLElement, callbacks: SpaceEditorCallbac
     const before = state;
     const removedCount = before.records.length;
     if (removedCount === 0) return;
-    undo = { state: before, message: `Cleared ${removedCount} device${removedCount === 1 ? '' : 's'}.` };
+    undo = {
+      state: before,
+      message: () => editorT('undo.cleared', { count: removedCount }),
+    };
     state = clearRecords(before);
-    setStatus(`Cleared ${removedCount} device${removedCount === 1 ? '' : 's'}. Use Undo to restore the layout.`);
+    setStatus(() => editorT('status.cleared', { count: removedCount }));
     paint();
     focusCell(rovingSlot);
   });
@@ -713,7 +808,7 @@ export function openSpaceEditor(root: HTMLElement, callbacks: SpaceEditorCallbac
     if (saving || !state.selectedId) return;
     const slot = state.placements.get(state.selectedId) ?? null;
     state = beginMove(state);
-    setStatus('Move mode: choose an empty grid slot. Cancel move or Escape keeps the original position.');
+    setStatus(() => editorT('status.moveMode'));
     paint();
     focusCell(slot ?? rovingSlot);
   });
@@ -721,7 +816,7 @@ export function openSpaceEditor(root: HTMLElement, callbacks: SpaceEditorCallbac
   cancelMoveBtn.addEventListener('click', () => {
     if (saving) return;
     state = cancelMove(state);
-    setStatus('Move cancelled. The device stays at its original position.');
+    setStatus(() => editorT('status.moveCancelled'));
     paint();
     moveBtn.focus({ preventScroll: true });
   });
@@ -731,7 +826,7 @@ export function openSpaceEditor(root: HTMLElement, callbacks: SpaceEditorCallbac
     event.preventDefault();
     event.stopPropagation();
     state = cancelMove(state);
-    setStatus('Move cancelled. The device stays at its original position.');
+    setStatus(() => editorT('status.moveCancelled'));
     paint();
     moveBtn.focus({ preventScroll: true });
   });
@@ -745,7 +840,7 @@ export function openSpaceEditor(root: HTMLElement, callbacks: SpaceEditorCallbac
   const submit = async (): Promise<void> => {
     if (saving || !validate()) return;
     setBusy(true);
-    error.hidden = true;
+    setError(null);
     const components = serializeComponents(state);
     const result = editing
       ? await updateSpace(editing.id, { title: input.value, components })
@@ -753,8 +848,8 @@ export function openSpaceEditor(root: HTMLElement, callbacks: SpaceEditorCallbac
     if (routeClosed) return;
     if (!result.ok || !result.space) {
       setBusy(false);
-      error.textContent = result.error ?? (editing ? 'Could not save the space.' : 'Could not create the space.');
-      error.hidden = false;
+      const message = result.error;
+      setError(() => message ?? editorT(editing ? 'error.saveEdit' : 'error.saveNew'));
       return;
     }
     saving = false;
@@ -777,6 +872,9 @@ export function openSpaceEditor(root: HTMLElement, callbacks: SpaceEditorCallbac
     if (event.target === modal) close();
   });
 
+  applyStaticCopy();
+  applyPaletteCopy();
+  stopLocale = subscribeLocale(() => repaintLocale());
   setInventoryStatus();
   paint();
   validate();

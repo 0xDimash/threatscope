@@ -18,6 +18,7 @@ import {
 import { mockSpaces } from '../data/mock';
 import type { RoomComponent } from '../scene/room';
 import { describeStatus, isTransportError } from './apiMessages';
+import { editorT } from './editorUiMessages';
 import { showNotice, showNoticeOnce } from './notice';
 
 export type SpaceTemplate = 'room';
@@ -226,7 +227,7 @@ async function runLoad(): Promise<void> {
     remote = mockSpaces.map(defFromSpace);
     // No answer at all is the connection banner's job; an answer that is an error is ours to report.
     if (error instanceof ApiError) {
-      showNoticeOnce('spaces-load', `The server could not list spaces (HTTP ${error.status}). Showing the offline copy of the built-in room.`);
+      showNoticeOnce('spaces-load', editorT('space.listFailed', { status: error.status }));
     }
     return;
   }
@@ -267,7 +268,7 @@ async function pushLocalOnly(): Promise<void> {
       if (!(error instanceof ApiError)) {
         // no answer: retry on the next load; a response the app cannot read is worth saying
         if (!isTransportError(error)) {
-          showNoticeOnce(`push-${space.id}`, `“${space.title}” stayed on this device: the server sent a response this app could not read.`);
+          showNoticeOnce(`push-${space.id}`, editorT('space.pushUnreadable', { title: space.title }));
         }
         continue;
       }
@@ -279,17 +280,20 @@ async function pushLocalOnly(): Promise<void> {
           const existing = await apiGetSpace(space.id);
           remote = upsert(remote, defFromSpace(existing));
           local = upsert(local, defFromSpace(existing));
-          showNotice(`“${space.title}” already exists on the server. Showing the server's copy.`);
+          showNotice(editorT('space.pushConflict', { title: space.title }));
         } catch {
           /* keep the local copy until the next load */
         }
       } else if (error.status === 422) {
         pushed.add(space.id);
         changed = true;
-        showNotice(`“${space.title}” stayed on this device: ${messageFor(error)}`);
+        showNotice(editorT('space.pushRejected', { title: space.title, message: messageFor(error) }));
       } else {
         // 5xx, 401/403, anything else: not marked as pushed, so the next load retries it
-        showNoticeOnce(`push-${space.id}`, `“${space.title}” is only on this device for now. ${messageFor(error)}`);
+        showNoticeOnce(
+          `push-${space.id}`,
+          editorT('space.pushRetry', { title: space.title, message: messageFor(error) }),
+        );
       }
     }
   }
@@ -314,8 +318,8 @@ function normaliseTitle(title: string): string {
 }
 
 function titleError(clean: string): string | null {
-  if (clean.length < 2) return 'Give the space a name (at least 2 characters).';
-  if (clean.length > MAX_TITLE) return `Keep it under ${MAX_TITLE} characters.`;
+  if (clean.length < 2) return editorT('space.titleShort');
+  if (clean.length > MAX_TITLE) return editorT('space.titleLong', { max: MAX_TITLE });
   return null;
 }
 
@@ -323,7 +327,9 @@ function messageFor(error: ApiError, what = 'save the space'): string {
   return describeStatus(error.status, error.message, what);
 }
 
-const UNREADABLE = 'The server sent a response this app could not read. Nothing was changed.';
+function unreadableError(): string {
+  return editorT('space.unreadable');
+}
 
 function spaceIdFor(title: string): string {
   const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || 'space';
@@ -340,7 +346,7 @@ export async function createSpace(
   if (error) return { ok: false, error };
 
   if (allSpaces().filter((space) => space.custom).length >= MAX_SPACES) {
-    return { ok: false, error: `You already have ${MAX_SPACES} spaces. Delete one first.` };
+    return { ok: false, error: editorT('space.tooMany', { max: MAX_SPACES }) };
   }
 
   const id = spaceIdFor(clean);
@@ -356,7 +362,7 @@ export async function createSpace(
     return { ok: true, space: def };
   } catch (err) {
     if (err instanceof ApiError) return { ok: false, error: messageFor(err) };
-    if (!isTransportError(err)) return { ok: false, error: UNREADABLE };
+    if (!isTransportError(err)) return { ok: false, error: unreadableError() };
     const def: SpaceDef = {
       id,
       title: clean,
@@ -374,15 +380,15 @@ export async function createSpace(
     return {
       ok: true,
       space: def,
-      notice: 'Backend offline — the space is cached on this device and will sync on the next load.',
+      notice: editorT('space.createdOffline'),
     };
   }
 }
 
 export async function deleteSpace(id: string): Promise<CreateSpaceResult> {
   const space = findSpace(id);
-  if (!space) return { ok: false, error: 'That space no longer exists.' };
-  if (!space.custom) return { ok: false, error: 'The built-in room cannot be deleted.' };
+  if (!space) return { ok: false, error: editorT('space.missing') };
+  if (!space.custom) return { ok: false, error: editorT('space.builtinDelete') };
 
   const drop = (): void => {
     if (remote) remote = remote.filter((candidate) => candidate.id !== id);
@@ -400,12 +406,12 @@ export async function deleteSpace(id: string): Promise<CreateSpaceResult> {
         if (err.status !== 404) return { ok: false, error: messageFor(err, 'delete the space') };
         // 404: already gone on the server — drop the cache entry too.
         drop();
-        return { ok: true, notice: 'That space had already been deleted on the server.' };
+        return { ok: true, notice: editorT('space.alreadyDeleted') };
       }
-      if (!isTransportError(err)) return { ok: false, error: UNREADABLE };
+      if (!isTransportError(err)) return { ok: false, error: unreadableError() };
       // A shared space is only really deleted when the server says so; dropping it here would
       // bring it back on the next load with no warning.
-      return { ok: false, error: 'Backend offline. The space was not deleted; try again when the connection is back.' };
+      return { ok: false, error: editorT('space.deleteOffline') };
     }
   }
   drop();
@@ -418,7 +424,7 @@ export async function updateSpace(
   patch: { title?: string; components?: RoomComponent[] },
 ): Promise<CreateSpaceResult> {
   const current = findSpace(id);
-  if (!current) return { ok: false, error: 'That space no longer exists.' };
+  if (!current) return { ok: false, error: editorT('space.missing') };
 
   const clean = normaliseTitle(patch.title ?? current.title);
   const error = titleError(clean);
@@ -432,7 +438,7 @@ export async function updateSpace(
     const next: SpaceDef = { ...current, title: clean, components };
     local = upsert(local, next);
     writeLocal(local);
-    return { ok: true, space: next, notice: 'Saved on this device; it will sync when the backend is back.' };
+    return { ok: true, space: next, notice: editorT('space.savedLocal') };
   }
 
   try {
@@ -455,8 +461,8 @@ export async function updateSpace(
       }
       return { ok: false, error: messageFor(err) };
     }
-    if (!isTransportError(err)) return { ok: false, error: UNREADABLE };
+    if (!isTransportError(err)) return { ok: false, error: unreadableError() };
     // The server's copy wins on the next load, so an edit kept only here would silently vanish.
-    return { ok: false, error: 'Backend offline. The changes were not saved; try again when the connection is back.' };
+    return { ok: false, error: editorT('space.updateOffline') };
   }
 }
