@@ -39,6 +39,17 @@ commits after merge, not retroactively assigned.
 
 ---
 
+## 0.18.0 — 2026-12-29
+
+**Map-first compact City and localized room editor**
+
+### Changed
+
+- **City on phones.** At narrow widths the category and time filters use two compact native selectors with their existing values and counts. The map appears sooner without changing selection, reset, keyboard access, illustrated direction, Office navigation or browser-session memory. Desktop filter chips remain available.
+- **Room editor and offline status.** New and Edit Space controls, validation, known action errors and connection banner are localized for English, Russian and Kazakh. Switching the interface language does not auto-save or alter typed titles, placed device IDs, asset bindings, coordinates, selection or undo state.
+
+---
+
 ## 0.17.0 — 2026-12-29
 
 **Fictional City view and multilingual app**
