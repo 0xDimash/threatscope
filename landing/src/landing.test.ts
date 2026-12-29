@@ -59,22 +59,33 @@ for (const statement of [
   'no raw IDs, logs, real facility plan, telemetry or external references',
   'synthetic timeline SVG',
   'never in Live or History',
-  'Current release: v0.12.0',
-  'Inside the app · captures from v0.11.0 or earlier',
-  '0.12.0 · Adaptive map details and bounded log review',
-  'Compact Room Network Map details are adaptive',
+  'Current release: v0.13.0',
+  'Product overview · v0.13.0',
+  'Inside the app · selected captures from v0.13.0 or earlier',
+  '0.13.0 · Room device directory and compact Escape fix',
+  'lists only the components already placed in the current in-memory layout',
+  'separate from the network-wide Network Map',
+  'focus that exact component and open its ordinary asset card',
+  'duplicate labels get stable layout ordinals',
+  'raw identifiers or IP addresses are never shown',
+  'no new API, WebSocket, storage or topology query',
+  'appears only while the Room 3D scene is usable',
+  'Escape closes the dialog without closing the underlying compact dock',
+  '0.12.1 · Route integrity and keyboard reliability',
+  'Leaving a Room closes its route-scoped dialogs',
+  'focused network nodes pan into view without changing zoom or selection',
+  '0.12.0 · Compact map details and bounded log review',
   'fixed 200-row Previous/Next pager',
   'existing normalized visible event types',
   'regardless of filter or page',
-  '0.11.0 · Print-ready synthetic floor figures',
-  '0.10.0 · Accessible floor plans and map search',
-  '0.9.1 · Figure download privacy and graphics recovery',
+  '0.11.0 · Print-ready synthetic floor SVG',
+  'wholly fictional local Custom Synthetic Room fixture',
   'English UI',
 ]) {
   check(html.includes(statement), `index.html states: ${statement}`);
 }
 
-for (const stale of ['prototype', 'candidate', '0.8.0', '0.7.0', '0.6.1', '0.6.0', 'Current release: v0.11.0', 'Inside the app · v0.11.0', 'Product overview · v0.11.0', 'evidence navigator', 'live incident detection', 'real causal paths']) {
+for (const stale of ['prototype', 'candidate', '0.8.0', '0.7.0', '0.6.1', '0.6.0', 'Current release: v0.12.0', 'Current release: v0.11.0', 'Inside the app · captures from v0.11.0 or earlier', 'Product overview · v0.12.0', 'Product overview · v0.11.0', '0.12.0 · Adaptive map details and bounded log review', '0.11.0 · Print-ready synthetic floor figures', 'evidence navigator', 'live incident detection', 'real causal paths']) {
   check(!html.toLowerCase().includes(stale.toLowerCase()), `index.html omits stale or unverified wording: ${stale}`);
 }
 
@@ -82,7 +93,7 @@ const images = [
   ['/src/product/tower-desktop.webp', '1024', '768'],
   ['/src/product/floor-plan-mobile.webp', '600', '1298'],
   ['/src/product/logs-sample.webp', '1440', '900'],
-  ['/src/product/network-search-mobile.webp', '390', '600'],
+  ['/src/product/room-device-directory-mobile.webp', '780', '1688'],
   ['/src/product/synthetic-floor.webp', '720', '996'],
   ['/src/product/synthetic-figure.webp', '1200', '740'],
 ];
@@ -94,6 +105,7 @@ for (const [src, width, height] of images) {
   check(existsSync(`.${src}`), `${src} exists`);
 }
 
+check(!html.includes('network-search-mobile') && existsSync('./src/product/network-search-mobile.webp'), 'old map-search capture is retained but no longer referenced');
 check(!/(?:src|href)="https?:\/\/(?!app\.threatscope|team\.threatscope|threatscope\.dpdns\.org|github\.com\/0xDimash)/.test(html), 'no unexpected external resources');
 check(css.includes('#overview, #who, #app { scroll-margin-top'), 'overview anchor clears the fixed nav');
 check(css.includes('prefers-reduced-motion: reduce'), 'reduced-motion handling is still present');

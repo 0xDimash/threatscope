@@ -199,7 +199,7 @@
       <div class="ground">
         <section class="overview" id="overview" tabindex="-1" aria-labelledby="overview-title">
           <div class="overview-head">
-            <p class="kicker">Product overview · v0.12.0</p>
+            <p class="kicker">Product overview · v0.13.0</p>
             <h2 id="overview-title">A clear view of a simulated security incident.</h2>
           </div>
           <div class="overview-body">
@@ -215,7 +215,7 @@
               <li>
                 <div>
                   <h3>Replay the recorded demo</h3>
-                  <p>Open the separate Room view for a bundled synthetic incident, move through 39 events and read each event beside the 3D scene. In the Network Map, search already-loaded device names and types and reveal matches on the active layer, with no extra request or save. Replay is a recorded fictional demo, not live telemetry or the office model.</p>
+                  <p>Open the separate Room view for a bundled synthetic incident, move through 39 events and read each event beside the 3D scene. In a healthy Room, Devices lists only the current in-memory placed components: search by kind or name, then focus the exact component and its asset card, with honest duplicate, unbound and unavailable labels and no raw identifiers or IP addresses. It is separate from the network-wide Network Map, needs no new API, WebSocket, storage or topology query, and appears only while the Room 3D scene is usable. The Network Map still searches already-loaded device names and types on the active layer; neither action makes an extra request or saves. Replay is a recorded fictional demo, not live telemetry or the office model.</p>
                   <a class="link flow-link" href="https://app.threatscope.dpdns.org/?replay=demo#/space/room">Open the demo replay</a>
                 </div>
               </li>
@@ -239,7 +239,7 @@
 
         <section class="product" id="app" tabindex="-1" aria-labelledby="app-title">
           <div class="product-head">
-            <p class="product-kicker">Inside the app · captures from v0.11.0 or earlier</p>
+            <p class="product-kicker">Inside the app · selected captures from v0.13.0 or earlier</p>
             <h2 id="app-title">Modeled, local and explicitly synthetic.</h2>
             <p class="product-intro">Actual captures of the app using only synthetic demo data. The app interface is in English.</p>
           </div>
@@ -287,15 +287,16 @@
 
           <div class="product-row room-row">
             <div class="product-copy">
-              <p class="product-label">03 · Room replay and map search</p>
-              <h3>A recorded demo, plus map search in the Room.</h3>
+              <p class="product-label">03 · Room replay, devices and map search</p>
+              <h3>A recorded demo, placed-device directory and map search.</h3>
               <p>The Room view replays a bundled fictional incident of 39 events over 59 seconds, with play, pause, speeds and a draggable timeline. It is recorded synthetic data, not live telemetry and not the office model.</p>
+              <p>In a healthy Room, Devices lists only the current in-memory placed components, separate from the network-wide Network Map. Type a kind or name and choose a row with the native button, Tab and Enter to focus that exact existing component in the 3D scene and open its ordinary asset card. Duplicate labels get stable layout ordinals; unbound components and unavailable names or bindings are labelled honestly, and raw identifiers or IP addresses are never used as placeholders. It makes no new API, WebSocket, storage or topology query, and appears only while the Room 3D scene is usable. Escape closes the dialog without closing the underlying compact dock.</p>
               <p>In the Network Map, search already-loaded device names and types — not raw IDs, IP addresses or tags — on the Physical or Logical layer. Choosing a result reveals it at readable scale; search makes no extra API request and saves nothing.</p>
               <p class="note-links"><a class="product-link" href="https://app.threatscope.dpdns.org/?replay=demo#/space/room">Open the recorded Room replay</a> <a class="product-link quiet" href="https://app.threatscope.dpdns.org/?replay=demo&amp;at=40#/space/room">Open paused at 0:40</a></p>
             </div>
             <figure class="product-shot room-shot">
-              <img src="/src/product/network-search-mobile.webp" width="390" height="600" loading="lazy" decoding="async" alt="Actual phone app screenshot: English Room Network Map with the Logical layer selected, a search for Synthetic listing loaded synthetic device names and types, and the search field highlighted." />
-              <figcaption>Actual phone app screenshot, English UI, synthetic fixture: Room Network Map searching loaded device names and types on the Logical layer.</figcaption>
+              <img src="/src/product/room-device-directory-mobile.webp" width="780" height="1688" loading="lazy" decoding="async" alt="Actual phone app screenshot: English Room devices dialog over a wholly fictional local Custom Synthetic Room fixture, listing 8 placed components including duplicate Shared Sensor Node and Workstation 1 of 2 / 2 of 2 rows, two Unbound rows, Binding unavailable, Bound · name unavailable and Lab Gateway, with no real network or asset identifiers." />
+              <figcaption>Actual phone app screenshot, English UI, wholly fictional local Custom Synthetic Room fixture: Room devices lists current in-memory placed components with duplicate ordinals and honest unbound or unavailable labels; the synthetic scenario is visible behind the dialog.</figcaption>
             </figure>
           </div>
 
@@ -354,25 +355,25 @@
               <div><dt>On the server</dt><dd>Python with FastAPI, SQLAlchemy and SQLite. New events reach open browsers over a WebSocket.</dd></div>
               <div><dt>Around it</dt><dd>One Linux server with Nginx, published over HTTPS through a Cloudflare tunnel. This landing page is static and makes no API calls.</dd></div>
             </dl>
-            <p class="version-line">Current release: v0.12.0 · 29 December 2026</p>
+            <p class="version-line">Current release: v0.13.0 · 29 December 2026</p>
             <details>
               <summary>Release notes</summary>
               <ol class="news-list">
                 <li>
                   <time datetime="2026-12-29">29 December 2026</time>
-                  <div><h3>0.12.0 · Adaptive map details and bounded log review</h3><p>Compact Room Network Map details are adaptive: they collapse when nothing is selected, open for selected details or evidence, and keep zoom, map anchor and a visible selected node on resize; desktop is unchanged. Local Logs adds a fixed 200-row Previous/Next pager above and below the records and a filter on existing normalized visible event types that combines with severity, format and asset-link filters. The redacted counts-only aggregate still covers all unique imported records regardless of filter or page; no raw field search, parser, storage or network change.</p></div>
+                  <div><h3>0.13.0 · Room device directory and compact Escape fix</h3><p>In a healthy Room, Devices lists only the components already placed in the current in-memory layout, separate from the network-wide Network Map. Search by kind or name and choose a row to focus that exact component and open its ordinary asset card; duplicate labels get stable layout ordinals, unbound and unknown labels stay honest, and raw identifiers or IP addresses are never shown. It uses only already-loaded data — no new API, WebSocket, storage or topology query — and appears only while the Room 3D scene is usable. Escape now closes its dialog without closing the underlying compact dock.</p></div>
                 </li>
                 <li>
                   <time datetime="2026-12-29">29 December 2026</time>
-                  <div><h3>0.11.0 · Print-ready synthetic floor figures</h3><p>Building &rarr; Floor plan exports a local print-ready floor SVG from the focused floor: generic device symbols, validated floor-level modeled segments, text-only cross-floor continuation and no raw IDs, logs, real facility plan, telemetry or external references.</p></div>
+                  <div><h3>0.12.1 · Route integrity and keyboard reliability</h3><p>Leaving a Room closes its route-scoped dialogs, and stale responses or exports can no longer overwrite or download into a newer room session. Building keeps the active 3D renderer while the floor plan loads, focused network nodes pan into view without changing zoom or selection, narrow workspace controls reflow, and light schematic focus contrast is visible in both schemes.</p></div>
                 </li>
                 <li>
                   <time datetime="2026-12-29">29 December 2026</time>
-                  <div><h3>0.10.0 · Accessible floor plans and map search</h3><p>3D and 2D Floor plan views for Aster Tower and Meridian House keep the same model, selection and explicit synthetic fixture, and the floor plan works without WebGL. Room Network Map search covers loaded device names and types, reveals matches on the active layer and makes no extra request or save.</p></div>
+                  <div><h3>0.12.0 · Compact map details and bounded log review</h3><p>Compact Room Network Map details collapse when nothing is selected and preserve zoom, map anchor and a visible selected node on resize. Local Logs adds a fixed 200-row Previous/Next pager and a filter on existing normalized visible event types; the counts-only aggregate still covers all unique imported records regardless of filter or page, with no raw-field search, parser, storage or network change.</p></div>
                 </li>
                 <li>
                   <time datetime="2026-12-29">29 December 2026</time>
-                  <div><h3>0.9.1 · Figure download privacy and graphics recovery</h3><p>Synthetic-only labels and explicit confirmation for non-redacted current-room exports, stale-export guards and Building graphics recovery without automatic reload.</p></div>
+                  <div><h3>0.11.0 · Print-ready synthetic floor SVG</h3><p>Building &rarr; Floor plan exports a local print-ready floor SVG from the focused floor: generic device symbols, validated floor-level modeled segments, text-only cross-floor continuation and no raw IDs, logs, real facility plan, telemetry or external references.</p></div>
                 </li>
               </ol>
             </details>
