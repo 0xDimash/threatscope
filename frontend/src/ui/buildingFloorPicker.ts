@@ -81,7 +81,11 @@ export function mountBuildingFloorPicker(host: HTMLElement, options: BuildingFlo
   selectLabel.htmlFor = selectId;
   const select = make('select', 'bfp-select');
   select.id = selectId;
-  selectWrap.append(selectLabel, select);
+  const compactContext = make('span', 'bfp-compact-context');
+  compactContext.id = `bfp-context-${uid}`;
+  compactContext.hidden = true;
+  select.setAttribute('aria-describedby', compactContext.id);
+  selectWrap.append(selectLabel, select, compactContext);
 
   // Desktop direct selection; top floor first like an elevator panel.
   const list = make('div', 'bfp-list');
@@ -178,6 +182,9 @@ export function mountBuildingFloorPicker(host: HTMLElement, options: BuildingFlo
     currentContext.textContent = context;
     currentContext.hidden = !context;
     current.title = state.contextLabel;
+    const compactRoom = state.mode === 'floor' ? state.roomLabel ?? '' : '';
+    compactContext.textContent = compactRoom;
+    compactContext.hidden = !compactRoom;
 
     select.value = state.floorId ?? '';
 
