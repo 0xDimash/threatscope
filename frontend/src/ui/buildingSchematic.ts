@@ -8,6 +8,7 @@
  * picker, the evidence list and the selected-target readout stay in one shared page state.
  */
 import './buildingSchematic.css';
+import { subscribeLocale, t } from '../i18n';
 import { viewKey, type BuildingPick, type BuildingView } from './buildingData';
 import { placeDeviceCallout, type DeviceLayout, type Point2 } from './buildingSchematicLayout';
 import {
@@ -19,6 +20,7 @@ import {
 } from './buildingSchematicSession';
 import type { BuildingEvidenceResult } from '../scene/buildingEvidence';
 import { buildSyntheticFloorSvg, SYNTHETIC_FLOOR_FILE_NAME } from './syntheticFloorFigure';
+import { buildingCount, buildingT } from './buildingUiMessages';
 
 export interface BuildingSchematicOptions {
   variant?: SchematicVariant;
@@ -62,10 +64,6 @@ function esc(value: string): string {
   });
 }
 
-function countLabel(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`;
-}
-
 function routePoint(points: readonly Point2[]): string {
   return points.map((point) => `${point.x.toFixed(2)},${point.y.toFixed(2)}`).join(' ');
 }
@@ -100,7 +98,12 @@ function svgMarkup(snapshot: SchematicSnapshot): string {
   const pieces = snapshot.evidence?.pieces ?? [];
   const severity = snapshot.evidence && SEVERITY_CLASSES.has(snapshot.evidence.severity) ? snapshot.evidence.severity : 'info';
   const transform = layout.transform;
-  const planLabel = `Schematic floor plan of the fictional ${snapshot.modelName}, ${layout.name}. ${countLabel(layout.rooms.length, 'room', 'rooms')}, ${countLabel(layout.devices.length, 'device', 'devices')}. Fictional demonstration geometry, not a real facility plan.`;
+  const planLabel = buildingT('schematics.planAria', {
+    model: snapshot.modelName,
+    floor: layout.name,
+    rooms: buildingCount('room', layout.rooms.length),
+    devices: buildingCount('device', layout.devices.length),
+  });
 
   const parts: string[] = [];
   parts.push(
@@ -220,15 +223,15 @@ function overviewMarkup(snapshot: SchematicSnapshot): string {
     ? `<ul class="bs-floor-list">${floors
         .map((floor) => {
           const onRoute = routeFloors.has(floor.floorId);
-          return `<li><button type="button" class="bs-floor-btn${onRoute ? ' has-route' : ''}" data-bs-kind="floor" data-bs-key="floor:${esc(floor.floorId)}" data-floor-id="${esc(floor.floorId)}"><span class="bs-floor-code">${esc(floor.shortName)}</span><span class="bs-floor-body"><span class="bs-floor-name">${esc(floor.name)}</span><span class="bs-floor-meta">${countLabel(floor.roomCount, 'room', 'rooms')} · ${countLabel(floor.deviceCount, 'device', 'devices')}</span></span>${onRoute ? '<span class="bs-floor-route">On synthetic route</span>' : ''}</button></li>`;
+          return `<li><button type="button" class="bs-floor-btn${onRoute ? ' has-route' : ''}" data-bs-kind="floor" data-bs-key="floor:${esc(floor.floorId)}" data-floor-id="${esc(floor.floorId)}"><span class="bs-floor-code">${esc(floor.shortName)}</span><span class="bs-floor-body"><span class="bs-floor-name">${esc(floor.name)}</span><span class="bs-floor-meta">${esc(buildingCount('room', floor.roomCount))} · ${esc(buildingCount('device', floor.deviceCount))}</span></span>${onRoute ? `<span class="bs-floor-route">${esc(buildingT('schematics.onRoute'))}</span>` : ''}</button></li>`;
         })
         .join('')}</ul>`
-    : '<p class="bs-empty">The model does not list any floors.</p>';
+    : `<p class="bs-empty">${esc(buildingT('schematics.noFloors'))}</p>`;
   return `
-    <section class="bs-overview" aria-label="Floor directory">
-      <p class="bs-eyebrow">Whole building · floor directory</p>
+    <section class="bs-overview" aria-label="${esc(buildingT('schematics.directoryAria'))}">
+      <p class="bs-eyebrow">${esc(buildingT('schematics.overviewEyebrow'))}</p>
       <h3 class="bs-title">${esc(snapshot.modelName)}</h3>
-      <p class="bs-lead">Choose a floor to open its schematic floor plan. This is a floor directory, not an elevation drawing.</p>
+      <p class="bs-lead">${esc(buildingT('schematics.overviewLead'))}</p>
       ${list}
     </section>`;
 }
@@ -254,9 +257,9 @@ function floorMarkup(snapshot: SchematicSnapshot): string {
 
   let deviceBody: string;
   if (!room) {
-    deviceBody = '<p class="bs-empty">Choose a room above to list its devices.</p>';
+    deviceBody = `<p class="bs-empty">${esc(buildingT('schematics.chooseRoom'))}</p>`;
   } else if (!devicesInRoom.length) {
-    deviceBody = '<p class="bs-empty">This room has no devices in the model.</p>';
+    deviceBody = `<p class="bs-empty">${esc(buildingT('schematics.roomEmpty'))}</p>`;
   } else {
     deviceBody = `<div class="bs-chips">${devicesInRoom
       .map(
@@ -267,26 +270,26 @@ function floorMarkup(snapshot: SchematicSnapshot): string {
   }
 
   return `
-    <section class="bs-plan-section" aria-label="Schematic floor plan">
+    <section class="bs-plan-section" aria-label="${esc(buildingT('schematics.planSectionAria'))}">
       <div class="bs-plan-head">
-        <p class="bs-eyebrow">2D floor plan · synthetic schematic</p>
+        <p class="bs-eyebrow">${esc(buildingT('schematics.planEyebrow'))}</p>
         <h3 class="bs-title">${esc(snapshot.modelName)} · ${esc(layout.name)}</h3>
-        <p class="bs-lead">Fictional demonstration geometry from the demo model — not a real facility plan, network or telemetry.</p>
+        <p class="bs-lead">${esc(buildingT('schematics.planLead'))}</p>
         <div class="bs-export-bar">
-          <button type="button" class="bs-export-btn" data-bs-kind="export" data-bs-key="export">Download floor SVG</button>
-          <span class="bs-export-hint">Print-ready local SVG · fictional synthetic floor only · no identifiers or live data</span>
+          <button type="button" class="bs-export-btn" data-bs-kind="export" data-bs-key="export">${esc(t('building.exportFloorSvg'))}</button>
+          <span class="bs-export-hint">${esc(buildingT('schematics.exportHint'))}</span>
         </div>
         <p class="bs-export-status" role="status" aria-live="polite" aria-atomic="true" data-bs-role="export-status"></p>
-        ${room ? `<p class="bs-room-context"><span class="bs-room-context-label">Room</span> ${esc(room.name)}</p>` : ''}
+        ${room ? `<p class="bs-room-context"><span class="bs-room-context-label">${esc(t('building.kindRoom'))}</span> ${esc(room.name)}</p>` : ''}
       </div>
       <div class="bs-plan-frame">${svgMarkup(snapshot)}</div>
-      <section class="bs-picker" aria-label="Floor plan selection">
+      <section class="bs-picker" aria-label="${esc(buildingT('schematics.pickerAria'))}">
         <div class="bs-picker-group">
-          <h4 class="bs-picker-title">Rooms on ${esc(layout.shortName)} <span class="bs-picker-count">${layout.rooms.length}</span></h4>
+          <h4 class="bs-picker-title">${esc(buildingT('schematics.roomsOn', { floor: layout.shortName }))} <span class="bs-picker-count">${layout.rooms.length}</span></h4>
           <div class="bs-chips">${roomButtons}</div>
         </div>
         <div class="bs-picker-group">
-          <h4 class="bs-picker-title">${room ? `Devices in ${esc(room.name)}` : `Devices on ${esc(layout.shortName)}`}${room ? ` <span class="bs-picker-count">${devicesInRoom.length}</span>` : ''}</h4>
+          <h4 class="bs-picker-title">${esc(room ? buildingT('schematics.devicesIn', { room: room.name }) : buildingT('schematics.devicesOn', { floor: layout.shortName }))}${room ? ` <span class="bs-picker-count">${devicesInRoom.length}</span>` : ''}</h4>
           ${deviceBody}
         </div>
       </section>
@@ -298,16 +301,18 @@ function evidenceMarkup(snapshot: SchematicSnapshot): string {
   if (!evidence) return '';
   const layout = snapshot.floor;
   const severity = SEVERITY_CLASSES.has(evidence.severity) ? evidence.severity : 'info';
-  const scope = layout ? `on ${layout.shortName}` : 'in the floor directory';
+  const scope = layout
+    ? buildingT('schematics.routeScopeFloor', { floor: layout.shortName })
+    : buildingT('schematics.routeScopeDirectory');
   const lines: string[] = [];
   if (!layout) {
-    lines.push('<p class="bs-continuation">Select a floor to see its depicted cable. No route is drawn on the directory.</p>');
+    lines.push(`<p class="bs-continuation">${esc(buildingT('schematics.selectFloorCable'))}</p>`);
   } else {
-    if (evidence.continuation) lines.push(`<p class="bs-continuation">${esc(evidence.continuation)}. Cross-floor continuation is shown as text only; no cable is invented across floors.</p>`);
+    if (evidence.continuation) lines.push(`<p class="bs-continuation">${esc(evidence.continuation)}. ${esc(buildingT('schematics.continuationSuffix'))}</p>`);
     if (!evidence.onFloor) {
-      lines.push(`<p class="bs-route-empty">This fixture route has no device or depicted cable on ${esc(layout.shortName)}.</p>`);
+      lines.push(`<p class="bs-route-empty">${esc(buildingT('schematics.routeNoDevice', { floor: layout.shortName }))}</p>`);
     } else if (!evidence.hasSegment) {
-      lines.push(`<p class="bs-route-empty">No floor-level cable segment is drawn on ${esc(layout.shortName)}. Follow the continuation or the hop sequence.</p>`);
+      lines.push(`<p class="bs-route-empty">${esc(buildingT('schematics.routeNoSegment', { floor: layout.shortName }))}</p>`);
     }
   }
   const hops = evidence.logicalHops
@@ -317,11 +322,11 @@ function evidenceMarkup(snapshot: SchematicSnapshot): string {
     )
     .join('');
   return `
-    <section class="bs-route-panel" aria-label="Synthetic route legend and hop sequence">
-      <p class="bs-route-head"><span class="bs-swatch bs-swatch--${severity}" aria-hidden="true"></span><strong>Illustrative cable projection ${scope}</strong><span class="bs-sev bs-sev--${severity}">${esc(evidence.severity)}</span></p>
-      <p class="bs-route-note">Synthetic demo fixture only — not observed telemetry and not a causal path. Only the validated depicted cable segment is drawn.</p>
+    <section class="bs-route-panel" aria-label="${esc(buildingT('schematics.routePanelAria'))}">
+      <p class="bs-route-head"><span class="bs-swatch bs-swatch--${severity}" aria-hidden="true"></span><strong>${esc(buildingT('schematics.illustrativeCable', { scope }))}</strong><span class="bs-sev bs-sev--${severity}">${esc(evidence.severity)}</span></p>
+      <p class="bs-route-note">${esc(buildingT('schematics.routeNote'))}</p>
       ${lines.join('')}
-      <h4 class="bs-hops-title">Illustrative hop sequence <span class="bs-hops-sub">synthetic fixture · not observed</span></h4>
+      <h4 class="bs-hops-title">${esc(buildingT('schematics.hopsTitle'))} <span class="bs-hops-sub">${esc(buildingT('schematics.hopsSub'))}</span></h4>
       <ol class="bs-hops">${hops}</ol>
     </section>`;
 }
@@ -346,6 +351,7 @@ export function createBuildingSchematic(host: HTMLElement, options: BuildingSche
     role: host.getAttribute('role'),
     ariaLabel: host.getAttribute('aria-label'),
   };
+  let appliedHostLabel: string | null = null;
   host.tabIndex = 0;
   host.setAttribute('role', 'region');
 
@@ -366,14 +372,12 @@ export function createBuildingSchematic(host: HTMLElement, options: BuildingSche
     root.dataset.viewKind = snapshot.view.kind;
     const context =
       snapshot.view.kind === 'building'
-        ? 'Whole building floor directory'
+        ? buildingT('schematics.contextDirectory')
         : snapshot.view.kind === 'floor'
           ? snapshot.floor?.name ?? snapshot.view.floorId
           : `${snapshot.floor?.name ?? snapshot.view.floorId} · ${snapshot.roomId ?? ''}`;
-    host.setAttribute(
-      'aria-label',
-      `2D schematic of the fictional ${snapshot.modelName}. ${context}. Use the floor, room and device controls to select targets.`,
-    );
+    appliedHostLabel = buildingT('schematics.hostAria', { model: snapshot.modelName, context });
+    host.setAttribute('aria-label', appliedHostLabel);
 
     const body: string[] = [];
     if (snapshot.view.kind === 'building' || !snapshot.floor) body.push(overviewMarkup(snapshot));
@@ -411,7 +415,7 @@ export function createBuildingSchematic(host: HTMLElement, options: BuildingSche
       (snapshot.view.kind !== 'floor' && snapshot.view.kind !== 'room') ||
       snapshot.view.floorId !== floor.floorId
     ) {
-      setExportStatus('Choose a floor to export. Nothing was downloaded.', 'error');
+      setExportStatus(buildingT('schematics.exportNoFloor'), 'error');
       return;
     }
     const selected = snapshot.selected;
@@ -425,7 +429,7 @@ export function createBuildingSchematic(host: HTMLElement, options: BuildingSche
     try {
       svg = buildSyntheticFloorSvg({ variant: profile.variant, floorId: floor.floorId, roomId, deviceId, routeId });
     } catch {
-      setExportStatus('Could not create the synthetic floor SVG. Nothing was downloaded.', 'error');
+      setExportStatus(t('building.exportFailed'), 'error');
       return;
     }
     const stateKey = (value: SchematicSnapshot): string =>
@@ -442,14 +446,14 @@ export function createBuildingSchematic(host: HTMLElement, options: BuildingSche
       !current.floor ||
       stateKey(current) !== before
     ) {
-      setExportStatus('The floor view changed before export. Nothing was downloaded.', 'error');
+      setExportStatus(buildingT('schematics.exportChanged'), 'error');
       return;
     }
     if (!downloadLocalSvg(svg, SYNTHETIC_FLOOR_FILE_NAME)) {
-      setExportStatus('Could not save the synthetic floor SVG. Nothing was downloaded.', 'error');
+      setExportStatus(buildingT('schematics.exportSaveFailed'), 'error');
       return;
     }
-    setExportStatus(`Saved ${SYNTHETIC_FLOOR_FILE_NAME} — local file only.`, 'ok');
+    setExportStatus(t('building.exportSaved', { filename: SYNTHETIC_FLOOR_FILE_NAME }), 'ok');
   }
 
   function emitPick(pick: BuildingPick | null, beforeView: BuildingView): void {
@@ -501,6 +505,9 @@ export function createBuildingSchematic(host: HTMLElement, options: BuildingSche
 
   root.addEventListener('click', onClick, { signal });
   render();
+  const stopLocale = subscribeLocale(() => {
+    if (!disposed) render();
+  });
 
   function refresh(): void {
     if (!disposed) render();
@@ -517,12 +524,15 @@ export function createBuildingSchematic(host: HTMLElement, options: BuildingSche
     dispose(): void {
       if (disposed) return;
       disposed = true;
+      stopLocale();
       abort.abort();
       session.dispose();
       root.remove();
       if (host.getAttribute('tabindex') === '0') host.removeAttribute('tabindex');
       if (host.getAttribute('role') === 'region') host.removeAttribute('role');
-      if (host.getAttribute('aria-label')?.startsWith('2D schematic of the fictional')) host.removeAttribute('aria-label');
+      if (appliedHostLabel !== null && host.getAttribute('aria-label') === appliedHostLabel) {
+        host.removeAttribute('aria-label');
+      }
       if (previousHost.tabindex !== null) host.setAttribute('tabindex', previousHost.tabindex);
       if (previousHost.role !== null) host.setAttribute('role', previousHost.role);
       if (previousHost.ariaLabel !== null) host.setAttribute('aria-label', previousHost.ariaLabel);

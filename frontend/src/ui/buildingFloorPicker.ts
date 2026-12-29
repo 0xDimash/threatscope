@@ -13,7 +13,9 @@
  * Keep it mounted with a fixed model; cleanup before switching models.
  */
 import './buildingFloorPicker.css';
+import { subscribeLocale, t } from '../i18n';
 import { parseBuildingView, viewKey, type BuildingModel, type BuildingView } from './buildingData';
+import { buildingT } from './buildingUiMessages';
 import { deriveFloorState, floorActionTarget, type FloorPickerAction, type FloorPickerState } from './buildingFloorState';
 import { icon } from './icons';
 import type { Cleanup } from './shellModules';
@@ -56,11 +58,12 @@ export function mountBuildingFloorPicker(host: HTMLElement, options: BuildingFlo
   const selectId = `bfp-select-${uid}`;
 
   const root = make('section', 'bfp');
-  root.setAttribute('aria-label', 'Floor navigation');
+  root.setAttribute('aria-label', t('building.floorNav'));
 
   const overviewBtn = make('button', 'bfp-overview');
   overviewBtn.type = 'button';
-  overviewBtn.innerHTML = `${icon('building', 14)}<span class="bfp-overview-text">Overview</span>`;
+  overviewBtn.innerHTML = `${icon('building', 14)}<span class="bfp-overview-text"></span>`;
+  const overviewText = overviewBtn.querySelector<HTMLElement>('.bfp-overview-text')!;
 
   const prevBtn = make('button', 'bfp-step bfp-prev');
   prevBtn.type = 'button';
@@ -75,7 +78,7 @@ export function mountBuildingFloorPicker(host: HTMLElement, options: BuildingFlo
   current.append(currentFloor, currentContext);
 
   const selectWrap = make('div', 'bfp-select-wrap');
-  const selectLabel = make('label', 'bfp-sr', 'Go to floor');
+  const selectLabel = make('label', 'bfp-sr', t('building.goToFloor'));
   selectLabel.htmlFor = selectId;
   const select = make('select', 'bfp-select');
   select.id = selectId;
@@ -99,7 +102,7 @@ export function mountBuildingFloorPicker(host: HTMLElement, options: BuildingFlo
   // One native select keeps the whole model reachable with a single tab stop and supports
   // type-ahead/arrow jumps, including a 40-floor tower.
   const floors = deriveFloorState(options.model, null, null).floors;
-  const allOption = make('option', '', 'Whole building');
+  const allOption = make('option', '', t('building.wholeBuilding'));
   allOption.value = '';
   select.append(allOption);
   for (const floor of floors) {
@@ -133,6 +136,13 @@ export function mountBuildingFloorPicker(host: HTMLElement, options: BuildingFlo
     button.setAttribute('aria-disabled', String(disabled));
   }
 
+  function paintCopy(): void {
+    root.setAttribute('aria-label', t('building.floorNav'));
+    overviewText.textContent = t('building.overview');
+    selectLabel.textContent = t('building.goToFloor');
+    allOption.textContent = t('building.wholeBuilding');
+  }
+
   function paintControls(state: FloorPickerState): void {
     root.dataset.mode = state.mode;
     root.dataset.overview = String(state.overview);
@@ -141,33 +151,53 @@ export function mountBuildingFloorPicker(host: HTMLElement, options: BuildingFlo
     overviewBtn.setAttribute('aria-pressed', String(state.overview));
     const overviewLabel = state.overview
       ? state.resumeFloorId && state.resumeFloorLabel
-        ? `Leave overview, back to ${state.resumeFloorLabel}`
-        : 'Overview'
-      : 'Show whole building overview';
+        ? buildingT('floor.backTo', { floor: state.resumeFloorLabel })
+        : t('building.overview')
+      : t('building.showOverview');
     overviewBtn.setAttribute('aria-label', overviewLabel);
     overviewBtn.title = overviewLabel;
 
     setDisabled(prevBtn, state.previous.disabled);
-    const prevLabel = state.previous.disabled ? 'No previous floor' : `Previous floor: ${state.previous.label}`;
+    const prevLabel = state.previous.disabled
+      ? buildingT('floor.noPrev')
+      : buildingT('floor.prev', { label: state.previous.label ?? '' });
     prevBtn.setAttribute('aria-label', prevLabel);
     prevBtn.title = prevLabel;
 
     setDisabled(nextBtn, state.next.disabled);
-    const nextLabel = state.next.disabled ? 'No next floor' : `Next floor: ${state.next.label}`;
+    const nextLabel = state.next.disabled
+      ? buildingT('floor.noNext')
+      : buildingT('floor.next', { label: state.next.label ?? '' });
     nextBtn.setAttribute('aria-label', nextLabel);
     nextBtn.title = nextLabel;
 
-    currentFloor.textContent = state.mode === 'floor' && state.floorLabel ? state.floorLabel : 'Whole building';
-    const context = state.mode === 'floor' ? state.roomLabel ?? '' : state.mode === 'empty' ? 'No floors listed' : 'All floors';
+    currentFloor.textContent =
+      state.mode === 'floor' && state.floorLabel ? state.floorLabel : t('building.wholeBuilding');
+    const context =
+      state.mode === 'floor'
+        ? state.roomLabel ?? ''
+        : state.mode === 'empty'
+          ? t('building.noFloors')
+          : t('building.allFloors');
     currentContext.textContent = context;
     currentContext.hidden = !context;
-    current.title = state.contextLabel;
+    current.title =
+      state.mode === 'floor'
+        ? state.contextLabel
+        : state.mode === 'empty'
+          ? t('building.noFloors')
+          : t('building.wholeBuilding');
     const compactRoom = state.mode === 'floor' ? state.roomLabel ?? '' : '';
     compactContext.textContent = compactRoom;
     compactContext.hidden = !compactRoom;
 
     select.value = state.floorId ?? '';
-    select.title = state.mode === 'floor' ? state.contextLabel : state.mode === 'empty' ? 'No floors listed' : 'Whole building';
+    select.title =
+      state.mode === 'floor'
+        ? state.contextLabel
+        : state.mode === 'empty'
+          ? t('building.noFloors')
+          : t('building.wholeBuilding');
   }
 
   function paint(announceChange: boolean): void {
@@ -180,7 +210,11 @@ export function mountBuildingFloorPicker(host: HTMLElement, options: BuildingFlo
     lastKey = key;
     paintControls(state);
     if (announceChange && changed) {
-      announce(state.overview ? 'Overview: whole building.' : `View: ${state.contextLabel}.`);
+      announce(
+        state.overview
+          ? buildingT('floor.overviewAnnounce')
+          : buildingT('floor.viewAnnounce', { context: state.contextLabel }),
+      );
     }
   }
 
@@ -196,7 +230,7 @@ export function mountBuildingFloorPicker(host: HTMLElement, options: BuildingFlo
       accepted = options.onActivate(target);
     } catch {
       paint(false);
-      announce('Could not switch the view.');
+      announce(buildingT('floor.switchFailed'));
       return;
     }
     if (accepted === false) {
@@ -231,11 +265,19 @@ export function mountBuildingFloorPicker(host: HTMLElement, options: BuildingFlo
     { signal },
   );
 
+  paintCopy();
   paint(false);
+  const stopLocale = subscribeLocale(() => {
+    if (disposed) return;
+    paintCopy();
+    live.textContent = '';
+    paint(false);
+  });
 
   const cleanup: Cleanup = () => {
     if (disposed) return;
     disposed = true;
+    stopLocale();
     if (liveTimer !== undefined) {
       window.clearTimeout(liveTimer);
       liveTimer = undefined;

@@ -7,6 +7,7 @@
  * evidence state. All model text is inserted with textContent.
  */
 import './buildingDiscovery.css';
+import { subscribeLocale, t } from '../i18n';
 import { parseBuildingView, viewKey, type BuildingModel, type BuildingView } from './buildingData';
 import {
   DEFAULT_BUILDING_FILTERS,
@@ -19,6 +20,7 @@ import {
   type BuildingSearchResult,
   type BuildingViewSuggestion,
 } from './buildingSearch';
+import { buildingCount, buildingT } from './buildingUiMessages';
 import type { Cleanup } from './shellModules';
 
 export type { BuildingSearchResult } from './buildingSearch';
@@ -47,21 +49,30 @@ function make<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, 
   return node;
 }
 
-function countText(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`;
-}
-
 function kindLabel(kind: BuildingSearchResult['kind']): string {
-  if (kind === 'floor') return 'Floor';
-  if (kind === 'room') return 'Room';
-  return 'Device';
+  if (kind === 'floor') return t('building.kindFloor');
+  if (kind === 'room') return t('building.kindRoom');
+  return t('building.kindDevice');
 }
 
 function kindPlural(kind: BuildingSearchFilterKind): string {
-  if (kind === 'floor') return 'floors';
-  if (kind === 'room') return 'rooms';
-  if (kind === 'device') return 'devices';
-  return 'entries';
+  if (kind === 'floor') return buildingT('discovery.kindPluralFloor');
+  if (kind === 'room') return buildingT('discovery.kindPluralRoom');
+  if (kind === 'device') return buildingT('discovery.kindPluralDevice');
+  return buildingT('discovery.kindPluralEntry');
+}
+
+function filterLabel(value: string): string {
+  if (value === 'floor') return buildingT('discovery.filterFloors');
+  if (value === 'room') return buildingT('discovery.filterRooms');
+  if (value === 'device') return buildingT('discovery.filterDevices');
+  return t('building.allTypes');
+}
+
+function suggestionLabel(raw: string): string {
+  if (raw === 'Rooms on this floor') return buildingT('discovery.quickRooms');
+  if (raw === 'Devices in this room') return buildingT('discovery.quickDevices');
+  return raw;
 }
 
 export function mountBuildingDiscovery(host: HTMLElement, options: BuildingDiscoveryOptions): BuildingDiscoveryHandle {
@@ -69,6 +80,7 @@ export function mountBuildingDiscovery(host: HTMLElement, options: BuildingDisco
   const index = buildBuildingSearchIndex(options.model);
   const abort = new AbortController();
   const { signal } = abort;
+  let disposed = false;
 
   const ids = {
     title: `bd-title-${uid}`,
@@ -97,25 +109,20 @@ export function mountBuildingDiscovery(host: HTMLElement, options: BuildingDisco
   root.setAttribute('aria-labelledby', ids.title);
 
   const head = make('div', 'bd-head');
-  const title = make('h3', 'bd-title', 'Find in building');
+  const title = make('h3', 'bd-title');
   title.id = ids.title;
-  const hint = make('p', 'bd-hint', 'Search floors, rooms and devices by name or ID.');
+  const hint = make('p', 'bd-hint');
   hint.id = ids.hint;
-  const help = make(
-    'p',
-    'bd-sr',
-    'Type to filter results. Press Down Arrow to move into the results, Up and Down Arrow to move between them, Enter to open, Escape to clear.',
-  );
+  const help = make('p', 'bd-sr');
   help.id = ids.help;
   head.append(title, hint, help);
 
   const searchWrap = make('div', 'bd-search');
-  const inputLabel = make('label', 'bd-sr', 'Search floors, rooms and devices');
+  const inputLabel = make('label', 'bd-sr');
   inputLabel.htmlFor = ids.input;
   const input = make('input', 'bd-input');
   input.id = ids.input;
   input.type = 'search';
-  input.placeholder = 'Search name or ID…';
   input.autocomplete = 'off';
   input.spellcheck = false;
   input.enterKeyHint = 'search';
@@ -125,23 +132,23 @@ export function mountBuildingDiscovery(host: HTMLElement, options: BuildingDisco
 
   const filters = make('div', 'bd-filters');
   const kindField = make('div', 'bd-field');
-  const kindFieldLabel = make('label', 'bd-field-label', 'Type');
+  const kindFieldLabel = make('label', 'bd-field-label');
   kindFieldLabel.htmlFor = ids.kind;
   const kindSelect = make('select', 'bd-select');
   kindSelect.id = ids.kind;
-  for (const [value, label] of [['all', 'All types'], ['floor', 'Floors'], ['room', 'Rooms'], ['device', 'Devices']] as const) {
-    const option = make('option', '', label);
+  for (const value of ['all', 'floor', 'room', 'device'] as const) {
+    const option = make('option', '', '');
     option.value = value;
     kindSelect.append(option);
   }
   kindField.append(kindFieldLabel, kindSelect);
 
   const floorField = make('div', 'bd-field');
-  const floorLabel = make('label', 'bd-field-label', 'Floor');
+  const floorLabel = make('label', 'bd-field-label');
   floorLabel.htmlFor = ids.floor;
   const floorSelect = make('select', 'bd-select');
   floorSelect.id = ids.floor;
-  const allFloors = make('option', '', 'All floors');
+  const allFloors = make('option', '', '');
   allFloors.value = '';
   floorSelect.append(allFloors);
   for (const floor of index.floors) {
@@ -155,14 +162,13 @@ export function mountBuildingDiscovery(host: HTMLElement, options: BuildingDisco
   const statusRow = make('div', 'bd-status-row');
   const summary = make('p', 'bd-summary');
   summary.id = ids.summary;
-  const resetBtn = make('button', 'bd-reset', 'Reset');
+  const resetBtn = make('button', 'bd-reset');
   resetBtn.type = 'button';
   resetBtn.hidden = true;
   statusRow.append(summary, resetBtn);
 
   const resultsList = make('ul', 'bd-results');
   resultsList.id = ids.results;
-  resultsList.setAttribute('aria-label', 'Search results');
   const emptyEl = make('p', 'bd-empty');
   emptyEl.hidden = true;
   const moreBtn = make('button', 'bd-more');
@@ -190,12 +196,26 @@ export function mountBuildingDiscovery(host: HTMLElement, options: BuildingDisco
     }
   }
 
+  function paintStaticCopy(): void {
+    title.textContent = t('building.findTitle');
+    hint.textContent = t('building.findHint');
+    help.textContent = buildingT('discovery.help');
+    inputLabel.textContent = t('building.findInput');
+    input.placeholder = t('building.searchPlaceholder');
+    kindFieldLabel.textContent = t('building.typeFilter');
+    for (const option of Array.from(kindSelect.options)) option.textContent = filterLabel(option.value);
+    floorLabel.textContent = t('building.kindFloor');
+    allFloors.textContent = t('building.allFloors');
+    resetBtn.textContent = t('building.reset');
+    resultsList.setAttribute('aria-label', buildingT('discovery.resultsAria'));
+  }
+
   function indexSummary(): string {
-    if (index.entries.length === 0) return 'No floors, rooms or devices listed in this model.';
+    if (index.entries.length === 0) return t('building.noFloorsOrRooms');
     return [
-      countText(index.counts.floor, 'floor', 'floors'),
-      countText(index.counts.room, 'room', 'rooms'),
-      countText(index.counts.device, 'device', 'devices'),
+      buildingCount('floor', index.counts.floor),
+      buildingCount('room', index.counts.room),
+      buildingCount('device', index.counts.device),
     ].join(' · ');
   }
 
@@ -204,27 +224,34 @@ export function mountBuildingDiscovery(host: HTMLElement, options: BuildingDisco
     const floorName = floorId ? index.floors.find((floor) => floor.id === floorId)?.name ?? floorId : null;
     const hasFilter = kind !== 'all' || floorName !== null;
     if (trimmed) {
-      const scope = hasFilter ? ' with these filters' : '';
-      return `No matches for “${trimmed}”${scope}. Try a shorter name${hasFilter ? ' or reset' : ''}.`;
+      return hasFilter
+        ? buildingT('discovery.noMatchFiltered', { query: trimmed })
+        : buildingT('discovery.noMatch', { query: trimmed });
     }
-    const place = floorName ? ` on ${floorName}` : '';
-    return `No ${kindPlural(kind)}${place} to show. Reset the filters.`;
+    if (floorName) {
+      return buildingT('discovery.emptyKindOnFloor', { kind: kindPlural(kind), floor: floorName });
+    }
+    return buildingT('discovery.emptyKind', { kind: kindPlural(kind) });
   }
 
   function describeOutcome(outcome: BuildingSearchOutcome, showAllAnnouncement = false): string {
-    if (!outcome.hasCriteria) return 'Search cleared.';
-    if (outcome.total === 0) return 'No matches.';
-    const noun = outcome.total === 1 ? 'result' : 'results';
-    if (showAllAnnouncement && outcome.results.length === outcome.total) return `Showing all ${outcome.total} ${noun}.`;
-    if (outcome.total > outcome.results.length) return `${outcome.total} ${noun}. Showing the first ${outcome.results.length}.`;
-    return `${outcome.total} ${noun}.`;
+    if (!outcome.hasCriteria) return buildingT('discovery.searchCleared');
+    if (outcome.total === 0) return buildingT('discovery.noMatches');
+    const results = buildingCount('result', outcome.total);
+    if (showAllAnnouncement && outcome.results.length === outcome.total) {
+      return buildingT('discovery.showingAll', { results });
+    }
+    if (outcome.total > outcome.results.length) {
+      return buildingT('discovery.showingFirst', { results, shown: outcome.results.length });
+    }
+    return `${results}.`;
   }
 
   function scheduleLive(message: string): void {
     if (liveTimer !== undefined) window.clearTimeout(liveTimer);
     liveTimer = window.setTimeout(() => {
       liveTimer = undefined;
-      liveEl.textContent = message;
+      if (!disposed) liveEl.textContent = message;
     }, LIVE_DELAY_MS);
   }
 
@@ -253,17 +280,17 @@ export function mountBuildingDiscovery(host: HTMLElement, options: BuildingDisco
     try {
       accepted = options.onActivate(entry);
     } catch {
-      announceNow(`Could not open ${entry.title}.`);
+      announceNow(buildingT('discovery.openFailed', { title: entry.title }));
       return;
     }
     if (accepted === false) {
-      announceNow(`${kindLabel(entry.kind)} ${entry.title} is not available from this scene build.`);
+      announceNow(buildingT('discovery.unavailable', { kind: kindLabel(entry.kind), title: entry.title }));
       return;
     }
     if (entry.kind === 'device') {
-      announceNow(`Opened device ${entry.title} in ${entry.context}.`);
+      announceNow(buildingT('discovery.openedDevice', { title: entry.title, context: entry.context }));
     } else {
-      announceNow(`Opened ${entry.kind} ${entry.title}.`);
+      announceNow(buildingT('discovery.openedEntry', { kind: kindLabel(entry.kind), title: entry.title }));
     }
   }
 
@@ -320,14 +347,14 @@ export function mountBuildingDiscovery(host: HTMLElement, options: BuildingDisco
       quickWrap.hidden = true;
       return;
     }
-    const label = make('p', 'bd-quick-label', suggestion.label);
+    const label = make('p', 'bd-quick-label', suggestionLabel(suggestion.label));
     label.id = `${ids.quick}-label`;
     const list = make('ul', 'bd-quick-list');
     list.setAttribute('aria-labelledby', label.id);
     for (const result of suggestion.results) list.append(resultItem(result, 'quick'));
     quickWrap.append(label, list);
     if (suggestion.remaining > 0) {
-      quickWrap.append(make('p', 'bd-quick-more', `+${suggestion.remaining} more — search to narrow.`));
+      quickWrap.append(make('p', 'bd-quick-more', buildingT('discovery.quickMore', { count: suggestion.remaining })));
     }
     quickWrap.hidden = false;
   }
@@ -360,7 +387,7 @@ export function mountBuildingDiscovery(host: HTMLElement, options: BuildingDisco
       emptyEl.hidden = false;
       emptyEl.textContent = emptyMessage();
       moreBtn.hidden = true;
-      summary.textContent = 'No matches';
+      summary.textContent = buildingT('discovery.summaryNoMatches');
       return outcome;
     }
 
@@ -368,11 +395,14 @@ export function mountBuildingDiscovery(host: HTMLElement, options: BuildingDisco
     resultsList.hidden = false;
     for (const result of outcome.results) resultsList.append(resultItem(result, 'results'));
     if (outcome.total > outcome.results.length) {
-      summary.textContent = `Showing ${outcome.results.length} of ${outcome.total} results`;
-      moreBtn.textContent = `Show all ${outcome.total} results`;
+      summary.textContent = buildingT('discovery.summaryShowing', {
+        shown: outcome.results.length,
+        total: outcome.total,
+      });
+      moreBtn.textContent = buildingT('discovery.showAll', { total: outcome.total });
       moreBtn.hidden = false;
     } else {
-      summary.textContent = `${outcome.total} ${outcome.total === 1 ? 'result' : 'results'}`;
+      summary.textContent = buildingCount('result', outcome.total);
       moreBtn.hidden = true;
       moreBtn.textContent = '';
     }
@@ -397,7 +427,7 @@ export function mountBuildingDiscovery(host: HTMLElement, options: BuildingDisco
 
   function syncFloorTitle(): void {
     const selected = floorId ? index.floors.find((floor) => floor.id === floorId) : undefined;
-    floorSelect.title = selected ? selected.name : 'All floors';
+    floorSelect.title = selected ? selected.name : t('building.allFloors');
   }
 
   function clearFilters(): void {
@@ -456,7 +486,7 @@ export function mountBuildingDiscovery(host: HTMLElement, options: BuildingDisco
         event.stopPropagation();
         clearFilters();
         render();
-        announceNow('Filters cleared.');
+        announceNow(buildingT('discovery.filtersCleared'));
       }
     }
   }, { signal });
@@ -493,10 +523,40 @@ export function mountBuildingDiscovery(host: HTMLElement, options: BuildingDisco
   }, { signal });
 
   // Initial paint without a live announcement.
+  paintStaticCopy();
   syncFloorTitle();
   render();
+  const stopLocale = subscribeLocale(() => {
+    if (disposed) return;
+    const active = document.activeElement;
+    let focusTarget: { source: 'results' | 'quick'; index: number } | null = null;
+    if (active instanceof HTMLElement) {
+      if (resultsList.contains(active)) {
+        const at = resultButtons().indexOf(active as HTMLButtonElement);
+        if (at >= 0) focusTarget = { source: 'results', index: at };
+      } else if (quickWrap.contains(active)) {
+        const at = suggestionButtons().indexOf(active as HTMLButtonElement);
+        if (at >= 0) focusTarget = { source: 'quick', index: at };
+      }
+    }
+    paintStaticCopy();
+    syncFloorTitle();
+    if (liveTimer !== undefined) {
+      window.clearTimeout(liveTimer);
+      liveTimer = undefined;
+    }
+    liveEl.textContent = '';
+    render();
+    if (focusTarget) {
+      const list = focusTarget.source === 'results' ? resultButtons() : suggestionButtons();
+      (list[focusTarget.index] ?? input).focus();
+    }
+  });
 
   const cleanup: Cleanup = () => {
+    if (disposed) return;
+    disposed = true;
+    stopLocale();
     if (liveTimer !== undefined) {
       window.clearTimeout(liveTimer);
       liveTimer = undefined;
