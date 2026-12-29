@@ -7,7 +7,7 @@ import { chipFor } from './connectionState';
 import { appVersion } from './whatsNew';
 import { brandMark, icon } from './icons';
 import { NAV_ITEMS, type NavKey } from './shellRoutes';
-import { mountProductGuide } from './productGuide';
+import { mountGuideTrigger } from './guideTrigger';
 import { previewDeviceCount, renderBuildingThumb, renderCityThumb } from './workspacePreview';
 import {
   connectionChipText,
@@ -366,7 +366,7 @@ function mountGuide(head: HTMLElement, newButton: HTMLButtonElement): HTMLElemen
   panelHost.className = 'pg-panel-host';
   actions.append(triggerHost, newButton);
   head.append(actions);
-  stopMenuGuide = mountProductGuide(triggerHost, panelHost);
+  stopMenuGuide = mountGuideTrigger(triggerHost, panelHost);
   return panelHost;
 }
 

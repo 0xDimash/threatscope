@@ -1,0 +1,130 @@
+/* Tiny eager Guide trigger + loading/error placeholder. Panel styles load with the lazy panel. */
+
+.pg {
+  display: flex;
+  font-family: var(--font-ui);
+  color: var(--text);
+}
+
+.pg-head-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex: none;
+}
+
+.pg-slot {
+  display: flex;
+}
+
+.pg-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface-1);
+  color: var(--text-2);
+  font: 600 12.5px/1 var(--font-ui);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.pg-trigger:hover {
+  border-color: var(--accent);
+  background: var(--surface-2);
+  color: var(--accent-strong);
+}
+
+.pg-trigger[aria-expanded='true'] {
+  border-color: var(--accent);
+  background: var(--surface-2);
+  color: var(--accent-strong);
+}
+
+.pg-trigger:focus-visible,
+.pg-retry:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.pg-panel-status {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  margin-bottom: 28px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--bg-deep);
+  color: var(--text);
+  font-family: var(--font-ui);
+  overflow-wrap: anywhere;
+}
+
+.pg-panel-status:focus {
+  outline: none;
+}
+
+.pg-status-text {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-3);
+}
+
+.pg-retry {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface-1);
+  color: var(--text);
+  font: 600 12.5px/1 var(--font-ui);
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.pg-retry:hover {
+  border-color: var(--accent);
+  background: var(--surface-2);
+  color: var(--accent-strong);
+}
+
+.pg-retry[hidden] {
+  display: none;
+}
+
+@media (max-width: 899px), (max-height: 500px) and (max-width: 950px) {
+  .pg-head-actions {
+    align-self: stretch;
+  }
+
+  .pg-trigger {
+    padding: 0 14px;
+    font-size: 13px;
+  }
+
+  .pg-panel-status {
+    margin-bottom: 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pg-trigger,
+  .pg-retry {
+    transition: none;
+  }
+}
+
+body.figure-mode .pg,
+body.figure-mode .pg-panel {
+  display: none;
+}

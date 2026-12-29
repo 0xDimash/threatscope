@@ -1,13 +1,12 @@
 /**
- * Optional first-run investigation guide. Mounts a native localized "Guide" button into the
- * workspace header and a non-modal inline panel below it, closed until the user opens it.
+ * Optional first-run investigation guide panel. Lazy-imported only when the eager Guide trigger
+ * is explicitly activated; renders a non-modal inline panel with a lazy guided micro-demo and
+ * closed-by-default detailed disclosures.
  *
- * The open panel leads with short illustrative micro-demos that are lazy-imported only when the
- * Guide is explicitly opened; closing, Escape, navigation or a re-render disposes the mounted
- * demo, its playback timer and any pending import. The detailed guide stays in native closed
- * sections with the real route links and provenance/recovery notes. The guide makes no network,
- * storage, telemetry or AI calls, saves nothing, and its copy never treats synthetic fixtures or
- * local previews as real evidence.
+ * Closing, Escape, navigation or a re-render disposes the mounted demo, its playback timer and
+ * any pending import. The detailed guide keeps the real route links and provenance/recovery
+ * notes. The guide makes no network, storage, telemetry or AI calls, saves nothing, and its copy
+ * never treats synthetic fixtures or local previews as real evidence.
  *
  * Copy comes from the isolated EN/RU/KK `guideMessages` dictionaries and follows the shell's
  * active locale via `getLocale()` / `subscribeLocale()`. A locale change updates text in place
@@ -50,12 +49,24 @@ interface LinkRow {
   snippet: string;
 }
 
-export function mountProductGuide(host: HTMLElement, panelHost: HTMLElement = host): () => void {
+export interface ProductGuideOptions {
+  panelId: string;
+  trigger: HTMLButtonElement;
+  onRequestClose(): void;
+}
+
+export interface ProductGuideHandle {
+  open(focusPanel?: boolean): void;
+  close(): void;
+  dispose(): void;
+}
+
+export function mountProductGuide(panelHost: HTMLElement, options: ProductGuideOptions): ProductGuideHandle {
   mountCount += 1;
   const uid = `pg-${mountCount}`;
   const titleId = `${uid}-title`;
   const leadId = `${uid}-lead`;
-  const panelId = `${uid}-panel`;
+  const panelId = options.panelId;
 
   const controller = new AbortController();
   const { signal } = controller;
@@ -100,16 +111,6 @@ export function mountProductGuide(host: HTMLElement, panelHost: HTMLElement = ho
     return wrap;
   }
 
-  const root = el('div', 'pg');
-
-  const trigger = el('button', 'pg-trigger');
-  bindText(trigger, 'pg.trigger');
-  trigger.type = 'button';
-  trigger.setAttribute('aria-expanded', 'false');
-  trigger.setAttribute('aria-controls', panelId);
-  trigger.setAttribute('aria-haspopup', 'dialog');
-  trigger.dataset.focusKey = 'guide';
-
   const panel = el('section', 'pg-panel');
   panel.id = panelId;
   panel.hidden = true;
@@ -141,8 +142,7 @@ export function mountProductGuide(host: HTMLElement, panelHost: HTMLElement = ho
   const detailsTitle = bindText(el('h3', 'pg-details-title'), 'pg.detailsTitle');
   body.append(lead, demo, detailsTitle);
 
-  function syncTriggerLabels(): void {
-    trigger.setAttribute('aria-label', tr(open ? 'pg.triggerCloseAria' : 'pg.triggerOpenAria'));
+  function syncControlLabels(): void {
     closeBtn.setAttribute('aria-label', tr('pg.closeAria'));
   }
 
@@ -158,7 +158,7 @@ export function mountProductGuide(host: HTMLElement, panelHost: HTMLElement = ho
     for (const binding of textBindings) {
       binding.node.textContent = guideText(binding.key, locale, binding.params);
     }
-    syncTriggerLabels();
+    syncControlLabels();
     if (demoStatusKey) demoStatus.textContent = tr(demoStatusKey);
   }
 
@@ -213,28 +213,28 @@ export function mountProductGuide(host: HTMLElement, panelHost: HTMLElement = ho
     );
   }
 
-  function setOpen(next: boolean, focus: 'panel' | 'trigger' | 'none'): void {
+  function openPanel(focusPanel = true): void {
     if (disposed) return;
     const wasOpen = open;
-    open = next;
-    panel.hidden = !open;
-    trigger.setAttribute('aria-expanded', String(open));
-    syncTriggerLabels();
-    if (open) {
-      if (!wasOpen) {
-        applyLocale(getLocale());
-        startDemo();
-      }
-      if (focus === 'panel') panel.focus();
-    } else {
-      demoToken += 1;
-      disposeDemo();
-      if (focus === 'trigger') trigger.focus();
+    open = true;
+    panel.hidden = false;
+    if (!wasOpen) {
+      applyLocale(getLocale());
+      startDemo();
     }
+    if (focusPanel) panel.focus();
+  }
+
+  function closePanel(): void {
+    if (disposed) return;
+    open = false;
+    panel.hidden = true;
+    demoToken += 1;
+    disposeDemo();
   }
 
   function closeForNavigation(): void {
-    setOpen(false, 'trigger');
+    options.onRequestClose();
   }
 
   // 1. Synthetic office: model choice, 3D/floor plan, elevator floor toolbar, explicit demo event.
@@ -312,7 +312,6 @@ export function mountProductGuide(host: HTMLElement, panelHost: HTMLElement = ho
 
   body.append(office.details, mapSearch.details, replay.details, logs.details, ai.details, figures.details, recovery.details);
   panel.append(head, body);
-  root.append(trigger);
   panelHost.append(panel);
 
   applyLocale(locale);
@@ -322,30 +321,21 @@ export function mountProductGuide(host: HTMLElement, panelHost: HTMLElement = ho
     applyLocale(next);
   });
 
-  trigger.addEventListener(
-    'click',
-    () => {
-      setOpen(!open, open ? 'trigger' : 'panel');
-    },
-    { signal },
-  );
-  closeBtn.addEventListener('click', () => setOpen(false, 'trigger'), { signal });
+  closeBtn.addEventListener('click', () => options.onRequestClose(), { signal });
 
   document.addEventListener(
     'keydown',
     (event) => {
       if (!open || event.key !== 'Escape') return;
       const active = document.activeElement;
-      if (!root.contains(active) && !panel.contains(active)) return;
+      if (active !== options.trigger && !panel.contains(active)) return;
       event.preventDefault();
-      setOpen(false, 'trigger');
+      options.onRequestClose();
     },
     { signal },
   );
 
-  host.append(root);
-
-  return () => {
+  function dispose(): void {
     if (disposed) return;
     disposed = true;
     open = false;
@@ -353,7 +343,12 @@ export function mountProductGuide(host: HTMLElement, panelHost: HTMLElement = ho
     disposeDemo();
     stopLocale();
     controller.abort();
-    root.remove();
     panel.remove();
+  }
+
+  return {
+    open: openPanel,
+    close: closePanel,
+    dispose,
   };
 }

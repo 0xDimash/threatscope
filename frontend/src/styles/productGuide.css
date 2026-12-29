@@ -1,59 +1,4 @@
-/* Optional first-run investigation guide. Inline in the workspace flow; restrained shell tokens only. */
-
-.pg {
-  display: flex;
-  font-family: var(--font-ui);
-  color: var(--text);
-}
-
-.pg-head-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  flex: none;
-}
-
-.pg-slot {
-  display: flex;
-}
-
-.pg-trigger {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-  background: var(--surface-1);
-  color: var(--text-2);
-  font: 600 12.5px/1 var(--font-ui);
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
-}
-
-.pg-trigger:hover {
-  border-color: var(--accent);
-  background: var(--surface-2);
-  color: var(--accent-strong);
-}
-
-.pg-trigger[aria-expanded='true'] {
-  border-color: var(--accent);
-  background: var(--surface-2);
-  color: var(--accent-strong);
-}
-
-.pg-trigger:focus-visible,
-.pg-close:focus-visible,
-.pg-link:focus-visible,
-.pg-section > summary:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
+/* Optional first-run investigation guide panel. Inline in the workspace flow; restrained shell tokens only. */
 
 .pg-panel {
   display: flex;
@@ -338,15 +283,6 @@
 }
 
 @media (max-width: 899px), (max-height: 500px) and (max-width: 950px) {
-  .pg-head-actions {
-    align-self: stretch;
-  }
-
-  .pg-trigger {
-    padding: 0 14px;
-    font-size: 13px;
-  }
-
   .pg-panel {
     margin-bottom: 20px;
   }
@@ -367,14 +303,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pg-trigger,
   .pg-close,
   .pg-link {
     transition: none;
   }
 }
 
-body.figure-mode .pg,
 body.figure-mode .pg-panel {
   display: none;
 }

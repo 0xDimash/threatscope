@@ -6,6 +6,7 @@ import { COMPACT_QUERY } from './compact';
 import { parseReplayLink } from './replayLink';
 import { parseRoute } from './shellRoutes';
 import { guideEn, guideKk, guideRu, guideText, type GuideMessageKey, type GuideParams } from './guideMessages';
+import { GUIDE_CHROME, guideChromeText } from './guideChrome';
 import { topicDef } from './guidedDemoModel';
 
 type Fs = {
@@ -15,7 +16,12 @@ const fs = (await import('node:' + 'fs')) as Fs;
 const cwd = (globalThis as unknown as { process: { cwd(): string } }).process.cwd();
 const read = (rel: string): string => fs.readFileSync(`${cwd}/${rel}`, 'utf8');
 const source = read('src/ui/productGuide.ts');
+const triggerSource = read('src/ui/guideTrigger.ts');
+const chromeSource = read('src/ui/guideChrome.ts');
 const css = read('src/styles/productGuide.css');
+const triggerCss = read('src/ui/guideTrigger.css');
+const allCss = `${triggerCss}\n${css}`;
+const allGuideSource = `${source}\n${triggerSource}\n${chromeSource}`;
 const messagesSource = read('src/ui/guideMessages.ts');
 const menuSource = read('src/ui/menu.ts');
 const mainSource = read('src/main.ts');
@@ -52,10 +58,13 @@ const enText = allText('en');
 
 // ---- public API and real route integration
 check(
-  'exports mountProductGuide(host, panelHost?): cleanup',
-  /export function mountProductGuide\(host: HTMLElement, panelHost: HTMLElement = host\): \(\) => void/.test(source),
+  'exports lazy mountProductGuide(panelHost, options): panel handle',
+  /export function mountProductGuide\(panelHost: HTMLElement, options: ProductGuideOptions\): ProductGuideHandle/.test(source) &&
+    /return \{\s*open: openPanel,\s*close: closePanel,\s*dispose,/.test(source),
 );
-check('imports its stylesheet', source.includes("import '../styles/productGuide.css';"));
+check('exports eager mountGuideTrigger(triggerHost, panelHost): cleanup', /export function mountGuideTrigger\(triggerHost: HTMLElement, panelHost: HTMLElement\): \(\) => void/.test(triggerSource));
+check('lazy panel imports its stylesheet', source.includes("import '../styles/productGuide.css';"));
+check('eager trigger imports its tiny stylesheet', triggerSource.includes("import './guideTrigger.css';"));
 check('links to the synthetic office route', source.includes("href: '#/building'") && source.includes("snippet: '#/building'"));
 check(
   'links to the recorded room replay route',
@@ -184,7 +193,15 @@ check(
 
 // ---- optional, no auto-popup, no persistence, no network/AI, no fake progress
 check('panel starts hidden', /panel\.hidden = true/.test(source));
-check('trigger starts collapsed', /setAttribute\('aria-expanded', 'false'\)/.test(source));
+check('trigger starts collapsed', /setAttribute\('aria-expanded', 'false'\)/.test(triggerSource));
+check(
+  'eager trigger never loads the panel module on mount',
+  (() => {
+    const tail = triggerSource.slice(triggerSource.indexOf('const stopLocale = subscribeLocale'));
+    const mount = tail.slice(0, tail.indexOf('return () =>'));
+    return !/beginLoad\(|requestOpen\(|loadPanelModule\(/.test(mount) && (triggerSource.match(/loadPanelModule\(\)\./g) ?? []).length === 1;
+  })(),
+);
 const forbidden: ReadonlyArray<readonly [string, RegExp]> = [
   ['network fetch', /\bfetch\s*\(/],
   ['XHR', /XMLHttpRequest/],
@@ -209,75 +226,97 @@ const forbidden: ReadonlyArray<readonly [string, RegExp]> = [
   ['map search claims IP/tag matching', /search[^.]*(?:IP addresses?|tags?)[^.]*match(?:es|ing)|(?:match(?:es|ing))[^.]*(?:IP addresses?|tags?)/i],
 ];
 for (const [name, pattern] of forbidden) {
-  check(`source avoids ${name}`, !pattern.test(source));
+  check(`source avoids ${name}`, !pattern.test(allGuideSource));
 }
 check('English copy avoids the misleading cost caveat', !/cost money only when optional backend analysis|only when optional backend analysis is enabled/i.test(enText));
 check('City route link lives only in the guide model and its localized label, parsed by the shell', guidedModel.includes("href: '#/city'") && /#\/city/.test(messagesSource) === false && !/#\/city/.test(source + guidedSource + guidedScenes) && parseRoute('#/city').name === 'city');
 
 // ---- keyboard, focus and accessible labels
-const accessibility: ReadonlyArray<readonly [string, RegExp]> = [
-  ['expanded state', /aria-expanded/],
-  ['controlled panel id', /aria-controls/],
-  ['dialog semantics', /role', 'dialog'|role="dialog"/],
-  ['non-modal dialog', /aria-modal', 'false'|aria-modal="false"/],
-  ['labelled dialog', /aria-labelledby/],
-  ['described dialog', /aria-describedby/],
-  ['close button label key', /pg\.closeAria/],
-  ['Escape closes', /event\.key !== 'Escape'/],
-  ['focus moves into panel', /panel\.focus\(\)/],
-  ['focus returns to trigger', /trigger\.focus\(\)/],
-  ['cleanup aborts listeners', /controller\.abort\(\)/],
-  ['cleanup removes trigger root', /root\.remove\(\)/],
-  ['cleanup removes panel', /panel\.remove\(\)/],
-  ['Escape checks trigger and panel containment', /!root\.contains\(active\) && !panel\.contains\(active\)/],
+const accessibility: ReadonlyArray<readonly [string, RegExp, string]> = [
+  ['expanded state', /aria-expanded/, triggerSource],
+  ['controlled panel id', /aria-controls/, triggerSource],
+  ['dialog semantics', /role', 'dialog'|role="dialog"/, source],
+  ['non-modal dialog', /aria-modal', 'false'|aria-modal="false"/, source],
+  ['labelled dialog', /aria-labelledby/, source],
+  ['described dialog', /aria-describedby/, source],
+  ['close button label key', /pg\.closeAria/, source],
+  ['Escape closes panel', /event\.key !== 'Escape'/, source],
+  ['Escape closes loading/error placeholder', /event\.key !== 'Escape'/, triggerSource],
+  ['focus moves into panel', /panel\.focus\(\)/, source],
+  ['focus returns to trigger', /trigger\.focus\(\)/, triggerSource],
+  ['cleanup aborts panel listeners', /controller\.abort\(\)/, source],
+  ['cleanup aborts trigger listeners', /controller\.abort\(\)/, triggerSource],
+  ['cleanup removes trigger root', /root\.remove\(\)/, triggerSource],
+  ['cleanup removes panel', /panel\.remove\(\)/, source],
+  ['Escape checks trigger and panel containment', /active !== options\.trigger && !panel\.contains\(active\)/, source],
+  ['Escape checks trigger and placeholder containment', /active !== trigger && !\(statusEl && statusEl\.contains\(active\)\)/, triggerSource],
 ];
-for (const [name, pattern] of accessibility) {
-  check(`has ${name}`, pattern.test(source));
+for (const [name, pattern, text] of accessibility) {
+  check(`has ${name}`, pattern.test(text));
 }
 check(
-  'trigger and close localized labels exist in EN/RU/KK and drive the live attributes',
+  'trigger and close localized labels exist in EN/RU/KK, match guide dictionaries and drive live attributes',
   guideText('pg.triggerOpenAria', 'en') === 'Open investigation guide' &&
     guideText('pg.triggerCloseAria', 'en') === 'Close investigation guide' &&
     guideText('pg.closeAria', 'en') === 'Close investigation guide' &&
     guideText('pg.trigger', 'ru') === 'Руководство' &&
     guideText('pg.trigger', 'kk') === 'Нұсқаулық' &&
-    source.includes("tr(open ? 'pg.triggerCloseAria' : 'pg.triggerOpenAria')") &&
+    (['en', 'ru', 'kk'] as const).every((locale) =>
+      (['pg.trigger', 'pg.triggerOpenAria', 'pg.triggerCloseAria', 'pg.title'] as const).every(
+        (key) => guideChromeText(key, locale) === guideText(key, locale),
+      ),
+    ) &&
+    triggerSource.includes("guideChromeText(open ? 'pg.triggerCloseAria' : 'pg.triggerOpenAria', locale)") &&
     source.includes("tr('pg.closeAria')"),
+);
+check(
+  'loading/error/retry chrome is localized in all three locales',
+  (['en', 'ru', 'kk'] as const).every((locale) =>
+    (['pg.guideLoading', 'pg.guideLoadError', 'pg.guideRetry'] as const).every(
+      (key) => GUIDE_CHROME[locale][key].length > 0 && GUIDE_CHROME[locale][key] !== GUIDE_CHROME.en[key] || locale === 'en',
+    ),
+  ) &&
+    guideChromeText('pg.guideLoading', 'ru') !== guideChromeText('pg.guideLoading', 'en') &&
+    guideChromeText('pg.guideLoadError', 'kk') !== guideChromeText('pg.guideLoadError', 'en') &&
+    guideChromeText('pg.guideRetry', 'ru') !== guideChromeText('pg.guideRetry', 'en'),
 );
 
 // ---- visual contract: shell tokens, system sans + mono snippets, 44px targets, mobile/desktop
-check('uses system sans UI font token', css.includes('font-family: var(--font-ui)'));
-check('is inline, not a fixed floating overlay', !/position:\s*fixed/.test(css));
-check('header actions wrap beside the existing New space control', /\.pg-head-actions\s*\{[\s\S]*?flex-wrap: wrap;/.test(css));
+check('uses system sans UI font token', triggerCss.includes('font-family: var(--font-ui)'));
+check('is inline, not a fixed floating overlay', !/position:\s*fixed/.test(allCss));
+check('header actions wrap beside the existing New space control', /\.pg-head-actions\s*\{[\s\S]*?flex-wrap: wrap;/.test(triggerCss));
 check('panel flows inline at full content width', /\.pg-panel\s*\{[\s\S]*?width: 100%;/.test(css));
 check('uses mono token for evidence snippets', /\.pg-snippet\s*\{[\s\S]*?font-family: var\(--font-mono\)/.test(css));
-check('uses restrained shell color tokens', /var\(--surface-1\)/.test(css) && /var\(--text-3\)/.test(css) && /var\(--accent\)/.test(css));
-check('contains no hard-coded CSS colors', !/#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/.test(css));
-check('trigger target is at least 44px', /\.pg-trigger\s*\{[\s\S]*?min-height: 44px;/.test(css));
+check('uses restrained shell color tokens', /var\(--surface-1\)/.test(allCss) && /var\(--text-3\)/.test(allCss) && /var\(--accent\)/.test(allCss));
+check('contains no hard-coded CSS colors', !/#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/.test(allCss));
+check('trigger target is at least 44px', /\.pg-trigger\s*\{[\s\S]*?min-height: 44px;/.test(triggerCss));
+check('retry target is at least 44px', /\.pg-retry\s*\{[\s\S]*?min-height: 44px;/.test(triggerCss));
 check('close target is 44px square', /\.pg-close\s*\{[\s\S]*?width: 44px;[\s\S]*?height: 44px;/.test(css));
 check('link targets are at least 44px', /\.pg-link\s*\{[\s\S]*?min-height: 44px;/.test(css));
 check('section summaries are at least 44px', /\.pg-section > summary\s*\{[\s\S]*?min-height: 44px;/.test(css));
 check('panel hidden state is explicit', /\.pg-panel\[hidden\]\s*\{\s*display: none;/.test(css));
-check('localized prose and links can wrap without overflow', css.includes('overflow-wrap: anywhere'));
-check('uses the shared compact query', css.includes(`@media ${COMPACT_QUERY}`));
-const compactCss = css.slice(css.indexOf(`@media ${COMPACT_QUERY}`));
+check('localized prose and links can wrap without overflow', allCss.includes('overflow-wrap: anywhere'));
+check('uses the shared compact query', triggerCss.includes(`@media ${COMPACT_QUERY}`) && css.includes(`@media ${COMPACT_QUERY}`));
+const compactTriggerCss = triggerCss.slice(triggerCss.indexOf(`@media ${COMPACT_QUERY}`));
+const compactPanelCss = css.slice(css.indexOf(`@media ${COMPACT_QUERY}`));
 check(
   'compact layout keeps the grid/header actions and panel in flow',
-  compactCss.includes('.pg-head-actions') &&
-    compactCss.includes('align-self: stretch;') &&
-    compactCss.includes('.pg-panel') &&
-    compactCss.includes('margin-bottom: 20px;'),
+  compactTriggerCss.includes('.pg-head-actions') &&
+    compactTriggerCss.includes('align-self: stretch;') &&
+    compactPanelCss.includes('.pg-panel') &&
+    compactPanelCss.includes('margin-bottom: 20px;'),
 );
-check('respects reduced motion', css.includes('@media (prefers-reduced-motion: reduce)'));
-check('hides in figure mode', css.includes('body.figure-mode .pg') && css.includes('body.figure-mode .pg-panel'));
+check('respects reduced motion', allCss.includes('@media (prefers-reduced-motion: reduce)'));
+check('hides in figure mode', triggerCss.includes('body.figure-mode .pg') && css.includes('body.figure-mode .pg-panel'));
 
 // ---- workspace mount and route lifecycle
 check(
-  'mounts trigger inside Workspace header actions beside New space',
-  menuSource.includes("import { mountProductGuide } from './productGuide'") &&
+  'mounts eager trigger inside Workspace header actions beside New space',
+  menuSource.includes("import { mountGuideTrigger } from './guideTrigger'") &&
+    !menuSource.includes("from './productGuide'") &&
     menuSource.includes("actions.className = 'pg-head-actions'") &&
     menuSource.includes('actions.append(triggerHost, newButton)') &&
-    menuSource.includes('mountProductGuide(triggerHost, panelHost)'),
+    menuSource.includes('mountGuideTrigger(triggerHost, panelHost)'),
 );
 check(
   'panel is placed inline after the Workspace header in pending and final views',
@@ -294,19 +333,56 @@ check(
     /function disposePage\(\): void \{\s*disposeMenuGuide\(\);/.test(mainSource),
 );
 
-// ---- lazy guided micro-demo is the primary content; detailed disclosures stay closed
+// ---- lazy panel + full messages load only on explicit Guide activation; demo stays lazy
 check(
-  'guide statically imports only its stylesheet, locale helpers and isolated messages, never the demo eagerly',
+  'guide panel statically imports only its stylesheet, locale helpers and isolated messages, never the demo eagerly',
   JSON.stringify([...source.matchAll(/^import [^;]+ from ['"]([^'"]+)['"];/gm)].map((m) => m[1])) ===
     JSON.stringify(['../i18n', './guideMessages']) &&
     (source.match(/^import '([^']+)';$/m) ?? [])[1] === '../styles/productGuide.css' &&
     !/^\s*import\b[^\n]*guidedDemo/m.test(source),
 );
 check(
+  'eager trigger statically imports only its tiny stylesheet, locale helpers and chrome copy',
+  JSON.stringify([...triggerSource.matchAll(/^import [^;]+ from ['"]([^'"]+)['"];/gm)].map((m) => m[1])) ===
+    JSON.stringify(['../i18n', './guideChrome']) &&
+    (triggerSource.match(/^import '([^']+)';$/m) ?? [])[1] === './guideTrigger.css' &&
+    !/^\s*import\s+[^('"]*from\s+['"]\.\/(?:productGuide|guideMessages)/m.test(triggerSource) &&
+    !/^\s*import\s+(?:\{|'|")[^\n]*/m.test(chromeSource.slice(chromeSource.indexOf("import { getLocale") + 1)) &&
+    chromeSource.includes("from '../i18n'") &&
+    !/import\s*\(/.test(chromeSource),
+);
+check(
+  'full panel module and messages are lazy-imported exactly once on explicit activation and retryable after failure',
+  (triggerSource.match(/import\('\.\/productGuide'\)/g) ?? []).length === 1 &&
+    /panelPromise \?\?= import\('\.\/productGuide'\)/.test(triggerSource) &&
+    /\.catch\(\(error: unknown\) => \{\s*panelPromise = null;\s*throw error;/.test(triggerSource) &&
+    /trigger\.addEventListener\(\s*'click',\s*\(\) => \{\s*if \(open\) requestClose\(true\);\s*else requestOpen\(\);/.test(triggerSource) &&
+    /function requestOpen\(\): void \{[\s\S]*?if \(panel\) \{[\s\S]*?beginLoad\(\);/.test(triggerSource) &&
+    (triggerSource.match(/if \(disposed \|\| !open \|\| token !== requestToken/g) ?? []).length >= 2,
+);
+check(
+  'slow or failed panel chunk shows localized loading/error/retry and cancels on close/reopen',
+  /function beginLoad\(\): void \{[\s\S]*?showStatus\('loading', true\);/.test(triggerSource) &&
+    /statusRetry\.addEventListener\('click', \(\) => \{[\s\S]*?beginLoad\(\);/.test(triggerSource) &&
+    /showStatus\('error', true\)/.test(triggerSource) &&
+    /statusText\.textContent = guideChromeText\(statusMode === 'loading' \? 'pg\.guideLoading' : 'pg\.guideLoadError', locale\)/.test(triggerSource) &&
+    /statusRetry\.textContent = guideChromeText\('pg\.guideRetry', locale\)/.test(triggerSource) &&
+    /function requestClose\(focusTrigger: boolean\): void \{[\s\S]*?open = false;\s*requestToken \+= 1;/.test(triggerSource) &&
+    /disposed \|\| !open \|\| token !== requestToken/.test(triggerSource) &&
+    guideChromeText('pg.guideLoading', 'en') === 'Loading guide…' &&
+    guideChromeText('pg.guideLoadError', 'en').length > 0 &&
+    guideChromeText('pg.guideRetry', 'en') === 'Try again' &&
+    !/spinner/i.test(triggerSource),
+);
+check(
+  'trigger cleanup cancels stale late mounts, disposes the panel, unsubscribes locale and removes its root',
+  /return \(\) => \{\s*if \(disposed\) return;\s*disposed = true;\s*open = false;\s*requestToken \+= 1;\s*stopLocale\(\);\s*controller\.abort\(\);\s*panel\?\.dispose\(\);\s*panel = null;\s*removeStatus\(\);\s*root\.remove\(\);/.test(triggerSource),
+);
+check(
   'micro-demo is lazy-imported exactly once and mounted only on explicit open',
   (source.match(/import\('\.\/guidedDemo'\)/g) ?? []).length === 1 &&
     /demoLoading \?\?= import\('\.\/guidedDemo'\)/.test(source) &&
-    /if \(open\) \{\s*if \(!wasOpen\) \{\s*applyLocale\(getLocale\(\)\);\s*startDemo\(\);/.test(source) &&
+    /function openPanel\(focusPanel = true\): void \{[\s\S]*?if \(!wasOpen\) \{\s*applyLocale\(getLocale\(\)\);\s*startDemo\(\);/.test(source) &&
     (source.match(/startDemo\(\);/g) ?? []).length === 1 &&
     !/mountGuidedDemo\(/.test(source.replace(/loaded\.mountGuidedDemo\(demoHost\)/g, '')),
 );
@@ -323,7 +399,7 @@ check(
 );
 check(
   'closing disposes the mounted demo and its playback timer',
-  /} else \{\s*demoToken \+= 1;\s*disposeDemo\(\);/.test(source) &&
+  /function closePanel\(\): void \{[\s\S]*?open = false;\s*panel\.hidden = true;\s*demoToken \+= 1;\s*disposeDemo\(\);/.test(source) &&
     /function disposeDemo\(\): void \{[\s\S]*?stop\(\);[\s\S]*?demoHost\.replaceChildren\(\);\s*setDemoStatus\(null\);/.test(source),
 );
 check(
@@ -332,8 +408,8 @@ check(
     (source.match(/if \(disposed \|\| !open \|\| token !== demoToken\) return;/g) ?? []).length === 2,
 );
 check(
-  'guide cleanup invalidates the pending lazy import, disposes the demo, unsubscribes locale and removes both roots',
-  /disposed = true;\s*open = false;\s*demoToken \+= 1;\s*disposeDemo\(\);\s*stopLocale\(\);\s*controller\.abort\(\);\s*root\.remove\(\);\s*panel\.remove\(\);/.test(
+  'guide cleanup invalidates the pending lazy import, disposes the demo, unsubscribes locale and removes the panel',
+  /function dispose\(\): void \{[\s\S]*?disposed = true;\s*open = false;\s*demoToken \+= 1;\s*disposeDemo\(\);\s*stopLocale\(\);\s*controller\.abort\(\);\s*panel\.remove\(\);/.test(
     source,
   ),
 );
@@ -352,22 +428,28 @@ check(
     !/spinner/i.test(source),
 );
 check(
-  'a locale change updates text in place without disposing or restarting the active demo',
-  /function applyLocale\(next: Locale\): void \{[\s\S]*?node\.textContent = guideText\(binding\.key, locale, binding\.params\)[\s\S]*?syncTriggerLabels\(\);[\s\S]*?demoStatusKey/.test(source),
+  'a locale change updates panel text in place without disposing or restarting the active demo',
+  /function applyLocale\(next: Locale\): void \{[\s\S]*?node\.textContent = guideText\(binding\.key, locale, binding\.params\)[\s\S]*?syncControlLabels\(\);[\s\S]*?demoStatusKey/.test(source) &&
+    /const stopLocale = subscribeLocale\(\(next\) => \{[\s\S]*?if \(disposed\) return;\s*applyLocale\(next\);/.test(source),
 );
 const localeHandler = source.match(/const stopLocale = subscribeLocale\(\(next\) => \{([\s\S]*?)\n  \}\);/)?.[1] ?? '';
 const applyLocaleBody = source.match(/function applyLocale\(next: Locale\): void \{([\s\S]*?)\n  \}/)?.[1] ?? '';
 check(
   'locale subscription only calls applyLocale; applyLocale never remounts/disposes the demo',
   localeHandler.includes('applyLocale(next);') &&
-    !/startDemo|disposeDemo|setOpen|demoToken/.test(localeHandler) &&
-    applyLocaleBody.includes('syncTriggerLabels();') &&
-    !/replaceChildren|replaceWith|innerHTML|startDemo|disposeDemo|setOpen/.test(applyLocaleBody),
+    !/startDemo|disposeDemo|openPanel|closePanel|demoToken/.test(localeHandler) &&
+    applyLocaleBody.includes('syncControlLabels();') &&
+    !/replaceChildren|replaceWith|innerHTML|startDemo|disposeDemo|openPanel|closePanel/.test(applyLocaleBody),
 );
 check(
   'opening the guide re-reads getLocale so shell locale/persist applies before mount',
   /if \(!wasOpen\) \{\s*applyLocale\(getLocale\(\)\);\s*startDemo\(\);/.test(source) &&
     /let locale: Locale = getLocale\(\);/.test(source),
+);
+check(
+  'eager trigger repaints labels and status in place on locale changes without loading the panel',
+  /const stopLocale = subscribeLocale\(\(next\) => \{[\s\S]*?locale = next;\s*syncTrigger\(\);\s*syncStatus\(\);/.test(triggerSource) &&
+    !/loadPanelModule|beginLoad|requestOpen/.test(triggerSource.match(/const stopLocale = subscribeLocale\(\(next\) => \{[\s\S]*?\n  \}\);/)?.[0] ?? ''),
 );
 check(
   'city is an illustrative three-step tour linked to the real #/city route',
@@ -388,7 +470,7 @@ check('hidden demo status is explicit', /\.pg-demo-status\[hidden\]\s*\{\s*displ
 check('narrow phones tighten guide padding around the demo', /@media \(max-width: 520px\)\s*\{[\s\S]*?\.pg-body\s*\{\s*padding:\s*8px 8px 10px;/.test(css));
 
 // Guard dictionaries are present in all three locales for the audit above.
-check('all three guide dictionaries are exported for parity review', !!guideEn && !!guideRu && !!guideKk && !!guidedScenes && !!guidedSource);
+check('all three guide dictionaries and eager chrome are exported for parity review', !!guideEn && !!guideRu && !!guideKk && !!GUIDE_CHROME && !!guidedScenes && !!guidedSource);
 
 if (failures > 0) throw new Error(`${failures} product guide check(s) failed`);
 console.log('productGuide: ok');
