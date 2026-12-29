@@ -7,6 +7,7 @@ import type { RoomComponent } from '../scene/componentKinds';
 import {
   BINDING_UNAVAILABLE_LABEL,
   BOUND_LABEL,
+  BOUND_NAME_UNAVAILABLE_LABEL,
   ROOM_DIRECTORY_LIMIT,
   UNBOUND_LABEL,
   normalizeRoomSearchText,
@@ -89,18 +90,18 @@ eq(rows.map((row) => row.detail), [
   'Workstation 2 of 2 · Bound',
   'Unbound',
   'Binding unavailable',
-  'Binding unavailable',
+  'Bound · name unavailable',
   'Camera · Bound',
   'Unbound',
   'Unbound',
 ], 'explicit bound, unbound and unavailable binding detail');
-eq(rows.map((row) => row.binding), ['bound', 'bound', 'bound', 'unbound', 'unavailable', 'unavailable', 'bound', 'unbound', 'unbound'], 'binding states come from loaded layout and inventory only');
+eq(rows.map((row) => row.binding), ['bound', 'bound', 'bound', 'unbound', 'unavailable', 'bound', 'bound', 'unbound', 'unbound'], 'binding states come from loaded layout and inventory only');
 eq(rows.slice(1, 3).map((row) => [row.ordinal, row.duplicateCount]), [[1, 2], [2, 2]], 'same kind/name duplicate ordinals are stable');
 eq(rows.slice(7, 9).map((row) => row.ordinal), [1, 2], 'unbound same-kind duplicates get ordinals');
 eq(rows[3].name, null, 'unbound has no inventory name');
 eq(rows[4].name, null, 'unknown binding does not fall back to an asset id');
 eq(rows[5].name, null, 'blank asset name is not used');
-eq([rows[4].bindingLabel, rows[5].bindingLabel], [BINDING_UNAVAILABLE_LABEL, BINDING_UNAVAILABLE_LABEL], 'unavailable binding label');
+eq([rows[4].bindingLabel, rows[5].bindingLabel], [BINDING_UNAVAILABLE_LABEL, BOUND_NAME_UNAVAILABLE_LABEL], 'missing target is unavailable; loaded blank-name target stays bound with name unavailable');
 eq([rows[0].bindingLabel, rows[3].bindingLabel], [BOUND_LABEL, UNBOUND_LABEL], 'bound/unbound labels');
 
 // Raw internal ids and private details must never appear in visible/searchable text.
@@ -137,8 +138,8 @@ const rawNamedRows = roomDirectoryEntries([
   component({ id: 'rack-seven', kind: 'iot', asset_id: 'asset-human-name' }),
 ], rawNamedAssets);
 eq(rawNamedRows.slice(0, 5).map((row) => row.name), [null, null, null, null, null], 'raw identifier/IP name fields are treated as unavailable names');
-eq(rawNamedRows.slice(0, 5).map((row) => row.binding), ['unavailable', 'unavailable', 'unavailable', 'unavailable', 'unavailable'], 'raw-named rows keep truthful unavailable binding state');
-eq(rawNamedRows.slice(0, 5).map((row) => row.detail), Array(5).fill(BINDING_UNAVAILABLE_LABEL), 'raw-named rows show unavailable binding detail');
+eq(rawNamedRows.slice(0, 5).map((row) => row.binding), ['bound', 'bound', 'bound', 'bound', 'bound'], 'loaded assets with raw names still keep truthful bound binding state');
+eq(rawNamedRows.slice(0, 5).map((row) => row.detail), Array(5).fill(BOUND_NAME_UNAVAILABLE_LABEL), 'raw-named rows show bound with name unavailable');
 eq(rawNamedRows.slice(0, 5).map((row) => row.label), ['Server Rack', 'Switch', 'Workstation', 'Monitor', 'NAS'], 'raw-named rows fall back to generic kind labels');
 eq([rawNamedRows[3].name, rawNamedRows[4].name], [null, null], 'IPv4 and IPv6 literal names are rejected even without a matching ip field');
 const rawNamedText = rawNamedRows.slice(0, 5).flatMap((row) => [row.label, row.detail, row.kindLabel, row.name ?? '', row.searchText]).join(' | ');

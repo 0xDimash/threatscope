@@ -12,6 +12,7 @@ import type { Asset } from '../types/contract';
 
 export const ROOM_DIRECTORY_LIMIT = 64;
 export const BOUND_LABEL = 'Bound';
+export const BOUND_NAME_UNAVAILABLE_LABEL = 'Bound · name unavailable';
 export const UNBOUND_LABEL = 'Unbound';
 export const BINDING_UNAVAILABLE_LABEL = 'Binding unavailable';
 
@@ -153,11 +154,15 @@ export function roomDirectoryEntries(
       bindingLabel = UNBOUND_LABEL;
     } else {
       const asset = index.get(assetId);
-      const assetName = clean(asset?.name);
-      if (assetName && !isRawIdentifierName(assetName, asset, assetId, componentId)) {
+      if (asset) {
+        const assetName = clean(asset.name);
         binding = 'bound';
-        bindingLabel = BOUND_LABEL;
-        name = assetName;
+        if (assetName && !isRawIdentifierName(assetName, asset, assetId, componentId)) {
+          bindingLabel = BOUND_LABEL;
+          name = assetName;
+        } else {
+          bindingLabel = BOUND_NAME_UNAVAILABLE_LABEL;
+        }
       } else {
         binding = 'unavailable';
         bindingLabel = BINDING_UNAVAILABLE_LABEL;
