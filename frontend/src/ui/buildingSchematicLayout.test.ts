@@ -248,12 +248,12 @@ for (const { name, model } of MODELS) {
 {
   const tower = layoutBuildingOverview(TOWER_MODEL);
   const meridian = layoutBuildingOverview(BUILDING_MODEL);
-  check('Tower overview lists all 10 floors top floor first', tower.length === 10 && tower[0].shortName === 'L9' && tower[9].shortName === 'L0');
+  check('Tower overview lists all 40 floors top floor first', tower.length === 40 && tower[0].shortName === 'L39' && tower[39].shortName === 'L0');
   check('Meridian overview lists its 3 floors top floor first', meridian.length === 3 && meridian[0].shortName === 'L2' && meridian[2].shortName === 'L0');
   const totalDevices = (model: BuildingModel): number => model.floors.reduce((sum, floor) => sum + floor.rooms.reduce((s, room) => s + room.devices.length, 0), 0);
   check('Overview device counts equal the model inventory', tower.reduce((sum, floor) => sum + floor.deviceCount, 0) === totalDevices(TOWER_MODEL));
   check('Overview room counts equal the model rooms', meridian.reduce((sum, floor) => sum + floor.roomCount, 0) === BUILDING_MODEL.floors.reduce((sum, floor) => sum + floor.rooms.length, 0));
-  check('Overview floor name and level come straight from the model', tower[0].name === TOWER_MODEL.floors[9].name && tower[0].level === 9);
+  check('Overview floor name and level come straight from the model', tower[0].name === TOWER_MODEL.floors[39].name && tower[0].level === 39);
   check('Overview entries are deterministic', JSON.stringify(tower) === JSON.stringify(layoutBuildingOverview(TOWER_MODEL)));
 }
 
@@ -327,7 +327,7 @@ for (const { name, model } of MODELS) {
 
   const session = createSchematicSession(profile);
   let snap = session.getSnapshot()!;
-  check('fresh tower session is the whole-building overview directory', snap.view.kind === 'building' && snap.floor === null && snap.overview?.length === 10 && snap.selected === null && snap.evidence === null);
+  check('fresh tower session is the whole-building overview directory', snap.view.kind === 'building' && snap.floor === null && snap.overview?.length === 40 && snap.selected === null && snap.evidence === null);
   check('initial session has no schematic floor geometry until a floor is chosen', snap.floor === null);
   check('unknown view is rejected without changing the current view', session.setView({ kind: 'floor', floorId: 'missing' }) === false && session.setView({ kind: 'room', floorId: 'demo-building-tower-floor-0', roomId: 'missing' }) === false && session.setView('floor') === false && session.getView().kind === 'building');
   check('valid view switches deterministically', session.setView({ kind: 'floor', floorId: 'demo-building-tower-floor-9' }) === true && JSON.stringify(session.getView()) === JSON.stringify({ kind: 'floor', floorId: 'demo-building-tower-floor-9' }));
@@ -360,7 +360,7 @@ for (const { name, model } of MODELS) {
   check('canonical tower fixture resolves as shown', shown.status === 'shown' && shown.routeId === good.route?.routeId);
   snap = session.getSnapshot()!;
   check('shown evidence snapshot carries validated L9 pieces + continuation + hop order', snap.evidence?.pieces.length === 1 && snap.evidence?.continuation === 'Continues down to L0 via riser' && snap.evidence?.logicalHops.length === 11 && snap.evidence?.logicalHops[0].deviceId === good.route?.hopDeviceIds[0] && snap.evidence?.logicalHops[10].deviceId === good.route?.hopDeviceIds[10]);
-  check('evidence route floors include every hop floor in order', snap.evidence?.routeFloorIds.join(',') === TOWER_MODEL.floors.map((f) => f.id).reverse().join(','));
+  check('evidence route floors include every L9→L0 hop floor in order', snap.evidence?.routeFloorIds.join(',') === TOWER_MODEL.floors.slice(0, 10).map((f) => f.id).reverse().join(','));
   check('snapshot does not expose any unvalidated raw event', !('event' in (snap.evidence ?? {})));
 
   const rejectedCases: Array<[string, unknown]> = [

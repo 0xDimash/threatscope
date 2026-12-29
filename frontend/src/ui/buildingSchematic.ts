@@ -229,7 +229,6 @@ function overviewMarkup(snapshot: SchematicSnapshot): string {
       <p class="bs-eyebrow">Whole building · floor directory</p>
       <h3 class="bs-title">${esc(snapshot.modelName)}</h3>
       <p class="bs-lead">Choose a floor to open its schematic floor plan. This is a floor directory, not an elevation drawing.</p>
-      <p class="bs-export-hint bs-overview-export">Choose a floor to export</p>
       ${list}
     </section>`;
 }

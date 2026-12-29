@@ -36,7 +36,7 @@ const events = TOWER_DEMO_EVENTS;
 
 // Catalog identity, freeze and disclaimers
 {
-  check('tower catalog has 3-4 deeply frozen demo events', events.length >= 3 && events.length <= 4 && deepFrozen(events));
+  check('tower catalog has six deeply frozen demo events', events.length === 6 && deepFrozen(events));
   const eventIds = events.map((e) => e.id);
   const routeIds = events.map((e) => e.route?.routeId ?? '');
   check(
@@ -240,8 +240,10 @@ const events = TOWER_DEMO_EVENTS;
   if (longestEvent && longRoute) {
     const idfHops = longRoute.hopDeviceIds.filter((deviceId) => /-idf-\d+$/.test(deviceId));
     check(
-      'long multi-floor event descends through every floor IDF in order',
-      idfHops.length === 10 && idfHops.every((deviceId, index) => deviceId === `${TOWER_ID_PREFIX}dev-idf-${9 - index}`),
+      'longest multi-floor event descends through L39..L19 IDFs in order',
+      longestEvent.id === `${TOWER_ID_PREFIX}event-l39-strategy-to-l19-riser` &&
+        idfHops.length === 21 &&
+        idfHops.every((deviceId, index) => deviceId === `${TOWER_ID_PREFIX}dev-idf-${39 - index}`),
       idfHops.join(' → '),
     );
     const trace = traceLinkRoute(model, longRoute.linkIds, longestEvent.sourceDeviceId ?? '', longestEvent.targetDeviceId ?? '');
@@ -250,11 +252,35 @@ const events = TOWER_DEMO_EVENTS;
     );
     const riserYs = riserPoints.map((point) => point.y);
     check(
-      'long route stays on the shared vertical riser axis across all floor anchors',
-      trace.ok && riserPoints.length >= 10 &&
-        Math.max(...riserYs) - Math.min(...riserYs) >= 9 * model.bounds.floorSpacing - 1e-6,
+      'long upper-tower route stays on the shared vertical riser axis across all floor anchors',
+      trace.ok && riserPoints.length >= 21 &&
+        Math.max(...riserYs) - Math.min(...riserYs) >= 20 * model.bounds.floorSpacing - 1e-6,
     );
   }
+
+  // Existing L9→L0 fixture keeps its exact canonical chain while L39/L19 fixtures cover the upper tower.
+  const l9Event = events.find((event) => event.id === `${TOWER_ID_PREFIX}event-server-to-ground-riser`);
+  check(
+    'L9 equipment-room to L0 riser fixture keeps its ten-link canonical chain',
+    Boolean(
+      l9Event?.route &&
+        l9Event.route.linkIds.length === 10 &&
+        l9Event.route.hopDeviceIds.length === 11 &&
+        l9Event.route.hopDeviceIds[0] === `${TOWER_ID_PREFIX}dev-l9-file-server` &&
+        l9Event.route.hopDeviceIds[10] === `${TOWER_ID_PREFIX}dev-idf-0`,
+    ),
+  );
+  const l19Event = events.find((event) => event.id === `${TOWER_ID_PREFIX}event-l19-lab-display-to-idf`);
+  check(
+    'L19 floor-local fixture resolves on L19 with one depicted cable',
+    Boolean(
+      l19Event?.route &&
+        findDevice(model, l19Event.sourceDeviceId ?? '')?.floor.level === 19 &&
+        l19Event.targetDeviceId === `${TOWER_ID_PREFIX}dev-idf-19` &&
+        l19Event.route.linkIds.length === 1 &&
+        traceLinkRoute(model, l19Event.route.linkIds, l19Event.sourceDeviceId ?? '', l19Event.targetDeviceId ?? '').ok,
+    ),
+  );
 }
 
 // Explicit chains only: no route without a declared chain, no fallback inference

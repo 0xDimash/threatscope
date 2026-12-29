@@ -39,6 +39,21 @@ commits after merge, not retroactively assigned.
 
 ---
 
+## 0.16.0 — 2026-12-29
+
+**Forty-floor fictional high-rise and visual building controls**
+
+### Added
+
+- **Aster Tower now spans 40 floors.** The fictional L0–L39 model comprises 240 rooms, 316 placed devices and 315 depicted links, with six explicitly synthetic fixture events. The original lower-floor identities and Meridian House three-floor alternative remain. These are invented demo buildings, not real facility plans, inventories or observed events.
+- **Fast floor navigation.** A single native floor selector above the viewport, Overview and previous/next controls let users jump directly to any floor. The current-floor tree and search retain room/device selection and explicit illustrative fixture paths.
+
+### Changed
+
+- **More scene, less prose.** The Building layout gives the 3D canvas and 2D plan more space, uses a compact graphite toolbar and flattened inspector, keeps clear synthetic provenance and avoids redundant floor controls. Detailed floor geometry is allocated on focus, with lightweight overview massing; 2D fallback and local synthetic SVG export remain available.
+
+---
+
 ## 0.15.1 — 2026-12-29
 
 **Compact Room dock and map readability**

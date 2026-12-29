@@ -88,6 +88,17 @@ eq(floorActionTarget(ten, { kind: 'floor', floorId: 'floor-5' }, null, { type: '
 eq(floorActionTarget(ten, { kind: 'floor', floorId: 'floor-5' }, null, { type: 'previous' }), { kind: 'floor', floorId: 'floor-4' }, '10-floor previous action');
 eq([top10.next.disabled, ground10.previous.disabled], [true, true], '10-floor bounds');
 
+// ---------- 40 floors: direct jump and bounded steps stay efficient ----------
+const forty = makeModel(40);
+eq(sanitizeFloors(forty).length, 40, '40-floor list');
+const jump40 = deriveFloorState(forty, { kind: 'floor', floorId: 'floor-40' });
+eq([jump40.floorIndex, jump40.floorLabel, jump40.previous.floorId, jump40.next.disabled], [39, 'Level 40', 'floor-39', true], '40-floor top floor state');
+eq(floorActionTarget(forty, { kind: 'floor', floorId: 'floor-1' }, null, { type: 'floor', floorId: 'floor-40' }), { kind: 'floor', floorId: 'floor-40' }, '40-floor direct jump');
+eq(floorActionTarget(forty, { kind: 'floor', floorId: 'floor-20' }, null, { type: 'previous' }), { kind: 'floor', floorId: 'floor-19' }, '40-floor previous step');
+eq(floorActionTarget(forty, { kind: 'floor', floorId: 'floor-20' }, null, { type: 'next' }), { kind: 'floor', floorId: 'floor-21' }, '40-floor next step');
+eq(floorActionTarget(forty, { kind: 'floor', floorId: 'floor-1' }, null, { type: 'previous' }), null, '40-floor bottom clamp');
+eq(floorActionTarget(forty, { kind: 'floor', floorId: 'floor-40' }, null, { type: 'next' }), null, '40-floor top clamp');
+
 // ---------- room selected ----------
 const roomView: BuildingView = { kind: 'room', floorId: 'floor-2', roomId: 'room-2' };
 const roomState = deriveFloorState(three, roomView);

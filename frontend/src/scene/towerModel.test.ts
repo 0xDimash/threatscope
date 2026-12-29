@@ -74,7 +74,7 @@ const m = TOWER_MODEL;
   } catch {
     mutationRejected = true;
   }
-  check('frozen model rejects mutation', mutationRejected && m.floors.length === 10);
+  check('frozen model rejects mutation', mutationRejected && m.floors.length === 40);
   check(
     'model exposes fictional tower identity and disclaimer',
     m.name === 'Aster Tower' &&
@@ -84,9 +84,9 @@ const m = TOWER_MODEL;
       !/almaty/i.test(`${m.name} ${m.title} ${m.note}`),
   );
   check(
-    'model has ten floors L0..L9 with ordered levels and names',
+    'model has forty floors L0..L39 with ordered levels and names',
     m.floors.length === TOWER_FLOOR_COUNT &&
-      m.floors.length === 10 &&
+      m.floors.length === 40 &&
       m.floors.every((f, i) => f.level === i && f.shortName === `L${i}` && f.name.includes(f.shortName)),
   );
   const spacing = m.bounds.floorSpacing;
@@ -124,8 +124,8 @@ const m = TOWER_MODEL;
   const deviceIds = devices.map((d) => d.id);
   check('device ids use the tower dev prefix and are unique', new Set(deviceIds).size === deviceIds.length && deviceIds.every((value) => value.startsWith(`${TOWER_ID_PREFIX}dev-`)));
   check('link ids use the tower link prefix and are unique', new Set(m.links.map((l) => l.id)).size === m.links.length && m.links.every((l) => l.id.startsWith(`${TOWER_ID_PREFIX}link-`)));
-  check('device count is bounded between 45 and 70', devices.length >= 45 && devices.length <= 70, `devices=${devices.length}, links=${m.links.length}`);
-  check('ten floors each carry six rooms', m.floors.every((f) => f.rooms.length === 6));
+  check('device count is bounded for forty floors between 250 and 380', devices.length >= 250 && devices.length <= 380, `devices=${devices.length}, links=${m.links.length}`);
+  check('forty floors each carry six rooms', m.floors.every((f) => f.rooms.length === 6));
   check('all rooms and devices use supported kinds',
     m.floors.every((f) => f.rooms.every((r) => EXPECTED_ROOM_KINDS.has(r.kind) && r.devices.every((d) => EXPECTED_DEVICE_KINDS.has(d.kind)))),
   );
@@ -134,14 +134,50 @@ const m = TOWER_MODEL;
 
   const kindsOn = (level: number): Set<string> => new Set(m.floors[level].rooms.map((r) => r.kind));
   check('ground floor provides reception and meeting rooms', kindsOn(0).has('reception') && kindsOn(0).has('meeting'));
-  check('top floor provides equipment and common rooms', kindsOn(9).has('equipment') && (kindsOn(9).has('support') || kindsOn(9).has('meeting')));
+  check(
+    'top floor L39 provides sky-common support, meeting and office/workspace rooms',
+    kindsOn(39).has('support') &&
+      kindsOn(39).has('meeting') &&
+      (kindsOn(39).has('office') || kindsOn(39).has('workspace')),
+  );
+  check('L9 remains the mid-tower equipment hub', kindsOn(9).has('equipment') && kindsOn(9).has('support'));
   let upperProgrammeOk = true;
-  for (let level = 1; level <= 8; level += 1) {
+  for (let level = 1; level <= 38; level += 1) {
     const kinds = kindsOn(level);
     if (!(kinds.has('office') || kinds.has('workspace')) || !(kinds.has('support') || kinds.has('meeting'))) upperProgrammeOk = false;
   }
   check('upper floors combine offices/workspaces with support or project rooms', upperProgrammeOk);
   check('project rooms appear on upper floors', m.floors.slice(1).some((f) => f.rooms.some((r) => /project room/i.test(r.name) && r.kind === 'meeting')));
+  const upperFloors = m.floors.slice(10);
+  const upperThemes = new Set(upperFloors.map((f) => f.name.split('·')[1]?.trim() ?? ''));
+  check('generated upper floors rotate through varied office categories', upperThemes.size >= 6, `${upperThemes.size} categories`);
+  const upperDevices = upperFloors.flatMap((f) => f.rooms.flatMap((r) => r.devices));
+  const upperKinds = new Set(upperDevices.map((d) => d.kind));
+  check(
+    'upper floors carry representative office devices, not only core equipment',
+    ['workstation', 'display', 'ap', 'printer', 'nas', 'switch'].every((kind) => upperKinds.has(kind as BuildingDevice['kind'])) &&
+      upperDevices.filter((d) => d.kind === 'workstation').length >= 30,
+    `${upperDevices.length} upper devices`,
+  );
+  const legacyIds = [
+    'floor-0', 'floor-9', 'room-0-sw', 'room-9-ne', 'room-9-corridor', 'room-9-riser',
+    'dev-l0-reception-ws', 'dev-l5-research-ws', 'dev-l9-core-router', 'dev-l9-core-switch',
+    'dev-l9-file-server', 'dev-idf-0', 'dev-idf-9',
+  ].map((suffix) => `${TOWER_ID_PREFIX}${suffix}`);
+  const modelIds = new Set(allIds);
+  check('existing L0-L9 room/device fixture ids remain stable', legacyIds.every((value) => modelIds.has(value)));
+  check(
+    'existing L0-L9 evidence links remain stable',
+    [
+      'link-l0-reception-ws-to-idf-0',
+      'link-l9-file-server-to-idf-9',
+      'link-l9-core-router-to-core-switch',
+      'link-l9-core-switch-to-idf-9',
+      'link-idf-9-to-idf-8',
+      'link-idf-1-to-idf-0',
+      'link-idf-39-to-idf-38',
+    ].every((suffix) => m.links.some((linkItem) => linkItem.id === `${TOWER_ID_PREFIX}${suffix}`)),
+  );
 }
 
 // Geometry: floors tile without gaps/overlaps, doors open to the corridor, riser is vertical
@@ -487,7 +523,7 @@ const m = TOWER_MODEL;
       }
     }
   }
-  check('every end device has one explicit corridor/door link to its floor IDF', autoLinksOk && autoCount >= 50, `autoLinks=${autoCount}; ${details.slice(0, 5).join('; ')}`);
+  check('every end device has one explicit corridor/door link to its floor IDF', autoLinksOk && autoCount >= 270, `autoLinks=${autoCount}; ${details.slice(0, 5).join('; ')}`);
 
   const routerId = `${TOWER_ID_PREFIX}dev-l9-core-router`;
   const coreSwitchId = `${TOWER_ID_PREFIX}dev-l9-core-switch`;
@@ -498,7 +534,7 @@ const m = TOWER_MODEL;
   const coreSwitchAnchor = anchorOf(coreSwitchId);
   const idf9Anchor = anchorOf(idf9Id);
   check(
-    'top-floor equipment has explicit router → core switch → IDF cables',
+    'L9 equipment hub has explicit router → core switch → IDF cables',
     Boolean(
       routerToSwitch && switchToIdf && routerAnchor && coreSwitchAnchor && idf9Anchor &&
         routerToSwitch.path.length >= 3 &&
@@ -513,13 +549,22 @@ const m = TOWER_MODEL;
 // Existing generic lookups still work with the tower model
 {
   const floor9 = findFloor(m, `${TOWER_ID_PREFIX}floor-9`);
-  check('findFloor locates L9 with ten-floor metadata', Boolean(floor9 && floor9.level === 9 && floor9.shortName === 'L9' && floor9.elevation === 36));
-  const topIdf = findDevice(m, `${TOWER_ID_PREFIX}dev-idf-9`);
-  check('findDevice locates the L9 riser switch', Boolean(topIdf && topIdf.floor.level === 9 && topIdf.room.kind === 'riser' && topIdf.device.kind === 'switch'));
-  const anchor = deviceAnchor(m, `${TOWER_ID_PREFIX}dev-idf-9`);
+  check('findFloor locates L9 with preserved elevation metadata', Boolean(floor9 && floor9.level === 9 && floor9.shortName === 'L9' && floor9.elevation === 36));
+  const floor19 = findFloor(m, `${TOWER_ID_PREFIX}floor-19`);
+  const floor39 = findFloor(m, `${TOWER_ID_PREFIX}floor-39`);
+  check(
+    'findFloor locates L19 and top floor L39 at forty-floor elevations',
+    Boolean(
+      floor19 && floor19.level === 19 && floor19.shortName === 'L19' && floor19.elevation === 76 &&
+        floor39 && floor39.level === 39 && floor39.shortName === 'L39' && floor39.elevation === 156,
+    ),
+  );
+  const topIdf = findDevice(m, `${TOWER_ID_PREFIX}dev-idf-39`);
+  check('findDevice locates the L39 riser switch', Boolean(topIdf && topIdf.floor.level === 39 && topIdf.room.kind === 'riser' && topIdf.device.kind === 'switch'));
+  const anchor = deviceAnchor(m, `${TOWER_ID_PREFIX}dev-idf-39`);
   const exact = topIdf ? deviceAnchorFor(topIdf.floor, topIdf.device) : null;
   check('generic deviceAnchor agrees with deviceAnchorFor', Boolean(anchor && exact && dist(anchor, exact) <= 1e-9));
-  check('hasFloorAbove reflects the ten-floor stack', hasFloorAbove(m, 0) && hasFloorAbove(m, 8) && !hasFloorAbove(m, 9));
+  check('hasFloorAbove reflects the forty-floor stack', hasFloorAbove(m, 0) && hasFloorAbove(m, 19) && hasFloorAbove(m, 38) && !hasFloorAbove(m, 39));
 }
 
 if (failures > 0) throw new Error(`${failures} tower model test(s) failed`);
