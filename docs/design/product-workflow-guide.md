@@ -1,9 +1,8 @@
 # ThreatScope 3D product workflow guide — 0.10.0
 
-User-facing walkthrough for the **diploma demo**. Current source/version metadata is **0.10.0**
-on this integration release candidate; it is **not yet verified on the public app** and is not
-live until the coordinator verifies it. It adds the 2D synthetic office floor plan (with a
-no-WebGL fallback) and Room Network Map device search to the 0.9.x workflow.
+User-facing walkthrough for the **diploma demo**, covering source version **0.10.0**. It adds
+the 2D synthetic office floor plan (with a no-WebGL fallback) and Room Network Map device
+search to the 0.9.x workflow. Check **Settings → What’s new** for the deployed app version.
 
 The earlier **0.9.1** release was verified on `main` and the public app
 (`app.threatscope.dpdns.org`) on 2026-12-29; that public verification is historical and true. It
@@ -428,8 +427,8 @@ needed for this offline walkthrough. Sources: `frontend/src/ui/aiWorkspace.ts`,
 ## Honest limitations
 
 - **Diploma prototype, not production.** The app is publicly hosted for the diploma demo at
-  `app.threatscope.dpdns.org` (public verification: v0.9.1, historical); the v0.10.0 source
-  release candidate is not live until the coordinator verifies it. It still makes no
+  `app.threatscope.dpdns.org` (prior public verification: v0.9.1); check Settings for the
+  deployed version. The prototype makes no
   auth-hardening or real-telemetry claims. The browser UI is English-only; the landing site has
   other languages. Local CORS defaults are loopback/dev origins.
 - **Provenance:** the API has no per-event synthetic/real flag. Replay is explicitly
@@ -480,8 +479,8 @@ needed for this offline walkthrough. Sources: `frontend/src/ui/aiWorkspace.ts`,
   re-test, and no backend/MCP pytest run in that workspace (dependencies absent). Historical
   0.9.1 descriptions were checked against source and the verified public app, including its
   synthetic localhost guide pass. The 0.10.0 source copy is checked against current source;
-  integrated browser QA is coordinator-run and the public app is not yet verified for 0.10.0.
-  See the verification page for historical evidence.
+  integrated browser QA and public deployment verification are tracked separately in the release
+  pull request. See the verification page for historical evidence.
 
 ## Source map
 

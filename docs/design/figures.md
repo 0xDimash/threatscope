@@ -43,8 +43,8 @@ http://localhost:5173/?replay=demo&at=32#/space/room   # paused at 32 s for a re
 ### Safe bundled synthetic timeline (available since v0.9.0)
 
 > **Release state:** shipped in v0.9.0; verified in v0.9.1 on `main` and the public app
-> (2026-12-29, historical). Present in the v0.10.0 source/current release candidate, which is not
-> yet verified on the public app. The instructions below describe current source behavior.
+> (2026-12-29, historical). Present in v0.10.0 source. Check Settings for the deployed app version; the
+> instructions below describe the documented source behavior.
 
 1. Open `http://localhost:5173/?replay=demo&at=32#/space/room` (or click **Demo** in the replay
    controls). The badge must read `SIMULATED · DEMO` and the timeline must show 39 events.
@@ -83,7 +83,7 @@ getSyntheticTimelineFigure: () => document.body.dataset.route === 'room' ? activ
 ```
 
 `activeTimeline` is assigned after `mountTimeline` and cleared by `disposeActive()`. The
-accessor was wired in v0.9.1 and remains wired in the v0.10.0 source/current release candidate.
+accessor was wired in v0.9.1 and remains wired in the v0.10.0 source.
 `getReplay` and `getTimelineSvg` are still not passed to
 `createFigureTools`, so `exportState()` uses the verified synthetic snapshot's relative Demo
 metadata in Demo and writes `replay: null` in Live/History, and the generic on-screen Timeline
@@ -122,7 +122,7 @@ The export buttons, in the order the modal builds them (`ui/settings.ts`):
 | **Scene PNG · 2400×1350** | `…-scene-2400x1350-<stamp>.png` | 3D view only, 16:9, pixel ratio 1 |
 | **Scene + HUD PNG · window (not redacted)** | `…-scene-hud-<stamp>.png` | current scene with the on-screen HUD panels painted on top, window size; may contain room identifiers and visible events |
 | **Scene + HUD PNG · 2400×1350 (not redacted)** | `…-scene-hud-2400x1350-<stamp>.png` | same, HUD laid out for 1280×720 and scaled 1.875×; not synthetic-only and not redacted |
-| **Timeline SVG (on-screen, not redacted)** | `…-timeline-<stamp>.svg` | vector copy of the on-screen timeline; **not shown in the v0.10.0 source/current release candidate because `getTimelineSvg` is not wired** (clones the live SVG and is **not** the safe synthetic export) |
+| **Timeline SVG (on-screen, not redacted)** | `…-timeline-<stamp>.svg` | vector copy of the on-screen timeline; **not shown in the v0.10.0 source because `getTimelineSvg` is not wired** (clones the live SVG and is **not** the safe synthetic export) |
 | **Synthetic timeline SVG** | `threatscope-synthetic-timeline.svg` | safe standalone vector of the bundled Demo only; **shown only while Demo is active and the safe snapshot is available** |
 | **State JSON (not redacted)…** | `…-state-<stamp>.json` | opens an explicit second confirmation; then captures the room snapshot and fetches `/api/state` and the selected asset's `RiskState` (see limits below) |
 
@@ -213,10 +213,9 @@ name it is 800×500 px. It is a UI decision screenshot, not a 2400×1350 export.
 
 - **Release verification:** the synthetic snapshot accessor, Settings button and synthetic-only
   replay metadata shipped in v0.9.0 and were verified in v0.9.1 on `main` and the public app
-  (historical). They remain present in the v0.10.0 source/current release candidate, which is
-  not yet verified on the public app. v0.9.1 also added the explicit non-redacted confirmation
+  (historical). They remain present in v0.10.0 source. v0.9.1 also added the explicit non-redacted confirmation
   and stale-export guards. Older releases do not have the synthetic timeline export.
-- **Generic Timeline SVG is still not wired in the v0.10.0 source/current release candidate.** `getTimelineSvg` is not passed in
+- **Generic Timeline SVG is still not wired in the v0.10.0 source.** `getTimelineSvg` is not passed in
   `main.ts`, so the button remains hidden. It is a DOM serializer of the live/history timeline
   (not standalone safe fixture data), so it must not be presented as privacy-safe or used for
   the demo timeline figure.
