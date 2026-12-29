@@ -1,9 +1,17 @@
-# ThreatScope 3D 0.4.0 — product workflow guide
+# ThreatScope 3D product workflow guide — 0.7.0
 
-User-facing walkthrough for the **diploma demo**, revalidated on 2026-12-29 against the final
-0.4.0 baseline `8dd29a9` (including the optional inline Workspace guide). The original evidence
-pass was made against the earlier `0915386` checkpoint; [`local-product-verification.md`](local-product-verification.md)
-keeps that historical check separate from final deployed behaviour.
+User-facing walkthrough for the **diploma demo**. The current release is **0.7.0** (source
+described against `bb9e58e`); this release-metadata/docs change has not been live-verified or
+deployed. The sections marked 0.7 below describe the Aster Tower default and deferred-view
+loading/recovery from source; a live browser pass is still required after deployment.
+
+The earlier walkthrough was revalidated on 2026-12-29 against the historical **0.4.0** baseline
+`8dd29a9` (including the optional inline Workspace guide); its original evidence pass used
+`0915386`. Those checks verified the three-floor **Meridian House** office and remain historical
+evidence only: [`local-product-verification.md`](local-product-verification.md) keeps them
+separate from current 0.7.0 behaviour and makes no claim about checks before deployment. In
+0.7.0 Aster Tower is the default synthetic model and Meridian House remains a selectable
+alternative.
 
 This is a local **synthetic offline/demo** walkthrough, not a production deployment or
 live-ingest guide. It uses only bundled fixtures and synthetic local samples: no live simulator
@@ -17,7 +25,7 @@ the end of this page.
 |---|---|---|
 | `#/` | Workspace | Backend status, saved spaces, inline optional Guide, Building / Logs / AI tools, Settings, version |
 | `#/space/:id` | Room workspace | Live feed when a backend is connected, bundled recorded Demo replay, HUD, timeline, asset card, network map, exports |
-| `#/building` | Office building | Synthetic three-floor office with fixture events and illustrative cable paths |
+| `#/building` | Office building | Fictional synthetic models: **Aster Tower** ten-floor high-rise default, with **Meridian House** three-floor office selectable; fixture events and modeled cable paths |
 | `#/logs` | Log import | Local, in-browser review of supported log files or the synthetic sample; cached session inventory only; never uploaded or ingested |
 | `#/ai` | AI workspace | Local guide and copyable snippets for the external MCP server and skills; never connects to an AI or MCP service |
 | anything else | Page not found | Explicit 404 with links back to the four sections |
@@ -51,7 +59,8 @@ Sources: `frontend/src/ui/shellRoutes.ts`, `frontend/src/main.ts`.
 
 Open the app and point out:
 
-- **ThreatScope 3D v0.4.0**, release notes under **Settings → What's new**.
+- **ThreatScope 3D v0.7.0**, release notes under **Settings → What's new** (historical 0.4.0
+  checks showed `v0.4.0`).
 - Backend status chip (`CONNECTED`, `RECONNECTING` or `OFFLINE · MOCK`) and the provenance
   note: inventory and scenarios are simulated, CVE records come from NVD.
 - **Guide**: an optional native button in the Workspace header beside **New space**. It is
@@ -68,7 +77,9 @@ Open the app and point out:
   rows show built-in/shared/cached state and device count. **New space** creates a saved room
   layout; custom rows support edit and delete with confirmation. Leave these write actions
   untouched for the read-only demo.
-- **Tools**: Building is tagged **Synthetic**; Logs and AI are local tools with no live feed.
+- **Tools**: Building is tagged **Synthetic**; Logs is described as local log preview and
+  redacted counts (nothing sent), and AI as a guide to external skills and MCP setup; neither
+  runs AI or sends log contents.
 - **Settings**: bloom, device labels, Easy mode, Figures (only while a room is open), What's
   new. Settings and New space dialog focus is trapped; Escape closes and returns focus.
 
@@ -177,40 +188,63 @@ write or external requests; they are **not** part of the offline read-only walkt
   reads up to 10,000 newest stored events and says if it truncated or fell back to on-screen
   rows. CSV cells are formula-escaped for spreadsheet safety. Source: `frontend/src/main.ts`.
 
-### 6. Synthetic office building (`#/building`)
+### 6. Synthetic office building (`#/building`) — 0.7.0 Aster default, Meridian alternative
 
 The page is explicitly tagged **Synthetic · not live telemetry** and makes no backend, room
-or live-feed calls. It is the fictional **Meridian House** model, not a real site or
-inventory (`frontend/src/scene/buildingModel.ts`, `frontend/src/scene/building.ts`):
+or live-feed calls. **0.7.0 default is the fictional Aster Tower high-rise**; the original
+fictional **Meridian House** three-floor office remains selectable from the **Synthetic model**
+selector (`frontend/src/scene/towerModel.ts`, `frontend/src/ui/buildingPage.ts`).
 
-- **Three floors, 62 devices**: `L0 · Reception & Meeting` (18 devices), `L1 · Studio &
-  Support` (22), `L2 · Operations & Equipment` (22), with 29 room/lobby/riser entries across
-  the floors (Reception, Meeting Room A, Collaboration Room, Print & Archive, Open Workspace,
-  Support Office, Records Office; Design Studio, Project Room, Finance Office, Archive Room,
-  Open Studio, Meeting Room B, Break Room, Support Desk; Network Operations, Operations
-  Office, Equipment Room, Power & UPS, Training Room, Meeting Room C, Engineering Lab,
-  Facilities Office; plus Lobby & Circulation and Service Riser on each floor).
+**Aster Tower (0.7.0 default, source-described — not yet live-verified after deployment):**
+
+- Explicitly fictional ten-floor high-rise with **60 rooms, 67 devices, 66 modeled cable links
+  and four synthetic fixtures**. It uses no real facility plans, real inventory or telemetry,
+  and is not derived from any observed network.
+- Desktop starts on the **whole-building overview**; compact/coarse layouts (`max-width: 900px`
+  or coarse pointer) start focused on **L0**. The synthetic model selector switches to
+  Meridian House and rebuilds the scene.
+- A near-canvas **elevator-like floor picker** shows the current floor/room indicator, direct
+  floor selection (vertical rail on desktop, native select on compact), previous/next floor
+  controls and an **Overview** toggle. It has accessible labels, live-region announcements and
+  Escape focus return. The sidebar **View** tree also switches overview → floor → room; on the
+  tower variant room lists collapse to the active floor.
+- **Building search** covers floors, rooms and devices in the active model, with type/floor
+  filters, keyboard navigation and device focus/selection.
+- **Synthetic events** are four tower fixture records: L0 reception terminal → L0 riser switch
+  (low); L9 file server through the riser to L0 switch (high); L5 research workstation → L3
+  switch (medium); L9 core router → L9 riser switch (critical). Clicking one highlights its
+  predefined modeled cable route; **Clear evidence** removes it. Paths are explicit fictional
+  **modeled topology**, not live observation, not actual traffic and not proof of causation.
+  Imported logs remain a separate local preview and do not establish physical incident movement.
+  Sources: `frontend/src/scene/towerModel.ts`, `frontend/src/scene/towerEvidence.ts`,
+  `frontend/src/scene/buildingEvidence.ts`, `frontend/src/viz/buildingRoutes.ts`.
+
+**Meridian House (selectable alternative; historical 0.4.0 verification baseline):**
+
+- The original fictional three-floor model described for historical verification: **62
+  devices** — `L0 · Reception & Meeting` (18 devices), `L1 · Studio & Support` (22), `L2 ·
+  Operations & Equipment` (22) — with 29 room/lobby/riser entries (Reception, Meeting Room A,
+  Collaboration Room, Print & Archive, Open Workspace, Support Office, Records Office; Design
+  Studio, Project Room, Finance Office, Archive Room, Open Studio, Meeting Room B, Break Room,
+  Support Desk; Network Operations, Operations Office, Equipment Room, Power & UPS, Training
+  Room, Meeting Room C, Engineering Lab, Facilities Office; plus Lobby & Circulation and
+  Service Riser on each floor).
+- Meridian keeps its own four fixture records (reception terminal link; workspace session to
+  archive NAS; studio workstation to file server; training workstation to backup NAS) and its
+  illustrative modeled cable routes. The 0.4.0 checks in
+  [`local-product-verification.md`](local-product-verification.md) verified this Meridian model,
+  not the 0.7.0 Aster Tower default.
 - Use the **View** buttons to switch Whole building → floor → room. Click a floor, room or
   device in the scene to populate **Selected target** (a 6 px movement threshold distinguishes
-  click from drag); the panel lists floor, room and device counts.
-- **Synthetic events** are exactly four fixture records:
-  1. *reception terminal link* (low): Reception Terminal → Floor 0 IDF Switch.
-  2. *workspace session to archive NAS* (medium): Workspace WS-02 → Floor 0 IDF Switch →
-     Archive NAS.
-  3. *studio workstation to file server* (high): Studio WS-12 → Floor 1 IDF → Floor 2 IDF →
-     Core Switch → File Server.
-  4. *training workstation to backup NAS* (critical): Training WS-36 → Floor 2 IDF →
-     Core Switch → Backup NAS.
-- Clicking an event highlights its predefined cable route; **Clear evidence** removes it.
-  Routes are labelled `ILLUSTRATIVE CABLE PATH · SYNTHETIC DEMO` (and X-ray/narrow variants)
-  and are modeled demo paths, not observed or guaranteed real paths. Cross-floor parts show
-  via riser/continuation notes or the building X-ray view. Source:
-  `frontend/src/scene/buildingEvidence.ts`, `frontend/src/viz/buildingRoutes.ts`,
-  `frontend/src/ui/buildingPage.ts`.
-- If the building scene module is missing, fails to load, has an unexpected interface or cannot
+  click from drag); the panel lists floor, room and device counts. Sources:
+  `frontend/src/scene/buildingModel.ts`, `frontend/src/scene/buildingEvidence.ts`,
+  `frontend/src/viz/buildingRoutes.ts`.
+- If a building scene module is missing, fails to load, has an unexpected interface or cannot
   start WebGL, the page shows an explicit fallback instead of a blank page; the render-error
-  fallback links to Workspace, Logs and AI. Sources: `frontend/src/ui/buildingData.ts`,
-  `frontend/src/ui/buildingPage.ts`.
+  fallback says WebGL could not start and links to Workspace, Logs and AI. Sources:
+  `frontend/src/ui/buildingData.ts`, `frontend/src/ui/buildingPage.ts`,
+  `frontend/src/ui/buildingFloorPicker.ts`, `frontend/src/ui/buildingFloorState.ts`,
+  `frontend/src/ui/buildingDiscovery.ts`, `frontend/src/ui/buildingSearch.ts`.
 
 ### 7. Local log evidence review (`#/logs`)
 
@@ -320,19 +354,28 @@ needed for this offline walkthrough. Sources: `frontend/src/ui/aiWorkspace.ts`,
 | Dialogs / map / AI | Dialogs trap Tab and close on Escape, returning focus to the opener. Map nodes accept Enter/Space. AI tabs support ←/→/↑/↓ and Home/End. |
 | Phone / compact | Below 900 px (or short landscape phone) the app uses one bottom dock: **Replay**, **Timeline**, **Events**, one panel open at a time; Escape closes an open compact panel. Easy mode is the default on compact screens. Log table stacks into cards; controls target 44 px. |
 
-## WebGL / render fallback
+## WebGL / render fallback and deferred loading (0.7.0)
 
-- **Room startup/render failure is handled in the final baseline.** If the room scene cannot be
-  created or started, the room route and header stay real and `#page` shows an explicit
-  **3D rendering unavailable** view with WebGL/hardware-acceleration guidance and links to
-  Workspace, Logs and AI. Workspace, Logs and AI still work. Sources:
-  `frontend/src/main.ts` (`showRoomUnavailable`), `frontend/src/ui/modulePages.ts`
-  (`mountRenderUnavailable`).
+- **Deferred loading states.** Opening a Room, or loading the deferred Room UI, Logs or AI
+  module, shows an accessible loading view with no fake progress. **Back to workspace** and
+  **Escape** return to Workspace, and leaving cancels pending loads. Sources:
+  `frontend/src/ui/routeRecovery.ts`, `frontend/src/ui/modulePages.ts`, `frontend/src/main.ts`.
+- **Room failures are distinct.** A failed chunk download shows a room-load error; a browser
+  that cannot start WebGL shows **3D rendering unavailable** with WebGL/hardware-acceleration
+  guidance; a scene-start error after download says the 3D room could not start. Each recovery
+  view keeps the route/header real, offers reload and back links, and leaks no raw error text.
+  Workspace, Logs and AI still work. Sources: `frontend/src/main.ts`,
+  `frontend/src/ui/modulePages.ts`, `frontend/src/ui/routeRecovery.ts`.
+- **Logs/AI failures are distinct too:** missing module, download error, invalid module and
+  mount failure each have their own copy, and loading states state that no backend or external
+  AI call is made.
 - **Building failure is handled too:** missing/load-error/invalid/render-error fallbacks are
   explicit; the render-error fallback says WebGL could not start and offers the other sections.
 - **Context loss after a scene has started is not tested or documented as recovered.** No
   context-loss recovery code was found; do not claim a recovery path for a lost WebGL context
   in the diploma demo.
+- The 0.7.0 loading/recovery copy is source-described in this release update; live browser
+  checks of the deployed 0.7.0 build are still pending.
 
 ## Honest limitations
 
@@ -362,9 +405,12 @@ needed for this offline walkthrough. Sources: `frontend/src/ui/aiWorkspace.ts`,
   model may receive sensitive data under its own policies. `assess_event` uses local rules
   unless optional backend AI analysis is enabled elsewhere; external client pricing and data
   policies remain independent of that backend switch.
-- **Office building:** fictional Meridian House; four fixed fixture events only; routes are
-  illustrative synthetic cable paths, not observations. It is not mapped from the room
-  inventory.
+- **Office building:** fictional Aster Tower is the 0.7.0 default (ten floors, 60 rooms, 67
+  devices, 66 modeled cable links, four synthetic fixtures); fictional Meridian House remains
+  the selectable three-floor, 62-device alternative with its own four fixtures. Neither uses
+  real facility plans, inventory or telemetry, and routes are illustrative synthetic modeled
+  cable paths — not observations or proof of causation. Imported logs remain separate and do
+  not establish physical incident movement.
 - **Figures/export gaps confirmed:** Settings → Figures in a room offers scene/HUD PNG and
   State JSON, but **Timeline SVG is not shown** and State JSON `replay` is null because
   `main.ts` does not pass `getTimelineSvg`/`getReplay` into `createFigureTools` (see
@@ -375,9 +421,11 @@ needed for this offline walkthrough. Sources: `frontend/src/ui/aiWorkspace.ts`,
 - **Known minor UI issue:** synthetic building event rows still include the provenance word
   `demo` in the endpoint/source line because the raw fixture's `source: 'demo'` is read as an
   endpoint by `describeEvidence`; not fixed in this docs/guide change.
-- **Testing limits:** this revalidation ran source checks plus headless Chrome at 1440×900,
-  390×844 and 320×844; no physical phone, no landscape re-test, and no backend/MCP pytest run
-  in this workspace (dependencies absent). See the verification page.
+- **Testing limits:** the historical 0.4.0 revalidation ran source checks plus headless Chrome
+  at 1440×900, 390×844 and 320×844 against Meridian House; no physical phone, no landscape
+  re-test, and no backend/MCP pytest run in that workspace (dependencies absent). The 0.7.0
+  Aster Tower, floor picker, search and loading/recovery descriptions here are source-based
+  and have not yet been live-verified after deployment. See the verification page.
 
 ## Source map
 
@@ -387,7 +435,8 @@ needed for this offline walkthrough. Sources: `frontend/src/ui/aiWorkspace.ts`,
 | Workspace, guide, settings, modes | `frontend/src/ui/menu.ts`, `frontend/src/ui/productGuide.ts`, `frontend/src/styles/productGuide.css`, `frontend/src/ui/settings.ts`, `frontend/src/ui/uiMode.ts`, `frontend/src/ui/compact.ts`, `frontend/src/ui/panels.ts`, `frontend/src/ui/figures.ts` |
 | Room HUD, replay, timeline | `frontend/src/ui/hud.ts`, `frontend/src/ui/replay.ts`, `frontend/src/ui/replayLink.ts`, `frontend/src/ui/replayMath.ts`, `frontend/src/ui/timeline.ts`, `frontend/src/viz/timelineMath.ts`, `frontend/src/viz/killChain.ts`, `frontend/src/ui/demoScenario.json` |
 | Network map, investigation, exports | `frontend/src/ui/networkMap.ts`, `frontend/src/ui/investigation.ts`, `frontend/src/ui/deviceDetails.ts`, `frontend/src/ui/eventExport.ts`, `frontend/src/main.ts` |
-| Synthetic office | `frontend/src/ui/buildingPage.ts`, `frontend/src/ui/buildingData.ts`, `frontend/src/scene/buildingModel.ts`, `frontend/src/scene/building.ts`, `frontend/src/scene/buildingEvidence.ts`, `frontend/src/scene/buildingLabels.ts`, `frontend/src/viz/buildingRoutes.ts` |
+| Synthetic office | `frontend/src/ui/buildingPage.ts`, `frontend/src/ui/buildingData.ts`, `frontend/src/ui/buildingFloorPicker.ts`, `frontend/src/ui/buildingFloorState.ts`, `frontend/src/ui/buildingDiscovery.ts`, `frontend/src/ui/buildingSearch.ts`, `frontend/src/scene/towerModel.ts`, `frontend/src/scene/towerEvidence.ts`, `frontend/src/scene/buildingModel.ts`, `frontend/src/scene/building.ts`, `frontend/src/scene/buildingEvidence.ts`, `frontend/src/scene/buildingLabels.ts`, `frontend/src/viz/buildingRoutes.ts` |
+| Loading/recovery | `frontend/src/ui/routeRecovery.ts`, `frontend/src/ui/modulePages.ts`, `frontend/src/main.ts` |
 | Local logs | `frontend/src/import/logImport.ts`, `frontend/src/import/parse.ts`, `frontend/src/import/validate.ts`, `frontend/src/import/fixtures.ts` |
 | AI/MCP guide, server, skills | `frontend/src/ui/aiWorkspace.ts`, `frontend/src/ui/aiWorkspaceData.ts`, `mcp-server/README.md`, `mcp-server/threatscope_mcp/config.py`, `mcp-server/threatscope_mcp/read_tools.py`, `mcp-server/skills/*/SKILL.md` |
 | Backend auth, config, ingest | `backend/app/main.py`, `backend/app/api/ingest.py`, `backend/app/core/config.py`, `backend/tests/test_ingest_auth.py` |
