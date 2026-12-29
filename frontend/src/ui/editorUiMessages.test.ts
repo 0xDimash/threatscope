@@ -158,6 +158,18 @@ check('editor message module does not edit shared dictionaries', !/from '\.\.\/i
 
 check('room builder CSS wraps long localized labels without nowrap clipping', css.includes('overflow-wrap: anywhere') && css.includes('white-space: normal') && !/white-space:\s*nowrap/.test(css));
 check('room builder CSS keeps phone breakpoints and touch targets', css.includes('@media (max-width: 700px)') && css.includes('@media (max-width: 360px)') && css.includes('min-height: 44px'));
+check(
+  'room builder CSS scrolls the body above a fixed action row',
+  /\.room-builder-modal\.modal\.wide\s*\{[^}]*display:\s*flex/s.test(css) &&
+    /\.room-builder-modal \.room-builder-scroll\s*\{[^}]*overflow-y:\s*auto/s.test(css) &&
+    /\.room-builder-modal \.modal-actions\s*\{[^}]*flex:\s*0 0 auto/s.test(css),
+);
+check(
+  'newSpace keeps modal-actions outside room-builder-scroll',
+  newSpace.includes('class="room-builder-scroll"') &&
+    newSpace.indexOf('class="room-builder-scroll"') < newSpace.indexOf('class="modal-actions"') &&
+    newSpace.slice(newSpace.indexOf('class="room-builder-scroll"'), newSpace.indexOf('class="modal-actions"')).includes('class="room-builder"'),
+);
 
 if (failures > 0) throw new Error(`${failures} editor message/localization check(s) failed`);
 console.log('editorUiMessages: ok');

@@ -756,6 +756,17 @@ for (const locale of ['en', 'ru', 'kk'] as const) {
   const input = one(modal, '.room-name-field .field-input') as FakeElement & { value: string };
   const records = one(modal, '.room-records');
   const grid = one(modal, '.room-grid');
+  const scrollBody = one(modal, '.room-builder-scroll');
+  const actionFooter = one(modal, '.modal-actions');
+  check(
+    `${locale} action footer stays outside the scrolling body`,
+    !scrollBody.contains(actionFooter) &&
+      modal.contains(scrollBody) &&
+      scrollBody.contains(input) &&
+      scrollBody.contains(grid) &&
+      actionFooter.contains(one(actionFooter, '[data-action="cancel"]')) &&
+      actionFooter.contains(one(actionFooter, '[data-action="create"]')),
+  );
   const panel = modal;
 
   eq(panel.getAttribute('aria-label'), editorTranslate(locale, 'dialog.editTitle'), `${locale} editor aria label`);
@@ -962,6 +973,15 @@ for (const locale of ['en', 'ru', 'kk'] as const) {
   bundle.openSpaceEditor(host, { onSaved: () => { throw new Error('new space should not save on cancel'); } });
   await flush();
   const modal = one(host, '.room-builder-modal');
+  const scrollBody = one(modal, '.room-builder-scroll');
+  const actionFooter = one(modal, '.modal-actions');
+  check(
+    `${locale} new space footer sits outside the scrolling body`,
+    !scrollBody.contains(actionFooter) &&
+      scrollBody.contains(one(modal, '.room-builder')) &&
+      actionFooter.contains(one(actionFooter, '[data-action="cancel"]')) &&
+      actionFooter.contains(one(actionFooter, '[data-action="create"]')),
+  );
   eq(one(modal, '.room-builder-title').textContent, editorTranslate(locale, 'dialog.newTitle'), `${locale} new space title`);
   eq(one(modal, '.modal-note').textContent, editorTranslate(locale, 'dialog.newNote'), `${locale} new space note`);
   eq(one(modal, '[data-action="create"]').textContent, editorTranslate(locale, 'actions.saveNew'), `${locale} create space label`);

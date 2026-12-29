@@ -91,73 +91,75 @@ export function openSpaceEditor(root: HTMLElement, callbacks: SpaceEditorCallbac
   modal.className = 'modal-backdrop';
   modal.innerHTML = `
     <div class="modal wide room-builder-modal" role="dialog" aria-modal="true">
-      <div class="modal-head">
-        <h2 class="room-builder-title"></h2>
-        <button type="button" class="modal-close" aria-label="">×</button>
-      </div>
-      <p class="modal-note"></p>
+      <div class="room-builder-scroll">
+        <div class="modal-head">
+          <h2 class="room-builder-title"></h2>
+          <button type="button" class="modal-close" aria-label="">×</button>
+        </div>
+        <p class="modal-note"></p>
 
-      <label class="field room-name-field">
-        <span class="field-label"></span>
-        <input class="field-input" type="text" maxlength="${MAX_TITLE}" />
-      </label>
+        <label class="field room-name-field">
+          <span class="field-label"></span>
+          <input class="field-input" type="text" maxlength="${MAX_TITLE}" />
+        </label>
 
-      <div class="room-builder">
-        <aside class="room-side">
-          <div class="room-block">
-            <span class="field-label" id="room-palette-label"></span>
-            <div class="room-palette" role="group" aria-labelledby="room-palette-label"></div>
-            <p class="room-palette-hint"></p>
-          </div>
-          <div class="room-block">
-            <div class="room-records-head">
-              <span class="field-label" id="room-records-label"></span>
-              <span class="room-records-count">0 / ${MAX_COMPONENTS}</span>
+        <div class="room-builder">
+          <aside class="room-side">
+            <div class="room-block">
+              <span class="field-label" id="room-palette-label"></span>
+              <div class="room-palette" role="group" aria-labelledby="room-palette-label"></div>
+              <p class="room-palette-hint"></p>
             </div>
-            <div class="room-records" role="group" aria-labelledby="room-records-label"></div>
-          </div>
-          <button type="button" class="btn-ghost room-clear"></button>
-        </aside>
-
-        <section class="room-stage">
-          <div class="room-grid-wrap">
-            <div class="room-grid" role="group"></div>
-            <p class="room-grid-guide"></p>
-          </div>
-          <div class="room-summary">
-            <div class="room-count"></div>
-          </div>
-          <div class="room-undo-bar" hidden>
-            <span class="room-undo-text"></span>
-            <button type="button" class="btn-ghost room-undo-btn"></button>
-          </div>
-          <p class="room-status" role="status" aria-live="polite"></p>
-          <div class="room-selection" aria-live="polite">
-            <p class="room-selection-empty"></p>
-            <div class="room-selection-body" hidden>
-              <div class="room-selection-head">
-                <strong class="room-selection-name"></strong>
-                <span class="room-selection-id"></span>
+            <div class="room-block">
+              <div class="room-records-head">
+                <span class="field-label" id="room-records-label"></span>
+                <span class="room-records-count">0 / ${MAX_COMPONENTS}</span>
               </div>
-              <p class="room-selection-line room-selection-coords"></p>
-              <p class="room-selection-line room-selection-binding"></p>
-              <div class="room-selection-notes"></div>
+              <div class="room-records" role="group" aria-labelledby="room-records-label"></div>
             </div>
-          </div>
-          <label class="field room-asset-field">
-            <span class="field-label"></span>
-            <select class="field-input room-asset" disabled></select>
-          </label>
-          <p class="room-asset-status" aria-live="polite"></p>
-          <div class="room-edit-actions">
-            <button type="button" class="btn-ghost room-move" disabled></button>
-            <button type="button" class="btn-ghost room-cancel-move" hidden></button>
-            <button type="button" class="btn-ghost room-remove" disabled></button>
-          </div>
-        </section>
-      </div>
+            <button type="button" class="btn-ghost room-clear"></button>
+          </aside>
 
-      <div class="modal-error" role="alert" hidden></div>
+          <section class="room-stage">
+            <div class="room-grid-wrap">
+              <div class="room-grid" role="group"></div>
+              <p class="room-grid-guide"></p>
+            </div>
+            <div class="room-summary">
+              <div class="room-count"></div>
+            </div>
+            <div class="room-undo-bar" hidden>
+              <span class="room-undo-text"></span>
+              <button type="button" class="btn-ghost room-undo-btn"></button>
+            </div>
+            <p class="room-status" role="status" aria-live="polite"></p>
+            <div class="room-selection" aria-live="polite">
+              <p class="room-selection-empty"></p>
+              <div class="room-selection-body" hidden>
+                <div class="room-selection-head">
+                  <strong class="room-selection-name"></strong>
+                  <span class="room-selection-id"></span>
+                </div>
+                <p class="room-selection-line room-selection-coords"></p>
+                <p class="room-selection-line room-selection-binding"></p>
+                <div class="room-selection-notes"></div>
+              </div>
+            </div>
+            <label class="field room-asset-field">
+              <span class="field-label"></span>
+              <select class="field-input room-asset" disabled></select>
+            </label>
+            <p class="room-asset-status" aria-live="polite"></p>
+            <div class="room-edit-actions">
+              <button type="button" class="btn-ghost room-move" disabled></button>
+              <button type="button" class="btn-ghost room-cancel-move" hidden></button>
+              <button type="button" class="btn-ghost room-remove" disabled></button>
+            </div>
+          </section>
+        </div>
+
+        <div class="modal-error" role="alert" hidden></div>
+      </div>
       <div class="modal-actions">
         <button type="button" class="btn-ghost" data-action="cancel"></button>
         <button type="button" class="btn-solid" data-action="create" disabled></button>
