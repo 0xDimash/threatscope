@@ -68,7 +68,7 @@ export function mountDockSync(host: HTMLElement): () => void {
 
   const onKey = (event: KeyboardEvent): void => {
     if (event.key !== 'Escape' || event.defaultPrevented || !isCompact()) return;
-    if (document.querySelector('.modal-backdrop')) return; // the dialog owns Escape
+    if (document.querySelector('dialog[open], .modal-backdrop')) return; // native/custom modal owns Escape
     const target = event.target as HTMLElement | null;
     if (target && target.matches('select, input[type="text"], textarea')) return;
     // a toggle that is open is also the control to close it: the same code path as a click

@@ -48,6 +48,10 @@ commits after merge, not retroactively assigned.
 - **Room devices.** A native, keyboard- and touch-accessible device directory lists only the devices already placed in the current Room layout, separate from the network-wide Network Map. Search visible device kinds and loaded human-readable names; duplicate names have stable layout ordinals, unbound devices and unavailable names/bindings are labeled honestly, and raw identifiers or IP literals are never substituted for a name. Choosing a row focuses the exact placed component in the existing 3D scene and opens its ordinary asset card, including unbound devices and distinct components that share an asset binding.
 - **Bounded and local.** The dialog uses the current in-memory room layout and already loaded inventory/risk values, with up to 64 displayed rows and honest filtering/empty states. Opening, searching and focusing through it needs no new API request, network topology query, WebSocket, storage or persistence. Ordinary pointer selection shares the same component focus path and retains its existing risk refresh. The action is available only while the Room 3D scene is usable and is hidden in figure mode; route change and graphics interruption close the dialog cleanly.
 
+### Fixed
+
+- **Compact dialog keyboard ownership.** Escape closes an open native Room devices or Map dialog without closing the underlying compact dock; ordinary dock Escape still works when no dialog is open.
+
 ---
 
 ## 0.12.1 — 2026-12-29
