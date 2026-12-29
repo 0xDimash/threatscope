@@ -22,6 +22,24 @@ export interface MapLayoutOptions {
   maxRow?: number;
 }
 
+/** One two-column compact row: two 156px cards, the 22px gap and the 16px side padding. */
+export const COMPACT_TWO_COLUMN_WIDTH = 2 * NODE.width + GAP.x + PAD.side * 2;
+/** Compact fit() margin on each side of the map. */
+export const COMPACT_FIT_PAD = 12;
+
+/**
+ * Phone layout: keep the readable 1:1 cards. Two columns need the 366-unit map row plus the
+ * compact fit padding on both sides (390px); 320–389px stages get one column so nothing is
+ * clipped horizontally and the map pans vertically as usual.
+ */
+export function compactMapLayout(stageWidth: number, pad = COMPACT_FIT_PAD): MapLayoutOptions {
+  const columns = stageWidth >= COMPACT_TWO_COLUMN_WIDTH + 2 * pad ? 2 : 1;
+  return {
+    columns,
+    maxRow: columns === 2 ? COMPACT_TWO_COLUMN_WIDTH : NODE.width + PAD.side * 2,
+  };
+}
+
 /** Visible rectangle of the map in map units (the SVG viewBox). */
 export interface MapView {
   x: number;

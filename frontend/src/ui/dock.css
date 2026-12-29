@@ -1,4 +1,8 @@
-/* The dock bar is invisible plumbing on a desktop; styles/mobile.css lays it out on phones. */
-.dock-bar {
-  display: contents;
+/* The dock bar is invisible plumbing on desktop only. Compact layout is owned by
+   styles/mobile.css; keep this rule out of the compact cascade because room UI CSS is
+   lazy-loaded after mobile.css and would otherwise win there. */
+@media (min-width: 900px) and (min-height: 501px), (min-width: 951px) {
+  .dock-bar {
+    display: contents;
+  }
 }

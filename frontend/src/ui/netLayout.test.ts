@@ -4,7 +4,7 @@
  */
 import inventory from '../../../data/assets.json';
 import type { Asset, Link, LinkLayer } from '../types/contract';
-import { NODE, clampView, layoutNetwork, type MapLayout } from './netLayout';
+import { NODE, clampView, compactMapLayout, layoutNetwork, type MapLayout } from './netLayout';
 
 let failures = 0;
 function check(name: string, ok: boolean): void {
@@ -29,6 +29,20 @@ for (const layer of ['logical', 'physical'] as const) {
     phone.nodes.slice(i + 1).filter((b) => Math.abs(a.x - b.x) < NODE.width && Math.abs(a.y - b.y) < NODE.height));
   check(`${layer}: nothing overlaps on the phone layout`, overlaps.length === 0);
   check(`${layer}: phone layout is taller than desktop (pans vertically)`, phone.height > wide.height);
+}
+
+// Narrow compact stages must not inherit the 2-column 390px layout: 320 gets one readable column
+// with its whole 366→188-unit width plus 12px fit padding inside the viewport.
+check('390px stage gets two compact columns', compactMapLayout(390).columns === 2);
+check('375px stage gets one compact column', compactMapLayout(375).columns === 1);
+check('320px stage gets one compact column', compactMapLayout(320).columns === 1);
+for (const layer of ['logical', 'physical'] as const) {
+  const wide = layoutNetwork(assets, links, layer as LinkLayer);
+  const narrow = layoutNetwork(assets, links, layer as LinkLayer, compactMapLayout(320));
+  check(`${layer}: 320px layout width + fit margins fit 320 (${narrow.width} + 24 ≤ 320)`, narrow.width + 24 <= 320);
+  check(`${layer}: 320px layout keeps every node and group inside the map`, narrow.nodes.length === wide.nodes.length && narrow.nodes.every((n) => n.x >= 0 && n.x + NODE.width <= narrow.width + 0.01) && narrow.groups.every((g) => g.x >= 0 && g.x + g.width <= narrow.width + 0.01));
+  const narrowOverlaps = narrow.nodes.flatMap((a, i) => narrow.nodes.slice(i + 1).filter((b) => Math.abs(a.x - b.x) < NODE.width && Math.abs(a.y - b.y) < NODE.height));
+  check(`${layer}: 320px one-column layout has no overlaps`, narrowOverlaps.length === 0);
 }
 
 const bounds = { width: 400, height: 300 };
