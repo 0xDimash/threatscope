@@ -1,0 +1,146 @@
+/* Post-start WebGL interruption panel for the synthetic building stage.
+   Scoped to the building page; overlays only the canvas wrapper so the model selector and floor
+   toolbar/rail remain visible and the model switch stays available while interrupted. */
+
+.bld-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.bld-context-panel {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  overflow: auto;
+  background: radial-gradient(circle at 50% 35%, #24231f 0%, #161614 62%, #111110 100%);
+  color: #f3f1e9;
+  font-family: var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif);
+}
+
+.bld-context-panel[hidden] {
+  display: none;
+}
+
+.bld-context-panel:focus-visible {
+  outline: 2px solid #7cd9bd;
+  outline-offset: -4px;
+}
+
+.bld-context-panel * {
+  box-sizing: border-box;
+}
+
+.bld-context-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  width: min(360px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  padding: 14px 16px;
+  border: 1px solid #5c5a52;
+  border-radius: 8px;
+  background: #1a1917;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+}
+
+.bld-context-eyebrow {
+  margin: 0;
+  color: #e9b45c;
+  font-family: var(--font-mono, ui-monospace, Menlo, monospace);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.bld-context-title {
+  margin: 0;
+  color: #f3f1e9;
+  font-size: 18px;
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+.bld-context-body {
+  margin: 0;
+  color: #d5d1c6;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.bld-context-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 3px;
+}
+
+.bld-context-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid #6d6a60;
+  border-radius: 6px;
+  background: #242320;
+  color: #f3f1e9;
+  font: 600 12.5px/1.2 var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.bld-context-action:hover {
+  border-color: #9fe9f7;
+  background: #2d2c28;
+}
+
+.bld-context-action:focus-visible {
+  outline: 2px solid #7cd9bd;
+  outline-offset: 2px;
+}
+
+@media (max-width: 899px), (pointer: coarse), (max-height: 500px) and (max-width: 950px) {
+  .bld-context-panel {
+    padding: 10px;
+  }
+
+  .bld-context-card {
+    gap: 5px;
+    padding: 11px 12px;
+  }
+
+  .bld-context-title {
+    font-size: 16px;
+  }
+
+  .bld-context-body {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .bld-context-action {
+    flex: 1 1 auto;
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bld-context-action {
+    transition: none;
+  }
+}

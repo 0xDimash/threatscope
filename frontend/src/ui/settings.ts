@@ -3,6 +3,9 @@
  * is (re)created — changing one rebuilds the current space, which is cheap.
  */
 import type { FigureTools } from './figures';
+import {
+  FIGURE_EXPORT_NOTICE, FIGURE_STATE_CONFIRM_TEXT, SYNTHETIC_TIMELINE_EXPORT_NOTE,
+} from './figureExportState';
 import { defaultEasy } from './uiMode';
 import { appVersion, renderWhatsNew } from './whatsNew';
 import { focusOpener, restoreFocus, trapFocus } from './dom';
@@ -51,55 +54,155 @@ function renderFigureSection(modal: HTMLElement, figures: FigureTools): void {
       <input type="checkbox" ${figures.isFigureMode() ? 'checked' : ''} />
       <span class="modal-switch" aria-hidden="true"></span>
     </label>
-    <div class="export-grid"></div>
-    <p class="export-status" role="status" aria-live="polite"></p>
   `;
-  const grid = section.querySelector<HTMLElement>('.export-grid')!;
-  const status = section.querySelector<HTMLElement>('.export-status')!;
+  const toggle = section.querySelector<HTMLInputElement>('input')!;
+  toggle.addEventListener('change', () => figures.setFigureMode(toggle.checked));
 
-  const actions: Array<{ label: string; run: () => Promise<string> }> = [
-    { label: 'Scene PNG · window', run: () => figures.exportScene({ hud: false, size: 'viewport' }) },
-    { label: 'Scene PNG · 2400×1350', run: () => figures.exportScene({ hud: false, size: 'print' }) },
-    { label: 'Scene + HUD PNG · window', run: () => figures.exportScene({ hud: true, size: 'viewport' }) },
-    { label: 'Scene + HUD PNG · 2400×1350', run: () => figures.exportScene({ hud: true, size: 'print' }) },
-  ];
-  if (figures.hasTimeline()) {
-    actions.push({ label: 'Timeline SVG', run: () => figures.exportTimelineSvg() });
-  }
+  const note = document.createElement('p');
+  note.className = 'export-note';
+  note.textContent = FIGURE_EXPORT_NOTICE;
+  section.append(note);
+
   if (figures.hasSyntheticTimeline()) {
-    const note = document.createElement('p');
-    note.className = 'modal-note';
-    note.textContent = 'Fictional recorded demo · not observed telemetry. Exports the full bundled demo timeline; filters are not applied.';
-    section.querySelector('.export-grid')?.before(note);
-    actions.push({ label: 'Synthetic timeline SVG', run: () => figures.exportSyntheticTimelineSvg() });
+    const syntheticNote = document.createElement('p');
+    syntheticNote.className = 'export-note export-note-synthetic';
+    syntheticNote.textContent = SYNTHETIC_TIMELINE_EXPORT_NOTE;
+    section.append(syntheticNote);
   }
-  actions.push({ label: 'State JSON', run: () => figures.exportState() });
+
+  const grid = document.createElement('div');
+  grid.className = 'export-grid';
+  section.append(grid);
+
+  const status = document.createElement('p');
+  status.className = 'export-status';
+  status.setAttribute('role', 'status');
+  status.setAttribute('aria-live', 'polite');
+  section.append(status);
 
   const buttons: HTMLButtonElement[] = [];
-  for (const action of actions) {
+  let busy = false;
+  let stateButton: HTMLButtonElement | null = null;
+  let confirmPanel: HTMLDivElement | null = null;
+  let stateAction: (() => Promise<string>) | null = null;
+
+  function hideStateConfirm(returnFocus: boolean): void {
+    if (!confirmPanel || confirmPanel.hidden) return;
+    confirmPanel.hidden = true;
+    stateButton?.setAttribute('aria-expanded', 'false');
+    if (returnFocus) stateButton?.focus();
+  }
+
+  async function runAction(run: () => Promise<string>, focusTarget?: HTMLElement | null): Promise<void> {
+    if (busy) return;
+    busy = true;
+    hideStateConfirm(false);
+    buttons.forEach((b) => (b.disabled = true));
+    status.classList.remove('error');
+    status.textContent = 'Working…';
+    try {
+      status.textContent = `Saved ${await run()}`;
+    } catch (error) {
+      status.classList.add('error');
+      status.textContent = error instanceof Error ? error.message : 'Export failed.';
+    } finally {
+      busy = false;
+      buttons.forEach((b) => (b.disabled = false));
+      if (focusTarget?.isConnected) focusTarget.focus();
+    }
+  }
+
+  function addAction(label: string, run: () => Promise<string>, kind: 'normal' | 'state' = 'normal'): HTMLButtonElement {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'export-btn';
-    button.textContent = action.label;
-    button.addEventListener('click', async () => {
-      buttons.forEach((b) => (b.disabled = true));
-      status.textContent = 'Working…';
-      status.classList.remove('error');
-      try {
-        status.textContent = `Saved ${await action.run()}`;
-      } catch (error) {
-        status.classList.add('error');
-        status.textContent = error instanceof Error ? error.message : 'Export failed.';
-      } finally {
-        buttons.forEach((b) => (b.disabled = false));
+    button.textContent = label;
+    button.addEventListener('click', () => {
+      if (busy) return;
+      if (kind === 'state') {
+        showStateConfirm();
+        return;
       }
+      hideStateConfirm(false);
+      void runAction(run, button);
     });
     buttons.push(button);
     grid.append(button);
+    return button;
   }
 
-  const toggle = section.querySelector<HTMLInputElement>('input')!;
-  toggle.addEventListener('change', () => figures.setFigureMode(toggle.checked));
+  addAction('Scene PNG · window', () => figures.exportScene({ hud: false, size: 'viewport' }));
+  addAction('Scene PNG · 2400×1350', () => figures.exportScene({ hud: false, size: 'print' }));
+  addAction('Scene + HUD PNG · window (not redacted)', () => figures.exportScene({ hud: true, size: 'viewport' }));
+  addAction('Scene + HUD PNG · 2400×1350 (not redacted)', () => figures.exportScene({ hud: true, size: 'print' }));
+  if (figures.hasTimeline()) {
+    addAction('Timeline SVG (on-screen, not redacted)', () => figures.exportTimelineSvg());
+  }
+  if (figures.hasSyntheticTimeline()) {
+    addAction('Synthetic timeline SVG', () => figures.exportSyntheticTimelineSvg());
+  }
+  stateAction = () => figures.exportState();
+  stateButton = addAction('State JSON (not redacted)…', stateAction, 'state');
+  stateButton.setAttribute('aria-expanded', 'false');
+  stateButton.setAttribute('aria-controls', 'export-state-confirm');
+
+  confirmPanel = document.createElement('div');
+  confirmPanel.id = 'export-state-confirm';
+  confirmPanel.className = 'export-confirm';
+  confirmPanel.hidden = true;
+  confirmPanel.tabIndex = -1;
+  confirmPanel.setAttribute('role', 'group');
+  confirmPanel.setAttribute('aria-label', 'Confirm non-redacted State JSON download');
+  const title = document.createElement('p');
+  title.className = 'export-confirm-title';
+  title.textContent = 'Download non-redacted State JSON?';
+  const body = document.createElement('p');
+  body.className = 'export-confirm-text';
+  body.textContent = FIGURE_STATE_CONFIRM_TEXT;
+  const actions = document.createElement('div');
+  actions.className = 'export-confirm-actions';
+  const confirmButton = document.createElement('button');
+  confirmButton.type = 'button';
+  confirmButton.className = 'btn-solid export-confirm-ok';
+  confirmButton.textContent = 'Download State JSON';
+  const cancelButton = document.createElement('button');
+  cancelButton.type = 'button';
+  cancelButton.className = 'btn-ghost export-confirm-cancel';
+  cancelButton.textContent = 'Cancel';
+  confirmButton.addEventListener('click', () => {
+    if (busy || !stateAction) return;
+    const focusTarget = stateButton;
+    hideStateConfirm(false);
+    void runAction(stateAction, focusTarget);
+  });
+  cancelButton.addEventListener('click', () => {
+    if (busy) return;
+    hideStateConfirm(true);
+    status.classList.remove('error');
+    status.textContent = 'State JSON export cancelled. Nothing was downloaded.';
+  });
+  confirmPanel.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && confirmPanel && !confirmPanel.hidden) {
+      event.preventDefault();
+      event.stopPropagation();
+      hideStateConfirm(true);
+      status.classList.remove('error');
+      status.textContent = 'State JSON export cancelled. Nothing was downloaded.';
+    }
+  });
+  actions.append(confirmButton, cancelButton);
+  confirmPanel.append(title, body, actions);
+  section.append(confirmPanel);
+
+  function showStateConfirm(): void {
+    if (!confirmPanel || !stateButton) return;
+    confirmPanel.hidden = false;
+    stateButton.setAttribute('aria-expanded', 'true');
+    status.classList.remove('error');
+    status.textContent = 'Confirm the non-redacted State JSON download below.';
+    confirmPanel.focus();
+  }
+
   modal.querySelector('.modal-foot')?.before(section);
 }
 

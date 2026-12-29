@@ -889,6 +889,8 @@ export function createBuildingSceneWithProfile(
   let bufferSize = { width: 1, height: 1 };
   let disposed = false;
   let running = false;
+  /** True while the page has paused this scene for a lost WebGL context (stop() until start()). */
+  let graphicsSuspended = false;
   let raf = 0;
   let elapsed = 0;
   let figureMode = false;
@@ -1581,6 +1583,7 @@ export function createBuildingSceneWithProfile(
   }
 
   function pickTargetInternal(clientX: number, clientY: number): BuildingPick | null {
+    if (disposed || graphicsSuspended) return null;
     if (!setNdc(clientX, clientY)) return null;
     const device = pickDeviceAt(clientX, clientY);
     if (device) return device;
@@ -1611,7 +1614,7 @@ export function createBuildingSceneWithProfile(
   }
 
   function updateHover(clientX: number, clientY: number): void {
-    if (figureMode) return;
+    if (figureMode || graphicsSuspended) return;
     let nextId: string | null = null;
     if (setNdc(clientX, clientY)) {
       const proxy = pickProxyFromRay(deviceProxiesForView());
@@ -1627,10 +1630,11 @@ export function createBuildingSceneWithProfile(
   }
 
   function onPointerMove(event: PointerEvent): void {
-    if (event.pointerType === 'touch') return;
+    if (graphicsSuspended || event.pointerType === 'touch') return;
     updateHover(event.clientX, event.clientY);
   }
   function onPointerLeave(): void {
+    if (graphicsSuspended) return;
     if (hoveredId !== null) {
       hoveredId = null;
       updateFocusFrame();
@@ -1905,7 +1909,7 @@ export function createBuildingSceneWithProfile(
     moveToPose(poseForCurrentBox());
   }
   function onCanvasKeyDown(event: KeyboardEvent): void {
-    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (graphicsSuspended || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.key === 'Home' || event.key === '0') {
       event.preventDefault();
       resetView();
@@ -1932,6 +1936,7 @@ export function createBuildingSceneWithProfile(
     };
   }
   function resize(): void {
+    if (disposed || graphicsSuspended) return;
     const { width, height } = viewportSize();
     if (width < 1 || height < 1) return;
     const buffer = buildingBufferSize(width, height, window.devicePixelRatio || 1);
@@ -1949,7 +1954,6 @@ export function createBuildingSceneWithProfile(
     if (aspectChanged && !focusAnim && !userAdjusted) applyPose(poseForCurrentBox());
   }
   const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => resize());
-  observer?.observe(canvas);
   window.addEventListener('resize', resize);
   resize();
   applyPose(poseForCurrentBox());
@@ -2078,15 +2082,26 @@ export function createBuildingSceneWithProfile(
     assetIds: model.floors.flatMap((floor) => floor.rooms.flatMap((room) => room.devices.map((device) => device.id))),
     start(): void {
       if (running || disposed) return;
-      running = true;
+      graphicsSuspended = false;
+      controls.enabled = true;
       clock.last = 0;
+      resize();
+      running = true;
       raf = requestAnimationFrame(loop);
       observer?.observe(canvas);
     },
     stop(): void {
-      if (!running) return;
+      graphicsSuspended = true;
       running = false;
       cancelAnimationFrame(raf);
+      raf = 0;
+      observer?.disconnect();
+      controls.enabled = false;
+      if (hoveredId !== null) {
+        hoveredId = null;
+        updateFocusFrame();
+      }
+      if (canvas.style.cursor) canvas.style.cursor = '';
     },
     dispose(): void {
       if (disposed) return;

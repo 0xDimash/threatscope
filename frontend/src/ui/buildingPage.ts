@@ -40,6 +40,12 @@ import {
   type Cleanup,
 } from './shellModules';
 import { loadBuildingScene } from './shellLoader';
+import {
+  BUILDING_GRAPHICS_RESTORE_TIMEOUT_MS,
+  createBuildingGraphicsLifecycle,
+  type BuildingGraphicsLifecycle,
+} from '../scene/buildingContextLifecycle';
+import './buildingContext.css';
 
 export interface BuildingPageOptions {
   getSettings(): { bloom: boolean; labels: boolean };
@@ -188,6 +194,10 @@ function startBuilding(
   let discovery: BuildingDiscoveryHandle | null = null;
   let floorPicker: BuildingFloorPickerHandle | null = null;
   let canvas: HTMLCanvasElement | null = null;
+  let contextState: 'active' | 'interrupted' | 'terminal' = 'active';
+  let contextLifecycle: BuildingGraphicsLifecycle | null = null;
+  let movedFocusToPanel = false;
+  let focusOrigin: HTMLElement | null = null;
 
   page.innerHTML = `
     <div class="bld">
@@ -227,6 +237,18 @@ function startBuilding(
       <div class="bld-stage bld-stage--picker">
         <div class="bld-stage-canvas">
           <canvas id="building-canvas" class="bld-canvas" role="img" aria-label="3D synthetic office building demonstration"></canvas>
+          <div class="bld-context-panel" id="bld-context-panel" role="alertdialog" aria-modal="false" aria-labelledby="bld-context-title" aria-describedby="bld-context-body" tabindex="-1" hidden>
+            <div class="bld-context-card">
+              <p class="bld-context-eyebrow">3D view · Synthetic office</p>
+              <h2 class="bld-context-title" id="bld-context-title"></h2>
+              <p class="bld-context-body" id="bld-context-body"></p>
+              <div class="bld-context-actions">
+                <a class="bld-context-action" href="#/">Back to workspace</a>
+                <button type="button" class="bld-context-action" id="bld-context-reload">Reload</button>
+              </div>
+            </div>
+          </div>
+          <p class="bld-sr" id="bld-context-live" role="status" aria-live="assertive" aria-atomic="true"></p>
           <div class="bld-stage-tag" aria-hidden="true">Synthetic Aster Tower · demo fixtures</div>
         </div>
         <div class="bld-stage-rail">
@@ -260,9 +282,82 @@ function startBuilding(
   const modelSelect = page.querySelector<HTMLSelectElement>('#bld-model-select')!;
   const discoveryHost = page.querySelector<HTMLElement>('#bld-discovery');
   const floorPickerHost = page.querySelector<HTMLElement>('#bld-floor-picker');
+  const contextPanel = page.querySelector<HTMLElement>('#bld-context-panel')!;
+  const contextTitle = page.querySelector<HTMLElement>('#bld-context-title')!;
+  const contextBody = page.querySelector<HTMLElement>('#bld-context-body')!;
+  const contextLive = page.querySelector<HTMLElement>('#bld-context-live')!;
+  const contextReload = page.querySelector<HTMLButtonElement>('#bld-context-reload')!;
 
   function announce(text: string): void {
     statusEl.textContent = text;
+  }
+
+  function isCurrentScene(scene: BuildingSceneLike, targetCanvas: HTMLCanvasElement, generation: number): boolean {
+    return !isDisposed() && generation === sceneGeneration && sceneRef === scene && canvas === targetCanvas;
+  }
+
+  function showContextPanel(state: 'interrupted' | 'terminal'): void {
+    contextState = state;
+    contextPanel.dataset.state = state;
+    if (state === 'interrupted') {
+      contextTitle.textContent = '3D graphics interrupted';
+      contextBody.textContent = 'Waiting for graphics to recover. Your view is preserved.';
+      contextLive.textContent = '3D graphics interrupted. Waiting for graphics to recover. Your view is preserved.';
+    } else {
+      contextTitle.textContent = '3D graphics could not recover';
+      contextBody.textContent = 'The 3D view stopped. Reload to try again, or go back to the workspace.';
+      contextLive.textContent = '3D graphics could not recover. Reload or go back to the workspace.';
+    }
+    contextPanel.hidden = false;
+    canvas?.toggleAttribute('inert', true);
+    canvas?.setAttribute('aria-hidden', 'true');
+    modelSelect.disabled = state === 'terminal';
+  }
+
+  function hideContextPanel(): void {
+    contextPanel.hidden = true;
+    contextPanel.removeAttribute('data-state');
+    contextLive.textContent = '';
+    canvas?.removeAttribute('inert');
+    canvas?.removeAttribute('aria-hidden');
+    modelSelect.disabled = false;
+    contextState = 'active';
+  }
+
+  function focusPanelForInterruption(): void {
+    const active = document.activeElement;
+    const activeNode = active instanceof Node ? active : null;
+    const related = !active || active === document.body || active === canvas || Boolean(canvas && activeNode && canvas.contains(activeNode));
+    movedFocusToPanel = false;
+    focusOrigin = null;
+    if (!related) return;
+    focusOrigin = active === canvas || active === document.body || !active ? canvas : active instanceof HTMLElement ? active : canvas;
+    movedFocusToPanel = true;
+    contextPanel.focus({ preventScroll: true });
+  }
+
+  function restoreFocusAfterInterruption(): void {
+    const active = document.activeElement;
+    const activeNode = active instanceof Node ? active : null;
+    const panelHoldsFocus = active === contextPanel || Boolean(activeNode && contextPanel.contains(activeNode));
+    if (panelHoldsFocus || (movedFocusToPanel && (active === document.body || !active))) {
+      const target = focusOrigin && focusOrigin.isConnected ? focusOrigin : canvas;
+      target?.focus({ preventScroll: true });
+    }
+    movedFocusToPanel = false;
+    focusOrigin = null;
+  }
+
+  function blockSceneInteraction(): boolean {
+    if (contextState === 'interrupted') {
+      announce('3D graphics interrupted. Waiting for graphics to recover. Your view is preserved.');
+      return true;
+    }
+    if (contextState === 'terminal') {
+      announce('3D graphics could not recover. Reload or go back to the workspace.');
+      return true;
+    }
+    return false;
   }
 
   const settings = options.getSettings();
@@ -292,7 +387,7 @@ function startBuilding(
   }
 
   function changeView(view: BuildingView): boolean {
-    if (isDisposed() || !sceneRef) return false;
+    if (isDisposed() || !sceneRef || blockSceneInteraction()) return false;
     if (typeof sceneRef.setView !== 'function') {
       announce('View switching is not available from this scene build.');
       return false;
@@ -315,7 +410,7 @@ function startBuilding(
   }
 
   function activateEntry(entry: BuildingSearchResult): boolean {
-    if (isDisposed() || !sceneRef) return false;
+    if (isDisposed() || !sceneRef || blockSceneInteraction()) return false;
     if (entry.kind === 'device') {
       if (!entry.deviceId || entry.deviceId !== entry.id || entry.view.kind !== 'room') return false;
       const { floorId, roomId } = entry.view;
@@ -480,6 +575,7 @@ function startBuilding(
   }
 
   function selectEvidence(index: number): void {
+    if (blockSceneInteraction()) return;
     const raw = events[index];
     if (raw === undefined) return;
     if (typeof sceneRef?.showEvidence !== 'function') {
@@ -507,6 +603,7 @@ function startBuilding(
   }
 
   function clearEvidence(): void {
+    if (blockSceneInteraction()) return;
     activeEvent = null;
     paintEventButtons();
     if (typeof sceneRef?.showEvidence === 'function') {
@@ -520,7 +617,11 @@ function startBuilding(
   }
 
   clearBtn.addEventListener('click', clearEvidence, { signal });
+  contextReload.addEventListener('click', () => {
+    window.location.reload();
+  }, { signal });
   viewSceneBtn.addEventListener('click', () => {
+    if (blockSceneInteraction()) return;
     const smooth = typeof window.matchMedia === 'function' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     page.scrollTo({ top: 0, behavior: smooth ? 'smooth' : 'auto' });
     canvas?.focus({ preventScroll: true });
@@ -550,11 +651,17 @@ function startBuilding(
   // Bound per canvas so a model switch discards the old canvas and its listeners together.
   function bindCanvasControls(targetCanvas: HTMLCanvasElement, controlSignal: AbortSignal): void {
     const gestures = createPointerGestureGuard();
-    targetCanvas.addEventListener('pointerdown', (event) => gestures.pointerDown(event), { signal: controlSignal });
-    targetCanvas.addEventListener('pointerup', (event) => gestures.pointerUp(event), { signal: controlSignal });
+    targetCanvas.addEventListener('pointerdown', (event) => {
+      if (contextState === 'active') gestures.pointerDown(event);
+      else gestures.pointerCancel();
+    }, { signal: controlSignal });
+    targetCanvas.addEventListener('pointerup', (event) => {
+      if (contextState === 'active') gestures.pointerUp(event);
+      else gestures.pointerCancel();
+    }, { signal: controlSignal });
     targetCanvas.addEventListener('pointercancel', () => gestures.pointerCancel(), { signal: controlSignal });
     targetCanvas.addEventListener('click', (event) => {
-      if (!gestures.shouldPick()) return;
+      if (contextState !== 'active' || !gestures.shouldPick()) return;
       if (typeof sceneRef?.pickTarget !== 'function') {
         announce('Scene picking is not available from this scene build.');
         return;
@@ -590,6 +697,8 @@ function startBuilding(
 
   function teardownScene(): void {
     sceneGeneration += 1;
+    contextLifecycle?.dispose();
+    contextLifecycle = null;
     try {
       floorPicker?.();
     } catch {
@@ -619,10 +728,15 @@ function startBuilding(
         /* ignore */
       }
     }
+    hideContextPanel();
+    // Listeners are aborted before releasing the discarded context so its deliberate loss
+    // event cannot reach this page or a replacement scene.
     if (canvas) {
       releaseDiscardedCanvas(canvas);
       canvas = null;
     }
+    movedFocusToPanel = false;
+    focusOrigin = null;
     activeEvent = null;
     events = [];
     model = { floors: [] };
@@ -633,6 +747,32 @@ function startBuilding(
     clearBtn.hidden = true;
     paintPick(null);
     viewCurrent.textContent = 'Whole building';
+  }
+
+  function enterTerminalForGeneration(
+    scene: BuildingSceneLike,
+    targetCanvas: HTMLCanvasElement,
+    generation: number,
+  ): void {
+    if (!isCurrentScene(scene, targetCanvas, generation)) return;
+    contextLifecycle?.dispose();
+    contextLifecycle = null;
+    sceneAbort?.abort();
+    sceneAbort = null;
+    sceneRef = null;
+    delete (page as HTMLElement & { __bldScene?: BuildingSceneLike }).__bldScene;
+    try {
+      scene.stop?.();
+    } catch {
+      /* ignore */
+    }
+    try {
+      scene.dispose?.();
+    } catch {
+      /* ignore */
+    }
+    showContextPanel('terminal');
+    announce('3D graphics could not recover. Reload or go back to the workspace.');
   }
 
   function buildSceneFor(variant: BuildingVariant): void {
@@ -686,6 +826,59 @@ function startBuilding(
       throw error;
     }
     (page as HTMLElement & { __bldScene?: BuildingSceneLike }).__bldScene = nextScene;
+    // Native listeners are registered after the renderer factory, so Three's own
+    // webglcontextlost/restored listeners run first and restore this same renderer/context.
+    // The generation + scene + canvas guards keep a stale or discarded canvas inert.
+    const generationCanvas = freshCanvas;
+    const lifecycle = createBuildingGraphicsLifecycle({
+      timeoutMs: BUILDING_GRAPHICS_RESTORE_TIMEOUT_MS,
+      onInterrupt: () => {
+        if (!isCurrentScene(nextScene, generationCanvas, generation)) return;
+        try {
+          nextScene.stop?.();
+        } catch {
+          /* ignore pause failure */
+        }
+        showContextPanel('interrupted');
+        focusPanelForInterruption();
+        announce('3D graphics interrupted. Waiting for graphics to recover. Your view is preserved.');
+      },
+      onResume: () => {
+        if (!isCurrentScene(nextScene, generationCanvas, generation)) return;
+        let started = true;
+        try {
+          nextScene.start?.();
+        } catch {
+          started = false;
+        }
+        if (!started) {
+          enterTerminalForGeneration(nextScene, generationCanvas, generation);
+          return;
+        }
+        hideContextPanel();
+        restoreFocusAfterInterruption();
+        announce('3D view restored. Your view is preserved.');
+      },
+      onTimeout: () => {
+        enterTerminalForGeneration(nextScene, generationCanvas, generation);
+      },
+    });
+    contextLifecycle = lifecycle;
+    const onContextLost = (event: Event): void => {
+      if (event.target !== generationCanvas) return;
+      if (!isCurrentScene(nextScene, generationCanvas, generation)) return;
+      if (contextLifecycle !== lifecycle) return;
+      event.preventDefault();
+      lifecycle.interrupt();
+    };
+    const onContextRestored = (event: Event): void => {
+      if (event.target !== generationCanvas) return;
+      if (!isCurrentScene(nextScene, generationCanvas, generation)) return;
+      if (contextLifecycle !== lifecycle) return;
+      lifecycle.restore();
+    };
+    generationCanvas.addEventListener('webglcontextlost', onContextLost, { signal: canvasAbort.signal });
+    generationCanvas.addEventListener('webglcontextrestored', onContextRestored, { signal: canvasAbort.signal });
     model = parseBuildingModel(nextScene.getModel?.());
     events = demoEventsFrom(nextScene.getDemoEvents?.());
     currentView = parseBuildingView(nextScene.getView?.()) ?? { kind: 'building' };
@@ -727,6 +920,10 @@ function startBuilding(
     'change',
     () => {
       if (isDisposed()) return;
+      if (contextState === 'terminal') {
+        modelSelect.value = selectedVariant;
+        return;
+      }
       const value = modelSelect.value;
       if (value !== 'tower' && value !== 'meridian') {
         modelSelect.value = selectedVariant;
