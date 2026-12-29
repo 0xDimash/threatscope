@@ -1,8 +1,28 @@
 import type { Asset } from '../types/contract';
-import { eventTypeLabel } from '../ui/assetInfo';
+import {
+  formatNumber,
+  getLocale,
+  initI18n,
+  subscribeLocale,
+  translate,
+  type MessageKey,
+  type MessageParams,
+} from '../i18n';
 import { COMPACT_QUERY } from '../ui/compact';
 import { ALL_FILTERS, filterRecords, recordLinkStatus, type LinkStatus, type RecordFilters } from './filters';
 import { SYNTHETIC_SAMPLE } from './fixtures';
+import {
+  localizeEventType,
+  localizeFailure,
+  localizeIssueMessage,
+  localizeSeverity,
+  localizeSeverityBasis,
+  localizeSkippedReason,
+  localizeTypeBasis,
+  logT,
+  translateLog,
+  type LogMessageKey,
+} from './logUiMessages';
 import { pageRecords } from './paging';
 import { MAX_FILE_BYTES, parseImportBytes } from './parse';
 import { REDACTED_SUMMARY_FILENAME, createRedactedSummaryExport } from './redactedSummary';
@@ -27,54 +47,26 @@ export interface LogImportOptions {
 
 const MAX_ISSUES_SHOWN = 100;
 
-const GUIDE_FORMATS: ReadonlyArray<{ title: string; body: string }> = [
-  {
-    title: 'Normalized contract JSON',
-    body: 'A JSON array, a single object, or JSON Lines (one object per line). Needs ts, type, severity, src and dst. Time zones are required; unknown types or severities are shown as Other / info.',
-  },
-  {
-    title: 'Suricata eve.json',
-    body: 'Only event_type "alert" records become rows. flow, dns, http and stats context is counted as skipped, never as a detection. Alert levels 1, 2 and 3 map to high, medium and low; every other level is shown as info, attributed to the source.',
-  },
-  {
-    title: 'Zeek notice.log TSV',
-    body: 'Classic #fields notice TSV only — conn/dns logs and Zeek JSON are not supported. Notice names use the same allowlisted rules as the local parser; unclassified notices show as Other / info.',
-  },
-  {
-    title: 'Syslog RFC 5424',
-    body: 'Version 1 header with a timestamp and explicit time zone. PRI is a log level, not an attack severity: records show as info / Other and message text is never displayed. RFC 3164 is rejected because it has no year or time zone.',
-  },
+const GUIDE_FORMATS: ReadonlyArray<{ title: string; bodyKey: LogMessageKey }> = [
+  { title: FORMAT_LABELS.normalized, bodyKey: 'log.guideNormalized' },
+  { title: FORMAT_LABELS.suricata, bodyKey: 'log.guideSuricata' },
+  { title: FORMAT_LABELS.zeek, bodyKey: 'log.guideZeek' },
+  { title: FORMAT_LABELS.syslog, bodyKey: 'log.guideSyslog' },
 ];
 
-const BASIS_LABELS: Record<MatchBasis, string> = {
-  id: 'asset ID',
-  ip: 'IP address',
-  interface: 'interface IP',
-  name: 'name / hostname',
+const BASIS_KEYS: Record<MatchBasis, LogMessageKey> = {
+  id: 'log.basisId',
+  ip: 'log.basisIp',
+  interface: 'log.basisInterface',
+  name: 'log.basisName',
 };
-
-const SEVERITY_OPTIONS: ReadonlyArray<readonly [RecordFilters['severity'], string]> = [
-  ['all', 'All source severities'],
-  ['critical', 'Critical'],
-  ['high', 'High'],
-  ['medium', 'Medium'],
-  ['low', 'Low'],
-  ['info', 'Info'],
-];
-
-const MATCH_OPTIONS: ReadonlyArray<readonly [RecordFilters['match'], string]> = [
-  ['all', 'All asset links'],
-  ['matched', 'Matched asset'],
-  ['ambiguous', 'Ambiguous match'],
-  ['unmapped', 'Unmapped / not stated'],
-];
 
 const SEVERITY_ORDER: readonly ImportedRecord['severity'][] = ['critical', 'high', 'medium', 'low', 'info'];
 const LINK_ORDER: readonly LinkStatus[] = ['matched', 'ambiguous', 'unmapped'];
-const LINK_LABELS: Record<LinkStatus, string> = {
-  matched: 'Matched asset',
-  ambiguous: 'Ambiguous match',
-  unmapped: 'Unmapped / not stated',
+const LINK_KEYS: Record<LinkStatus, LogMessageKey> = {
+  matched: 'log.matchMatched',
+  ambiguous: 'log.matchAmbiguous',
+  unmapped: 'log.matchUnmapped',
 };
 
 export interface FacetCount<T extends string> {
@@ -145,69 +137,129 @@ function selectedFormat(value: string): FormatChoice {
     : 'auto';
 }
 
-function assetCell(match: AssetMatch): HTMLElement {
+const tr = (key: MessageKey, params?: MessageParams): string =>
+  translate(getLocale(), key, params);
+const lt = (key: LogMessageKey, params?: MessageParams): string =>
+  logT(key, params, getLocale());
+
+function formatOptions(): ReadonlyArray<readonly [string, string]> {
+  return [
+    ['auto', tr('logs.autoDetect')],
+    ['normalized', FORMAT_LABELS.normalized],
+    ['suricata', FORMAT_LABELS.suricata],
+    ['zeek', FORMAT_LABELS.zeek],
+    ['syslog', FORMAT_LABELS.syslog],
+  ];
+}
+
+function severityOptions(): ReadonlyArray<readonly [RecordFilters['severity'], string]> {
+  return [
+    ['all', lt('log.severityAll')],
+    ['critical', localizeSeverity('critical')],
+    ['high', localizeSeverity('high')],
+    ['medium', localizeSeverity('medium')],
+    ['low', localizeSeverity('low')],
+    ['info', localizeSeverity('info')],
+  ];
+}
+
+function matchOptions(): ReadonlyArray<readonly [RecordFilters['match'], string]> {
+  return [
+    ['all', lt('log.matchAll')],
+    ['matched', lt('log.matchMatched')],
+    ['ambiguous', lt('log.matchAmbiguous')],
+    ['unmapped', lt('log.matchUnmapped')],
+  ];
+}
+
+function assetCell(match: AssetMatch, locale = getLocale()): HTMLElement {
   const wrap = el('div', 'ts-asset');
   if (match.status === 'matched') {
+    const basis = match.bases.map((item) => translateLog(locale, BASIS_KEYS[item])).join(' + ');
     wrap.append(
       el('span', 'ts-asset-name', match.name),
-      el('span', 'ts-import-sub', `Matched by ${match.bases.map((basis) => BASIS_LABELS[basis]).join(' + ')}`),
+      el('span', 'ts-import-sub', translateLog(locale, 'log.matchedBy', { basis })),
     );
   } else if (match.status === 'ambiguous') {
     wrap.append(
-      el('span', 'ts-asset-state is-ambiguous', `Ambiguous (${match.count})`),
-      el('span', 'ts-import-sub', `Candidates: ${match.candidates.join(', ')}`),
+      el('span', 'ts-asset-state is-ambiguous', translateLog(locale, 'log.ambiguous', { count: match.count })),
+      el('span', 'ts-import-sub', translateLog(locale, 'log.candidates', { list: match.candidates.join(', ') })),
     );
   } else {
     const notStated = match.reason === 'not-stated';
     wrap.append(
-      el('span', 'ts-asset-state is-unmapped', notStated ? 'Not stated' : 'Unmapped'),
-      el('span', 'ts-import-sub', notStated ? 'No address in this record' : 'No exact local asset match'),
+      el(
+        'span',
+        'ts-asset-state is-unmapped',
+        translateLog(locale, notStated ? 'log.notStated' : 'log.unmapped'),
+      ),
+      el(
+        'span',
+        'ts-import-sub',
+        translateLog(locale, notStated ? 'log.noAddress' : 'log.noExactMatch'),
+      ),
     );
   }
   return wrap;
 }
 
-function recordRow(record: ImportedRecord): HTMLTableRowElement {
-  const tr = el('tr');
+function recordRow(record: ImportedRecord, locale = getLocale()): HTMLTableRowElement {
+  const rowTr = el('tr');
   const cell = (label: string, ...children: Array<Node | string>): HTMLTableCellElement => {
     const td = el('td');
     td.setAttribute('data-label', label);
     td.append(...children);
-    tr.append(td);
+    rowTr.append(td);
     return td;
   };
 
   const recordMeta = el('div', 'ts-row-meta');
   recordMeta.append(
-    el('span', 'ts-row-num', `Row ${record.row}`),
+    el('span', 'ts-row-num', translateLog(locale, 'log.row', { row: String(record.row) })),
     el('span', 'ts-format-tag', FORMAT_LABELS[record.format]),
-    el('span', 'ts-import-sub', `Sensor: ${record.sensor}`),
+    el('span', 'ts-import-sub', translateLog(locale, 'log.sensor', { sensor: record.sensor })),
   );
-  cell('Record', recordMeta);
+  cell(translate(locale, 'logs.record'), recordMeta);
 
-  cell('Time (UTC)', el('span', 'ts-time', record.ts));
+  cell(translate(locale, 'logs.timeUtc'), el('span', 'ts-time', record.ts));
 
   const typeWrap = el('div');
   typeWrap.append(
-    el('span', 'ts-type', eventTypeLabel(record.type)),
-    el('span', 'ts-import-sub', record.typeBasis),
+    el('span', 'ts-type', localizeEventType(record.type, locale)),
+    el('span', 'ts-import-sub', localizeTypeBasis(record.typeBasis, locale)),
   );
-  cell('Event type', typeWrap);
+  cell(translate(locale, 'logs.eventType'), typeWrap);
 
   const severityWrap = el('div');
   severityWrap.append(
-    el('span', `ts-sev is-${record.severity}`, record.severity),
-    el('span', 'ts-import-sub', record.severityBasis),
+    el('span', `ts-sev is-${record.severity}`, localizeSeverity(record.severity, locale)),
+    el('span', 'ts-import-sub', localizeSeverityBasis(record.severityBasis, locale)),
   );
-  if (record.logLevel) severityWrap.append(el('span', 'ts-import-sub', `Log level: ${record.logLevel}`));
-  cell('Source-reported severity', severityWrap);
+  if (record.logLevel) {
+    severityWrap.append(
+      el('span', 'ts-import-sub', translateLog(locale, 'log.logLevel', { level: record.logLevel })),
+    );
+  }
+  cell(translate(locale, 'logs.severitySource'), severityWrap);
 
-  cell('Source asset', assetCell(record.src));
-  cell('Destination asset', assetCell(record.dst));
-  return tr;
+  cell(translate(locale, 'logs.sourceAsset'), assetCell(record.src, locale));
+  cell(translate(locale, 'logs.destinationAsset'), assetCell(record.dst, locale));
+  return rowTr;
 }
 
+type StatusState =
+  | { kind: 'initial' }
+  | { kind: 'busy'; key: 'logs.reading' | 'logs.loadingSample' }
+  | { kind: 'failure'; failure: ImportFailure }
+  | { kind: 'success'; result: ImportSuccess }
+  | { kind: 'exported' }
+  | { kind: 'discarded'; cancelled: boolean };
+
 export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}): () => void {
+  // Foundation init is idempotent: reads the stored UI locale on first Logs mount and keeps the
+  // in-memory locale stable if the shell already initialized it.
+  initI18n();
+
   mountCounter += 1;
   const uid = `ts-import-${mountCounter}`;
 
@@ -227,6 +279,7 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
     activeReader: null as FileReader | null,
     pendingDownloadUrl: null as string | null,
     pendingRevokeTimer: null as number | null,
+    status: { kind: 'initial' } as StatusState,
     disposed: false,
   };
 
@@ -235,62 +288,39 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
   root.setAttribute('aria-labelledby', visibleTitleId);
 
   const header = el('header', 'ts-import-head');
-  const title = el('h1', 'ts-import-title', 'Import logs');
+  const title = el('h1', 'ts-import-title');
   title.id = visibleTitleId;
-  header.append(
-    title,
-    el(
-      'p',
-      'ts-import-lede',
-      'Logs stay in this browser tab — nothing is uploaded, saved, or sent anywhere.',
-    ),
-  );
+  const lede = el('p', 'ts-import-lede');
+  header.append(title, lede);
 
   const layout = el('div', 'ts-import-layout');
 
   const sourceCard = el('section', 'ts-import-card');
-  sourceCard.setAttribute('aria-label', 'Source file');
 
   const hintId = `${uid}-hint`;
   const fileField = el('label', 'ts-import-field ts-import-file-field');
-  const fileLabel = el('span', 'ts-import-field-label', 'Source file');
+  const fileLabel = el('span', 'ts-import-field-label');
   const fileInput = el('input', 'ts-import-fileinput');
   fileInput.type = 'file';
   fileInput.accept = '.json,.jsonl,.ndjson,.log,.txt,application/json,text/plain';
-  fileInput.setAttribute('aria-label', 'Source file');
   fileInput.setAttribute('aria-describedby', hintId);
   fileField.append(fileLabel, fileInput);
-  const fileHint = el(
-    'p',
-    'ts-import-hint',
-    `UTF-8 text only · up to ${MAX_FILE_BYTES / (1024 * 1024)} MiB. Filenames are not shown or kept.`,
-  );
+  const fileHint = el('p', 'ts-import-hint');
   fileHint.id = hintId;
 
   const actionRow = el('div', 'ts-import-actions');
   const formatField = el('label', 'ts-import-field ts-import-format-field');
-  const formatLabel = el('span', 'ts-import-field-label', 'Input format');
+  const formatLabel = el('span', 'ts-import-field-label');
   const formatSelect = el('select', 'ts-import-select');
-  fillSelect(
-    formatSelect,
-    [
-      ['auto', 'Auto-detect'],
-      ['normalized', FORMAT_LABELS.normalized],
-      ['suricata', FORMAT_LABELS.suricata],
-      ['zeek', FORMAT_LABELS.zeek],
-      ['syslog', FORMAT_LABELS.syslog],
-    ],
-    'auto',
-  );
   formatField.append(formatLabel, formatSelect);
-  const sampleBtn = el('button', 'ts-import-btn', 'Load synthetic sample (demo)');
+  const sampleBtn = el('button', 'ts-import-btn');
   sampleBtn.type = 'button';
   actionRow.append(formatField, sampleBtn);
 
   const secondaryRow = el('div', 'ts-import-actions ts-import-secondary-actions');
-  const resetBtn = el('button', 'ts-import-btn ts-import-btn-quiet', 'Discard results');
+  const resetBtn = el('button', 'ts-import-btn ts-import-btn-quiet');
   resetBtn.type = 'button';
-  const resetHint = el('span', 'ts-import-hint ts-import-reset-hint', 'Clears results and cancels an in-progress read.');
+  const resetHint = el('span', 'ts-import-hint ts-import-reset-hint');
   secondaryRow.append(resetBtn, resetHint);
 
   const statusEl = el('p', 'ts-import-status');
@@ -298,60 +328,39 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
   statusEl.setAttribute('role', 'status');
   statusEl.setAttribute('aria-live', 'polite');
   statusEl.setAttribute('aria-atomic', 'true');
-  statusEl.textContent = 'Nothing imported yet. Files stay in memory until you discard them or leave this page.';
 
   sourceCard.append(fileField, fileHint, actionRow, secondaryRow, statusEl);
 
   const guide = el('details', 'ts-import-guide');
-  guide.append(el('summary', '', 'Supported formats, limits & privacy'));
+  const guideSummary = el('summary');
+  guide.append(guideSummary);
   const guideBody = el('div', 'ts-import-guide-body');
-  for (const item of GUIDE_FORMATS) {
-    const block = el('div', 'ts-import-guide-item');
-    block.append(el('h3', '', item.title), el('p', '', item.body));
-    guideBody.append(block);
-  }
-  guideBody.append(
-    el(
-      'p',
-      'ts-import-guide-note',
-      `Limits: 2 MiB, 5,000 records and 16,384 characters per line. CSV is not supported. Nothing is uploaded, saved, or sent to the live scene, risk scores, or a backend. The sample button loads fictional RFC 5737 demo records. Message text, signatures, metadata and descriptions are never shown. Records are kept only in this tab, are not written to storage, and are cleared by Discard or when you leave this page.`,
-    ),
-  );
   guide.append(guideBody);
 
   layout.append(sourceCard, guide);
 
   const resultsEl = el('section', 'ts-import-results');
   resultsEl.hidden = true;
-  resultsEl.setAttribute('aria-label', 'Import review');
   const resultHead = el('div', 'ts-import-result-head');
   const resultTitleWrap = el('div', 'ts-import-result-titlewrap');
   const provenanceEl = el('div', 'ts-import-provenance');
-  resultTitleWrap.append(
-    el('h2', 'ts-import-result-title', 'Review results'),
-    provenanceEl,
-  );
+  const resultTitle = el('h2', 'ts-import-result-title');
+  resultTitleWrap.append(resultTitle, provenanceEl);
   resultHead.append(resultTitleWrap);
-  const scopeNote = el(
-    'p',
-    'ts-import-scope',
-    'Nothing is ingested, no attack is confirmed, and the scene and risk scores are unchanged.',
-  );
+  const scopeNote = el('p', 'ts-import-scope');
 
   const errorEl = el('div', 'ts-import-error');
   errorEl.hidden = true;
   errorEl.setAttribute('role', 'region');
-  errorEl.setAttribute('aria-label', 'Import error');
+  const errorTitle = el('h3');
   const errorMessageEl = el('p', '');
   const errorGuidanceEl = el('p', 'ts-import-error-guidance');
-  errorEl.append(el('h3', '', 'Could not import this file'), errorMessageEl, errorGuidanceEl);
+  errorEl.append(errorTitle, errorMessageEl, errorGuidanceEl);
 
   const successEl = el('div', 'ts-import-success');
   successEl.hidden = true;
   const statsEl = el('section', 'ts-import-stats');
-  statsEl.setAttribute('aria-label', 'Import summary');
   const summaryEl = el('dl', 'ts-import-summary');
-  summaryEl.setAttribute('aria-label', 'Import counts');
   const breakdownEl = el('div', 'ts-import-breakdown');
   breakdownEl.hidden = true;
   statsEl.append(summaryEl, breakdownEl);
@@ -360,22 +369,14 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
   exportSection.hidden = true;
   const exportTitleId = `${uid}-export-title`;
   exportSection.setAttribute('aria-labelledby', exportTitleId);
-  const exportTitle = el('h3', 'ts-import-export-title', 'Redacted aggregate summary');
+  const exportTitle = el('h3', 'ts-import-export-title');
   exportTitle.id = exportTitleId;
-  const exportCopy = el(
-    'p',
-    'ts-import-export-copy',
-    'Download a counts-only JSON summary with fixed categories and aggregate integers. Counts cover all unique imported records, regardless of current filters or page. It contains no raw records, hosts, IPs, asset names, filenames, paths or times. Counts are aggregated and may still be sensitive if shared; you choose where to share the file manually.',
-  );
+  const exportCopy = el('p', 'ts-import-export-copy');
   const exportActions = el('div', 'ts-import-export-actions');
-  const exportBtn = el('button', 'ts-import-btn ts-import-export-btn', 'Download redacted summary (JSON)');
+  const exportBtn = el('button', 'ts-import-btn ts-import-export-btn');
   exportBtn.type = 'button';
   exportBtn.disabled = true;
-  const exportHint = el(
-    'p',
-    'ts-import-hint',
-    `Fixed filename: ${REDACTED_SUMMARY_FILENAME} · created locally in this tab.`,
-  );
+  const exportHint = el('p', 'ts-import-hint');
   exportActions.append(exportBtn, exportHint);
   exportSection.append(exportTitle, exportCopy, exportActions);
 
@@ -384,59 +385,61 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
 
   const issuesSection = el('section', 'ts-import-issues');
   issuesSection.hidden = true;
-  const issuesTitle = el('h3', '', 'Invalid rows');
+  const issuesTitle = el('h3');
   const issueList = el('ul', 'ts-import-issue-list');
   issuesSection.append(issuesTitle, issueList);
 
   const filtersBar = el('div', 'ts-import-filters');
   filtersBar.hidden = true;
   filtersBar.setAttribute('role', 'group');
-  filtersBar.setAttribute('aria-label', 'Filter records');
-  const makeFilter = (labelText: string): { label: HTMLLabelElement; select: HTMLSelectElement } => {
+  const makeFilter = (): {
+    label: HTMLLabelElement;
+    caption: HTMLSpanElement;
+    select: HTMLSelectElement;
+  } => {
     const label = el('label', 'ts-import-filter');
+    const caption = el('span', 'ts-import-filter-label');
     const select = el('select', 'ts-import-select');
-    label.append(el('span', 'ts-import-filter-label', labelText), select);
-    return { label, select };
+    label.append(caption, select);
+    return { label, caption, select };
   };
-  const severityFilterField = makeFilter('Source severity');
+  const severityFilterField = makeFilter();
   const severityFilter = severityFilterField.select;
-  fillSelect(severityFilter, SEVERITY_OPTIONS, 'all');
-  const typeFilterField = makeFilter('Event type');
+  const typeFilterField = makeFilter();
   const typeFilter = typeFilterField.select;
-  fillSelect(typeFilter, [['all', 'All event types'], ...EVENT_TYPES.map((type) => [type, eventTypeLabel(type)] as const)], 'all');
-  const formatFilterField = makeFilter('Source format');
+  const formatFilterField = makeFilter();
   const formatFilter = formatFilterField.select;
-  const matchFilterField = makeFilter('Asset link');
+  const matchFilterField = makeFilter();
   const matchFilter = matchFilterField.select;
-  fillSelect(matchFilter, MATCH_OPTIONS, 'all');
   const filterCountEl = el('span', 'ts-import-filter-meta', '');
-  const clearFiltersBtn = el('button', 'ts-import-btn ts-import-btn-quiet ts-import-clear', 'Clear filters');
+  const clearFiltersBtn = el('button', 'ts-import-btn ts-import-btn-quiet ts-import-clear');
   clearFiltersBtn.type = 'button';
   clearFiltersBtn.hidden = true;
-  filtersBar.append(severityFilterField.label, typeFilterField.label, formatFilterField.label, matchFilterField.label, filterCountEl, clearFiltersBtn);
+  filtersBar.append(
+    severityFilterField.label,
+    typeFilterField.label,
+    formatFilterField.label,
+    matchFilterField.label,
+    filterCountEl,
+    clearFiltersBtn,
+  );
 
   const tableWrap = el('div', 'ts-import-tablewrap');
   tableWrap.tabIndex = compactQuery.matches ? -1 : 0;
   tableWrap.setAttribute('role', 'region');
-  tableWrap.setAttribute('aria-label', 'Imported records with local asset links');
   tableWrap.hidden = true;
   compactQuery.addEventListener('change', () => {
     tableWrap.tabIndex = compactQuery.matches ? -1 : 0;
   }, { signal });
   const table = el('table', 'ts-import-table');
-  const caption = el('caption', '', 'Unique imported records with local asset links');
+  const caption = el('caption');
   const thead = el('thead');
   const headRow = el('tr');
-  for (const heading of [
-    'Record',
-    'Time (UTC)',
-    'Event type',
-    'Source-reported severity',
-    'Source asset',
-    'Destination asset',
-  ]) {
-    const th = el('th', '', heading);
+  const headings: HTMLTableCellElement[] = [];
+  for (let index = 0; index < 6; index += 1) {
+    const th = el('th');
     th.scope = 'col';
+    headings.push(th);
     headRow.append(th);
   }
   thead.append(headRow);
@@ -448,44 +451,37 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
   emptyEl.hidden = true;
   const emptyTitle = el('h3', '');
   const emptyHint = el('p', '');
-  const emptyClearBtn = el('button', 'ts-import-btn ts-import-btn-quiet', 'Clear filters');
+  const emptyClearBtn = el('button', 'ts-import-btn ts-import-btn-quiet');
   emptyClearBtn.type = 'button';
   emptyEl.append(emptyTitle, emptyHint, emptyClearBtn);
 
-  const createPager = (label: string, side: 'top' | 'bottom', live: boolean) => {
+  const createPager = (side: 'top' | 'bottom', live: boolean) => {
     const wrap = el('div', `ts-import-more ts-import-pager ts-import-pager-${side}`);
     wrap.hidden = true;
     wrap.setAttribute('role', 'group');
-    wrap.setAttribute('aria-label', label);
     const note = el('span', 'ts-import-hint', '');
     if (live) {
       note.setAttribute('role', 'status');
       note.setAttribute('aria-live', 'polite');
       note.setAttribute('aria-atomic', 'true');
     }
-    const prev = el('button', 'ts-import-btn ts-import-btn-quiet ts-import-page-prev', 'Previous');
+    const prev = el('button', 'ts-import-btn ts-import-btn-quiet ts-import-page-prev');
     prev.type = 'button';
     prev.disabled = true;
-    prev.setAttribute('aria-label', `Previous page (${side})`);
-    const next = el('button', 'ts-import-btn ts-import-btn-quiet ts-import-page-next', 'Next');
+    const next = el('button', 'ts-import-btn ts-import-btn-quiet ts-import-page-next');
     next.type = 'button';
     next.disabled = true;
-    next.setAttribute('aria-label', `Next page (${side})`);
     wrap.append(prev, note, next);
-    return { wrap, note, prev, next };
+    return { side, wrap, note, prev, next };
   };
-  const topPager = createPager('Pagination top', 'top', true);
-  const bottomPager = createPager('Pagination bottom', 'bottom', false);
+  const topPager = createPager('top', true);
+  const bottomPager = createPager('bottom', false);
   const pagers = [topPager, bottomPager];
 
   successEl.append(statsEl, notesEl, issuesSection, filtersBar, topPager.wrap, tableWrap, emptyEl, bottomPager.wrap, exportSection);
   resultsEl.append(resultHead, scopeNote, errorEl, successEl);
 
-  const foot = el(
-    'footer',
-    'ts-import-foot',
-    'Local evidence review only — not production ingest, not a confirmed detection, and no automatic intrusion or risk scoring. Imported records never enter the live scene or database.',
-  );
+  const foot = el('footer', 'ts-import-foot');
 
   root.append(header, layout, resultsEl, foot);
   host.append(root);
@@ -533,6 +529,36 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
     return null;
   }
 
+  function failureText(failure: ImportFailure): string {
+    const localized = localizeFailure(failure, getLocale());
+    return localized.guidance ? `${localized.message} ${localized.guidance}` : localized.message;
+  }
+
+  function renderStatus(): void {
+    const status = state.status;
+    let text: string;
+    switch (status.kind) {
+      case 'busy':
+        text = tr(status.key);
+        break;
+      case 'failure':
+        text = failureText(status.failure);
+        break;
+      case 'success':
+        text = summaryLine(status.result);
+        break;
+      case 'exported':
+        text = tr('logs.exportSaved');
+        break;
+      case 'discarded':
+        text = tr(status.cancelled ? 'logs.cancelled' : 'logs.discarded');
+        break;
+      default:
+        text = tr('logs.nothingImported');
+    }
+    statusEl.textContent = text;
+  }
+
   function downloadRedactedSummary(): void {
     if (state.disposed || state.busy) return;
     const result = state.result;
@@ -555,8 +581,8 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
     root.append(anchor);
     anchor.click();
     anchor.remove();
-    statusEl.textContent =
-      'Redacted aggregate summary prepared locally. Check your downloads folder; nothing was uploaded.';
+    state.status = { kind: 'exported' };
+    renderStatus();
     state.pendingRevokeTimer = window.setTimeout(() => {
       state.pendingRevokeTimer = null;
       cancelPendingDownload();
@@ -640,6 +666,7 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
   function renderRecordTable(): void {
     const result = state.result;
     if (!result) return;
+    const locale = getLocale();
     if (result.records.length === 0) {
       tbody.replaceChildren();
       filtersBar.hidden = true;
@@ -651,11 +678,11 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
         pager.next.disabled = true;
       }
       emptyEl.hidden = false;
-      emptyTitle.textContent = 'No unique records to review';
+      emptyTitle.textContent = translate(locale, 'logs.emptyNoRecords');
       emptyHint.textContent =
         result.invalid > 0 || result.skipped > 0
-          ? 'Nothing was imported. Check the invalid and skipped details above.'
-          : 'Nothing was imported from this file.';
+          ? translate(locale, 'logs.emptyNoImport')
+          : translateLog(locale, 'log.emptyNoImportPlain');
       emptyClearBtn.hidden = true;
       filterCountEl.textContent = '';
       return;
@@ -675,11 +702,13 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
         pager.next.disabled = true;
       }
       emptyEl.hidden = false;
-      emptyTitle.textContent = 'No records match these filters';
-      emptyHint.textContent = 'Adjust or clear the filters to see the unique records.';
+      emptyTitle.textContent = translate(locale, 'logs.emptyNoMatch');
+      emptyHint.textContent = translate(locale, 'logs.emptyNoMatchHint');
       emptyClearBtn.hidden = false;
       syncFilterControls();
-      filterCountEl.textContent = `Showing 0 of 0 matching (${result.records.length} total)`;
+      filterCountEl.textContent = translateLog(locale, 'log.showingZero', {
+        total: result.records.length,
+      });
       clearFiltersBtn.hidden = true;
       return;
     }
@@ -690,17 +719,30 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
     filtersBar.hidden = false;
     emptyEl.hidden = true;
     tableWrap.hidden = false;
-    for (const record of slice.items) tbody.append(recordRow(record));
+    for (const record of slice.items) tbody.append(recordRow(record, locale));
 
     syncFilterControls();
     const range =
       filtered.length === result.records.length
-        ? `Showing ${slice.start}–${slice.end} of ${result.records.length}`
-        : `Showing ${slice.start}–${slice.end} of ${filtered.length} matching (${result.records.length} total)`;
+        ? translate(locale, 'logs.showingRange', {
+            start: slice.start,
+            end: slice.end,
+            total: result.records.length,
+          })
+        : translateLog(locale, 'log.showingMatching', {
+            start: slice.start,
+            end: slice.end,
+            matching: filtered.length,
+            total: result.records.length,
+          });
     filterCountEl.textContent = range;
 
     const multiPage = slice.pageCount > 1;
-    const pageStatus = `Page ${slice.page} of ${slice.pageCount} · ${range}`;
+    const pageStatus = translate(locale, 'logs.pageStatus', {
+      page: slice.page,
+      pages: slice.pageCount,
+      range,
+    });
     for (const pager of pagers) {
       pager.wrap.hidden = !multiPage;
       if (multiPage) {
@@ -740,9 +782,12 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
       return;
     }
     breakdownEl.hidden = false;
+    const locale = getLocale();
 
     const mix = el('div', 'ts-import-breakdown-block');
-    mix.append(el('p', 'ts-import-breakdown-label', 'Unique records by severity'));
+    mix.append(
+      el('p', 'ts-import-breakdown-label', translateLog(locale, 'log.breakdownSeverity')),
+    );
     const bar = el('div', 'ts-import-mix-bar');
     bar.setAttribute('aria-hidden', 'true');
     const legend = el('ul', 'ts-import-mix-legend');
@@ -752,29 +797,35 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
       bar.append(segment);
       const item = el('li', `ts-import-mix-item is-${key}`);
       item.append(
-        el('span', 'ts-import-mix-label', key),
-        el('span', 'ts-import-mix-count', String(count)),
+        el('span', 'ts-import-mix-label', localizeSeverity(key, locale)),
+        el('span', 'ts-import-mix-count', formatNumber(count, locale)),
       );
       legend.append(item);
     }
     mix.append(bar, legend);
 
     const types = el('div', 'ts-import-breakdown-block');
-    types.append(el('p', 'ts-import-breakdown-label', 'Event types'));
+    types.append(el('p', 'ts-import-breakdown-label', translateLog(locale, 'log.breakdownTypes')));
     const typeList = el('ul', 'ts-import-chip-list');
     for (const { key, count } of countByType(records)) {
       const item = el('li', 'ts-import-chip');
-      item.append(el('span', '', eventTypeLabel(key)), el('span', 'ts-import-chip-count', String(count)));
+      item.append(
+        el('span', '', localizeEventType(key, locale)),
+        el('span', 'ts-import-chip-count', formatNumber(count, locale)),
+      );
       typeList.append(item);
     }
     types.append(typeList);
 
     const links = el('div', 'ts-import-breakdown-block');
-    links.append(el('p', 'ts-import-breakdown-label', 'Local asset links'));
+    links.append(el('p', 'ts-import-breakdown-label', translateLog(locale, 'log.breakdownLinks')));
     const linkList = el('ul', 'ts-import-chip-list');
     for (const { key, count } of countByLinkStatus(records)) {
       const item = el('li', `ts-import-chip is-${key}`);
-      item.append(el('span', '', LINK_LABELS[key]), el('span', 'ts-import-chip-count', String(count)));
+      item.append(
+        el('span', '', translateLog(locale, LINK_KEYS[key])),
+        el('span', 'ts-import-chip-count', formatNumber(count, locale)),
+      );
       linkList.append(item);
     }
     links.append(linkList);
@@ -782,31 +833,50 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
     breakdownEl.append(mix, types, links);
   }
 
+  function logIssueRow(row: number, locale = getLocale()): HTMLElement {
+    return el(
+      'span',
+      'ts-import-issue-row',
+      translateLog(locale, 'log.row', { row: String(row) }),
+    );
+  }
+
   function renderSuccess(result: ImportSuccess): void {
+    const locale = getLocale();
     errorEl.hidden = true;
     errorMessageEl.textContent = '';
     errorGuidanceEl.textContent = '';
     errorGuidanceEl.hidden = true;
     provenanceEl.replaceChildren();
 
-    const sourceLabel = state.sourceKind === 'synthetic' ? 'Synthetic demo fixture' : 'Imported local file';
-    const badge = el('span', `ts-import-badge${state.sourceKind === 'synthetic' ? ' is-synthetic' : ''}`, sourceLabel);
+    const sourceLabel = translate(
+      locale,
+      state.sourceKind === 'synthetic' ? 'logs.sourceSynthetic' : 'logs.sourceImported',
+    );
+    const badge = el(
+      'span',
+      `ts-import-badge${state.sourceKind === 'synthetic' ? ' is-synthetic' : ''}`,
+      sourceLabel,
+    );
     const formats = (result.formats.length > 0 ? result.formats : [result.formatHint])
       .map((format) => FORMAT_LABELS[format])
       .join(' + ');
-    provenanceEl.append(badge, el('span', '', `Format: ${formats}`));
+    provenanceEl.append(
+      badge,
+      el('span', '', translateLog(locale, 'log.formatLabel', { formats })),
+    );
 
     summaryEl.replaceChildren();
     const stats: ReadonlyArray<readonly [string, number]> = [
-      ['Records', result.totalRecords],
-      ['Unique records', result.records.length],
-      ['Duplicates', result.duplicates],
-      ['Skipped', result.skipped],
-      ['Invalid', result.invalid],
+      [translateLog(locale, 'log.statRecords'), result.totalRecords],
+      [translateLog(locale, 'log.statUnique'), result.records.length],
+      [translateLog(locale, 'log.statDuplicates'), result.duplicates],
+      [translateLog(locale, 'log.statSkipped'), result.skipped],
+      [translateLog(locale, 'log.statInvalid'), result.invalid],
     ];
     for (const [label, value] of stats) {
       const stat = el('div', 'ts-import-stat');
-      stat.append(el('dt', '', label), el('dd', '', String(value)));
+      stat.append(el('dt', '', label), el('dd', '', formatNumber(value, locale)));
       summaryEl.append(stat);
     }
     renderBreakdown(result);
@@ -816,19 +886,18 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
     if (result.skipped > 0) {
       const note = el('p', 'ts-import-note');
       const reasonText = result.skippedReasons
-        .map((reason) => `${reason.message} (${reason.count})`)
+        .map((reason) => `${localizeSkippedReason(reason.message, locale)} (${formatNumber(reason.count, locale)})`)
         .join(' · ');
-      note.append(el('strong', '', `Skipped ${result.skipped}: `), document.createTextNode(reasonText));
+      note.append(
+        el('strong', '', translateLog(locale, 'log.skippedPrefix', { count: result.skipped })),
+        document.createTextNode(reasonText),
+      );
       notesEl.append(note);
       notesEl.hidden = false;
     }
     if (state.inventoryEmpty) {
       notesEl.append(
-        el(
-          'p',
-          'ts-import-note',
-          'No local asset inventory was available, so every endpoint is shown as unmapped.',
-        ),
+        el('p', 'ts-import-note', translateLog(locale, 'log.inventoryEmpty')),
       );
       notesEl.hidden = false;
     }
@@ -836,11 +905,14 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
     issuesSection.hidden = result.issues.length === 0;
     issueList.replaceChildren();
     if (result.issues.length > 0) {
-      issuesTitle.textContent = `Invalid rows (${result.invalid})`;
+      issuesTitle.textContent = `${translate(locale, 'logs.invalidRows')} (${formatNumber(result.invalid, locale)})`;
       const shown = result.issues.slice(0, MAX_ISSUES_SHOWN);
       for (const item of shown) {
         const li = el('li');
-        li.append(logIssueRow(item.row), el('span', '', item.message));
+        li.append(
+          logIssueRow(item.row, locale),
+          el('span', '', localizeIssueMessage(item.message, locale)),
+        );
         issueList.append(li);
       }
       if (result.issues.length > shown.length) {
@@ -848,7 +920,10 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
           el(
             'li',
             'ts-import-issue-more',
-            `Showing the first ${shown.length} of ${result.issues.length} invalid rows. The count above is complete.`,
+            translateLog(locale, 'log.issuesMore', {
+              shown: shown.length,
+              total: result.issues.length,
+            }),
           ),
         );
       }
@@ -860,13 +935,19 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
       const presentTypes = EVENT_TYPES.filter((type) => result.records.some((record) => record.type === type));
       fillSelect(
         typeFilter,
-        [['all', 'All event types'] as const, ...presentTypes.map((type) => [type, eventTypeLabel(type)] as const)],
+        [
+          ['all', translateLog(locale, 'log.allEventTypes')] as const,
+          ...presentTypes.map((type) => [type, localizeEventType(type, locale)] as const),
+        ],
         state.filters.type,
       );
       const presentFormats = FORMATS.filter((format) => result.records.some((record) => record.format === format));
       fillSelect(
         formatFilter,
-        [['all', 'All formats'] as const, ...presentFormats.map((format) => [format, FORMAT_LABELS[format]] as const)],
+        [
+          ['all', translateLog(locale, 'log.allFormats')] as const,
+          ...presentFormats.map((format) => [format, FORMAT_LABELS[format]] as const),
+        ],
         state.filters.format,
       );
     } else {
@@ -879,10 +960,6 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
     renderRecordTable();
   }
 
-  function logIssueRow(row: number): HTMLElement {
-    return el('span', 'ts-import-issue-row', `Row ${row}`);
-  }
-
   function renderResults(): void {
     const failure = state.failure;
     const result = state.result;
@@ -892,10 +969,11 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
 
     if (failure) {
       clearSuccessDom();
-      errorMessageEl.textContent = failure.message;
-      if (failure.guidance) {
+      const localized = localizeFailure(failure, getLocale());
+      errorMessageEl.textContent = localized.message;
+      if (localized.guidance) {
         errorGuidanceEl.hidden = false;
-        errorGuidanceEl.textContent = failure.guidance;
+        errorGuidanceEl.textContent = localized.guidance;
       } else {
         errorGuidanceEl.hidden = true;
         errorGuidanceEl.textContent = '';
@@ -907,13 +985,14 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
   }
 
   function summaryLine(result: ImportSuccess): string {
+    const locale = getLocale();
     const parts = [
-      `${result.records.length} unique record${result.records.length === 1 ? '' : 's'}`,
-      `${result.duplicates} duplicate${result.duplicates === 1 ? '' : 's'}`,
-      `${result.skipped} skipped`,
-      `${result.invalid} invalid`,
+      translate(locale, 'logs.recordsCount', { count: result.records.length }),
+      translateLog(locale, 'log.countDuplicate', { count: result.duplicates }),
+      translateLog(locale, 'log.countSkipped', { count: result.skipped }),
+      translateLog(locale, 'log.countInvalid', { count: result.invalid }),
     ];
-    return `Review ready: ${parts.join(', ')}. Nothing was ingested.`;
+    return translateLog(locale, 'log.summaryReady', { parts: parts.join(', ') });
   }
 
   function finishFailure(run: number, failure: ImportFailure): void {
@@ -923,10 +1002,11 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
     state.failure = failure;
     state.sourceKind = null;
     state.inventoryEmpty = false;
+    state.status = { kind: 'failure', failure };
     root.removeAttribute('aria-busy');
-    statusEl.textContent = failure.guidance ? `${failure.message} ${failure.guidance}` : failure.message;
     renderResults();
     updateControls();
+    renderStatus();
   }
 
   function applyBytes(run: number, bytes: Uint8Array, sourceKind: 'file' | 'synthetic', format: FormatChoice): void {
@@ -949,18 +1029,19 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
       state.sourceKind = sourceKind;
       state.filters = { ...ALL_FILTERS };
       state.page = 1;
-      statusEl.textContent = summaryLine(result);
+      state.status = { kind: 'success', result };
     } else {
       state.result = null;
       state.failure = result;
       state.sourceKind = null;
-      statusEl.textContent = result.guidance ? `${result.message} ${result.guidance}` : result.message;
+      state.status = { kind: 'failure', failure: result };
     }
     renderResults();
     updateControls();
+    renderStatus();
   }
 
-  function startBusy(message: string): number {
+  function startBusy(messageKey: 'logs.reading' | 'logs.loadingSample'): number {
     state.readRun += 1;
     const run = state.readRun;
     abortActiveRead();
@@ -971,15 +1052,16 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
     state.inventoryEmpty = false;
     state.filters = { ...ALL_FILTERS };
     state.page = 1;
+    state.status = { kind: 'busy', key: messageKey };
     root.setAttribute('aria-busy', 'true');
-    statusEl.textContent = message;
+    renderStatus();
     renderResults();
     updateControls();
     return run;
   }
 
   async function loadFile(file: File): Promise<void> {
-    const run = startBusy('Reading local file…');
+    const run = startBusy('logs.reading');
     if (file.size > MAX_FILE_BYTES) {
       finishFailure(run, {
         ok: false,
@@ -1019,7 +1101,7 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
   }
 
   function loadSynthetic(): void {
-    const run = startBusy('Loading synthetic demo fixture…');
+    const run = startBusy('logs.loadingSample');
     applyBytes(run, new TextEncoder().encode(SYNTHETIC_SAMPLE), 'synthetic', 'normalized');
   }
 
@@ -1035,14 +1117,89 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
     state.inventoryEmpty = false;
     state.filters = { ...ALL_FILTERS };
     state.page = 1;
+    state.status = { kind: 'discarded', cancelled: wasBusy };
     root.removeAttribute('aria-busy');
     fileInput.value = '';
     renderResults();
     updateControls();
-    statusEl.textContent = wasBusy
-      ? 'Read cancelled. Local evidence cleared.'
-      : 'Results discarded. Local evidence cleared.';
+    renderStatus();
     fileInput.focus({ preventScroll: true });
+  }
+
+  function applyLocale(): void {
+    if (state.disposed) return;
+    title.textContent = tr('logs.title');
+    lede.textContent = tr('logs.lede');
+    sourceCard.setAttribute('aria-label', tr('logs.sourceFile'));
+    fileLabel.textContent = tr('logs.sourceFile');
+    fileInput.setAttribute('aria-label', tr('logs.sourceFile'));
+    fileHint.textContent = lt('log.fileHint');
+    formatLabel.textContent = tr('logs.inputFormat');
+    fillSelect(formatSelect, formatOptions(), selectedFormat(formatSelect.value));
+    sampleBtn.textContent = tr('logs.loadSample');
+    resetBtn.textContent = tr('logs.discard');
+    resetHint.textContent = lt('log.resetHint');
+    guideSummary.textContent = tr('logs.guideSummary');
+    guideBody.replaceChildren();
+    for (const item of GUIDE_FORMATS) {
+      const block = el('div', 'ts-import-guide-item');
+      block.append(el('h3', '', item.title), el('p', '', logT(item.bodyKey)));
+      guideBody.append(block);
+    }
+    guideBody.append(el('p', 'ts-import-guide-note', lt('log.guideLimits')));
+
+    resultsEl.setAttribute('aria-label', lt('log.resultsLabel'));
+    resultTitle.textContent = tr('logs.reviewTitle');
+    scopeNote.textContent = tr('logs.scopeNote');
+    errorEl.setAttribute('aria-label', lt('log.errorLabel'));
+    errorTitle.textContent = tr('logs.errorTitle');
+    statsEl.setAttribute('aria-label', lt('log.statsLabel'));
+    summaryEl.setAttribute('aria-label', lt('log.countsLabel'));
+    exportTitle.textContent = tr('logs.exportTitle');
+    exportCopy.textContent = lt('log.exportCopy');
+    exportBtn.textContent = tr('logs.exportButton');
+    exportHint.textContent = lt('log.exportHint', { filename: REDACTED_SUMMARY_FILENAME });
+    issuesTitle.textContent = tr('logs.invalidRows');
+    filtersBar.setAttribute('aria-label', tr('logs.filterRecords'));
+    severityFilterField.caption.textContent = tr('logs.sourceSeverity');
+    typeFilterField.caption.textContent = tr('logs.eventType');
+    formatFilterField.caption.textContent = tr('logs.sourceFormat');
+    matchFilterField.caption.textContent = tr('logs.assetLink');
+    fillSelect(severityFilter, severityOptions(), state.filters.severity);
+    fillSelect(matchFilter, matchOptions(), state.filters.match);
+    clearFiltersBtn.textContent = tr('logs.clearFilters');
+
+    tableWrap.setAttribute('aria-label', lt('log.tableWrapLabel'));
+    caption.textContent = lt('log.tableCaption');
+    const headingKeys: readonly MessageKey[] = [
+      'logs.record',
+      'logs.timeUtc',
+      'logs.eventType',
+      'logs.severitySource',
+      'logs.sourceAsset',
+      'logs.destinationAsset',
+    ];
+    headingKeys.forEach((key, index) => {
+      headings[index].textContent = tr(key);
+    });
+
+    emptyClearBtn.textContent = tr('logs.clearFilters');
+    for (const pager of pagers) {
+      const sideKey: LogMessageKey = pager.side === 'top' ? 'log.sideTop' : 'log.sideBottom';
+      pager.wrap.setAttribute(
+        'aria-label',
+        lt(pager.side === 'top' ? 'log.paginationTop' : 'log.paginationBottom'),
+      );
+      pager.prev.textContent = tr('logs.previous');
+      pager.next.textContent = tr('logs.next');
+      pager.prev.setAttribute('aria-label', lt('log.previousPage', { side: lt(sideKey) }));
+      pager.next.setAttribute('aria-label', lt('log.nextPage', { side: lt(sideKey) }));
+    }
+    foot.textContent = tr('logs.footer');
+
+    renderResults();
+    renderStatus();
+    updateControls();
   }
 
   fileInput.addEventListener('change', () => {
@@ -1081,12 +1238,13 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
     pager.next.addEventListener('click', () => movePage(1, pager.next, pager), { signal });
   }
 
-  renderResults();
-  updateControls();
+  const unsubscribeLocale = subscribeLocale(() => applyLocale());
+  applyLocale();
 
   return () => {
     if (state.disposed) return;
     state.disposed = true;
+    unsubscribeLocale();
     listenerController.abort();
     cancelPendingDownload();
     state.readRun += 1;

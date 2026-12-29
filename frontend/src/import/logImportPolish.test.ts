@@ -6,6 +6,8 @@ export {};
  */
 import type { ImportedRecord } from './types';
 import { countByLinkStatus, countBySeverity, countByType } from './logImport';
+import { logEn } from './logUiMessages';
+import { translate } from '../i18n';
 
 type Fs = {
   readFileSync(path: string, encoding: 'utf8'): string;
@@ -76,44 +78,48 @@ check(
 );
 
 const logTs = read('src/import/logImport.ts');
+const logMessagesTs = read('src/import/logUiMessages.ts');
 const logCss = read('src/import/logImport.css');
 
 check(
   'header uses one concise local-only sentence',
-  logTs.includes('Logs stay in this browser tab — nothing is uploaded, saved, or sent anywhere.'),
+  logTs.includes("tr('logs.lede')") &&
+    translate('en', 'logs.lede').includes('Files stay in this browser tab — nothing is uploaded, saved, or sent'),
 );
 check(
   'review scope keeps ingestion, confirmation and scene warnings',
-  logTs.includes(
-    'Nothing is ingested, no attack is confirmed, and the scene and risk scores are unchanged.',
-  ),
+  logTs.includes("tr('logs.scopeNote')") &&
+    translate('en', 'logs.scopeNote').includes(
+      'Nothing is ingested, no attack is confirmed, and the scene and risk scores are unchanged.',
+    ),
 );
 check(
   'guide keeps exact limits and detailed egress/privacy constraints',
-  logTs.includes(
+  logEn['log.guideLimits'].includes(
     'Limits: 2 MiB, 5,000 records and 16,384 characters per line.',
   ) &&
-    logTs.includes(
+    logEn['log.guideLimits'].includes(
       'Nothing is uploaded, saved, or sent to the live scene, risk scores, or a backend.',
     ) &&
-    logTs.includes(
+    logEn['log.guideLimits'].includes(
       'Records are kept only in this tab, are not written to storage, and are cleared by Discard or when you leave this page.',
     ),
 );
 check(
   'duplicate local-only badge removed from source card',
-  !logTs.includes("'Local only'") && logTs.includes("el('h2', 'ts-import-result-title', 'Review results')"),
+  !logTs.includes("'Local only'") && logTs.includes("tr('logs.reviewTitle')"),
 );
 check(
   'footer privacy note is preserved',
-  logTs.includes(
-    'Local evidence review only — not production ingest, not a confirmed detection, and no automatic intrusion or risk scoring. Imported records never enter the live scene or database.',
-  ),
+  logTs.includes("tr('logs.footer')") &&
+    translate('en', 'logs.footer').includes(
+      'Local evidence review only — not production ingest, not a confirmed detection, and no automatic intrusion or risk scoring. Imported records never enter the live scene or database.',
+    ),
 );
 check(
   'export privacy copy is preserved',
-  logTs.includes('Counts cover all unique imported records, regardless of current filters or page.') &&
-    logTs.includes('It contains no raw records, hosts, IPs, asset names, filenames, paths or times.'),
+  logEn['log.exportCopy'].includes('Counts cover all unique imported records, regardless of current filters or page.') &&
+    logEn['log.exportCopy'].includes('It contains no raw records, hosts, IPs, asset names, filenames, paths or times.'),
 );
 check(
   'breakdown is derived from unique records, not fabricated',
@@ -125,11 +131,15 @@ check(
   'paging, export and synthetic fixture remain wired',
   logTs.includes('pageRecords(filtered, state.page)') &&
     logTs.includes('createRedactedSummaryExport(result, provenance)') &&
-    logTs.includes("new TextEncoder().encode(SYNTHETIC_SAMPLE)"),
+    logTs.includes('new TextEncoder().encode(SYNTHETIC_SAMPLE)'),
 );
 check(
   'log module adds no network or storage calls',
   !/\bfetch\s*\(|XMLHttpRequest|sendBeacon|localStorage|sessionStorage|indexedDB/.test(logTs),
+);
+check(
+  'log local dictionaries add no network or storage calls',
+  !/\bfetch\s*\(|XMLHttpRequest|sendBeacon|localStorage|sessionStorage|indexedDB/.test(logMessagesTs),
 );
 check('log styles use no gradients', !/gradient\(/.test(logCss));
 
