@@ -1,7 +1,7 @@
 import type { Asset } from '../types/contract';
 import { eventTypeLabel } from '../ui/assetInfo';
 import { COMPACT_QUERY } from '../ui/compact';
-import { ALL_FILTERS, filterRecords, type RecordFilters } from './filters';
+import { ALL_FILTERS, filterRecords, recordLinkStatus, type LinkStatus, type RecordFilters } from './filters';
 import { SYNTHETIC_SAMPLE } from './fixtures';
 import { pageRecords } from './paging';
 import { MAX_FILE_BYTES, MAX_LINE_CHARS, MAX_RECORDS, parseImportBytes } from './parse';
@@ -11,6 +11,7 @@ import {
   FORMATS,
   FORMAT_LABELS,
   type AssetMatch,
+  type EventType,
   type FormatChoice,
   type ImportFailure,
   type ImportFormatId,
@@ -67,6 +68,51 @@ const MATCH_OPTIONS: ReadonlyArray<readonly [RecordFilters['match'], string]> = 
   ['ambiguous', 'Ambiguous match'],
   ['unmapped', 'Unmapped / not stated'],
 ];
+
+const SEVERITY_ORDER: readonly ImportedRecord['severity'][] = ['critical', 'high', 'medium', 'low', 'info'];
+const LINK_ORDER: readonly LinkStatus[] = ['matched', 'ambiguous', 'unmapped'];
+const LINK_LABELS: Record<LinkStatus, string> = {
+  matched: 'Matched asset',
+  ambiguous: 'Ambiguous match',
+  unmapped: 'Unmapped / not stated',
+};
+
+export interface FacetCount<T extends string> {
+  key: T;
+  count: number;
+}
+
+/** Counts for the review summary; derived only from the unique imported records shown. */
+export function countBySeverity(
+  records: readonly ImportedRecord[],
+): Array<FacetCount<ImportedRecord['severity']>> {
+  const counts = new Map<ImportedRecord['severity'], number>();
+  for (const record of records) counts.set(record.severity, (counts.get(record.severity) ?? 0) + 1);
+  return SEVERITY_ORDER.filter((severity) => counts.has(severity)).map((severity) => ({
+    key: severity,
+    count: counts.get(severity) ?? 0,
+  }));
+}
+
+export function countByType(records: readonly ImportedRecord[]): Array<FacetCount<EventType>> {
+  const counts = new Map<EventType, number>();
+  for (const record of records) counts.set(record.type, (counts.get(record.type) ?? 0) + 1);
+  return [...counts.entries()]
+    .map(([key, count]) => ({ key, count }))
+    .sort((a, b) => b.count - a.count || EVENT_TYPES.indexOf(a.key) - EVENT_TYPES.indexOf(b.key));
+}
+
+export function countByLinkStatus(records: readonly ImportedRecord[]): Array<FacetCount<LinkStatus>> {
+  const counts = new Map<LinkStatus, number>();
+  for (const record of records) {
+    const status = recordLinkStatus(record);
+    counts.set(status, (counts.get(status) ?? 0) + 1);
+  }
+  return LINK_ORDER.filter((status) => counts.has(status)).map((status) => ({
+    key: status,
+    count: counts.get(status) ?? 0,
+  }));
+}
 
 let mountCounter = 0;
 
@@ -192,7 +238,6 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
   const title = el('h1', 'ts-import-title', 'Import logs');
   title.id = visibleTitleId;
   header.append(
-    el('p', 'ts-import-eyebrow', 'Local evidence review'),
     title,
     el(
       'p',
@@ -250,7 +295,6 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
   const secondaryRow = el('div', 'ts-import-actions ts-import-secondary-actions');
   const resetBtn = el('button', 'ts-import-btn ts-import-btn-quiet', 'Discard results');
   resetBtn.type = 'button';
-  resetBtn.title = 'Clears results and cancels an in-progress file read.';
   const resetHint = el('span', 'ts-import-hint ts-import-reset-hint', 'Clears results and cancels an in-progress read.');
   secondaryRow.append(resetBtn, resetHint);
 
@@ -286,10 +330,9 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
   resultsEl.hidden = true;
   resultsEl.setAttribute('aria-label', 'Import review');
   const resultHead = el('div', 'ts-import-result-head');
-  const resultTitleWrap = el('div');
+  const resultTitleWrap = el('div', 'ts-import-result-titlewrap');
   const provenanceEl = el('div', 'ts-import-provenance');
   resultTitleWrap.append(
-    el('p', 'ts-import-eyebrow', 'Review'),
     el('h2', 'ts-import-result-title', 'Local evidence review'),
     provenanceEl,
   );
@@ -310,8 +353,13 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
 
   const successEl = el('div', 'ts-import-success');
   successEl.hidden = true;
+  const statsEl = el('section', 'ts-import-stats');
+  statsEl.setAttribute('aria-label', 'Import summary');
   const summaryEl = el('dl', 'ts-import-summary');
   summaryEl.setAttribute('aria-label', 'Import counts');
+  const breakdownEl = el('div', 'ts-import-breakdown');
+  breakdownEl.hidden = true;
+  statsEl.append(summaryEl, breakdownEl);
 
   const exportSection = el('section', 'ts-import-export');
   exportSection.hidden = true;
@@ -435,7 +483,7 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
   const bottomPager = createPager('Pagination bottom', 'bottom', false);
   const pagers = [topPager, bottomPager];
 
-  successEl.append(summaryEl, exportSection, notesEl, issuesSection, filtersBar, topPager.wrap, tableWrap, emptyEl, bottomPager.wrap);
+  successEl.append(statsEl, notesEl, issuesSection, filtersBar, topPager.wrap, tableWrap, emptyEl, bottomPager.wrap, exportSection);
   resultsEl.append(resultHead, scopeNote, errorEl, successEl);
 
   const foot = el(
@@ -569,6 +617,8 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
     exportBtn.disabled = true;
     provenanceEl.replaceChildren();
     summaryEl.replaceChildren();
+    breakdownEl.replaceChildren();
+    breakdownEl.hidden = true;
     notesEl.replaceChildren();
     notesEl.hidden = true;
     issuesSection.hidden = true;
@@ -687,6 +737,56 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
     }
   }
 
+  function renderBreakdown(result: ImportSuccess): void {
+    breakdownEl.replaceChildren();
+    const records = result.records;
+    if (records.length === 0) {
+      breakdownEl.hidden = true;
+      return;
+    }
+    breakdownEl.hidden = false;
+
+    const mix = el('div', 'ts-import-breakdown-block');
+    mix.append(el('p', 'ts-import-breakdown-label', 'Unique records by severity'));
+    const bar = el('div', 'ts-import-mix-bar');
+    bar.setAttribute('aria-hidden', 'true');
+    const legend = el('ul', 'ts-import-mix-legend');
+    for (const { key, count } of countBySeverity(records)) {
+      const segment = el('span', `ts-import-mix-seg is-${key}`);
+      segment.style.flexGrow = String(count);
+      bar.append(segment);
+      const item = el('li', `ts-import-mix-item is-${key}`);
+      item.append(
+        el('span', 'ts-import-mix-label', key),
+        el('span', 'ts-import-mix-count', String(count)),
+      );
+      legend.append(item);
+    }
+    mix.append(bar, legend);
+
+    const types = el('div', 'ts-import-breakdown-block');
+    types.append(el('p', 'ts-import-breakdown-label', 'Event types'));
+    const typeList = el('ul', 'ts-import-chip-list');
+    for (const { key, count } of countByType(records)) {
+      const item = el('li', 'ts-import-chip');
+      item.append(el('span', '', eventTypeLabel(key)), el('span', 'ts-import-chip-count', String(count)));
+      typeList.append(item);
+    }
+    types.append(typeList);
+
+    const links = el('div', 'ts-import-breakdown-block');
+    links.append(el('p', 'ts-import-breakdown-label', 'Local asset links'));
+    const linkList = el('ul', 'ts-import-chip-list');
+    for (const { key, count } of countByLinkStatus(records)) {
+      const item = el('li', `ts-import-chip is-${key}`);
+      item.append(el('span', '', LINK_LABELS[key]), el('span', 'ts-import-chip-count', String(count)));
+      linkList.append(item);
+    }
+    links.append(linkList);
+
+    breakdownEl.append(mix, types, links);
+  }
+
   function renderSuccess(result: ImportSuccess): void {
     errorEl.hidden = true;
     errorMessageEl.textContent = '';
@@ -714,6 +814,7 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
       stat.append(el('dt', '', label), el('dd', '', String(value)));
       summaryEl.append(stat);
     }
+    renderBreakdown(result);
 
     notesEl.replaceChildren();
     notesEl.hidden = true;
