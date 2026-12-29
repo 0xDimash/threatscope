@@ -35,7 +35,6 @@ import {
   findFloor,
   findRoom,
   hasFloorAbove,
-  roomWorldBounds,
   type BuildingDevice,
   type BuildingFloor,
   type BuildingModel,
@@ -54,15 +53,18 @@ import {
   BUILDING_CAMERA_LIMITS,
   BUILDING_FOV,
   advanceTransitionProgress,
-  buildingCameraDirection,
   buildingCameraMaxDistance,
+  buildingFloorFitBox,
   buildingFootprintBounds,
   buildingMargins,
   buildingOrbitBounds,
   buildingOverviewFitPoints,
+  buildingRoomFitBox,
   evidenceCameraDirection,
   fitPose,
   fitPoseToPoints,
+  floorCameraDirection,
+  focusMargins,
   stepBuildingCameraKey,
   towerCameraDirection,
   towerOverviewFitPoints,
@@ -434,25 +436,12 @@ function buildWalls(
   }
 }
 
-function floorViewTop(model: BuildingModel): number {
-  return Math.max(2.35, model.bounds.wallHeight + 1.5);
-}
-
 function boxFromRoom(floor: BuildingFloor, room: BuildingRoom, model: BuildingModel): BuildingBox {
-  const { minX, maxX, minZ, maxZ } = roomWorldBounds(room);
-  return { minX: minX - 0.15, maxX: maxX + 0.15, minY: floor.elevation - 0.1, maxY: floor.elevation + floorViewTop(model), minZ: minZ - 0.15, maxZ: maxZ + 0.15 };
+  return buildingRoomFitBox(floor, room, model);
 }
 
 function boxFromFloor(floor: BuildingFloor, model: BuildingModel): BuildingBox {
-  const b = floor.bounds;
-  return {
-    minX: b.x - b.width / 2 - 0.15,
-    maxX: b.x + b.width / 2 + 0.15,
-    minY: floor.elevation - Math.max(0.35, model.bounds.slabThickness + 0.05),
-    maxY: floor.elevation + floorViewTop(model),
-    minZ: b.z - b.depth / 2 - 0.15,
-    maxZ: b.z + b.depth / 2 + 0.15,
-  };
+  return buildingFloorFitBox(floor, model);
 }
 
 function boxFromBuilding(model: BuildingModel): BuildingBox {
@@ -1416,11 +1405,7 @@ export function createBuildingSceneWithProfile(
 
   function fitBox(box: BuildingBox): BuildingCameraPose {
     const aspect = camera.aspect || 1;
-    return fitPose(box, aspect, BUILDING_FOV, buildingCameraDirectionFor(aspect), buildingMargins(aspect), cameraLimits);
-  }
-
-  function buildingCameraDirectionFor(aspect: number): Vector3 {
-    return overviewStyle === 'tower' ? towerCameraDirection(aspect) : buildingCameraDirection(aspect);
+    return fitPose(box, aspect, BUILDING_FOV, floorCameraDirection(aspect), focusMargins(aspect), cameraLimits);
   }
 
   function poseForCurrentBox(): BuildingCameraPose {

@@ -1,5 +1,6 @@
 import { PerspectiveCamera, Spherical, Vector3 } from 'three';
-import type { BuildingModel } from './buildingModel';
+import type { BuildingFloor, BuildingModel, BuildingRoom } from './buildingModel';
+import { roomWorldBounds } from './buildingModel';
 
 export interface BuildingCameraPose {
   position: [number, number, number];
@@ -179,11 +180,58 @@ export function towerCameraDirection(aspect: number): Vector3 {
   return new Vector3(narrow ? 0.32 : 0.46, narrow ? 0.38 : 0.42, 1.0).normalize();
 }
 
+/** Compact floor/room fit: more plan-like, with less yaw on narrow aspects so depth stays visible. */
+export function floorCameraDirection(aspect: number): Vector3 {
+  const narrow = aspect < 0.95;
+  return new Vector3(narrow ? 0.17 : 0.22, narrow ? 1.32 : 1.22, narrow ? 0.88 : 0.9).normalize();
+}
+
 /** Margins keep the model clear of shell chrome while filling the canvas without clipping. */
 export function buildingMargins(aspect: number): ScreenMargins {
   if (aspect < 0.8) return { x: 0.9, y: 0.72 };
   if (aspect < 1.25) return { x: 0.92, y: 0.82 };
   return { x: 0.94, y: 0.9 };
+}
+
+/** Tighter safe margins for a single floor/room, still leaving a small edge for labels. */
+export function focusMargins(aspect: number): ScreenMargins {
+  return { x: 0.94, y: aspect < 0.9 ? 0.88 : 0.86 };
+}
+
+function floorGeometryTop(floor: BuildingFloor, model: BuildingModel): number {
+  let top = Math.max(model.bounds.wallHeight + 0.3, 1.15);
+  for (const room of floor.rooms) {
+    for (const device of room.devices) {
+      top = Math.max(top, device.position.y + device.size.y);
+    }
+  }
+  return top + 0.08;
+}
+
+/** Exact floor slab + walls + device box for fitting, with no empty headroom to over-shrink it. */
+export function buildingFloorFitBox(floor: BuildingFloor, model: BuildingModel): BuildingBox {
+  const b = floor.bounds;
+  return {
+    minX: b.x - b.width / 2 - 0.1,
+    maxX: b.x + b.width / 2 + 0.1,
+    minY: floor.elevation - model.bounds.slabThickness - 0.02,
+    maxY: floor.elevation + floorGeometryTop(floor, model),
+    minZ: b.z - b.depth / 2 - 0.1,
+    maxZ: b.z + b.depth / 2 + 0.1,
+  };
+}
+
+/** Exact room fit box using the same slab bottom and device/wall top as the floor view. */
+export function buildingRoomFitBox(floor: BuildingFloor, room: BuildingRoom, model: BuildingModel): BuildingBox {
+  const { minX, maxX, minZ, maxZ } = roomWorldBounds(room);
+  return {
+    minX: minX - 0.12,
+    maxX: maxX + 0.12,
+    minY: floor.elevation - model.bounds.slabThickness - 0.02,
+    maxY: floor.elevation + floorGeometryTop(floor, model),
+    minZ: minZ - 0.12,
+    maxZ: maxZ + 0.12,
+  };
 }
 
 export function boxCenter(box: BuildingBox): Vector3 {
@@ -289,23 +337,79 @@ export function fitPoseToPoints(
   );
   const target = boxCenter(bounds);
   const dir = direction.clone().normalize();
-  let lo: number = limits.minDistance;
-  let hi: number = limits.maxDistance * 1.5;
-  if (!poseFits(camera, target, dir, points, hi, margins)) {
+  if (!poseFits(camera, target, dir, points, limits.maxDistance * 1.5, margins)) {
+    const full = limits.maxDistance * 1.5;
     return {
-      position: target.clone().addScaledVector(dir, hi).toArray() as [number, number, number],
+      position: target.clone().addScaledVector(dir, full).toArray() as [number, number, number],
       target: target.toArray() as [number, number, number],
     };
   }
+  const fittedTarget = centerTargetForPoints(target, dir, points, safeAspect, fov, margins, limits);
+  const fittedDistance = searchDistance(camera, fittedTarget, dir, points, margins, limits);
+  return {
+    position: fittedTarget.clone().addScaledVector(dir, fittedDistance).toArray() as [number, number, number],
+    target: fittedTarget.toArray() as [number, number, number],
+  };
+}
+
+function searchDistance(
+  camera: PerspectiveCamera,
+  target: Vector3,
+  dir: Vector3,
+  points: readonly Vector3[],
+  margins: ScreenMargins,
+  limits: BuildingCameraLimitSet,
+): number {
+  let lo: number = limits.minDistance;
+  let hi: number = limits.maxDistance * 1.5;
+  if (!poseFits(camera, target, dir, points, hi, margins)) return hi;
   for (let i = 0; i < 30; i += 1) {
     const mid = (lo + hi) / 2;
     if (poseFits(camera, target, dir, points, mid, margins)) hi = mid;
     else lo = mid;
   }
-  return {
-    position: target.clone().addScaledVector(dir, hi).toArray() as [number, number, number],
-    target: target.toArray() as [number, number, number],
-  };
+  return hi;
+}
+
+/** Shift the camera target so the projected point bounds are centred in the safe margins. */
+function centerTargetForPoints(
+  target: Vector3,
+  dir: Vector3,
+  points: readonly Vector3[],
+  aspect: number,
+  fov: number,
+  margins: ScreenMargins,
+  limits: BuildingCameraLimitSet,
+): Vector3 {
+  const camera = new PerspectiveCamera(fov, aspect, 0.1, 2000);
+  const centered = target.clone();
+  let distance = searchDistance(camera, centered, dir, points, margins, limits);
+  for (let pass = 0; pass < 2; pass += 1) {
+    camera.position.copy(centered).addScaledVector(dir, distance);
+    camera.lookAt(centered);
+    camera.updateMatrixWorld();
+    camera.updateProjectionMatrix();
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (const point of points) {
+      const q = point.clone().project(camera);
+      minX = Math.min(minX, q.x);
+      maxX = Math.max(maxX, q.x);
+      minY = Math.min(minY, q.y);
+      maxY = Math.max(maxY, q.y);
+    }
+    const cx = (minX + maxX) / 2;
+    const cy = (minY + maxY) / 2;
+    const halfHeight = distance * Math.tan((fov * Math.PI) / 360);
+    const halfWidth = halfHeight * aspect;
+    const right = new Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+    const up = new Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+    centered.addScaledVector(right, cx * halfWidth).addScaledVector(up, cy * halfHeight);
+    distance = searchDistance(camera, centered, dir, points, margins, limits);
+  }
+  return centered;
 }
 
 /** Box convenience wrapper around `fitPoseToPoints`. */

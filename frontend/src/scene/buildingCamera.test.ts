@@ -9,13 +9,17 @@ import {
   advanceTransitionProgress,
   buildingCameraDirection,
   buildingCameraMaxDistance,
+  buildingFloorFitBox,
   buildingMargins,
   buildingOrbitBounds,
   buildingOverviewFitPoints,
+  boxCorners,
   clampOrbitTargetPoint,
   evidenceCameraDirection,
   fitPose,
   fitPoseToPoints,
+  floorCameraDirection,
+  focusMargins,
   stepBuildingCameraKey,
   towerCameraDirection,
   towerOverviewFitPoints,
@@ -25,6 +29,7 @@ import {
   type BuildingCameraPose,
 } from './buildingCamera';
 import { BUILDING_MODEL, type BuildingFloor, type BuildingModel } from './buildingModel';
+import { TOWER_MODEL } from './towerModel';
 
 let failures = 0;
 function check(name: string, ok: boolean, detail = ''): void {
@@ -196,6 +201,61 @@ const poseInMargins = (pose: BuildingCameraPose, box: BuildingBox, aspect: numbe
     const pose = fitPose(floorBox, aspect);
     check(`floor fit at aspect ${aspect} stays within orbit zoom limit`, radiusOf(pose) <= BUILDING_CAMERA_LIMITS.maxDistance + 1e-6, `${radiusOf(pose).toFixed(1)}`);
   }
+}
+
+{
+  // Compact floor framing: plan-like direction, tight safe margins, exact geometry box and
+  // projected centering give a substantially larger floor silhouette without clipping corners.
+  const floor = TOWER_MODEL.floors[0];
+  const box = buildingFloorFitBox(floor, TOWER_MODEL);
+  const dirNarrow = floorCameraDirection(0.7);
+  const dirSquare = floorCameraDirection(390 / 388);
+  const baseDir = buildingCameraDirection(390 / 388);
+  check('floor direction is a unit vector above the floor', Math.abs(dirSquare.length() - 1) < 1e-9 && dirSquare.y > 0);
+  check('floor direction is more plan-like and less yawed than the overview direction', dirSquare.y > baseDir.y && Math.hypot(dirSquare.x, 0, 0) / dirSquare.z < baseDir.x / baseDir.z && dirNarrow.x / dirNarrow.z < dirSquare.x / dirSquare.z);
+  check('focus margins are tighter than overview margins but leave a safe edge', focusMargins(1).x > buildingMargins(1).x && focusMargins(1).x <= 0.96 && focusMargins(1).y < 0.92);
+  check('floor fit box ends at real geometry top, not empty headroom', box.maxY < floor.elevation + 2.2 && box.maxY > floor.elevation + 1.8);
+  for (const [aspect, label] of [
+    [320 / 261, 'compact-320'],
+    [390 / 388, 'compact-390'],
+    [768 / 748, 'desktop'],
+    [844 / 203, 'landscape'],
+  ] as Array<[number, string]>) {
+    const pose = fitPose(box, aspect, BUILDING_FOV, floorCameraDirection(aspect), focusMargins(aspect));
+    const camera = new PerspectiveCamera(BUILDING_FOV, aspect, 0.1, 400);
+    camera.position.set(...pose.position);
+    camera.lookAt(new Vector3(...pose.target));
+    camera.updateMatrixWorld();
+    camera.updateProjectionMatrix();
+    const margins = focusMargins(aspect);
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (const corner of boxCorners(box)) {
+      const q = corner.clone().project(camera);
+      minX = Math.min(minX, q.x);
+      maxX = Math.max(maxX, q.x);
+      minY = Math.min(minY, q.y);
+      maxY = Math.max(maxY, q.y);
+    }
+    const fill = Math.max((maxX - minX) / (2 * margins.x), (maxY - minY) / (2 * margins.y));
+    check(`floor fit ${label}: all slab/device box corners stay inside safe margins`, Math.abs(minX) <= margins.x + 1e-6 && Math.abs(maxX) <= margins.x + 1e-6 && Math.abs(minY) <= margins.y + 1e-6 && Math.abs(maxY) <= margins.y + 1e-6);
+    check(`floor fit ${label}: fills the safe frame on its limiting axis`, fill > 0.985 && fill <= 1.001, fill.toFixed(3));
+    check(`floor fit ${label}: projected silhouette is centred`, Math.abs((minX + maxX) / 2) < 0.02 && Math.abs((minY + maxY) / 2) < 0.02, `${((minX + maxX) / 2).toFixed(3)}, ${((minY + maxY) / 2).toFixed(3)}`);
+  }
+  // Meridian's wider floor still fits every corner and fills its safe frame at compact size.
+  const meridianBox = buildingFloorFitBox(BUILDING_MODEL.floors[0], BUILDING_MODEL);
+  const meridianPose = fitPose(meridianBox, 390 / 388, BUILDING_FOV, floorCameraDirection(390 / 388), focusMargins(390 / 388));
+  const meridianCam = new PerspectiveCamera(BUILDING_FOV, 390 / 388, 0.1, 400);
+  meridianCam.position.set(...meridianPose.position);
+  meridianCam.lookAt(new Vector3(...meridianPose.target));
+  meridianCam.updateMatrixWorld();
+  meridianCam.updateProjectionMatrix();
+  check('Meridian floor fit keeps all geometry inside focus margins', boxCorners(meridianBox).every((p) => {
+    const q = p.clone().project(meridianCam);
+    return Math.abs(q.x) <= focusMargins(1).x + 1e-6 && Math.abs(q.y) <= focusMargins(1).y + 1e-6;
+  }));
 }
 
 // Synthetic test-only tall model (not a production tower fixture): scaled Meridian bounds/levels.
