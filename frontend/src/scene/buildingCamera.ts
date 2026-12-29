@@ -22,15 +22,122 @@ export interface ScreenMargins {
   y: number;
 }
 
-export const BUILDING_CAMERA_LIMITS = {
+export interface BuildingCameraLimitSet {
+  minDistance: number;
+  maxDistance: number;
+  minPolar: number;
+  maxPolar: number;
+}
+
+export interface BuildingFootprint {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+export const BUILDING_CAMERA_LIMITS: BuildingCameraLimitSet = {
   minDistance: 2.2,
   // Large enough that tall portrait views (down to aspect 0.28) fit without being clamped.
   maxDistance: 260,
   minPolar: 0.14,
   maxPolar: Math.PI * 0.48,
-} as const;
+};
 
 export const BUILDING_FOV = 38;
+
+/** Union footprint of all floors (falls back to the declared building bounds when empty). */
+export function buildingFootprintBounds(model: BuildingModel): BuildingFootprint {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  for (const floor of model.floors) {
+    const b = floor.bounds;
+    minX = Math.min(minX, b.x - b.width / 2);
+    maxX = Math.max(maxX, b.x + b.width / 2);
+    minZ = Math.min(minZ, b.z - b.depth / 2);
+    maxZ = Math.max(maxZ, b.z + b.depth / 2);
+  }
+  if (!Number.isFinite(minX) || !Number.isFinite(minZ)) {
+    return { minX: -model.bounds.width / 2, maxX: model.bounds.width / 2, minZ: -model.bounds.depth / 2, maxZ: model.bounds.depth / 2 };
+  }
+  return { minX, maxX, minZ, maxZ };
+}
+
+/** Vertical gap above a floor: next floor if present, mirroring the gap below for the top floor. */
+export function towerStoreyHeight(model: BuildingModel, index: number): number {
+  const floor = model.floors[index];
+  if (!floor) return 0;
+  const next = model.floors[index + 1];
+  if (next && next.elevation > floor.elevation) return next.elevation - floor.elevation;
+  const prev = model.floors[index - 1];
+  if (prev && floor.elevation > prev.elevation) return floor.elevation - prev.elevation;
+  return Math.max(model.bounds.floorSpacing, model.bounds.wallHeight + 0.9);
+}
+
+/** Top of the exterior tower massing (roof above the highest floor). */
+export function towerTopElevation(model: BuildingModel): number {
+  const topIndex = model.floors.length - 1;
+  if (topIndex < 0) return Math.max(model.bounds.floorSpacing, model.bounds.wallHeight + 0.9);
+  return model.floors[topIndex].elevation + towerStoreyHeight(model, topIndex);
+}
+
+/** Full exterior box of a tower-style massing, including slim band/rib overhang. */
+export function towerWorldBox(model: BuildingModel): BuildingBox {
+  const fp = buildingFootprintBounds(model);
+  const minElev = model.floors.reduce((min, floor) => Math.min(min, floor.elevation), 0);
+  const slab = Math.max(0.1, model.bounds.slabThickness);
+  const pad = 0.3;
+  return {
+    minX: fp.minX - pad,
+    maxX: fp.maxX + pad,
+    minY: minElev - slab - 0.05,
+    maxY: towerTopElevation(model) + 0.25,
+    minZ: fp.minZ - pad,
+    maxZ: fp.maxZ + pad,
+  };
+}
+
+/** Pan/orbit target bounds derived from the model, never a fixed height cap. */
+export function buildingOrbitBounds(model: BuildingModel, overviewStyle: 'cutaway' | 'tower' = 'cutaway'): BuildingBox {
+  const fp = buildingFootprintBounds(model);
+  const width = fp.maxX - fp.minX;
+  const depth = fp.maxZ - fp.minZ;
+  const minElev = model.floors.reduce((min, floor) => Math.min(min, floor.elevation), 0);
+  const maxElev = model.floors.reduce((max, floor) => Math.max(max, floor.elevation), 0);
+  const maxY = overviewStyle === 'tower' ? towerTopElevation(model) + 2 : maxElev + 4;
+  const marginX = Math.max(2, width * 0.15);
+  const marginZ = Math.max(2, depth * 0.15);
+  return {
+    minX: fp.minX - 2,
+    maxX: fp.maxX + marginX,
+    minY: minElev - 0.6,
+    maxY,
+    minZ: fp.minZ - marginZ,
+    maxZ: fp.maxZ + marginZ,
+  };
+}
+
+export function clampOrbitTargetPoint(
+  model: BuildingModel,
+  target: [number, number, number],
+  overviewStyle: 'cutaway' | 'tower' = 'cutaway',
+): [number, number, number] {
+  const bounds = buildingOrbitBounds(model, overviewStyle);
+  return [
+    Math.max(bounds.minX, Math.min(bounds.maxX, target[0])),
+    Math.max(bounds.minY, Math.min(bounds.maxY, target[1])),
+    Math.max(bounds.minZ, Math.min(bounds.maxZ, target[2])),
+  ];
+}
+
+/** Orbit zoom limit; keeps the default for Meridian and grows for very tall models. */
+export function buildingCameraMaxDistance(model: BuildingModel): number {
+  const box = towerWorldBox(model);
+  const diagonal = Math.hypot(box.maxX - box.minX, box.maxY - box.minY, box.maxZ - box.minZ);
+  return Math.max(BUILDING_CAMERA_LIMITS.maxDistance, diagonal * 3);
+}
 
 /** Longest single camera-transition step; only guards against huge jumps after a hidden tab. */
 export const MAX_TRANSITION_STEP_SECONDS = 0.5;
@@ -66,6 +173,12 @@ export function evidenceCameraDirection(aspect: number): Vector3 {
   return new Vector3(narrow ? 0.26 : 0.38, narrow ? 0.7 : 0.56, narrow ? 0.86 : 1.0).normalize();
 }
 
+/** Tall-building overview: more frontal and lower so the silhouette reads as a tower, not a stack. */
+export function towerCameraDirection(aspect: number): Vector3 {
+  const narrow = aspect < 0.95;
+  return new Vector3(narrow ? 0.32 : 0.46, narrow ? 0.38 : 0.42, 1.0).normalize();
+}
+
 /** Margins keep the model clear of shell chrome while filling the canvas without clipping. */
 export function buildingMargins(aspect: number): ScreenMargins {
   if (aspect < 0.8) return { x: 0.9, y: 0.72 };
@@ -93,6 +206,23 @@ export function buildingOverviewFitPoints(model: BuildingModel): Vector3[] {
   }
   const top = model.floors[model.floors.length - 1];
   if (top) points.push(new Vector3(0, top.elevation + 3.7, 0)); // caption row above the stack
+  return points;
+}
+
+/** Fit points for a tower overview: the exterior silhouette, right-side floor tags, top caption. */
+export function towerOverviewFitPoints(model: BuildingModel): Vector3[] {
+  const box = towerWorldBox(model);
+  const points: Vector3[] = [];
+  for (const x of [box.minX, box.maxX]) {
+    for (const y of [box.minY, box.maxY]) {
+      for (const z of [box.minZ, box.maxZ]) points.push(new Vector3(x, y, z));
+    }
+  }
+  const fp = buildingFootprintBounds(model);
+  for (const floor of model.floors) {
+    points.push(new Vector3(fp.maxX + 1.55, floor.elevation + 0.5, 0)); // floor tag pill reserve
+  }
+  points.push(new Vector3(0, towerTopElevation(model) + 2.4, 0)); // caption row above the roof
   return points;
 }
 
@@ -137,9 +267,10 @@ export function fitPoseToPoints(
   fov = BUILDING_FOV,
   direction: Vector3 = buildingCameraDirection(aspect),
   margins: ScreenMargins = buildingMargins(aspect),
+  limits: BuildingCameraLimitSet = BUILDING_CAMERA_LIMITS,
 ): BuildingCameraPose {
   if (points.length === 0) {
-    return fitPose({ minX: -1, maxX: 1, minY: -1, maxY: 1, minZ: -1, maxZ: 1 }, aspect, fov, direction, margins);
+    return fitPose({ minX: -1, maxX: 1, minY: -1, maxY: 1, minZ: -1, maxZ: 1 }, aspect, fov, direction, margins, limits);
   }
   const safeAspect = Number.isFinite(aspect) && aspect > 0.05 ? aspect : 1;
   // Generous far plane for the search only; the search bound (hi) may be farther than the
@@ -158,8 +289,8 @@ export function fitPoseToPoints(
   );
   const target = boxCenter(bounds);
   const dir = direction.clone().normalize();
-  let lo: number = BUILDING_CAMERA_LIMITS.minDistance;
-  let hi: number = BUILDING_CAMERA_LIMITS.maxDistance * 1.5;
+  let lo: number = limits.minDistance;
+  let hi: number = limits.maxDistance * 1.5;
   if (!poseFits(camera, target, dir, points, hi, margins)) {
     return {
       position: target.clone().addScaledVector(dir, hi).toArray() as [number, number, number],
@@ -184,12 +315,17 @@ export function fitPose(
   fov = BUILDING_FOV,
   direction: Vector3 = buildingCameraDirection(aspect),
   margins: ScreenMargins = buildingMargins(aspect),
+  limits: BuildingCameraLimitSet = BUILDING_CAMERA_LIMITS,
 ): BuildingCameraPose {
-  return fitPoseToPoints(boxCorners(box), aspect, fov, direction, margins);
+  return fitPoseToPoints(boxCorners(box), aspect, fov, direction, margins, limits);
 }
 
 /** One keyboard step around the orbit target (arrows orbit, +/- zoom). Home stays with resetView. */
-export function stepBuildingCameraKey(key: string, pose: BuildingCameraPose): BuildingCameraPose | null {
+export function stepBuildingCameraKey(
+  key: string,
+  pose: BuildingCameraPose,
+  limits: BuildingCameraLimitSet = BUILDING_CAMERA_LIMITS,
+): BuildingCameraPose | null {
   const offset = new Vector3(...pose.position).sub(new Vector3(...pose.target));
   const spherical = new Spherical().setFromVector3(offset);
   const ROTATE = 0.16;
@@ -202,25 +338,25 @@ export function stepBuildingCameraKey(key: string, pose: BuildingCameraPose): Bu
       spherical.theta -= ROTATE;
       break;
     case 'ArrowUp':
-      spherical.phi = Math.max(BUILDING_CAMERA_LIMITS.minPolar, spherical.phi - ROTATE);
+      spherical.phi = Math.max(limits.minPolar, spherical.phi - ROTATE);
       break;
     case 'ArrowDown':
-      spherical.phi = Math.min(BUILDING_CAMERA_LIMITS.maxPolar, spherical.phi + ROTATE);
+      spherical.phi = Math.min(limits.maxPolar, spherical.phi + ROTATE);
       break;
     case '+':
     case '=':
-      spherical.radius = Math.max(BUILDING_CAMERA_LIMITS.minDistance, spherical.radius * ZOOM);
+      spherical.radius = Math.max(limits.minDistance, spherical.radius * ZOOM);
       break;
     case '-':
     case '_':
-      spherical.radius = Math.min(BUILDING_CAMERA_LIMITS.maxDistance, spherical.radius / ZOOM);
+      spherical.radius = Math.min(limits.maxDistance, spherical.radius / ZOOM);
       break;
     default:
       return null;
   }
   spherical.makeSafe();
-  spherical.radius = Math.min(BUILDING_CAMERA_LIMITS.maxDistance, Math.max(BUILDING_CAMERA_LIMITS.minDistance, spherical.radius));
-  spherical.phi = Math.min(BUILDING_CAMERA_LIMITS.maxPolar, Math.max(BUILDING_CAMERA_LIMITS.minPolar, spherical.phi));
+  spherical.radius = Math.min(limits.maxDistance, Math.max(limits.minDistance, spherical.radius));
+  spherical.phi = Math.min(limits.maxPolar, Math.max(limits.minPolar, spherical.phi));
   const next = new Vector3().setFromSpherical(spherical).add(new Vector3(...pose.target));
   return { position: next.toArray() as [number, number, number], target: [...pose.target] };
 }

@@ -31,8 +31,8 @@ export interface NavItem {
 export const NAV_ITEMS: readonly NavItem[] = [
   { key: 'workspace', label: 'Workspace', href: '#/', description: 'Rooms and saved layouts' },
   { key: 'building', label: 'Building', href: '#/building', description: 'Synthetic office demonstration', tag: 'Synthetic' },
-  { key: 'logs', label: 'Logs', href: '#/logs', description: 'Import local log files' },
-  { key: 'ai', label: 'AI', href: '#/ai', description: 'AI analysis, skills and MCP' },
+  { key: 'logs', label: 'Logs', href: '#/logs', description: 'Local log preview and redacted counts' },
+  { key: 'ai', label: 'AI', href: '#/ai', description: 'Guide to external skills and MCP setup' },
 ];
 
 const SPACE_HASH = /^#\/space\/([\w-]+)$/;
@@ -103,9 +103,9 @@ export function pageContext(route: ShellRoute): RouteContext {
         provenance: 'synthetic',
       };
     case 'logs':
-      return { kind: 'Logs', title: 'Log import', meta: 'Local files · session inventory only', provenance: 'local' };
+      return { kind: 'Logs', title: 'Log import', meta: 'Local preview · nothing sent', provenance: 'local' };
     case 'ai':
-      return { kind: 'AI', title: 'AI workspace', meta: 'Analysis, skills and MCP', provenance: 'local' };
+      return { kind: 'AI', title: 'AI workspace', meta: 'External skills & MCP setup guide', provenance: 'local' };
     case 'workspace':
       return { kind: 'Workspace', title: 'Workspace', provenance: 'connection' };
     default:

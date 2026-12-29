@@ -238,10 +238,12 @@ function unmapped(message: string): ResolvedEvidence {
 /**
  * Pure evidence resolver. Only catalog demo records whose id, source, target and explicit cable
  * chain all match the model are shown; imported, unmatched, or malformed records never draw a path.
+ * `catalog` is a trusted synthetic fixture (defaults to the Meridian House demo catalog).
  */
 export function resolveEvidence(
   event: BuildingEvidenceEvent | null | undefined,
   model: BuildingModel = BUILDING_MODEL,
+  catalog: readonly BuildingEvidenceEvent[] = DEMO_BUILDING_EVENTS,
 ): ResolvedEvidence {
   if (event === null || event === undefined) {
     return { result: { status: 'clear', message: 'Evidence overlay cleared. No route shown.' } };
@@ -254,9 +256,12 @@ export function resolveEvidence(
     return unmapped('The evidence record is missing a demo id, source device, or target device.');
   }
   if (!SEVERITIES.includes(event.severity)) return unmapped('The evidence record has an unknown severity.');
-  const catalogEvent = DEMO_BUILDING_EVENTS.find((candidate) => candidate.id === event.id);
+  const catalogEvent = Array.isArray(catalog) ? catalog.find((candidate) => candidate?.id === event.id) : undefined;
   if (!catalogEvent) {
     return unmapped('The event is not in the predefined synthetic demo catalog.');
+  }
+  if (catalogEvent.source !== 'demo' || !SEVERITIES.includes(catalogEvent.severity)) {
+    return unmapped('The demo catalog entry is not a validated synthetic record.');
   }
   if (
     catalogEvent.sourceDeviceId !== event.sourceDeviceId ||

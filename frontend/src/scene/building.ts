@@ -54,16 +54,28 @@ import {
   BUILDING_CAMERA_LIMITS,
   BUILDING_FOV,
   advanceTransitionProgress,
+  buildingCameraDirection,
+  buildingCameraMaxDistance,
+  buildingFootprintBounds,
+  buildingMargins,
+  buildingOrbitBounds,
   buildingOverviewFitPoints,
   evidenceCameraDirection,
   fitPose,
   fitPoseToPoints,
   stepBuildingCameraKey,
+  towerCameraDirection,
+  towerOverviewFitPoints,
+  towerStoreyHeight,
+  towerTopElevation,
   type BuildingBox,
+  type BuildingCameraLimitSet,
   type BuildingCameraPose,
 } from './buildingCamera';
 import { buildingBufferSize } from './buildingSizing';
 import { createBuildingRoutesLayer } from '../viz/buildingRoutes';
+import { TOWER_MODEL } from './towerModel';
+import { TOWER_DEMO_EVENTS } from './towerEvidence';
 import type { CameraPose, CityScene, SceneStats } from './types';
 
 export type { BuildingModel } from './buildingModel';
@@ -93,10 +105,45 @@ export interface BuildingScene extends CityScene {
   showEvidence(event: BuildingEvidenceEvent | null): BuildingEvidenceResult;
 }
 
+export type BuildingVariant = 'meridian' | 'tower';
+
 export interface BuildingSceneOptions {
   bloom?: boolean;
   labels?: boolean;
+  variant?: BuildingVariant;
+  startFocusedFloor?: boolean;
   onViewChange?: (view: BuildingView) => void;
+}
+
+export type BuildingOverviewStyle = 'cutaway' | 'tower';
+
+/**
+ * Trusted, synthetic profile for a building scene. `model` and `demoEvents` must be static
+ * fictional fixtures; evidence resolution still validates every requested route against them.
+ */
+export interface BuildingSceneProfile {
+  model: BuildingModel;
+  demoEvents: readonly BuildingEvidenceEvent[];
+  overviewStyle?: BuildingOverviewStyle;
+  initialView?: BuildingView;
+}
+
+/** Validates a requested starting view against the model; anything unknown falls back safely. */
+export function resolveInitialView(model: BuildingModel, view: BuildingView | undefined): BuildingView {
+  if (!view || typeof view !== 'object') return { kind: 'building' };
+  if (view.kind === 'building') return { kind: 'building' };
+  if (view.kind === 'floor' && typeof view.floorId === 'string' && findFloor(model, view.floorId)) {
+    return { kind: 'floor', floorId: view.floorId };
+  }
+  if (
+    view.kind === 'room' &&
+    typeof view.floorId === 'string' &&
+    typeof view.roomId === 'string' &&
+    findRoom(model, view.floorId, view.roomId)
+  ) {
+    return { kind: 'room', floorId: view.floorId, roomId: view.roomId };
+  }
+  return { kind: 'building' };
 }
 
 const BG_DARK = 0x121a23;
@@ -387,31 +434,40 @@ function buildWalls(
   }
 }
 
-function boxFromRoom(floor: BuildingFloor, room: BuildingRoom): BuildingBox {
-  const { minX, maxX, minZ, maxZ } = roomWorldBounds(room);
-  return { minX: minX - 0.15, maxX: maxX + 0.15, minY: floor.elevation - 0.1, maxY: floor.elevation + 2.35, minZ: minZ - 0.15, maxZ: maxZ + 0.15 };
+function floorViewTop(model: BuildingModel): number {
+  return Math.max(2.35, model.bounds.wallHeight + 1.5);
 }
 
-function boxFromFloor(floor: BuildingFloor): BuildingBox {
+function boxFromRoom(floor: BuildingFloor, room: BuildingRoom, model: BuildingModel): BuildingBox {
+  const { minX, maxX, minZ, maxZ } = roomWorldBounds(room);
+  return { minX: minX - 0.15, maxX: maxX + 0.15, minY: floor.elevation - 0.1, maxY: floor.elevation + floorViewTop(model), minZ: minZ - 0.15, maxZ: maxZ + 0.15 };
+}
+
+function boxFromFloor(floor: BuildingFloor, model: BuildingModel): BuildingBox {
   const b = floor.bounds;
   return {
     minX: b.x - b.width / 2 - 0.15,
     maxX: b.x + b.width / 2 + 0.15,
-    minY: floor.elevation - 0.35,
-    maxY: floor.elevation + 2.35,
+    minY: floor.elevation - Math.max(0.35, model.bounds.slabThickness + 0.05),
+    maxY: floor.elevation + floorViewTop(model),
     minZ: b.z - b.depth / 2 - 0.15,
     maxZ: b.z + b.depth / 2 + 0.15,
   };
 }
 
 function boxFromBuilding(model: BuildingModel): BuildingBox {
+  const fp = buildingFootprintBounds(model);
+  const minElev = model.floors.reduce((min, floor) => Math.min(min, floor.elevation), 0);
+  const maxElev = model.floors.reduce((max, floor) => Math.max(max, floor.elevation), 0);
+  const slab = Math.max(0.35, model.bounds.slabThickness + 0.05);
+  const top = Math.max(2.6, model.bounds.wallHeight + 1.75);
   return {
-    minX: -model.bounds.width / 2 - 0.15,
-    maxX: model.bounds.width / 2 + 1.5,
-    minY: -0.35,
-    maxY: (model.floors[model.floors.length - 1]?.elevation ?? 0) + 2.6,
-    minZ: -model.bounds.depth / 2 - 0.15,
-    maxZ: model.bounds.depth / 2 + 0.15,
+    minX: fp.minX - 0.15,
+    maxX: fp.maxX + 0.15,
+    minY: minElev - slab,
+    maxY: maxElev + top,
+    minZ: fp.minZ - 0.15,
+    maxZ: fp.maxZ + 0.15,
   };
 }
 
@@ -450,15 +506,33 @@ function floorTagName(floor: BuildingFloor): string {
   return `${floor.shortName} · ${tail}`;
 }
 
-export function createBuildingScene(canvas: HTMLCanvasElement, options: BuildingSceneOptions = {}): BuildingScene {
-  const model = BUILDING_MODEL;
+export function createBuildingSceneWithProfile(
+  canvas: HTMLCanvasElement,
+  options: BuildingSceneOptions,
+  profile: BuildingSceneProfile,
+): BuildingScene {
+  const model = profile.model;
+  const demoEvents = profile.demoEvents;
+  const overviewStyle: BuildingOverviewStyle = profile.overviewStyle ?? 'cutaway';
+  const initialView = resolveInitialView(model, profile.initialView);
+  const towerStyle = overviewStyle === 'tower';
+  const bgDark = towerStyle ? 0x141413 : BG_DARK;
+  const accentDark = towerStyle ? 0x7cd9bd : ACCENT_DARK;
+  const accentLight = towerStyle ? 0x1d6a57 : ACCENT_LIGHT;
+  const labelAccent = towerStyle ? '#a9ead8' : LABEL_ACCENT;
+  const labelCaption = towerStyle ? '#e9c07d' : LABEL_CAPTION;
+  const cameraLimits: BuildingCameraLimitSet = {
+    ...BUILDING_CAMERA_LIMITS,
+    maxDistance: buildingCameraMaxDistance(model),
+  };
+  const orbitBounds = buildingOrbitBounds(model, overviewStyle);
   const scene = new Scene();
-  scene.background = new Color(BG_DARK);
+  scene.background = new Color(bgDark);
   const renderer = createRenderer(canvas, { pixelRatio: 1.5 });
   // The building scene is the single owner of its device-pixel buffer: renderer ratio stays 1
   // and resize() feeds one already-capped device-pixel size (no double DPR scaling).
   renderer.setPixelRatio(1);
-  renderer.setClearColor(BG_DARK, 1);
+  renderer.setClearColor(bgDark, 1);
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;
   renderer.info.autoReset = false;
@@ -665,6 +739,125 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
 
   routes.setStaticLinks(model.links.map((link) => ({ id: link.id, points: link.path })));
 
+  interface TowerVisual {
+    group: Group;
+    bodyMat: MeshStandardMaterial;
+    trimMat: MeshStandardMaterial;
+    glassMat: MeshStandardMaterial;
+    markerMat: LineBasicMaterial;
+    markerMutedMat: LineBasicMaterial;
+    markers: Map<string, LineSegments>;
+    picks: Mesh[];
+  }
+  let tower: TowerVisual | null = null;
+  if (overviewStyle === 'tower') {
+    const group = new Group();
+    group.name = 'tower-massing';
+    const bodyMat = themedMaterial(
+      new MeshStandardMaterial({ color: 0xa9a79e, roughness: 0.88, metalness: 0.04, transparent: true }),
+      0xdedad0,
+    );
+    const trimMat = themedMaterial(
+      new MeshStandardMaterial({ color: 0xd9d4c7, roughness: 0.78, metalness: 0.08, transparent: true }),
+      0xb8b2a6,
+    );
+    const glassMat = themedMaterial(
+      new MeshStandardMaterial({ color: 0x33444f, roughness: 0.36, metalness: 0.26, transparent: true }),
+      0x8e9ba3,
+    );
+    const markerMat = themedMaterial(
+      new LineBasicMaterial({ color: accentDark, transparent: true, opacity: 0.95, depthTest: false }),
+      accentLight,
+    );
+    const markerMutedMat = themedMaterial(
+      new LineBasicMaterial({ color: 0x939991, transparent: true, opacity: 0.3, depthTest: false }),
+      0x8d897f,
+    );
+    const bodyBatch = new GeometryBatch();
+    const trimBatch = new GeometryBatch();
+    const glassBatch = new GeometryBatch();
+    const markers = new Map<string, LineSegments>();
+    const picks: Mesh[] = [];
+    const slab = Math.max(0.1, model.bounds.slabThickness);
+    model.floors.forEach((floor, index) => {
+      const b = floor.bounds;
+      const storeyH = Math.max(0.5, towerStoreyHeight(model, index));
+      const isTop = index === model.floors.length - 1;
+      const roofDrop = isTop ? Math.min(0.95, storeyH * 0.24) : 0;
+      const bodyH = Math.max(0.5, storeyH - roofDrop);
+      const bw = Math.max(0.2, b.width - 0.2);
+      const bd = Math.max(0.2, b.depth - 0.2);
+      bodyBatch.addBox(bw, bodyH, bd, b.x, floor.elevation + bodyH / 2, b.z);
+      // Slim floor bands and broad corner piers: one merged trim mesh keeps the silhouette cheap.
+      trimBatch.addBox(b.width + 0.16, Math.max(0.15, slab * 0.55), b.depth + 0.16, b.x, floor.elevation + 0.06, b.z);
+      const ribW = 0.34;
+      const ribH = bodyH + 0.04;
+      const ribY = floor.elevation + bodyH / 2;
+      for (const sx of [-1, 1]) {
+        for (const sz of [-1, 1]) {
+          trimBatch.addBox(ribW, ribH, ribW, b.x + sx * (bw / 2), ribY, b.z + sz * (bd / 2));
+        }
+      }
+      if (isTop) {
+        const roofY = floor.elevation + bodyH;
+        trimBatch.addBox(b.width + 0.2, 0.18, b.depth + 0.2, b.x, roofY + 0.09, b.z);
+        const crownW = Math.min(b.width * 0.42, 6.0);
+        const crownD = Math.min(b.depth * 0.38, 4.2);
+        bodyBatch.addBox(crownW, 0.78, crownD, b.x, roofY + 0.18 + 0.39, b.z - 0.4);
+        trimBatch.addBox(crownW + 0.16, 0.16, crownD + 0.16, b.x, roofY + 0.18 + 0.78 + 0.08, b.z - 0.4);
+      }
+      // Glazed curtain-wall bands with light mullions between panes; merged into two meshes.
+      const lobby = index === 0;
+      const winH = Math.min(lobby ? 2.45 : 1.95, bodyH * (lobby ? 0.62 : 0.52));
+      const winY = floor.elevation + bodyH * (lobby ? 0.52 : 0.55);
+      const paneCountX = 4;
+      const paneCountZ = 3;
+      const gap = 0.14;
+      const edgeInset = 0.38;
+      const addRow = (count: number, span: number, place: (centre: number, width: number) => void): void => {
+        const usable = span - edgeInset * 2 - gap * (count - 1);
+        if (usable <= 0.3) return;
+        const paneW = usable / count;
+        for (let i = 0; i < count; i += 1) {
+          place(-span / 2 + edgeInset + i * (paneW + gap) + paneW / 2, paneW);
+        }
+      };
+      addRow(paneCountX, bw, (cx, w) => {
+        glassBatch.addBox(w, winH, 0.065, b.x + cx, winY, b.z + bd / 2 + 0.03);
+        glassBatch.addBox(w, winH, 0.065, b.x + cx, winY, b.z - bd / 2 - 0.03);
+      });
+      addRow(paneCountZ, bd, (cz, w) => {
+        glassBatch.addBox(0.065, winH, w, b.x + bw / 2 + 0.03, winY, b.z + cz);
+        glassBatch.addBox(0.065, winH, w, b.x - bw / 2 - 0.03, winY, b.z + cz);
+      });
+
+      const marker = new LineSegments(unitEdges, markerMutedMat);
+      marker.scale.set(b.width + 0.5, 0.16, b.depth + 0.5);
+      marker.position.set(b.x, floor.elevation + 0.12, b.z);
+      marker.renderOrder = 12;
+      marker.visible = false;
+      group.add(marker);
+      markers.set(floor.id, marker);
+
+      const pick = new Mesh(unitBox, pickMaterial);
+      pick.visible = false;
+      pick.scale.set(b.width + 0.2, storeyH, b.depth + 0.2);
+      pick.position.set(b.x, floor.elevation + storeyH / 2, b.z);
+      pick.userData.floorId = floor.id;
+      group.add(pick);
+      picks.push(pick);
+    });
+    const bodyGeometry = bodyBatch.build();
+    if (bodyGeometry) group.add(new Mesh(bodyGeometry, bodyMat));
+    const trimGeometry = trimBatch.build();
+    if (trimGeometry) group.add(new Mesh(trimGeometry, trimMat));
+    const glassGeometry = glassBatch.build();
+    if (glassGeometry) group.add(new Mesh(glassGeometry, glassMat));
+    group.visible = false;
+    scene.add(group);
+    tower = { group, bodyMat, trimMat, glassMat, markerMat, markerMutedMat, markers, picks };
+  }
+
   // Lights.
   scene.add(new AmbientLight(0xd5e2f0, 0.55));
   scene.add(new HemisphereLight(0xe2edf8, 0x2b3744, 1.35));
@@ -675,7 +868,7 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
   fillLight.position.set(-18, 14, -12);
   scene.add(fillLight);
 
-  const camera = new PerspectiveCamera(BUILDING_FOV, 1, 0.1, 400);
+  const camera = new PerspectiveCamera(BUILDING_FOV, 1, 0.1, Math.max(400, cameraLimits.maxDistance * 2));
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
@@ -683,15 +876,15 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
   controls.zoomSpeed = 0.8;
   controls.rotateSpeed = 0.55;
   controls.panSpeed = 0.6;
-  controls.minDistance = BUILDING_CAMERA_LIMITS.minDistance;
-  controls.maxDistance = BUILDING_CAMERA_LIMITS.maxDistance;
-  controls.minPolarAngle = BUILDING_CAMERA_LIMITS.minPolar;
-  controls.maxPolarAngle = BUILDING_CAMERA_LIMITS.maxPolar;
+  controls.minDistance = cameraLimits.minDistance;
+  controls.maxDistance = cameraLimits.maxDistance;
+  controls.minPolarAngle = cameraLimits.minPolar;
+  controls.maxPolarAngle = cameraLimits.maxPolar;
 
   const renderContext: RenderContext = createRenderContext(renderer, scene, camera, { bloom: false });
   const composerRatio = renderer.getPixelRatio();
 
-  let currentView: BuildingView = { kind: 'building' };
+  let currentView: BuildingView = cloneView(initialView);
   let highlightedId: string | null = null;
   let hoveredId: string | null = null;
   let focusedDeviceId: string | null = null;
@@ -719,7 +912,7 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
   controls.enableDamping = !reducedMotion;
   routes.setReducedMotion(reducedMotion);
 
-  const focusFrameMat = new LineBasicMaterial({ color: ACCENT_DARK, transparent: true, opacity: 0.95, depthTest: false });
+  const focusFrameMat = new LineBasicMaterial({ color: accentDark, transparent: true, opacity: 0.95, depthTest: false });
   const focusFrame = new LineSegments(unitEdges, focusFrameMat);
   focusFrame.renderOrder = 18;
   focusFrame.visible = false;
@@ -764,7 +957,7 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
   function entryPill(entry: LabelEntry, active: boolean): BuildingPill | null {
     if (active) {
       if (!entry.active) {
-        entry.active = makePill(entry.activeText, LABEL_ACCENT);
+        entry.active = makePill(entry.activeText, labelAccent);
         if (entry.active) entry.active.sprite.visible = false;
       }
       return entry.active;
@@ -792,7 +985,11 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
         id: `floorTag:${floor.id}`,
         kind: 'floorTag',
         floorId: floor.id,
-        anchor: new Vector3(floor.bounds.x + floor.bounds.width / 2 + 0.55, floor.elevation + 0.42, floor.bounds.z + 1.2),
+        anchor: new Vector3(
+          floor.bounds.x + floor.bounds.width / 2 + (overviewStyle === 'tower' ? 0.72 : 0.55),
+          floor.elevation + 0.42,
+          floor.bounds.z + 1.2,
+        ),
         px: 19,
       },
       floorTagName(floor),
@@ -815,6 +1012,14 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
         const visual = deviceVisuals.get(device.id);
         if (!visual) continue;
         const shortName = pillNameFor(device);
+        const normalText = shortName === 'IDF'
+          ? (device.name.startsWith(`${floor.shortName} `) ? device.name : 'IDF Switch')
+          : device.name;
+        const activeText = shortName === 'IDF'
+          ? `${floor.shortName} · IDF`
+          : device.name.startsWith(`${floor.shortName} `)
+            ? device.name
+            : `${floor.shortName} · ${shortName}`;
         addLabel(
           {
             id: `device:${device.id}`,
@@ -825,8 +1030,8 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
             anchor: visual.anchor,
             px: 16.5,
           },
-          shortName === 'IDF' ? 'IDF Switch' : device.name,
-          `${floor.shortName} · ${shortName}`,
+          normalText,
+          activeText,
           LABEL_NORMAL,
         );
       }
@@ -836,18 +1041,18 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
     { id: 'caption:evidence', kind: 'caption', anchor: new Vector3(0, 6, 0), px: 18 },
     CAPTION_TEXT,
     CAPTION_TEXT,
-    LABEL_CAPTION,
+    labelCaption,
   );
   const noteEntry = addLabel(
     { id: 'note:evidence', kind: 'note', anchor: new Vector3(0, 6, 0), px: 17 },
     NOTE_TEXT,
     NOTE_TEXT,
-    LABEL_CAPTION,
+    labelCaption,
   );
-  const xrayCaptionPill = makePill(XRAY_CAPTION_TEXT, LABEL_CAPTION);
-  const narrowCaptionPill = makePill(NARROW_CAPTION_TEXT, LABEL_CAPTION);
-  const narrowXrayCaptionPill = makePill(NARROW_XRAY_CAPTION_TEXT, LABEL_CAPTION);
-  const narrowNotePill = makePill(NARROW_NOTE_TEXT, LABEL_CAPTION);
+  const xrayCaptionPill = makePill(XRAY_CAPTION_TEXT, labelCaption);
+  const narrowCaptionPill = makePill(NARROW_CAPTION_TEXT, labelCaption);
+  const narrowXrayCaptionPill = makePill(NARROW_XRAY_CAPTION_TEXT, labelCaption);
+  const narrowNotePill = makePill(NARROW_NOTE_TEXT, labelCaption);
 
   interface ActiveEvidence {
     result: BuildingEvidenceResult;
@@ -888,34 +1093,42 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
 
   function buildContinuation(ev: ActiveEvidence): void {
     clearContinuation();
-    const hopFloors = new Map<string, BuildingFloor>();
+    // Floors in explicit hop order, so continuation wording keeps the real route direction.
+    const orderedFloors: BuildingFloor[] = [];
+    const seenFloorIds = new Set<string>();
     for (const id of ev.hopDeviceIds) {
       const visual = deviceVisuals.get(id);
-      if (visual) hopFloors.set(visual.floor.id, visual.floor);
+      if (!visual || seenFloorIds.has(visual.floor.id)) continue;
+      seenFloorIds.add(visual.floor.id);
+      orderedFloors.push(visual.floor);
     }
-    for (const floor of hopFloors.values()) {
-      const others = [...hopFloors.values()].filter((f) => f.id !== floor.id);
-      if (others.length === 0) continue;
-      const above = others.filter((f) => f.level > floor.level).map((f) => f.shortName);
-      const below = others.filter((f) => f.level < floor.level).map((f) => f.shortName);
+    orderedFloors.forEach((floor, index) => {
+      const before = orderedFloors.slice(0, index);
+      const after = orderedFloors.slice(index + 1);
+      if (before.length === 0 && after.length === 0) return;
       let text = '';
       let compact = '';
-      if (above.length > 0 && below.length === 0) {
-        text = `CONTINUES UP TO ${above.join(' / ')} VIA RISER`;
-        compact = `UP TO ${above.join(' / ')} VIA RISER`;
-      } else if (below.length > 0 && above.length === 0) {
-        text = `ARRIVES FROM ${below.join(' / ')} VIA RISER`;
-        compact = `FROM ${below.join(' / ')} VIA RISER`;
+      if (after.length > 0 && before.length === 0) {
+        const destination = after[after.length - 1];
+        const direction = destination.level > floor.level ? 'UP' : destination.level < floor.level ? 'DOWN' : '';
+        text = `CONTINUES ${direction ? `${direction} ` : ''}TO ${destination.shortName} VIA RISER`;
+        compact = `${direction ? `${direction} ` : ''}TO ${destination.shortName} VIA RISER`;
+      } else if (before.length > 0 && after.length === 0) {
+        const origin = before[0];
+        text = `ARRIVES FROM ${origin.shortName} VIA RISER`;
+        compact = `FROM ${origin.shortName} VIA RISER`;
       } else {
-        text = `CONTINUES VIA RISER TO ${[...below, ...above].join(' / ')}`;
-        compact = `VIA RISER TO ${[...below, ...above].join(' / ')}`;
+        const origin = before[0];
+        const destination = after[after.length - 1];
+        text = `FROM ${origin.shortName} TO ${destination.shortName} VIA RISER`;
+        compact = `${origin.shortName} TO ${destination.shortName} VIA RISER`;
       }
       continuationSprites.set(floor.id, {
-        wide: makePill(text, LABEL_ACCENT),
-        narrow: makePill(compact, LABEL_ACCENT),
+        wide: makePill(text, labelAccent),
+        narrow: makePill(compact, labelAccent),
         anchor: new Vector3(riserX, floor.elevation + model.bounds.wallHeight + 0.35, model.riser.z + 0.55),
       });
-    }
+    });
   }
 
   function refreshEvidenceRoute(): void {
@@ -931,7 +1144,8 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
     if (view.kind === 'building') {
       routes.showEvidence({ routeId: ev.routeId, severity: ev.severity, pieces: [ev.points], source: first, target: last });
       const top = model.floors[model.floors.length - 1];
-      captionEntry.anchor.set(0, (top?.elevation ?? 0) + 3.25, -8.4);
+      const captionY = overviewStyle === 'tower' ? towerTopElevation(model) + 1.6 : (top?.elevation ?? 0) + 3.25;
+      captionEntry.anchor.set(0, captionY, buildingFootprintBounds(model).minZ - 0.4);
       visibleRoute = {
         mode: 'full',
         hopLabelIds: new Set(ev.hopDeviceIds),
@@ -998,8 +1212,49 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
   /** True when the building overview ghosts at least one floor above the route's source floor. */
   function showsGhostedUpperFloor(): boolean {
     if (!evidence) return false;
+    if (overviewStyle === 'tower') return true;
     const sourceFloor = deviceVisuals.get(evidence.hopDeviceIds[0])?.floor;
     return Boolean(sourceFloor && hasFloorAbove(model, sourceFloor.level));
+  }
+
+  /** Floors worth marking/labelling in the whole-tower overview (evidence hops + active device). */
+  function towerRelevantFloorIds(): Set<string> {
+    const floors = new Set<string>();
+    if (currentView.kind !== 'building') return floors;
+    if (evidence) {
+      for (const id of evidence.hopDeviceIds) {
+        const visual = deviceVisuals.get(id);
+        if (visual) floors.add(visual.floor.id);
+      }
+    }
+    for (const id of [figureMode ? highlightedId : activeDeviceId(), highlightedId, focusedDeviceId]) {
+      if (!id) continue;
+      const visual = deviceVisuals.get(id);
+      if (visual) floors.add(visual.floor.id);
+    }
+    return floors;
+  }
+
+  function updateTowerMarkers(): void {
+    if (!tower) return;
+    const relevant = towerRelevantFloorIds();
+    const accent = new Set<string>();
+    if (evidence) {
+      for (const id of [evidence.hopDeviceIds[0], evidence.hopDeviceIds[evidence.hopDeviceIds.length - 1]]) {
+        const visual = id ? deviceVisuals.get(id) : undefined;
+        if (visual) accent.add(visual.floor.id);
+      }
+    }
+    for (const id of [figureMode ? highlightedId : activeDeviceId(), highlightedId, focusedDeviceId]) {
+      if (!id) continue;
+      const visual = deviceVisuals.get(id);
+      if (visual) accent.add(visual.floor.id);
+    }
+    for (const [floorId, marker] of tower.markers) {
+      const visible = overviewStyle === 'tower' && currentView.kind === 'building' && relevant.has(floorId);
+      marker.visible = visible;
+      if (visible) marker.material = accent.has(floorId) ? tower.markerMat : tower.markerMutedMat;
+    }
   }
 
   function evidenceHopFloors(): Map<string, BuildingFloor> {
@@ -1012,8 +1267,45 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
     return floors;
   }
 
+  /** Tower exterior colours: light neutral normally, dark steel ghost silhouette for X-ray routes. */
+  function applyTowerOverviewMaterials(): void {
+    if (!tower) return;
+    const ghost = Boolean(evidence);
+    if (ghost) {
+      const colors = figureMode
+        ? { body: 0x7f827c, trim: 0x9a9c95, glass: 0x68747b }
+        : { body: 0x2f3433, trim: 0x565e5a, glass: 0x1d272c };
+      tower.bodyMat.color.setHex(colors.body);
+      tower.trimMat.color.setHex(colors.trim);
+      tower.glassMat.color.setHex(colors.glass);
+      setOpacity(tower.bodyMat, figureMode ? 0.34 : 0.52);
+      setOpacity(tower.trimMat, figureMode ? 0.42 : 0.58);
+      setOpacity(tower.glassMat, figureMode ? 0.24 : 0.4);
+      return;
+    }
+    tower.bodyMat.color.setHex(figureMode ? 0xdedad0 : 0xa9a79e);
+    tower.trimMat.color.setHex(figureMode ? 0xb8b2a6 : 0xd9d4c7);
+    tower.glassMat.color.setHex(figureMode ? 0x8e9ba3 : 0x33444f);
+    setOpacity(tower.bodyMat, 1);
+    setOpacity(tower.trimMat, 1);
+    setOpacity(tower.glassMat, 1);
+  }
+
   function applyViewState(): void {
     const view = currentView;
+    const towerOverview = overviewStyle === 'tower' && view.kind === 'building';
+    if (tower) tower.group.visible = towerOverview;
+    if (towerOverview && tower) {
+      // Tower overview draws one merged facade massing; detailed floor groups are hidden so
+      // offices/devices cost no draw calls until a floor or room is focused.
+      applyTowerOverviewMaterials();
+      for (const fv of floorVisuals.values()) fv.group.visible = false;
+      riserMat.opacity = 0.55;
+      riserMat.transparent = true;
+      routes.setStaticVisible(new Set());
+      updateFocusFrame();
+      return;
+    }
     const hopFloorIds = new Set(evidenceHopFloors().keys());
     const sourceFloorLevel = evidence
       ? deviceVisuals.get(evidence.hopDeviceIds[0])?.floor.level ?? null
@@ -1073,6 +1365,7 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
   }
 
   function updateFocusFrame(): void {
+    updateTowerMarkers();
     const active = figureMode ? highlightedId : activeDeviceId();
     const visual = active ? deviceVisuals.get(active) : undefined;
     if (!visual) {
@@ -1111,23 +1404,49 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
     }
     if (currentView.kind === 'floor') {
       const floor = findFloor(model, currentView.floorId);
-      if (floor) return boxFromFloor(floor);
+      if (floor) return boxFromFloor(floor, model);
     }
     if (currentView.kind === 'room') {
       const floor = findFloor(model, currentView.floorId);
       const room = findRoom(model, currentView.floorId, currentView.roomId);
-      if (floor && room) return boxFromRoom(floor, room);
+      if (floor && room) return boxFromRoom(floor, room, model);
     }
     return boxFromBuilding(model);
+  }
+
+  function fitBox(box: BuildingBox): BuildingCameraPose {
+    const aspect = camera.aspect || 1;
+    return fitPose(box, aspect, BUILDING_FOV, buildingCameraDirectionFor(aspect), buildingMargins(aspect), cameraLimits);
+  }
+
+  function buildingCameraDirectionFor(aspect: number): Vector3 {
+    return overviewStyle === 'tower' ? towerCameraDirection(aspect) : buildingCameraDirection(aspect);
   }
 
   function poseForCurrentBox(): BuildingCameraPose {
     const aspect = camera.aspect || 1;
     if (!focusedDeviceId && currentView.kind === 'building') {
+      if (overviewStyle === 'tower') {
+        return fitPoseToPoints(
+          towerOverviewFitPoints(model),
+          aspect,
+          BUILDING_FOV,
+          towerCameraDirection(aspect),
+          buildingMargins(aspect),
+          cameraLimits,
+        );
+      }
       const direction = evidence ? evidenceCameraDirection(aspect) : undefined;
-      return fitPoseToPoints(buildingOverviewFitPoints(model), aspect, BUILDING_FOV, direction);
+      return fitPoseToPoints(
+        buildingOverviewFitPoints(model),
+        aspect,
+        BUILDING_FOV,
+        direction,
+        buildingMargins(aspect),
+        cameraLimits,
+      );
     }
-    return fitPose(currentBox(), aspect, BUILDING_FOV);
+    return fitBox(currentBox());
   }
 
   function applyPose(pose: BuildingCameraPose): void {
@@ -1275,6 +1594,12 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
     const device = pickDeviceAt(clientX, clientY);
     if (device) return device;
     const view = currentView;
+    if (view.kind === 'building' && overviewStyle === 'tower' && tower) {
+      raycaster.setFromCamera(ndc, camera);
+      const hit = raycaster.intersectObjects(tower.picks, false)[0];
+      const floorId = hit?.object.userData.floorId;
+      return typeof floorId === 'string' ? { kind: 'floor', floorId } : null;
+    }
     let plates: Mesh[] = [];
     if (view.kind === 'building') {
       plates = roomPlates;
@@ -1334,7 +1659,7 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
       if (currentView.kind === 'floor') {
         const floor = findFloor(model, currentView.floorId);
         if (!floor) return null;
-        return new Vector3(floor.bounds.x, floor.elevation + 2.55, floor.bounds.z);
+        return new Vector3(floor.bounds.x, floor.elevation + model.bounds.wallHeight + 1.7, floor.bounds.z);
       }
       if (currentView.kind === 'room') {
         const rv = roomVisuals.get(currentView.roomId);
@@ -1374,6 +1699,7 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
     }
     const items: Array<{ key: string; pill: BuildingPill; anchor: Vector3; px: number; priority: number }> = [];
     const roomFront = view.kind === 'room' ? roomVisuals.get(view.roomId)?.frontLabelAnchor : undefined;
+    const towerRelevant = overviewStyle === 'tower' && view.kind === 'building' ? towerRelevantFloorIds() : null;
 
     for (const entry of labelEntries) {
       if (entry.kind === 'caption' || entry.kind === 'note') continue;
@@ -1391,7 +1717,7 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
           px = 19;
         }
       } else if (entry.kind === 'floorTag') {
-        if (view.kind === 'building' && entry.floorId) {
+        if (view.kind === 'building' && entry.floorId && (!towerRelevant || towerRelevant.has(entry.floorId))) {
           visible = true;
           useActive = Boolean(evidence && hopFloorIds.has(entry.floorId));
           priority = useActive ? 1.02 : 2;
@@ -1417,9 +1743,10 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
         const distance = visual ? camera.position.distanceTo(visual.center) : 0;
         if (view.kind === 'building') {
           const endpoint = entry.deviceId === sourceHopId || entry.deviceId === targetHopId;
-          // On narrow canvases keep the overview readable: endpoints and floor markers win,
-          // intermediate hop pills are left to the floor/room views.
-          if (isActive || (isHop && (endpoint || !narrow))) {
+          // Keep the overview readable: endpoints and floor markers win; intermediate hop pills
+          // are left to the floor/room views (especially on the tall tower overview).
+          const towerOverview = overviewStyle === 'tower';
+          if (isActive || (isHop && (endpoint || (!narrow && !towerOverview)))) {
             visible = true;
             useActive = true;
             priority = isActive ? 0 : endpoint ? 0.9 : 1.12;
@@ -1541,7 +1868,7 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
   }
 
   function showEvidence(event: BuildingEvidenceEvent | null): BuildingEvidenceResult {
-    const resolved = resolveEvidence(event, model);
+    const resolved = resolveEvidence(event, model, demoEvents);
     if (
       resolved.result.status === 'shown' &&
       resolved.routeId &&
@@ -1596,7 +1923,7 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
     const next = stepBuildingCameraKey(event.key, {
       position: camera.position.toArray() as [number, number, number],
       target: controls.target.toArray() as [number, number, number],
-    });
+    }, cameraLimits);
     if (!next) return;
     event.preventDefault();
     focusAnim = null;
@@ -1641,10 +1968,11 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
   function setFigureMode(on: boolean): void {
     if (on === figureMode) return;
     figureMode = on;
-    (scene.background as Color).setHex(on ? BG_LIGHT : BG_DARK);
-    renderer.setClearColor(on ? BG_LIGHT : BG_DARK, 1);
+    (scene.background as Color).setHex(on ? BG_LIGHT : bgDark);
+    renderer.setClearColor(on ? BG_LIGHT : bgDark, 1);
     for (const entry of themed) entry.material.color.setHex(on ? entry.light : entry.dark);
-    focusFrameMat.color.setHex(on ? ACCENT_LIGHT : ACCENT_DARK);
+    if (tower && currentView.kind === 'building') applyTowerOverviewMaterials();
+    focusFrameMat.color.setHex(on ? accentLight : accentDark);
     routes.setTheme(on);
     renderer.toneMapping = on ? NoToneMapping : ACESFilmicToneMapping;
     if (on) {
@@ -1703,9 +2031,9 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
   const frameTimes: number[] = [];
   function clampOrbitTarget(): void {
     const t = controls.target;
-    const x = Math.max(-15, Math.min(17, t.x));
-    const y = Math.max(-0.6, Math.min(14, t.y));
-    const z = Math.max(-10.5, Math.min(10.5, t.z));
+    const x = Math.max(orbitBounds.minX, Math.min(orbitBounds.maxX, t.x));
+    const y = Math.max(orbitBounds.minY, Math.min(orbitBounds.maxY, t.y));
+    const z = Math.max(orbitBounds.minZ, Math.min(orbitBounds.maxZ, t.z));
     if (x === t.x && y === t.y && z === t.z) return;
     camera.position.x += x - t.x;
     camera.position.y += y - t.y;
@@ -1805,6 +2133,12 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
       roomVisuals.clear();
       floorVisuals.clear();
       roomLinks.clear();
+      if (tower) {
+        tower.group.clear();
+        tower.markers.clear();
+        tower.picks.length = 0;
+        tower = null;
+      }
       renderContext.dispose();
       canvas.style.cursor = '';
     },
@@ -1853,7 +2187,7 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
         minZ: visual.center.z - Math.max(0.95, visual.size.z * 0.5 + 0.8),
         maxZ: visual.center.z + Math.max(0.95, visual.size.z * 0.5 + 0.8),
       };
-      moveToPose(fitPose(box, camera.aspect || 1, BUILDING_FOV));
+      moveToPose(fitBox(box));
     },
     spawnArc: (): void => {
       // Deliberately no-op: generic/live events never draw inferred physical routes on the building.
@@ -1877,7 +2211,7 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
       return model;
     },
     getDemoEvents(): readonly BuildingEvidenceEvent[] {
-      return DEMO_BUILDING_EVENTS;
+      return demoEvents;
     },
     showEvidence,
     captureFrame,
@@ -1893,4 +2227,42 @@ export function createBuildingScene(canvas: HTMLCanvasElement, options: Building
   };
 
   return sceneApi;
+}
+
+const MERIDIAN_PROFILE: BuildingSceneProfile = Object.freeze({
+  model: BUILDING_MODEL,
+  demoEvents: DEMO_BUILDING_EVENTS,
+  overviewStyle: 'cutaway',
+});
+
+/**
+ * Static trusted catalog lookup. Only the two predefined fictional synthetic profiles exist;
+ * anything else falls back to the existing Meridian House demo, never to supplied data.
+ */
+export function resolveBuildingProfile(
+  variant: BuildingVariant | undefined,
+  startFocusedFloor = false,
+): BuildingSceneProfile {
+  if (variant === 'tower') {
+    const firstFloor = TOWER_MODEL.floors[0];
+    return {
+      model: TOWER_MODEL,
+      demoEvents: TOWER_DEMO_EVENTS,
+      overviewStyle: 'tower',
+      initialView: startFocusedFloor && firstFloor ? { kind: 'floor', floorId: firstFloor.id } : { kind: 'building' },
+    };
+  }
+  return MERIDIAN_PROFILE;
+}
+
+/**
+ * Default scene: no variant keeps the Meridian House three-floor cutaway behaviour. The optional
+ * `tower` variant selects the static fictional Aster Tower model and its own demo catalog.
+ */
+export function createBuildingScene(canvas: HTMLCanvasElement, options: BuildingSceneOptions = {}): BuildingScene {
+  return createBuildingSceneWithProfile(
+    canvas,
+    options,
+    resolveBuildingProfile(options.variant, options.startFocusedFloor === true),
+  );
 }

@@ -61,4 +61,18 @@ for (const item of NAV_ITEMS) {
   eq(activeNav(parsed), item.key, `nav item ${item.key} href resolves to itself`);
 }
 
+// Tool descriptions and headers describe actual local scope, not browser AI/analysis.
+const aiNav = NAV_ITEMS.find((item) => item.key === 'ai');
+const logsNav = NAV_ITEMS.find((item) => item.key === 'logs');
+if (!aiNav || !/guide/i.test(aiNav.description) || !/external|MCP/i.test(aiNav.description)) {
+  throw new Error('AI description must describe the external setup guide');
+}
+if (/analysis/i.test(aiNav.description)) throw new Error('AI description must not claim analysis');
+if (!logsNav || !/local/i.test(logsNav.description) || !/preview|redacted/i.test(logsNav.description)) {
+  throw new Error('Logs description must describe local preview/redacted counts');
+}
+if (/analysis/i.test(pageContext({ name: 'ai' }).meta ?? '')) {
+  throw new Error('AI header meta must not claim browser analysis');
+}
+
 console.log('shellRoutes: ok');

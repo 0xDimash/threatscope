@@ -1,0 +1,639 @@
+/* Compact floor navigation rail + mobile bar (buildingFloorPicker.ts).
+   Own bfp- prefix; app tokens when present, local fallbacks for the ignored QA harness.
+   Absolutely positioned against the nearest positioned ancestor (the building stage); a host
+   wrapper with its own positioning rules can override top/right/left/width if needed. */
+
+.bfp {
+  --bfp-surface: var(--surface-1, #111318);
+  --bfp-surface-2: var(--surface-2, #171a21);
+  --bfp-surface-3: var(--surface-3, #1e222b);
+  --bfp-border: var(--border, #252a33);
+  --bfp-line: #5a6678; /* >= 3:1 against surface and stage backgrounds for control edges */
+  --bfp-text: var(--text, #eceef2);
+  --bfp-text-2: var(--text-2, #b8bec8);
+  --bfp-text-3: var(--text-3, #9098a4);
+  --bfp-accent: var(--accent, #8cc2ff);
+  --bfp-radius: var(--radius, 6px);
+  --bfp-ui: var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif);
+
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 184px;
+  max-width: calc(100% - 24px);
+  max-height: calc(100% - 24px);
+  padding: 8px;
+  border: 1px solid var(--bfp-line);
+  border-radius: var(--bfp-radius);
+  background: var(--bfp-surface);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  color: var(--bfp-text);
+  font-family: var(--bfp-ui);
+  font-size: 12px;
+  line-height: 1.3;
+  color-scheme: dark;
+}
+
+.bfp *,
+.bfp *::before,
+.bfp *::after {
+  box-sizing: border-box;
+}
+
+.bfp [hidden] {
+  display: none !important;
+}
+
+.bfp-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.bfp button {
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+/* ----- Overview toggle ----- */
+.bfp-overview {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--bfp-line);
+  border-radius: var(--bfp-radius);
+  background: transparent;
+  color: var(--bfp-text-2);
+  font: 600 11.5px/1.2 var(--bfp-ui);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.bfp-overview .icon {
+  flex: none;
+}
+
+.bfp-overview:hover {
+  background: var(--bfp-surface-2);
+  color: var(--bfp-text);
+}
+
+.bfp-overview[aria-pressed='true'] {
+  border-color: var(--bfp-accent);
+  background: var(--bfp-surface-2);
+  color: var(--bfp-text);
+  box-shadow: inset 3px 0 0 var(--bfp-accent);
+}
+
+/* ----- Elevator row: previous, current floor, next ----- */
+.bfp-elevator {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  min-width: 0;
+}
+
+.bfp-next {
+  order: 1;
+}
+
+.bfp-current {
+  order: 2;
+}
+
+.bfp-prev {
+  order: 3;
+}
+
+.bfp-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 100%;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--bfp-line);
+  border-radius: var(--bfp-radius);
+  background: var(--bfp-surface-2);
+  color: var(--bfp-text);
+  cursor: pointer;
+}
+
+.bfp-step:hover {
+  border-color: var(--bfp-accent);
+  background: var(--bfp-surface-3);
+}
+
+.bfp-chevron {
+  display: block;
+  flex: none;
+}
+
+.bfp-current {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 6px 8px;
+  border: 1px solid var(--bfp-border);
+  border-radius: var(--bfp-radius);
+  background: var(--bfp-surface-2);
+  text-align: center;
+}
+
+.bfp-current-floor {
+  max-width: 100%;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  color: var(--bfp-text);
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.bfp-current-context {
+  max-width: 100%;
+  color: var(--bfp-text-2);
+  font-size: 11px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+/* ----- Direct floor list (desktop rail, top floor first) ----- */
+.bfp-list {
+  position: relative;
+  flex: 0 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 6px;
+  border-top: 1px solid var(--bfp-border);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--bfp-line) transparent;
+}
+
+.bfp-floor {
+  display: block;
+  flex: none;
+  width: 100%;
+  min-height: 30px;
+  padding: 4px 8px;
+  border: 0;
+  border-left: 3px solid transparent;
+  border-radius: var(--bfp-radius);
+  background: transparent;
+  color: var(--bfp-text-2);
+  font: 500 12px/1.25 var(--bfp-ui);
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.bfp-floor:hover {
+  background: var(--bfp-surface-2);
+  color: var(--bfp-text);
+}
+
+.bfp-floor.is-active {
+  border-left-color: var(--bfp-accent);
+  background: var(--bfp-surface-3);
+  color: var(--bfp-text);
+  font-weight: 650;
+}
+
+/* ----- Native select (mobile bar) ----- */
+.bfp-select-wrap {
+  display: none;
+  min-width: 0;
+}
+
+.bfp-select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--bfp-line);
+  border-radius: var(--bfp-radius);
+  background: var(--bfp-surface-2);
+  color: var(--bfp-text);
+  font: 600 15px/1.2 var(--bfp-ui);
+}
+
+.bfp-select:hover {
+  background: var(--bfp-surface-3);
+}
+
+.bfp-compact-context {
+  display: none;
+  min-width: 0;
+  color: var(--bfp-text-2);
+  font-size: 11.5px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+/* ----- Disabled steps stay focusable (aria-disabled) ----- */
+.bfp [aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: default;
+  pointer-events: none;
+}
+
+/* ----- Focus ----- */
+.bfp button:focus-visible,
+.bfp select:focus-visible {
+  outline: 2px solid var(--bfp-accent);
+  outline-offset: 2px;
+}
+
+.bfp-floor:focus-visible {
+  outline-offset: -2px;
+}
+
+/* ----- Mobile / coarse pointer: compact near-canvas bar from the same DOM ----- */
+@media (max-width: 899px), (pointer: coarse), (max-height: 500px) and (max-width: 950px) {
+  .bfp {
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    width: auto;
+    max-width: none;
+    max-height: calc(100% - 16px);
+    display: grid;
+    grid-template-columns: auto 44px minmax(0, 1fr) 44px;
+    grid-template-areas: 'overview prev select next';
+    align-items: center;
+    gap: 6px;
+    padding: 7px;
+  }
+
+  .bfp-overview {
+    grid-area: overview;
+    width: 44px;
+    min-height: 44px;
+    padding: 0;
+  }
+
+  .bfp-overview-text {
+    display: none;
+  }
+
+  .bfp-elevator {
+    display: contents;
+  }
+
+  .bfp-prev {
+    grid-area: prev;
+    order: 0;
+  }
+
+  .bfp-current {
+    display: none;
+  }
+
+  .bfp-next {
+    grid-area: next;
+    order: 0;
+  }
+
+  .bfp-step {
+    width: 44px;
+    height: 44px;
+  }
+
+  .bfp-chevron {
+    transform: rotate(90deg);
+  }
+
+  .bfp-select-wrap {
+    grid-area: select;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .bfp-select {
+    padding: 6px 4px;
+    font-size: 16px; /* avoids iOS zoom on focus */
+  }
+
+  .bfp-compact-context {
+    display: block;
+    padding: 0 2px;
+  }
+
+  .bfp-list {
+    display: none;
+  }
+}
+
+/* Narrow phones: two-row fallback so the native floor select keeps its full label. */
+@media (max-width: 360px) {
+  .bfp {
+    grid-template-columns: 44px 44px minmax(0, 1fr) 44px;
+    grid-template-areas:
+      'overview prev . next'
+      'select select select select';
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bfp button {
+    transition: none;
+  }
+}
+
+/* ----- Integrated building-page stage layout: picker is a reserved sibling of the canvas -----
+   The host only supplies placement; the canvas gets its own sized wrapper so the scene resizes
+   to the remaining area and never renders underneath the picker or the synthetic stage tag. */
+
+.bld-stage.bld-stage--picker {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+}
+
+.bld-stage--picker .bld-stage-canvas {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: #121211;
+}
+
+.bld-stage--picker .bld-stage-canvas .bld-canvas {
+  width: 100%;
+  height: 100%;
+}
+
+.bld-stage--picker .bld-stage-tag {
+  border-color: #4b463a;
+  background: rgba(21, 21, 19, 0.9);
+  color: #e9b45c;
+}
+
+.bld-stage--picker .bld-stage-rail {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  width: 208px;
+  min-height: 0;
+  border-left: 1px solid #33322e;
+  background: #0f0f0e;
+}
+
+.bld-stage-variant {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 10px 9px;
+  border-bottom: 1px solid #33322e;
+  background: #0f0f0e;
+  color: #f3f1e9;
+  font-family: var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif);
+  color-scheme: dark;
+}
+
+.bld-variant-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.bld-variant-label {
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #a5a299;
+}
+
+.bld-variant-badge {
+  flex: none;
+  padding: 2px 5px;
+  border: 1px solid rgba(233, 180, 92, 0.45);
+  border-radius: 999px;
+  background: rgba(233, 180, 92, 0.1);
+  color: #e9b45c;
+  font-family: var(--font-mono, ui-monospace, Menlo, monospace);
+  font-size: 9px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.bld-variant-select {
+  width: 100%;
+  min-height: 36px;
+  padding: 5px 8px;
+  border: 1px solid #5c5a52;
+  border-radius: 6px;
+  background: #1c1c1a;
+  color: #f3f1e9;
+  font: 600 12.5px/1.25 var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif);
+  cursor: pointer;
+}
+
+.bld-variant-select:hover {
+  border-color: #7a7669;
+  background: #242320;
+}
+
+.bld-variant-select:focus-visible {
+  outline: 2px solid #7cd9bd;
+  outline-offset: 2px;
+}
+
+.bld-variant-note {
+  margin: 0;
+  font-size: 10px;
+  line-height: 1.35;
+  color: #a5a299;
+}
+
+.bld-stage--picker .bld-floor-picker-host {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: transparent;
+  overflow-y: auto;
+}
+
+.bld-stage--picker .bld-floor-picker-host .bfp {
+  --bfp-surface: #0f0f0e;
+  --bfp-surface-2: #1c1c1a;
+  --bfp-surface-3: #242320;
+  --bfp-border: #33322e;
+  --bfp-line: #5c5a52;
+  --bfp-text: #f3f1e9;
+  --bfp-text-2: #c9c6bc;
+  --bfp-text-3: #a5a299;
+  --bfp-accent: #7cd9bd;
+  position: static;
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: none;
+  max-height: none;
+  min-height: 0;
+  padding: 10px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow-y: visible;
+}
+
+/* Mobile / coarse pointer / short landscape: compact toolbar above the canvas, canvas keeps its
+   ~42svh (230px floor) height so the scene stays usable and the picker stays in the first view. */
+@media (max-width: 899px), (pointer: coarse), (max-height: 500px) and (max-width: 950px) {
+  .bld-stage.bld-stage--picker {
+    flex-direction: column;
+    height: auto;
+    min-height: 0;
+  }
+
+  .bld-stage--picker .bld-stage-rail {
+    order: 1;
+    width: auto;
+    border-left: 0;
+    border-bottom: 1px solid #33322e;
+  }
+
+  .bld-stage--picker .bld-stage-canvas {
+    order: 2;
+    flex: none;
+    width: 100%;
+    height: 42dvh;
+    height: 42svh;
+    min-height: 230px;
+  }
+
+  .bld-stage-variant {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-bottom: 0;
+  }
+
+  .bld-stage--picker .bld-stage-tag {
+    top: 4px;
+    bottom: auto;
+    padding: 2px 7px;
+    font-size: 9px;
+    letter-spacing: 0.04em;
+  }
+
+  .bld-stage-variant .bld-variant-row {
+    flex: none;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+  }
+
+  .bld-stage-variant .bld-variant-note {
+    display: none;
+  }
+
+  .bld-variant-select {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 44px;
+    font-size: 16px; /* avoids iOS zoom on focus */
+  }
+
+  .bld-stage--picker .bld-floor-picker-host {
+    overflow-y: visible;
+  }
+
+  .bld-stage--picker .bld-floor-picker-host .bfp {
+    display: grid;
+    grid-template-columns: auto 44px minmax(0, 1fr) 44px;
+    grid-template-areas: 'overview prev select next';
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+    max-height: none;
+    padding: 7px 10px 8px;
+    overflow-y: visible;
+  }
+}
+
+/* Wide coarse-pointer screens (tablets/laptops) keep the stage height and let the canvas flex. */
+@media (pointer: coarse) and (min-width: 900px) and (min-height: 501px) {
+  .bld-stage.bld-stage--picker {
+    height: calc(100dvh - var(--topbar-h));
+  }
+
+  .bld-stage--picker .bld-stage-canvas {
+    flex: 1 1 auto;
+    height: auto;
+  }
+}
+
+/* Very narrow phones: keep the model selector text readable and give the floor select its own row. */
+@media (max-width: 360px) {
+  .bld-stage--picker .bld-stage-variant .bld-variant-label {
+    max-width: 68px;
+    white-space: normal;
+    line-height: 1.15;
+  }
+
+  .bld-stage--picker .bld-floor-picker-host .bfp {
+    grid-template-columns: 44px 44px minmax(0, 1fr) 44px;
+    grid-template-areas:
+      'overview prev . next'
+      'select select select select';
+  }
+}
+
+/* Tower side tree only shows the current floor's rooms; the hint/hidden lists stay hidden. */
+.bld .bld-tree-hint[hidden],
+.bld .bld-rooms[hidden] {
+  display: none !important;
+}
+
+.bld .bld-view-scene {
+  display: none;
+}
+
+@media (max-width: 899px), (pointer: coarse), (max-height: 500px) and (max-width: 950px) {
+  .bld .bld-view-scene {
+    display: inline-flex;
+    align-items: center;
+  }
+}

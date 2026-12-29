@@ -1,6 +1,25 @@
 # Product direction — next iterations after 0.4.0
 
-Design feedback dated 29 December 2026. These are **requested improvements**, not completed features or a deployment claim. The verified 0.4.0 release remains the baseline; walkthroughs should use its current supported routes until changes pass the release gates.
+Design feedback dated 29 December 2026. These are **requested improvements**; the status below
+separates what has shipped from what remains. The historical 0.4.0 release and its Meridian
+House verification remain evidence for that baseline only; walkthroughs should not present
+pre-deployment checks as live verification of a newer build.
+
+## Status after 0.7.0 (2026-12-29, source-described; deployment/live checks pending)
+
+- **Implemented — tower/office:** Aster Tower is the default fictional synthetic high-rise (10
+  floors, 60 rooms, 67 devices, 66 modeled cable links, 4 synthetic fixtures; no real facility
+  plans or telemetry). Meridian House remains selectable. Desktop defaults to the tower overview
+  and compact/coarse layouts to focused L0. A near-canvas elevator-like floor picker provides
+  the current indicator, direct floor choice, previous/next and overview toggle; building
+  search covers overview, floor, room and device. Evidence stays explicit fictional modeled
+  topology, not live observation or causation, and imported logs remain separate.
+- **Implemented — visual language:** the warm graphite/jade shell and flatter tool pages shipped
+  in 0.6.1, with accessible loading/recovery states added in 0.7.0.
+- **Remaining:** post-deployment verification of 0.7.0 version, controls, evidence labels,
+  reduced motion and WebGL recovery at desktop, tablet, portrait and landscape widths; any
+  follow-up art iteration from that review. The room editor is separate ongoing work and is
+  not part of this release. No raw private screenshots belong in the repository.
 
 ## 1. Office visualization: vertical scale and orientation
 

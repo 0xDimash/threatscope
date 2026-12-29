@@ -29,12 +29,12 @@ import {
   type PickDescription,
 } from './buildingData';
 import { mountBuildingDiscovery, type BuildingDiscoveryHandle, type BuildingSearchResult } from './buildingDiscovery';
+import { mountBuildingFloorPicker, type BuildingFloorPickerHandle } from './buildingFloorPicker';
 import { icon } from './icons';
 import { createPointerGestureGuard } from './pointerGesture';
 import {
   asBuildingScene,
   guardBuildingFactory,
-  moduleErrorText,
   type BuildingSceneLike,
   type BuildingSceneOptions,
   type Cleanup,
@@ -88,7 +88,10 @@ function fallbackView(kind: BuildingFallbackKind, detail?: string): HTMLElement 
   );
   wrap.querySelector<HTMLElement>('.page-state-eyebrow')!.textContent = copy.eyebrow;
   wrap.querySelector<HTMLElement>('.page-state-title')!.textContent = copy.title;
-  wrap.querySelector<HTMLElement>('.page-state-body')!.textContent = copy.body;
+  wrap.querySelector<HTMLElement>('.page-state-body')!.textContent =
+    kind === 'missing'
+      ? 'The building scene module is not part of this build yet, so the interactive synthetic office is not shown. No telemetry or room data is loaded here.'
+      : copy.body;
   wrap.querySelector<HTMLElement>('.page-state-note')!.textContent = copy.note;
   wrap.querySelector<HTMLElement>('.page-state-source')!.textContent = copy.source;
   const detailEl = wrap.querySelector<HTMLElement>('.page-state-detail');
@@ -113,7 +116,7 @@ export function mountBuildingPage(page: HTMLElement, options: BuildingPageOption
       return;
     }
     if (loaded.status === 'error') {
-      page.replaceChildren(fallbackView('load-error', moduleErrorText(loaded.error)));
+      page.replaceChildren(fallbackView('load-error'));
       return;
     }
     const factory = guardBuildingFactory(loaded.module);
@@ -125,7 +128,7 @@ export function mountBuildingPage(page: HTMLElement, options: BuildingPageOption
       sceneCleanup = startBuilding(page, factory, options, () => disposed);
     } catch (error) {
       // A factory/start failure is a 3D rendering failure, never "module not available".
-      page.replaceChildren(fallbackView('render-error', moduleErrorText(error)));
+      page.replaceChildren(fallbackView('render-error'));
       sceneCleanup = () => {};
     }
   })();
@@ -140,6 +143,32 @@ export function mountBuildingPage(page: HTMLElement, options: BuildingPageOption
   };
 }
 
+type BuildingVariant = NonNullable<BuildingSceneOptions['variant']>;
+
+const VARIANT_COPY: Record<BuildingVariant, { name: string }> = {
+  tower: { name: 'Aster Tower' },
+  meridian: { name: 'Meridian House' },
+};
+
+/** Compact/coarse layouts start the tower on its ground floor instead of the full silhouette. */
+function startsFocused(): boolean {
+  try {
+    return window.matchMedia('(max-width: 900px), (pointer: coarse)').matches;
+  } catch {
+    return false;
+  }
+}
+
+/** Explicitly release a discarded building canvas's WebGL context (never the reused room canvas). */
+function releaseDiscardedCanvas(target: HTMLCanvasElement): void {
+  try {
+    const ctx = (target.getContext('webgl2') ?? target.getContext('webgl')) as WebGL2RenderingContext | WebGLRenderingContext | null;
+    if (ctx && !ctx.isContextLost()) ctx.getExtension('WEBGL_lose_context')?.loseContext();
+  } catch {
+    /* context release is best-effort */
+  }
+}
+
 function startBuilding(
   page: HTMLElement,
   factory: NonNullable<ReturnType<typeof guardBuildingFactory>>,
@@ -148,13 +177,17 @@ function startBuilding(
 ): Cleanup {
   const abort = new AbortController();
   const signal = abort.signal;
-  let scene: BuildingSceneLike | null = null;
+  let sceneRef: BuildingSceneLike | null = null;
+  let sceneAbort: AbortController | null = null;
+  let sceneGeneration = 0;
+  let selectedVariant: BuildingVariant = 'tower';
   let model: BuildingModel = { floors: [] };
   let events: unknown[] = [];
   let currentView: BuildingView = { kind: 'building' };
   let activeEvent: number | null = null;
-  let selectedPick: PickDescription | null = null;
   let discovery: BuildingDiscoveryHandle | null = null;
+  let floorPicker: BuildingFloorPickerHandle | null = null;
+  let canvas: HTMLCanvasElement | null = null;
 
   page.innerHTML = `
     <div class="bld">
@@ -162,6 +195,7 @@ function startBuilding(
         <div class="bld-intro">
           <p class="bld-eyebrow">Synthetic demonstration</p>
           <h2 class="bld-heading">Office building</h2>
+          <p class="bld-note" id="bld-model-label">Aster Tower · 10 floors · fictional synthetic demo</p>
           <p class="bld-note">Explore a simulated office with fixture events. Nothing here comes from the backend, the room workspace or a live feed.</p>
           <p class="bld-callout" role="note">${icon('info', 15)}<span>Synthetic fixture · not live telemetry. Events are demo data from the building module.</span></p>
         </div>
@@ -187,72 +221,51 @@ function startBuilding(
           </div>
           <div class="bld-events" id="bld-events"></div>
           <button type="button" class="bld-clear" id="bld-clear-evidence" hidden>Clear evidence</button>
+          <button type="button" class="bld-clear bld-view-scene" id="bld-view-scene">View scene</button>
         </section>
       </aside>
-      <div class="bld-stage">
-        <canvas id="building-canvas" class="bld-canvas" role="img" aria-label="3D office building demonstration"></canvas>
-        <div class="bld-stage-tag" aria-hidden="true">Synthetic office · demo fixtures</div>
+      <div class="bld-stage bld-stage--picker">
+        <div class="bld-stage-canvas">
+          <canvas id="building-canvas" class="bld-canvas" role="img" aria-label="3D synthetic office building demonstration"></canvas>
+          <div class="bld-stage-tag" aria-hidden="true">Synthetic Aster Tower · demo fixtures</div>
+        </div>
+        <div class="bld-stage-rail">
+          <div class="bld-stage-variant">
+            <div class="bld-variant-row">
+              <label class="bld-variant-label" for="bld-model-select">Synthetic model</label>
+              <span class="bld-variant-badge">Fictional</span>
+            </div>
+            <select id="bld-model-select" class="bld-variant-select" aria-describedby="bld-variant-note">
+              <option value="tower">Aster Tower · 10 floors</option>
+              <option value="meridian">Meridian House · 3 floors</option>
+            </select>
+            <p class="bld-variant-note" id="bld-variant-note">Fictional synthetic demo models · not a real building</p>
+          </div>
+          <div id="bld-floor-picker" class="bld-floor-picker-host"></div>
+        </div>
       </div>
     </div>
   `;
 
-  const canvas = page.querySelector<HTMLCanvasElement>('#building-canvas')!;
   const statusEl = page.querySelector<HTMLElement>('#bld-status')!;
   const viewCurrent = page.querySelector<HTMLElement>('#bld-view-current')!;
   const treeEl = page.querySelector<HTMLElement>('#bld-tree')!;
   const eventsEl = page.querySelector<HTMLElement>('#bld-events')!;
   const eventsCount = page.querySelector<HTMLElement>('#bld-evidence-count')!;
   const clearBtn = page.querySelector<HTMLButtonElement>('#bld-clear-evidence')!;
+  const viewSceneBtn = page.querySelector<HTMLButtonElement>('#bld-view-scene')!;
   const pickEl = page.querySelector<HTMLElement>('#bld-pick')!;
+  const modelLabel = page.querySelector<HTMLElement>('#bld-model-label')!;
+  const stageTag = page.querySelector<HTMLElement>('.bld-stage-tag')!;
+  const modelSelect = page.querySelector<HTMLSelectElement>('#bld-model-select')!;
+  const discoveryHost = page.querySelector<HTMLElement>('#bld-discovery');
+  const floorPickerHost = page.querySelector<HTMLElement>('#bld-floor-picker');
 
   function announce(text: string): void {
     statusEl.textContent = text;
   }
 
-  let sceneRef: BuildingSceneLike | null = null;
   const settings = options.getSettings();
-  const sceneOptions: BuildingSceneOptions = {
-    bloom: settings.bloom,
-    labels: settings.labels,
-    onViewChange(view: unknown): void {
-      if (isDisposed()) return;
-      const parsed = parseBuildingView(view);
-      if (!parsed) return;
-      currentView = parsed;
-      paintView();
-    },
-  };
-  const created = factory(canvas, sceneOptions);
-  scene = asBuildingScene(created);
-  if (!scene) {
-    try {
-      created.dispose?.();
-    } catch {
-      /* ignore */
-    }
-    throw new Error('The building scene module did not return a usable scene.');
-  }
-  sceneRef = scene;
-  try {
-    scene.start?.();
-  } catch (error) {
-    try {
-      scene.dispose?.();
-    } catch {
-      /* ignore */
-    }
-    sceneRef = null;
-    throw error;
-  }
-  // Some scene implementations resize on start; one deferred resize covers layout after mount.
-  requestAnimationFrame(() => {
-    if (!isDisposed()) sceneRef?.resize?.();
-  });
-
-  model = parseBuildingModel(scene.getModel?.());
-  const rawEvents = scene.getDemoEvents?.();
-  events = demoEventsFrom(rawEvents);
-  currentView = parseBuildingView(scene.getView?.()) ?? { kind: 'building' };
 
   function paintView(): void {
     viewCurrent.textContent = viewLabel(currentView, model);
@@ -262,7 +275,20 @@ function startBuilding(
       button.classList.toggle('is-active', active);
       button.setAttribute('aria-pressed', String(active));
     });
+    // Tower variant collapses room lists to the current floor so the sidebar stays short.
+    // Only visibility toggles here, so keyboard focus on a floor button is never rebuilt away.
+    const collapseRooms = selectedVariant === 'tower';
+    const hint = treeEl.querySelector<HTMLElement>('.bld-tree-hint');
+    if (hint) hint.hidden = !(collapseRooms && currentView.kind === 'building');
+    if (collapseRooms) {
+      const activeFloorId = currentView.kind === 'building' ? null : currentView.floorId;
+      treeEl.querySelectorAll<HTMLElement>('.bld-floor').forEach((group) => {
+        const rooms = group.querySelector<HTMLElement>('.bld-rooms');
+        if (rooms) rooms.hidden = group.dataset.floorId !== activeFloorId;
+      });
+    }
     discovery?.refreshView();
+    floorPicker?.refreshView();
   }
 
   function changeView(view: BuildingView): boolean {
@@ -344,15 +370,24 @@ function startBuilding(
   function renderTree(): void {
     treeEl.replaceChildren();
     treeEl.append(viewButton({ kind: 'building' }, 'Whole building', countLabel(model.floors.length, 'floor', 'floors'), 'is-root'));
+    const collapseRooms = selectedVariant === 'tower';
+    if (collapseRooms) {
+      const hint = document.createElement('p');
+      hint.className = 'bld-empty bld-tree-hint';
+      hint.textContent = 'Choose a floor to see its rooms.';
+      treeEl.append(hint);
+    }
     for (const floor of model.floors) {
       const group = document.createElement('div');
       group.className = 'bld-floor';
+      group.dataset.floorId = floor.id;
       group.append(
         viewButton({ kind: 'floor', floorId: floor.id }, floor.name, countLabel(floorDeviceCount(floor), 'device', 'devices'), 'is-floor'),
       );
       if (floor.rooms.length) {
         const list = document.createElement('div');
         list.className = 'bld-rooms';
+        if (collapseRooms) list.hidden = true;
         for (const room of floor.rooms) {
           list.append(
             viewButton(
@@ -455,7 +490,7 @@ function startBuilding(
     try {
       result = sceneRef.showEvidence(raw);
     } catch (error) {
-      announce(`Could not show the synthetic event: ${moduleErrorText(error)}`);
+      announce('Could not show the synthetic event in this scene.');
       return;
     }
     const outcome = describeEvidenceResult(result);
@@ -485,9 +520,14 @@ function startBuilding(
   }
 
   clearBtn.addEventListener('click', clearEvidence, { signal });
+  viewSceneBtn.addEventListener('click', () => {
+    const smooth = typeof window.matchMedia === 'function' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    page.scrollTo({ top: 0, behavior: smooth ? 'smooth' : 'auto' });
+    canvas?.focus({ preventScroll: true });
+    announce(`Viewing ${VARIANT_COPY[selectedVariant].name} scene.`);
+  }, { signal });
 
   function paintPick(desc: PickDescription | null): void {
-    selectedPick = desc;
     pickEl.replaceChildren();
     pickEl.classList.toggle('has-value', Boolean(desc));
     if (!desc) {
@@ -507,55 +547,66 @@ function startBuilding(
   }
 
   // Click (not drag) picks a target using the same 6 px gesture guard as the room canvas.
-  const gestures = createPointerGestureGuard();
-  canvas.addEventListener('pointerdown', (event) => gestures.pointerDown(event), { signal });
-  canvas.addEventListener('pointerup', (event) => gestures.pointerUp(event), { signal });
-  canvas.addEventListener('pointercancel', () => gestures.pointerCancel(), { signal });
-  canvas.addEventListener('click', (event) => {
-    if (!gestures.shouldPick()) return;
-    if (typeof sceneRef?.pickTarget !== 'function') {
-      announce('Scene picking is not available from this scene build.');
-      return;
-    }
-    let raw: unknown;
-    try {
-      raw = sceneRef.pickTarget(event.clientX, event.clientY);
-    } catch {
-      raw = null;
-    }
-    const pick = parsePick(raw);
-    if (!pick) {
-      paintPick(null);
-      announce('No floor, room or device at that point.');
-      return;
-    }
-    const desc = describePick(pick, model);
-    paintPick(desc);
-    announce(`Selected ${desc.kindLabel.toLowerCase()}: ${desc.title}${desc.context ? ` · ${desc.context}` : ''}.`);
-  }, { signal });
-
-  renderTree();
-  renderEvents();
-  paintPick(selectedPick);
-
-  const discoveryHost = page.querySelector<HTMLElement>('#bld-discovery');
-  if (discoveryHost) {
-    discovery = mountBuildingDiscovery(discoveryHost, {
-      model,
-      getView: () => currentView,
-      onActivate: activateEntry,
-    });
+  // Bound per canvas so a model switch discards the old canvas and its listeners together.
+  function bindCanvasControls(targetCanvas: HTMLCanvasElement, controlSignal: AbortSignal): void {
+    const gestures = createPointerGestureGuard();
+    targetCanvas.addEventListener('pointerdown', (event) => gestures.pointerDown(event), { signal: controlSignal });
+    targetCanvas.addEventListener('pointerup', (event) => gestures.pointerUp(event), { signal: controlSignal });
+    targetCanvas.addEventListener('pointercancel', () => gestures.pointerCancel(), { signal: controlSignal });
+    targetCanvas.addEventListener('click', (event) => {
+      if (!gestures.shouldPick()) return;
+      if (typeof sceneRef?.pickTarget !== 'function') {
+        announce('Scene picking is not available from this scene build.');
+        return;
+      }
+      let raw: unknown;
+      try {
+        raw = sceneRef.pickTarget(event.clientX, event.clientY);
+      } catch {
+        raw = null;
+      }
+      const pick = parsePick(raw);
+      if (!pick) {
+        paintPick(null);
+        announce('No floor, room or device at that point.');
+        return;
+      }
+      const desc = describePick(pick, model);
+      paintPick(desc);
+      announce(`Selected ${desc.kindLabel.toLowerCase()}: ${desc.title}${desc.context ? ` · ${desc.context}` : ''}.`);
+    }, { signal: controlSignal });
   }
-  announce('Synthetic office ready. Demo fixtures only.');
 
-  // Track the scene on the outer handle so dispose always reaches it, even before any event.
-  (page as HTMLElement & { __bldScene?: BuildingSceneLike }).__bldScene = scene;
+  function updateModelChrome(variant: BuildingVariant, parsed: BuildingModel): void {
+    const copy = VARIANT_COPY[variant];
+    const fallbackFloors = variant === 'tower' ? 10 : 3;
+    const floorCount = parsed.floors.length || fallbackFloors;
+    const floors = `${floorCount} ${floorCount === 1 ? 'floor' : 'floors'}`;
+    modelSelect.value = variant;
+    modelLabel.textContent = `${copy.name} · ${floors} · fictional synthetic demo`;
+    stageTag.textContent = `Synthetic ${copy.name} · demo fixtures`;
+    canvas?.setAttribute('aria-label', `3D synthetic ${copy.name} office building demonstration`);
+  }
 
-  return () => {
-    discovery?.();
+  function teardownScene(): void {
+    sceneGeneration += 1;
+    try {
+      floorPicker?.();
+    } catch {
+      /* ignore cleanup failure */
+    }
+    floorPicker = null;
+    try {
+      discovery?.();
+    } catch {
+      /* ignore cleanup failure */
+    }
     discovery = null;
-    abort.abort();
-    const target = sceneRef ?? (page as HTMLElement & { __bldScene?: BuildingSceneLike }).__bldScene ?? null;
+    sceneAbort?.abort();
+    sceneAbort = null;
+    const target = sceneRef;
+    sceneRef = null;
+    delete (page as HTMLElement & { __bldScene?: BuildingSceneLike }).__bldScene;
     if (target) {
       try {
         target.stop?.();
@@ -568,7 +619,141 @@ function startBuilding(
         /* ignore */
       }
     }
-    sceneRef = null;
-    delete (page as HTMLElement & { __bldScene?: BuildingSceneLike }).__bldScene;
+    if (canvas) {
+      releaseDiscardedCanvas(canvas);
+      canvas = null;
+    }
+    activeEvent = null;
+    events = [];
+    model = { floors: [] };
+    currentView = { kind: 'building' };
+    treeEl.replaceChildren();
+    eventsEl.replaceChildren();
+    eventsCount.textContent = '';
+    clearBtn.hidden = true;
+    paintPick(null);
+    viewCurrent.textContent = 'Whole building';
+  }
+
+  function buildSceneFor(variant: BuildingVariant): void {
+    selectedVariant = variant;
+    const generation = ++sceneGeneration;
+    const freshCanvas = document.createElement('canvas');
+    freshCanvas.id = 'building-canvas';
+    freshCanvas.className = 'bld-canvas';
+    freshCanvas.setAttribute('role', 'img');
+    freshCanvas.setAttribute('aria-label', `3D synthetic ${VARIANT_COPY[variant].name} office building demonstration`);
+    const oldCanvas = page.querySelector<HTMLCanvasElement>('#building-canvas');
+    if (oldCanvas) oldCanvas.replaceWith(freshCanvas);
+    else page.querySelector<HTMLElement>('.bld-stage-canvas')?.prepend(freshCanvas);
+    canvas = freshCanvas;
+    const canvasAbort = new AbortController();
+    sceneAbort = canvasAbort;
+    bindCanvasControls(freshCanvas, canvasAbort.signal);
+    const sceneOptions: BuildingSceneOptions = {
+      bloom: settings.bloom,
+      labels: settings.labels,
+      variant,
+      startFocusedFloor: variant === 'tower' && startsFocused(),
+      onViewChange(view: unknown): void {
+        if (isDisposed() || generation !== sceneGeneration) return;
+        const parsed = parseBuildingView(view);
+        if (!parsed) return;
+        currentView = parsed;
+        paintView();
+      },
+    };
+    const created = factory(freshCanvas, sceneOptions);
+    const nextScene = asBuildingScene(created);
+    if (!nextScene) {
+      try {
+        created.dispose?.();
+      } catch {
+        /* ignore */
+      }
+      throw new Error('The building scene module did not return a usable scene.');
+    }
+    sceneRef = nextScene;
+    try {
+      nextScene.start?.();
+    } catch (error) {
+      try {
+        nextScene.dispose?.();
+      } catch {
+        /* ignore */
+      }
+      sceneRef = null;
+      throw error;
+    }
+    (page as HTMLElement & { __bldScene?: BuildingSceneLike }).__bldScene = nextScene;
+    model = parseBuildingModel(nextScene.getModel?.());
+    events = demoEventsFrom(nextScene.getDemoEvents?.());
+    currentView = parseBuildingView(nextScene.getView?.()) ?? { kind: 'building' };
+    activeEvent = null;
+    updateModelChrome(variant, model);
+    renderTree();
+    renderEvents();
+    paintPick(null);
+    if (discoveryHost) {
+      discovery = mountBuildingDiscovery(discoveryHost, {
+        model,
+        getView: () => currentView,
+        onActivate: activateEntry,
+      });
+    }
+    if (floorPickerHost) {
+      floorPicker = mountBuildingFloorPicker(floorPickerHost, {
+        model,
+        getView: () => currentView,
+        onActivate: changeView,
+      });
+    }
+    paintView();
+    announce(
+      `Synthetic office ready: ${VARIANT_COPY[variant].name} · ${countLabel(model.floors.length, 'floor', 'floors')} · fictional synthetic fixtures only.`,
+    );
+    // Some scene implementations resize on start; one deferred resize covers layout after mount.
+    requestAnimationFrame(() => {
+      if (!isDisposed() && generation === sceneGeneration && sceneRef === nextScene) sceneRef?.resize?.();
+    });
+  }
+
+  function showRenderError(): void {
+    abort.abort();
+    page.replaceChildren(fallbackView('render-error'));
+  }
+
+  modelSelect.addEventListener(
+    'change',
+    () => {
+      if (isDisposed()) return;
+      const value = modelSelect.value;
+      if (value !== 'tower' && value !== 'meridian') {
+        modelSelect.value = selectedVariant;
+        return;
+      }
+      if (value === selectedVariant && sceneRef) return;
+      teardownScene();
+      try {
+        buildSceneFor(value);
+      } catch (error) {
+        teardownScene();
+        showRenderError();
+      }
+    },
+    { signal },
+  );
+
+  try {
+    buildSceneFor('tower');
+  } catch (error) {
+    teardownScene();
+    abort.abort();
+    throw error;
+  }
+
+  return () => {
+    abort.abort();
+    teardownScene();
   };
 }

@@ -1,0 +1,41 @@
+/* Narrow route-state styles for room and optional-page loading/recovery views.
+   Loaded before mobile.css; no animations, spinners or fake progress. */
+
+.route-state-card {
+  width: min(560px, 100%);
+}
+
+.route-state .page-state-body[role='status'] {
+  color: var(--text);
+}
+
+.route-state-actions {
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
+.route-state-actions .btn-solid,
+.route-state-actions .btn-ghost {
+  text-decoration: none;
+}
+
+@media (max-width: 899px), (max-height: 500px) and (max-width: 950px) {
+  .route-state-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .route-state-actions .btn-solid,
+  .route-state-actions .btn-ghost {
+    width: 100%;
+    min-height: var(--tap);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-state,
+  .route-state * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

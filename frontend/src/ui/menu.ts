@@ -326,7 +326,7 @@ export function renderMenu(root: HTMLElement, callbacks: MenuCallbacks, options:
     <ul class="wk-notes">
       <li><strong>Rooms</strong><span>Backend state, events and risk scores. When the backend is unreachable the offline mock is marked and no risk scores are invented.</span></li>
       <li><strong>Building</strong><span>Synthetic office demonstration with fixture events. Not live telemetry, and never mixed with room data.</span></li>
-      <li><strong>Logs &amp; AI</strong><span>Separate module pages. When a module is not part of this build, the page says so instead of showing a placeholder.</span></li>
+      <li><strong>Logs &amp; AI</strong><span>Logs previews local files and redacted counts in this browser; contents are not sent. AI guides external skills and MCP setup; it does not run AI in the browser.</span></li>
     </ul>
   `;
 

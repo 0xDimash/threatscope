@@ -26,8 +26,8 @@ Each version has the same four headings, and a heading is left out when it is em
 
 1. Rename the `Unreleased` heading to the new version and date, and open a fresh `Unreleased` above it.
 2. Set the same number in `frontend/package.json`, `backend/pyproject.toml` and the `version=` in
-   `backend/app/main.py`. All three say `0.6.1`.
-3. Tag the merge commit: `git tag -a v0.6.1 -m "0.6.1" <commit> && git push origin v0.6.1`.
+   `backend/app/main.py`. All three say `0.7.0`.
+3. Tag the merge commit: `git tag -a v0.7.0 -m "0.7.0" <commit> && git push origin v0.7.0`.
 
 Versions 0.1.0 to 0.3.0 below were assigned afterwards, one per sprint. They are not git tags yet;
 earlier headings give the commit to tag. 0.4.0 and later are tagged normally on their merge
@@ -36,6 +36,51 @@ commits after merge, not retroactively assigned.
 ---
 
 ## Unreleased
+
+---
+
+## 0.7.0 — 2026-12-29
+
+**Aster Tower high-rise and resilient loading**
+
+### Added
+
+- **Fictional Aster Tower high-rise.** The synthetic office now defaults to an explicitly
+  fictional ten-floor tower with 60 rooms, 67 devices, 66 modeled cable links and four synthetic
+  fixtures. It is not a real facility, floor plan or telemetry source; no real facility plans or
+  telemetry are used.
+- **Meridian House remains selectable.** The original three-floor synthetic office is still
+  available from the synthetic model selector instead of replacing it.
+- **Near-canvas floor navigation.** An elevator-like floor picker beside the scene shows the
+  current floor/room, direct floor choices, previous/next controls and an overview toggle, with
+  keyboard access and screen-reader labels. Desktop starts at the tower overview; compact and
+  coarse-pointer layouts start focused on L0.
+- **Building search across overview, floor, room and device.** Search covers floors, rooms and
+  devices in the active model, with type/floor filters, keyboard result navigation and device
+  focus.
+- **Accessible loading and recovery for deferred views.** Deferred Room, room UI, Logs and AI
+  loads show explicit loading states with **Back to workspace** and **Escape**; leaving prevents late
+  loads from mounting. Missing, download-failed, invalid and mount-failed modules get distinct recovery
+  copy.
+
+### Changed
+
+- **Synthetic evidence boundaries remain explicit.** Tower and Meridian evidence paths are
+  labeled as fictional modeled topology, not live observation or proof of causation. Imported
+  logs remain separate local previews and do not establish physical incident movement.
+- **Concise, truthful Logs and AI copy.** Workspace and page descriptions state that Logs only
+  previews local files and redacted counts without sending them, and AI is a guide to external
+  skills and MCP setup rather than an in-browser AI service.
+- **Product guide and direction updated.** `docs/design/product-workflow-guide.md` distinguishes
+  the 0.7 Aster Tower default from the historical 0.4 Meridian House verification, and
+  `docs/design/product-direction-20261229.md` records implemented and remaining work.
+
+### Fixed
+
+- **Distinct failure states instead of a generic blank page.** Room download failure, missing
+  WebGL and 3D scene-start failure now show different recovery messages and actions, without
+  leaking raw errors; Logs and AI loading failures likewise distinguish download from startup
+  problems.
 
 ---
 
