@@ -26,6 +26,7 @@ import { disposeMenuGuide, renderMenu } from './ui/menu';
 import { openSpaceEditor } from './ui/newSpace';
 import { showNotice, showNoticeOnce } from './ui/notice';
 import { disposeRouteDialogs } from './ui/dom';
+import { collectOwnedPages, createRequestGeneration } from './ui/exportLifecycle';
 import { connection, mountConnectionBanner } from './ui/connection';
 import { describeStatus } from './ui/apiMessages';
 import { findSpace, loadSpaces, type SpaceDef } from './ui/spaces';
@@ -88,6 +89,34 @@ let activeHud: HudApi | null = null;
 let activeSpaceId: string | null = null;
 let activeSpace: SpaceDef | null = null;
 let activeRisk = new Map<string, SpaceRiskComponent>();
+const inventoryRequests = createRequestGeneration();
+const riskRequests = createRequestGeneration();
+const stateRequests = createRequestGeneration();
+let replayGeneration = 0;
+
+interface RoomOwnership {
+  routeSeq: number;
+  roomToken: number;
+  spaceId: string;
+  hud: HudApi;
+  timeline: TimelineApi | null;
+}
+
+function currentRoomOwnership(): RoomOwnership | null {
+  const hud = activeHud;
+  const spaceId = activeSpaceId;
+  if (!hud || !spaceId || currentRoute?.name !== 'space' || currentRoute.id !== spaceId) return null;
+  return { routeSeq, roomToken: openSpaceSeq, spaceId, hud, timeline: activeTimeline };
+}
+
+function ownsRoom(owner: RoomOwnership): boolean {
+  return routeSeq === owner.routeSeq &&
+    openSpaceSeq === owner.roomToken &&
+    activeSpaceId === owner.spaceId &&
+    activeHud === owner.hud &&
+    activeTimeline === owner.timeline &&
+    currentRoute?.name === 'space' && currentRoute.id === owner.spaceId;
+}
 
 /** One component's entry from `/api/spaces/{id}/risk` as the detail card's RiskState. */
 function riskStateFor(entry: SpaceRiskComponent | undefined): RiskState | null {
@@ -103,20 +132,24 @@ function riskStateFor(entry: SpaceRiskComponent | undefined): RiskState | null {
 }
 
 /** The backend is the only source of risk; no locally invented numbers. */
-async function refreshActiveRisk(): Promise<void> {
-  const spaceId = activeSpaceId;
-  if (!spaceId) return;
+async function refreshActiveRisk(): Promise<boolean> {
+  const owner = currentRoomOwnership();
+  if (!owner) return false;
+  const request = riskRequests.next();
   try {
-    const response = await getSpaceRisk(spaceId);
-    if (activeSpaceId !== spaceId) return;
+    const response = await getSpaceRisk(owner.spaceId);
+    if (!riskRequests.isCurrent(request) || !ownsRoom(owner)) return false;
     activeRisk = new Map(response.components.map((component) => [component.id, component]));
+    return true;
   } catch (error) {
+    if (!riskRequests.isCurrent(request) || !ownsRoom(owner)) return false;
     if (error instanceof ApiError && error.status === 404) {
       showNotice('This space no longer exists on the server. It may have been deleted elsewhere.');
     } else if (error instanceof ApiError) {
       // The server answered with an error: the numbers on screen may be stale. No answer at all is the banner's job.
       showNoticeOnce('risk', `${describeStatus(error.status, error.message, 'load risk scores')} Risk numbers may be out of date.`);
     }
+    return false;
   }
 }
 
@@ -128,16 +161,32 @@ let replayEvents: readonly SecurityEvent[] | null = null;
 
 /** Works offline too: the mock inventory names a few devices, and events simply get no CVE label. */
 async function refreshInventory(): Promise<void> {
+  const owner = currentRoomOwnership();
+  if (!owner) return;
+  const request = inventoryRequests.next();
   const [assets, vulnerabilities] = await Promise.allSettled([fetchInventory(), fetchVulnerabilities()]);
+  if (!inventoryRequests.isCurrent(request) || !ownsRoom(owner)) return;
   if (assets.status === 'fulfilled') {
     inventory = assets.value;
-    activeHud?.setInventory(inventory.assets);
-    activeTimeline?.setInventory(inventory.assets);
+    owner.hud.setInventory(inventory.assets);
+    owner.timeline?.setInventory(inventory.assets);
   }
   if (vulnerabilities.status === 'fulfilled') {
     exposure = new Map(vulnerabilities.value.map((device) => [device.asset_id, device]));
-    activeHud?.setExposure(exposure);
+    owner.hud.setExposure(exposure);
   }
+}
+
+function refreshRoomState(hud: HudApi): void {
+  const owner = currentRoomOwnership();
+  if (!owner || owner.hud !== hud) return;
+  const request = stateRequests.next();
+  fetchState()
+    .then((state) => {
+      if (!stateRequests.isCurrent(request) || !ownsRoom(owner)) return;
+      if (activeReplay?.isLive() !== false) hud.setState(state);
+    })
+    .catch(() => {});
 }
 
 function openDevice(assetId: string, onChanged?: () => void, ws?: RoomWorkspaceModule): void {
@@ -194,35 +243,72 @@ function openMap(options: { event?: SecurityEvent; assetId?: string } = {}, ws?:
 
 const EXPORT_LIMIT = 10_000;
 
+interface ExportOwnership extends RoomOwnership {
+  replay: ReplayUi | null;
+  replayToken: number;
+  live: boolean;
+  replayEvents: readonly SecurityEvent[] | null;
+}
+
+function captureExportOwnership(): ExportOwnership | null {
+  const room = currentRoomOwnership();
+  if (!room) return null;
+  return {
+    ...room,
+    replay: activeReplay,
+    replayToken: replayGeneration,
+    live: replayEvents === null,
+    replayEvents,
+  };
+}
+
+function ownsExport(owner: ExportOwnership): boolean {
+  return ownsRoom(owner) &&
+    activeReplay === owner.replay &&
+    replayGeneration === owner.replayToken &&
+    (replayEvents === null) === owner.live &&
+    replayEvents === owner.replayEvents;
+}
+
 /** Live: every stored event. Replay: the loaded recording. Both keep the severity filter. */
 async function exportEvents(format: 'csv' | 'json'): Promise<void> {
-  const hud = activeHud;
-  if (!hud) return;
+  const owner = captureExportOwnership();
+  if (!owner) return;
+  const { events: onScreen, severities } = owner.hud.shown();
   const ws = await loadRoomWorkspace();
-  if (activeHud !== hud) return;
-  const { events: onScreen, severities } = hud.shown();
-  let events: readonly SecurityEvent[] = replayEvents ?? [];
+  if (!ownsExport(owner)) return;
+  let events: readonly SecurityEvent[] = owner.replayEvents ?? [];
   let note = '';
-  if (!replayEvents) {
+  if (owner.live) {
     try {
-      const stored = await ws.collectPages((cursor) => fetchEvents({ limit: 500, cursor }), EXPORT_LIMIT);
+      const stored = await collectOwnedPages(
+        (cursor) => fetchEvents({ limit: 500, cursor }),
+        EXPORT_LIMIT,
+        () => ownsExport(owner),
+      );
+      if (!stored || !ownsExport(owner)) return;
       events = stored.events;
       if (stored.truncated) note = ` Only the newest ${events.length} events were read.`;
     } catch {
+      if (!ownsExport(owner)) return;
       events = onScreen;
       note = ' The server could not be reached, so these are only the events on screen.';
     }
   }
+  if (!ownsExport(owner)) return;
   const chosen = events.filter((event) => severities.has(severityBucket(event.severity)));
   if (chosen.length === 0) {
+    if (!ownsExport(owner)) return;
     showNotice(`No events to export.${note}`);
     return;
   }
   const body = format === 'csv'
     ? ws.eventsToCsv(chosen, indexAssets(inventory.assets), exposure)
     : `${JSON.stringify(chosen, null, 2)}\n`;
-  const fileName = ws.figureFileName(activeSpaceId ?? 'space', 'events', format);
+  const fileName = ws.figureFileName(owner.spaceId, 'events', format);
+  if (!ownsExport(owner)) return;
   ws.downloadBlob(new Blob([body], { type: format === 'csv' ? 'text/csv' : 'application/json' }), fileName);
+  if (!ownsExport(owner)) return;
   showNotice(`Saved ${chosen.length} events to ${fileName}.${note}`);
 }
 
@@ -483,11 +569,7 @@ async function openSpace(spaceId: string): Promise<void> {
 
       // Initial state from the backend.
       // A replay opened from the URL can win the race; its own counters must not be overwritten.
-      fetchState()
-        .then((st) => {
-          if (activeReplay?.isLive() !== false) hud.setState(st);
-        })
-        .catch(() => {});
+      refreshRoomState(hud);
       void refreshActiveRisk();
       // Names for the detail card and event rows; the HUD works without it (offline / mock).
       void refreshInventory();
@@ -513,10 +595,14 @@ async function openSpace(spaceId: string): Promise<void> {
         },
         setClock: (clock) => hud.setClock(clock),
         restoreLive(): void {
-          fetchState().then((st) => hud.setState(st)).catch(() => {});
+          refreshRoomState(hud);
+        },
+        onMode(): void {
+          replayGeneration += 1;
         },
         onLoad(loaded): void {
           replayEvents = loaded?.events ?? null;
+          replayGeneration += 1;
           timeline.setEvents(loaded);
         },
         onProgress: (progress) => timeline.setProgress(progress),
@@ -558,19 +644,26 @@ async function openSpace(spaceId: string): Promise<void> {
       // Bound devices read risk from `/api/spaces/{id}/risk`; unbound ones say so.
       hudHost.addEventListener('hud:select', (e: any) => {
         const assetId = e.detail as string;
+        const owner = currentRoomOwnership();
+        if (!owner) return;
         const component = activeSpace?.components?.find((candidate) => candidate.asset_id === assetId);
         timeline.setAssetFilter(assetId);
         scene.focusAsset(deviceForAsset(assetId) ?? assetId);
         if (component) {
           hud.selectAsset(assetId, riskStateFor(activeRisk.get(component.id)), true);
-          void refreshActiveRisk().then(() =>
-            hud.selectAsset(assetId, riskStateFor(activeRisk.get(component.id)), true),
-          );
+          void refreshActiveRisk().then((applied) => {
+            if (applied && ownsRoom(owner)) {
+              hud.selectAsset(assetId, riskStateFor(activeRisk.get(component.id)), true);
+            }
+          });
           return;
         }
         fetchAssetRisk(assetId)
-          .then((risk) => hud.selectAsset(assetId, risk, true))
+          .then((risk) => {
+            if (ownsRoom(owner)) hud.selectAsset(assetId, risk, true);
+          })
           .catch((error) => {
+            if (!ownsRoom(owner)) return;
             if (error instanceof ApiError) {
               showNoticeOnce('asset-risk', describeStatus(error.status, error.message, 'load this asset’s risk'), 10_000);
             }
@@ -790,25 +883,28 @@ canvas.addEventListener('click', (event: MouseEvent) => {
   if (!roomGestures.shouldPick()) return;
   const id = active.pick(event.clientX, event.clientY);
   if (!id) return;
-  const spaceId = activeSpaceId;
+  const owner = currentRoomOwnership();
+  if (!owner) return;
   const component = activeSpace?.components?.find((candidate) => candidate.id === id);
   active.focusAsset(id);
   if (!component) {
-    activeHud?.selectAsset(id, null, null);
+    owner.hud.selectAsset(id, null, null);
     return;
   }
   if (component.asset_id === null) {
-    activeHud?.selectAsset(id, null, false);
+    owner.hud.selectAsset(id, null, false);
     return;
   }
   const assetId = component.asset_id;
-  activeTimeline?.setAssetFilter(assetId);
+  owner.timeline?.setAssetFilter(assetId);
   const show = (): void => {
-    if (activeSpaceId !== spaceId) return;
-    activeHud?.selectAsset(assetId, riskStateFor(activeRisk.get(component.id)), true);
+    if (!ownsRoom(owner)) return;
+    owner.hud.selectAsset(assetId, riskStateFor(activeRisk.get(component.id)), true);
   };
   show();
-  void refreshActiveRisk().then(show);
+  void refreshActiveRisk().then((applied) => {
+    if (applied) show();
+  });
 });
 mountUiMode();
 mapBtn.addEventListener('click', () => openMap());
@@ -902,12 +998,9 @@ window.addEventListener('beforeunload', () => {
 
 // When the feed comes back after an outage, refetch what the frozen screen missed.
 connection.onRecovered(() => {
-  if (!activeHud) return;
-  if (activeReplay?.isLive() !== false) {
-    fetchState()
-      .then((state) => activeHud?.setState(state))
-      .catch(() => {});
-  }
+  const hud = activeHud;
+  if (!hud) return;
+  if (activeReplay?.isLive() !== false) refreshRoomState(hud);
   void refreshActiveRisk();
   void refreshInventory();
 });
