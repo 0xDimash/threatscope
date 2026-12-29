@@ -199,7 +199,7 @@
       <div class="ground">
         <section class="overview" id="overview" tabindex="-1" aria-labelledby="overview-title">
           <div class="overview-head">
-            <p class="kicker">Product overview · v0.11.0</p>
+            <p class="kicker">Product overview · v0.12.0</p>
             <h2 id="overview-title">A clear view of a simulated security incident.</h2>
           </div>
           <div class="overview-body">
@@ -239,7 +239,7 @@
 
         <section class="product" id="app" tabindex="-1" aria-labelledby="app-title">
           <div class="product-head">
-            <p class="product-kicker">Inside the app · v0.11.0</p>
+            <p class="product-kicker">Inside the app · captures from v0.11.0 or earlier</p>
             <h2 id="app-title">Modeled, local and explicitly synthetic.</h2>
             <p class="product-intro">Actual captures of the app using only synthetic demo data. The app interface is in English.</p>
           </div>
@@ -354,10 +354,14 @@
               <div><dt>On the server</dt><dd>Python with FastAPI, SQLAlchemy and SQLite. New events reach open browsers over a WebSocket.</dd></div>
               <div><dt>Around it</dt><dd>One Linux server with Nginx, published over HTTPS through a Cloudflare tunnel. This landing page is static and makes no API calls.</dd></div>
             </dl>
-            <p class="version-line">Current release: v0.11.0 · 29 December 2026</p>
+            <p class="version-line">Current release: v0.12.0 · 29 December 2026</p>
             <details>
               <summary>Release notes</summary>
               <ol class="news-list">
+                <li>
+                  <time datetime="2026-12-29">29 December 2026</time>
+                  <div><h3>0.12.0 · Adaptive map details and bounded log review</h3><p>Compact Room Network Map details are adaptive: they collapse when nothing is selected, open for selected details or evidence, and keep zoom, map anchor and a visible selected node on resize; desktop is unchanged. Local Logs adds a fixed 200-row Previous/Next pager above and below the records and a filter on existing normalized visible event types that combines with severity, format and asset-link filters. The redacted counts-only aggregate still covers all unique imported records regardless of filter or page; no raw field search, parser, storage or network change.</p></div>
+                </li>
                 <li>
                   <time datetime="2026-12-29">29 December 2026</time>
                   <div><h3>0.11.0 · Print-ready synthetic floor figures</h3><p>Building &rarr; Floor plan exports a local print-ready floor SVG from the focused floor: generic device symbols, validated floor-level modeled segments, text-only cross-floor continuation and no raw IDs, logs, real facility plan, telemetry or external references.</p></div>
@@ -369,10 +373,6 @@
                 <li>
                   <time datetime="2026-12-29">29 December 2026</time>
                   <div><h3>0.9.1 · Figure download privacy and graphics recovery</h3><p>Synthetic-only labels and explicit confirmation for non-redacted current-room exports, stale-export guards and Building graphics recovery without automatic reload.</p></div>
-                </li>
-                <li>
-                  <time datetime="2026-12-29">29 December 2026</time>
-                  <div><h3>0.9.0 · Synthetic timeline and Room recovery</h3><p>Settings &rarr; Figures exports a local synthetic timeline SVG only from the bundled Demo; state JSON adds relative replay metadata; the focused floor view is taller, labels are sharper, and Room recovers from WebGL context loss.</p></div>
                 </li>
               </ol>
             </details>

@@ -59,17 +59,22 @@ for (const statement of [
   'no raw IDs, logs, real facility plan, telemetry or external references',
   'synthetic timeline SVG',
   'never in Live or History',
-  'Current release: v0.11.0',
+  'Current release: v0.12.0',
+  'Inside the app · captures from v0.11.0 or earlier',
+  '0.12.0 · Adaptive map details and bounded log review',
+  'Compact Room Network Map details are adaptive',
+  'fixed 200-row Previous/Next pager',
+  'existing normalized visible event types',
+  'regardless of filter or page',
   '0.11.0 · Print-ready synthetic floor figures',
   '0.10.0 · Accessible floor plans and map search',
   '0.9.1 · Figure download privacy and graphics recovery',
-  '0.9.0 · Synthetic timeline and Room recovery',
   'English UI',
 ]) {
   check(html.includes(statement), `index.html states: ${statement}`);
 }
 
-for (const stale of ['prototype', 'candidate', '0.8.0', '0.7.0', '0.6.1', '0.6.0', 'adaptive map detail', 'Logs paging', 'evidence navigator', 'live incident detection', 'real causal paths']) {
+for (const stale of ['prototype', 'candidate', '0.8.0', '0.7.0', '0.6.1', '0.6.0', 'Current release: v0.11.0', 'Inside the app · v0.11.0', 'Product overview · v0.11.0', 'evidence navigator', 'live incident detection', 'real causal paths']) {
   check(!html.toLowerCase().includes(stale.toLowerCase()), `index.html omits stale or unverified wording: ${stale}`);
 }
 
