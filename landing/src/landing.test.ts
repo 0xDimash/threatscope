@@ -9,6 +9,8 @@ const css: string = readFileSync('src/styles.css', 'utf8');
 
 const APP = 'https://app.threatscope.dpdns.org';
 const routes: Array<[string, number]> = [
+  [`${APP}`, 2],
+  [`${APP}/#/city`, 2],
   [`${APP}/#/building`, 2],
   [`${APP}/?replay=demo#/space/room`, 2],
   [`${APP}/#/logs`, 2],
@@ -25,81 +27,97 @@ for (const lang of ['en', 'ru', 'kk'] as const) {
     check(count >= minimum, `${lang} keeps ${url} at least ${minimum} times, found ${count}`);
   }
   check(page.includes('id="overview"') && page.includes('href="#overview"'), `${lang} has a direct overview anchor`);
-  for (const id of ['top', 'overview', 'who', 'how', 'explore', 'app']) {
+  for (const id of ['top', 'story', 'overview', 'who', 'how', 'explore', 'app', 'why', 'limits']) {
     check(page.includes(`id="${id}"`), `${lang} keeps #${id}`);
   }
-  check(page.includes('class="skip-story" href="#overview"'), `${lang} has a visible story skip link`);
 }
 
 const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
 check(new Set(ids).size === ids.length, `duplicate id in index.html: ${ids.filter((id, i) => ids.indexOf(id) !== i).join(', ')}`);
 
+const text = (fragment: string): string => fragment.replace(/<[^>]+>/g, ' ').replace(/&[a-z]+;/g, ' ').replace(/\s+/g, ' ').trim();
+const words = (fragment: string): number => (text(fragment).match(/[\p{L}\p{N}][\p{L}\p{N}'’.-]*/gu) ?? []).length;
+const between = (fragment: string, start: string, end: string): string => {
+  const from = fragment.indexOf(start);
+  const to = fragment.indexOf(end, from + start.length);
+  check(from >= 0 && to > from, `found ${start} … ${end}`);
+  return fragment.slice(from, to + end.length);
+};
+
+// Lean hero and story: the first screen carries one headline, one line, two actions and a disclaimer.
+const hero = between(html, '<section class="chapter open"', '</section>');
+check(words(hero) <= 45, `hero stays within 45 visible words, found ${words(hero)}: ${text(hero)}`);
+for (const phrase of [
+  'Fictional scenario',
+  'Trace a simulated security incident through its logs, devices and buildings.',
+  'Open workspace',
+  'Explore the story',
+  'Synthetic scenarios · not live telemetry.',
+]) check(html.includes(phrase), `hero states: ${phrase}`);
+check(!html.includes('class="brief"') && !html.includes('class="entries"'), 'the right-hand hero text and four-link box is gone');
+
+const nav = between(html, '<header class="nav solid">', '</header>');
+check(nav.includes('<a href="#story">Story</a>') && nav.includes('<a href="#app">Workspace</a>') && nav.includes('href="https://github.com/0xDimash/threatscope">GitHub</a>'), 'header navigation is Story / Workspace / GitHub');
+check(nav.includes('<details class="menu">') && nav.includes('<summary><span class="sr-only">Menu</span>'), 'small screens get a keyboard-accessible menu');
+for (const anchor of ['#overview', '#how', '#explore']) check(nav.includes(`href="${anchor}"`), `mobile menu keeps ${anchor}`);
+
+// Seven narrative steps: 1–2 short sentences, 15–25 words, no wall of prose.
+const chapters = [...html.matchAll(/<section class="chapter[^"]*"[^>]*>([\s\S]*?)<\/section>/g)].map((m) => m[1]);
+check(chapters.length === 10, `story keeps 10 chapters, found ${chapters.length}`);
+for (const chapter of chapters.slice(1, 8)) {
+  const body = [...chapter.matchAll(/<p(?: class="term")?>([\s\S]*?)<\/p>/g)].map((m) => m[1]).join(' ');
+  const count = words(body);
+  check(count >= 15 && count <= 25, `story step has 15–25 words, found ${count}: ${text(body)}`);
+}
+
+// One screenshot-driven strip; captions stay at 5–12 words.
+const inside = between(html, '<section class="inside"', '</section>');
+check(words(inside) <= 100, `Inside ThreatScope stays within 100 words, found ${words(inside)}: ${text(inside)}`);
+for (const label of ['City', 'Building', 'Replay', 'Logs / AI', 'AI workspace']) check(inside.includes(`>${label}<`), `strip labels ${label}`);
+for (const caption of [...inside.matchAll(/<span class="tile-caption">([\s\S]*?)<\/span>/g)].map((m) => m[1])) {
+  const count = words(caption);
+  check(count >= 5 && count <= 12, `strip caption has 5–12 words, found ${count}: ${caption}`);
+}
+
+// Truthful capture provenance: static screenshots describe their captured release, not the current app.
 for (const statement of [
-  'fictional office',
-  'simulated 3D model',
-  'modeled network links, not guaranteed physical cable routes',
-  'works without WebGL',
-  'explicit synthetic geometry',
-  'same model, selection and explicit synthetic event fixture',
-  'Cross-floor continuation is text only',
-  'browser-local preview, not a public upload or ingestion',
-  'Aster Tower',
-  'Meridian House',
-  '60 rooms, 67 devices and 66 modeled links',
-  'search already-loaded device names and types',
-  'no extra API request and saves nothing',
-  'counts-only redacted aggregate',
-  'browser does not connect to an AI or MCP service',
-  'external AI client may receive data if you choose',
-  'recorded synthetic demo',
+  'Aster Tower: 40 floors, 240 rooms, one fictional office.',
+  'Aster Tower is a 40-floor model',
+  'Northspar fictional campus: 8 buildings, 23 authored events.',
+  'A 39-event synthetic demo, replayed second by second.',
+  'Screenshots captured in v0.21.2 · 29 December 2026',
+  'Synthetic app screenshots in English. UI: EN · RU · KK.',
+  '0.21.2 · Calmer Room replay controls',
+  '0.21.0 · Explore City with a bounded map camera',
+  'Who it helps',
+  'What it is made of',
+  'Data &amp; limits',
+  'About, stack &amp; release notes',
+  'Modeled links are not observed cables, a real site or proof of causation.',
+  'Preview normalized contract JSON, Suricata eve.json, Zeek notice.log TSV or Syslog RFC 5424 in browser memory — up to 2 MiB, 5,000 records, 16,384 characters per line.',
+  'Raw input is never uploaded, stored or ingested; the optional export is a counts-only redacted summary.',
+  'The browser does not connect to an AI or MCP service.',
+  'an external client you configure may receive data you choose to share.',
+  'printed floor and timeline SVGs are synthetic, with cross-floor routes as text only',
   'not live telemetry',
-  'not observed physical cables',
-  'Download floor SVG',
-  'validated modeled segments',
-  'no raw IDs, logs, real facility plan, telemetry or external references',
-  'synthetic timeline SVG',
-  'never in Live or History',
-  'Current release: v0.13.0',
-  'Product overview · v0.13.0',
-  'Inside the app · selected captures from v0.13.0 or earlier',
-  '0.13.0 · Room device directory and compact Escape fix',
-  'Open the separate Room view for a bundled synthetic incident of 39 events.',
-  'Devices lists the placed components in the current room, separate from the network-wide Network Map.',
-  'Search a kind or name and focus the exact component and its existing asset card using keyboard or touch.',
-  'Duplicate and unbound devices are labeled explicitly; the directory uses loaded data and does not make extra requests or save anything.',
-  'lists only the components already placed in the current in-memory layout',
-  'separate from the network-wide Network Map',
-  'focus that exact component and open its ordinary asset card',
-  'duplicate labels get stable layout ordinals',
-  'raw identifiers or IP literals are not substituted as directory labels or search fields',
-  'no new API, WebSocket, storage or topology query',
-  'appears only while the Room 3D scene is usable',
-  'Escape now closes its dialog without closing the underlying compact dock',
-  '0.12.1 · Route integrity and keyboard reliability',
-  'Leaving a Room closes its route-scoped dialogs',
-  'focused network nodes pan into view without changing zoom or selection',
-  '0.12.0 · Compact map details and bounded log review',
-  'fixed 200-row Previous/Next pager',
-  'existing normalized visible event types',
-  'regardless of filter or page',
-  '0.11.0 · Print-ready synthetic floor SVG',
-  'wholly fictional local Custom Synthetic Room fixture',
-  'English UI',
 ]) {
   check(html.includes(statement), `index.html states: ${statement}`);
 }
 
-for (const stale of ['prototype', 'candidate', '0.8.0', '0.7.0', '0.6.1', '0.6.0', 'Current release: v0.12.0', 'Current release: v0.11.0', 'Inside the app · captures from v0.11.0 or earlier', 'Product overview · v0.12.0', 'Product overview · v0.11.0', '0.12.0 · Adaptive map details and bounded log review', '0.11.0 · Print-ready synthetic floor figures', 'evidence navigator', 'live incident detection', 'real causal paths']) {
+for (const stale of [
+  'prototype', 'candidate', '0.8.0', '0.7.0', '0.6.1', '0.6.0', 'v0.13.0', '0.13.0',
+  'ten-floor', '10 floors', '10-floor', '60 rooms', '67 devices', '66 modeled links',
+  'evidence navigator', 'live incident detection', 'real causal paths', 'loads without WebGL',
+  'Product overview', 'Inside the app', 'Current release:', 'Interface in English.',
+]) {
   check(!html.toLowerCase().includes(stale.toLowerCase()), `index.html omits stale or unverified wording: ${stale}`);
 }
 
 const images = [
-  ['/src/product/tower-desktop.webp', '1024', '768'],
-  ['/src/product/floor-plan-mobile.webp', '600', '1298'],
+  ['/src/product/city.webp', '1440', '900'],
+  ['/src/product/building.webp', '1440', '900'],
+  ['/src/product/replay.webp', '1440', '900'],
   ['/src/product/logs-sample.webp', '1440', '900'],
-  ['/src/product/room-device-directory-mobile.webp', '780', '1688'],
-  ['/src/product/synthetic-floor.webp', '720', '996'],
-  ['/src/product/synthetic-figure.webp', '1200', '740'],
 ];
 for (const [src, width, height] of images) {
   const tag = html.match(new RegExp(`<img[^>]+src="${src}"[^>]*>`))?.[0] ?? '';
@@ -108,8 +126,11 @@ for (const [src, width, height] of images) {
   check(/alt="[^"]{20,}"/.test(tag), `${src} has descriptive alt text`);
   check(existsSync(`.${src}`), `${src} exists`);
 }
+const productFiles = (css.match(/\/src\/product\//g) ?? []).length;
+check(productFiles === 0, 'styles do not hardcode product captures');
 
-check(!html.includes('network-search-mobile') && existsSync('./src/product/network-search-mobile.webp'), 'old map-search capture is retained but no longer referenced');
 check(!/(?:src|href)="https?:\/\/(?!app\.threatscope|team\.threatscope|threatscope\.dpdns\.org|github\.com\/0xDimash)/.test(html), 'no unexpected external resources');
-check(css.includes('#overview, #who, #app { scroll-margin-top'), 'overview anchor clears the fixed nav');
+check(css.includes('#overview, #who, #app { scroll-margin-top'), 'anchors clear the fixed nav');
 check(css.includes('prefers-reduced-motion: reduce'), 'reduced-motion handling is still present');
+check(css.includes('.open .disclaimer') && css.includes('.hero-actions') && css.includes('.inside-strip'), 'hero and strip styles are present');
+check(!css.includes('.brief') && !css.includes('.entries'), 'removed hero box styles are gone');
