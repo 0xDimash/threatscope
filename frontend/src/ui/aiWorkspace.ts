@@ -249,9 +249,10 @@ export function mountAiWorkspace(host: HTMLElement): () => void {
 
   // ---------- Compact header ----------
   const header = el('header', 'ai-ws-header');
+  const headTop = el('div', 'ai-ws-headrow');
   const heading = liveEl('h1', 'ai-ws-title', () => t('ai.title'), updaters);
   heading.id = titleId;
-  const intro = liveEl('p', 'ai-ws-intro', () => t('ai.intro'), updaters);
+  const intro = liveEl('p', 'ai-ws-intro', () => aiT('header.subtitle'), updaters);
 
   const status = el('p', 'ai-ws-statusline');
   const statusDot = el('span', 'ai-ws-status-dot');
@@ -259,6 +260,7 @@ export function mountAiWorkspace(host: HTMLElement): () => void {
   const statusText = document.createTextNode('');
   liveText(statusText, () => aiT('header.status'), updaters);
   status.append(statusDot, statusText);
+  headTop.append(heading, status);
 
   const privacy = liveEl('p', 'ai-ws-privacyline', () => aiT('header.privacy'), updaters);
 
@@ -283,7 +285,7 @@ export function mountAiWorkspace(host: HTMLElement): () => void {
   safetyBody.append(safetyList);
   safetyDetails.append(safetyBody);
 
-  header.append(heading, intro, status, privacy, safetyDetails);
+  header.append(headTop, intro, privacy, safetyDetails);
 
   // ---------- Tabs ----------
   const tablist = el('div', 'ai-ws-tabs');
@@ -317,13 +319,16 @@ export function mountAiWorkspace(host: HTMLElement): () => void {
   for (const skill of SKILLS) {
     const details = el('details', 'ai-ws-skill');
     const summary = el('summary');
-    summary.append(
-      el('span', 'ai-ws-skill-title', skill.name),
-      liveEl('span', 'ai-ws-skill-desc', () => presentSkill(skill, aiT).summary, updaters),
-    );
+    summary.append(el('span', 'ai-ws-skill-title', skill.name));
+    if (skill.warning) {
+      summary.append(liveEl('span', 'ai-ws-skill-flag', () => aiT('skills.writeOff'), updaters));
+    }
     details.append(summary);
 
     const body = el('div', 'ai-ws-skill-body');
+    body.append(
+      liveEl('p', 'ai-ws-skill-desc', () => presentSkill(skill, aiT).summary, updaters),
+    );
     if (skill.warning) {
       const warning = liveEl(
         'p',
@@ -411,6 +416,7 @@ export function mountAiWorkspace(host: HTMLElement): () => void {
     liveEl('h2', 'ai-ws-section-title', () => aiT('mcp.setup.title'), updaters),
     liveEl('p', 'ai-ws-lead', () => aiT('mcp.setup.lead'), updaters),
   );
+  const setupNotes = el('ul', 'ai-ws-note-list');
   for (const snippet of SETUP_SNIPPETS) {
     const block = el('div', 'ai-ws-setup');
     block.append(
@@ -424,18 +430,32 @@ export function mountAiWorkspace(host: HTMLElement): () => void {
         updaters,
       ),
     );
-    block.append(
-      liveEl('p', 'ai-ws-note', () => presentSetupSnippet(snippet, aiT).note, updaters),
-    );
     setupSection.append(block);
+    const noteItem = el('li');
+    noteItem.append(liveEl('strong', '', () => presentSetupSnippet(snippet, aiT).label, updaters));
+    const noteText = document.createTextNode('');
+    liveText(noteText, () => ` — ${presentSetupSnippet(snippet, aiT).note}`, updaters);
+    noteItem.append(noteText);
+    setupNotes.append(noteItem);
   }
+  const notesDetails = el('details', 'ai-ws-more ai-ws-fold');
+  notesDetails.append(
+    liveEl('summary', '', () => aiT('mcp.setup.notes', { count: SETUP_SNIPPETS.length }), updaters),
+    setupNotes,
+  );
+  setupSection.append(notesDetails);
   mcpPanel.append(setupSection);
 
   const toolsSection = el('section', 'ai-ws-section');
   toolsSection.append(
     liveEl('h2', 'ai-ws-section-title', () => aiT('mcp.tools.title'), updaters),
-    liveEl('p', 'ai-ws-lead', () => aiT('mcp.tools.lead'), updaters),
   );
+  const toolsDetails = el('details', 'ai-ws-more ai-ws-fold');
+  toolsDetails.append(
+    liveEl('summary', '', () => aiT('mcp.tools.toggle', { count: DEFAULT_READ_TOOLS.length }), updaters),
+  );
+  const toolsBody = el('div', 'ai-ws-more-body');
+  toolsBody.append(liveEl('p', 'ai-ws-lead', () => aiT('mcp.tools.lead'), updaters));
   const toolsList = el('ul', 'ai-ws-tools');
   for (const tool of DEFAULT_READ_TOOLS) {
     const item = el('li', 'ai-ws-tool');
@@ -460,7 +480,9 @@ export function mountAiWorkspace(host: HTMLElement): () => void {
     }
     toolsList.append(item);
   }
-  toolsSection.append(toolsList);
+  toolsBody.append(toolsList);
+  toolsDetails.append(toolsBody);
+  toolsSection.append(toolsDetails);
   mcpPanel.append(toolsSection);
 
   const changesSection = el('section', 'ai-ws-section');
@@ -476,7 +498,14 @@ export function mountAiWorkspace(host: HTMLElement): () => void {
     item.append(el('code', 'ai-ws-inline-code', tool.name), summaryText);
     writeList.append(item);
   }
-  changesSection.append(writeList);
+  const changesDetails = el('details', 'ai-ws-more ai-ws-fold');
+  changesDetails.append(
+    liveEl('summary', '', () => aiT('mcp.changes.toggle', { count: DISABLED_CHANGE_TOOLS.length }), updaters),
+  );
+  const changesBody = el('div', 'ai-ws-more-body');
+  changesBody.append(writeList);
+  changesDetails.append(changesBody);
+  changesSection.append(changesDetails);
   mcpPanel.append(changesSection);
 
   // ---------- Example ----------
@@ -485,7 +514,6 @@ export function mountAiWorkspace(host: HTMLElement): () => void {
   previewSection.append(
     liveEl('h2', 'ai-ws-section-title', () => aiT('example.title'), updaters),
     liveEl('p', 'ai-ws-preview-label', () => t('ai.previewLabel'), updaters),
-    liveEl('p', 'ai-ws-lead', () => t('ai.previewNote'), updaters),
   );
 
   const previewBox = el('div', 'ai-ws-preview');
@@ -585,6 +613,7 @@ export function mountAiWorkspace(host: HTMLElement): () => void {
   const factsBody = el('div', 'ai-ws-more-body');
   const previewFacts = () => presentPreviewFacts(SAMPLE_PREVIEW, aiT);
   factsBody.append(
+    liveEl('p', 'ai-ws-note', () => t('ai.previewNote'), updaters),
     factBlock(() => aiT('preview.knownTitle'), () => previewFacts().known),
     factBlock(() => aiT('preview.unknownTitle'), () => previewFacts().unknown),
     factBlock(() => aiT('preview.notForwardedTitle'), () => previewFacts().notForwarded),

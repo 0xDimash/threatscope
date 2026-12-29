@@ -18,8 +18,13 @@ import {
 import type { EventType, ImportFailure } from './types';
 
 export const logEn = {
-  'log.fileHint': 'UTF-8 text only · up to 2 MiB. Filenames are not shown or kept.',
-  'log.resetHint': 'Clears results and cancels an in-progress read.',
+  'log.fileHint': 'UTF-8 text · up to 2 MiB · filenames are never shown or kept.',
+  'log.idleStatus': 'Choose a file or load the synthetic sample.',
+  'log.cancelRead': 'Cancel read',
+  'log.stepsLabel': 'Import steps',
+  'log.stepSource': 'Source',
+  'log.stepReview': 'Review',
+  'log.stepExport': 'Counts-only',
   'log.guideNormalized':
     'A JSON array, a single object, or JSON Lines (one object per line). Needs ts, type, severity, src and dst. Time zones are required; unknown types or severities are shown as Other / info.',
   'log.guideSuricata':
@@ -35,7 +40,7 @@ export const logEn = {
   'log.statsLabel': 'Import summary',
   'log.countsLabel': 'Import counts',
   'log.exportCopy':
-    'Download a counts-only JSON summary with fixed categories and aggregate integers. Counts cover all unique imported records, regardless of current filters or page. It contains no raw records, hosts, IPs, asset names, filenames, paths or times. Counts are aggregated and may still be sensitive if shared; you choose where to share the file manually.',
+    'Counts-only JSON download — all unique records, not just this filter or page. No raw records, hosts, IPs, asset names, filenames, paths or times. Aggregated counts can still be sensitive.',
   'log.exportHint': 'Fixed filename: {filename} · created locally in this tab.',
   'log.statRecords': 'Records',
   'log.statUnique': 'Unique records',
@@ -221,8 +226,13 @@ export const logEn = {
 export type LogMessageKey = keyof typeof logEn & string;
 
 export const logRu: Record<LogMessageKey, Message> = {
-  'log.fileHint': 'Только текст UTF-8 · до 2 МиБ. Имена файлов не показываются и не сохраняются.',
-  'log.resetHint': 'Очищает результаты и отменяет текущее чтение.',
+  'log.fileHint': 'Текст UTF-8 · до 2 МиБ · имена файлов не показываются и не сохраняются.',
+  'log.idleStatus': 'Выберите файл или загрузите синтетический образец.',
+  'log.cancelRead': 'Отменить чтение',
+  'log.stepsLabel': 'Этапы импорта',
+  'log.stepSource': 'Источник',
+  'log.stepReview': 'Проверка',
+  'log.stepExport': 'Только счётчики',
   'log.guideNormalized':
     'Массив JSON, один объект или JSON Lines (по одному объекту в строке). Нужны поля ts, type, severity, src и dst. Часовой пояс обязателен; неизвестные типы и уровни серьёзности показываются как «Другое» / «Инфо».',
   'log.guideSuricata':
@@ -238,7 +248,7 @@ export const logRu: Record<LogMessageKey, Message> = {
   'log.statsLabel': 'Сводка импорта',
   'log.countsLabel': 'Количество записей',
   'log.exportCopy':
-    'Скачайте JSON-сводку только с подсчётами, фиксированными категориями и целыми числами. Подсчёты охватывают все уникальные импортированные записи независимо от текущих фильтров и страницы. В ней нет исходных записей, хостов, IP-адресов, имён активов, имён файлов, путей и времени. Агрегированные подсчёты могут оставаться конфиденциальными при передаче; куда делиться файлом, решаете вы.',
+    'Скачивание JSON только со счётчиками — по всем уникальным записям, а не только по текущему фильтру или странице. Без исходных записей, хостов, IP, имён активов, имён файлов, путей и времени. Агрегированные счётчики всё равно могут быть чувствительными.',
   'log.exportHint': 'Фиксированное имя файла: {filename} · создаётся локально в этой вкладке.',
   'log.statRecords': 'Записи',
   'log.statUnique': 'Уникальные записи',
@@ -429,8 +439,13 @@ export const logRu: Record<LogMessageKey, Message> = {
 
 export const logKk: Record<LogMessageKey, Message> = {
   'log.fileHint':
-    'Тек UTF-8 мәтіні · 2 МиБ дейін. Файл атаулары көрсетілмейді және сақталмайды.',
-  'log.resetHint': 'Нәтижелерді тазалайды және жүріп жатқан оқуды тоқтатады.',
+    'UTF-8 мәтін · 2 МиБ дейін · файл атаулары ешқашан көрсетілмейді және сақталмайды.',
+  'log.idleStatus': 'Файлды таңдаңыз немесе синтетикалық үлгіні жүктеңіз.',
+  'log.cancelRead': 'Оқуды тоқтату',
+  'log.stepsLabel': 'Импорт кезеңдері',
+  'log.stepSource': 'Дереккөз',
+  'log.stepReview': 'Қарау',
+  'log.stepExport': 'Тек санақтар',
   'log.guideNormalized':
     'JSON массиві, бір нысан немесе JSON Lines (жол сайын бір нысан). ts, type, severity, src және dst қажет. Уақыт белдеуі міндетті; белгісіз түрлер мен ауырлық деңгейлері «Басқа» / «Ақпарат» ретінде көрсетіледі.',
   'log.guideSuricata':
@@ -446,7 +461,7 @@ export const logKk: Record<LogMessageKey, Message> = {
   'log.statsLabel': 'Импорт қорытындысы',
   'log.countsLabel': 'Импорт саны',
   'log.exportCopy':
-    'Тек санақтар, бекітілген санаттар және бүтін сандар бар JSON қорытындысын жүктеп алыңыз. Санақтар ағымдағы сүзгілер мен бетке қарамастан барлық бірегей импортталған жазбаларды қамтиды. Онда шикі жазбалар, хосттар, IP мекенжайлары, актив атаулары, файл атаулары, жолдар немесе уақыт жоқ. Жиынтықталған санақтар бөліскенде бәрібір құпия болып қалуы мүмкін; файлды қайда бөлісетініңізді өзіңіз шешесіз.',
+    'Тек санақтары бар JSON жүктеу — барлық бірегей жазбалар бойынша, тек ағымдағы сүзгі немесе бет бойынша емес. Шикі жазбалар, хосттар, IP, актив атаулары, файл атаулары, жолдар мен уақыт жоқ. Жиынтық санақтар бәрібір құпия болуы мүмкін.',
   'log.exportHint': 'Бекітілген файл атауы: {filename} · осы қойындыда жергілікті жасалады.',
   'log.statRecords': 'Жазбалар',
   'log.statUnique': 'Бірегей жазбалар',

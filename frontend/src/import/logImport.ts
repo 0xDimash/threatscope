@@ -346,10 +346,32 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
   root.setAttribute('aria-labelledby', visibleTitleId);
 
   const header = el('header', 'ts-import-head');
+  const headTop = el('div', 'ts-import-headrow');
+  const headText = el('div', 'ts-import-headtext');
   const title = el('h1', 'ts-import-title');
   title.id = visibleTitleId;
   const lede = el('p', 'ts-import-lede');
-  header.append(title, lede);
+  headText.append(title, lede);
+
+  const steps = el('ol', 'ts-import-steps');
+  const stepItems: Array<{ id: string; item: HTMLLIElement; label: HTMLSpanElement }> = [];
+  const STEP_KEYS: ReadonlyArray<readonly [string, LogMessageKey]> = [
+    ['source', 'log.stepSource'],
+    ['review', 'log.stepReview'],
+    ['export', 'log.stepExport'],
+  ];
+  STEP_KEYS.forEach(([id], index) => {
+    const item = el('li', 'ts-import-step');
+    item.setAttribute('data-step', id);
+    const label = el('span', 'ts-import-step-label');
+    item.append(el('span', 'ts-import-step-num', String(index + 1)), label);
+    stepItems.push({ id, item, label });
+    steps.append(item);
+  });
+
+  headTop.append(headText, steps);
+  header.append(headTop);
+  root.setAttribute('data-stage', 'source');
 
   const layout = el('div', 'ts-import-layout');
 
@@ -371,15 +393,9 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
   const formatLabel = el('span', 'ts-import-field-label');
   const formatSelect = el('select', 'ts-import-select');
   formatField.append(formatLabel, formatSelect);
-  const sampleBtn = el('button', 'ts-import-btn');
+  const sampleBtn = el('button', 'ts-import-btn ts-import-btn-sample');
   sampleBtn.type = 'button';
   actionRow.append(formatField, sampleBtn);
-
-  const secondaryRow = el('div', 'ts-import-actions ts-import-secondary-actions');
-  const resetBtn = el('button', 'ts-import-btn ts-import-btn-quiet');
-  resetBtn.type = 'button';
-  const resetHint = el('span', 'ts-import-hint ts-import-reset-hint');
-  secondaryRow.append(resetBtn, resetHint);
 
   const statusEl = el('p', 'ts-import-status');
   statusEl.id = `${uid}-status`;
@@ -387,7 +403,11 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
   statusEl.setAttribute('aria-live', 'polite');
   statusEl.setAttribute('aria-atomic', 'true');
 
-  sourceCard.append(fileField, fileHint, actionRow, secondaryRow, statusEl);
+  const cancelBtn = el('button', 'ts-import-btn ts-import-btn-quiet ts-import-cancel');
+  cancelBtn.type = 'button';
+  cancelBtn.hidden = true;
+
+  sourceCard.append(fileField, fileHint, actionRow, statusEl, cancelBtn);
 
   const guide = el('details', 'ts-import-guide');
   const guideSummary = el('summary');
@@ -404,7 +424,12 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
   const provenanceEl = el('div', 'ts-import-provenance');
   const resultTitle = el('h2', 'ts-import-result-title');
   resultTitle.tabIndex = -1;
-  resultTitleWrap.append(resultTitle, provenanceEl);
+  const resultActions = el('div', 'ts-import-secondary-actions');
+  const resetBtn = el('button', 'ts-import-btn ts-import-btn-quiet ts-import-reset');
+  resetBtn.type = 'button';
+  resultActions.append(resetBtn);
+  resultActions.hidden = true;
+  resultTitleWrap.append(resultTitle, provenanceEl, resultActions);
   resultHead.append(resultTitleWrap);
   const scopeNote = el('p', 'ts-import-scope');
 
@@ -652,9 +677,18 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
         text = tr(status.cancelled ? 'logs.cancelled' : 'logs.discarded');
         break;
       default:
-        text = tr('logs.nothingImported');
+        text = lt('log.idleStatus');
     }
     statusEl.textContent = text;
+    cancelBtn.textContent = lt('log.cancelRead');
+    statusEl.setAttribute('data-state', status.kind === 'initial' ? 'idle' : status.kind);
+    const stage =
+      status.kind === 'exported'
+        ? 'export'
+        : status.kind === 'success' || status.kind === 'failure'
+          ? 'review'
+          : 'source';
+    root.setAttribute('data-stage', stage);
   }
 
   function downloadRedactedSummary(): void {
@@ -688,7 +722,10 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
   }
 
   function updateControls(): void {
-    resetBtn.disabled = !(state.busy || state.result !== null || state.failure !== null);
+    const hasEvidence = state.busy || state.result !== null || state.failure !== null;
+    resetBtn.disabled = !hasEvidence;
+    resultActions.hidden = !hasEvidence;
+    cancelBtn.hidden = !state.busy;
     sampleBtn.disabled = state.busy;
     formatSelect.disabled = state.busy;
   }
@@ -1080,6 +1117,8 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
     resultsEl.hidden = failure === null && result === null;
     errorEl.hidden = failure === null;
     successEl.hidden = result === null;
+    // Results carry their own no-detection caveat; the footer stays only on the source view.
+    foot.hidden = failure !== null || result !== null;
 
     if (failure) {
       clearSuccessDom();
@@ -1257,7 +1296,10 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
     fillSelect(formatSelect, formatOptions(), selectedFormat(formatSelect.value));
     sampleBtn.textContent = tr('logs.loadSample');
     resetBtn.textContent = tr('logs.discard');
-    resetHint.textContent = lt('log.resetHint');
+    steps.setAttribute('aria-label', lt('log.stepsLabel'));
+    STEP_KEYS.forEach(([, key], index) => {
+      stepItems[index].label.textContent = lt(key);
+    });
     guideSummary.textContent = tr('logs.guideSummary');
     guideBody.replaceChildren();
     for (const item of GUIDE_FORMATS) {
@@ -1329,6 +1371,7 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
   }, { signal });
   sampleBtn.addEventListener('click', loadSynthetic, { signal });
   resetBtn.addEventListener('click', discard, { signal });
+  cancelBtn.addEventListener('click', discard, { signal });
   exportBtn.addEventListener('click', downloadRedactedSummary, { signal });
   severityFilter.addEventListener('change', () => {
     state.filters.severity = severityFilter.value as RecordFilters['severity'];
