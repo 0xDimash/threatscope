@@ -198,6 +198,7 @@ export function createFigureTools(deps: FigureDeps): FigureTools {
     },
 
     async exportState(): Promise<string> {
+      if (!deps.getScene()) throw new Error('Open a working room before exporting its state.');
       const errors: string[] = [];
       let state: AggregateState | null = null;
       try {

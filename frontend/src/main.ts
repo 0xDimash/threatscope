@@ -432,11 +432,11 @@ async function openSpace(spaceId: string): Promise<void> {
   disposePage();
   active = scene;
   const figureTools = figures ?? (figures = ws.createFigureTools({
-    getScene: () => active,
+    getScene: () => document.body.dataset.route === 'room' ? active : null,
     getSpaceId: () => activeSpaceId,
     getHudHost: () => document.querySelector<HTMLElement>('#hud'),
     getSelectedAssetId: () => activeHud?.selectedId() ?? null,
-    getSyntheticTimelineFigure: () => activeTimeline?.getSyntheticTimelineFigure() ?? null,
+    getSyntheticTimelineFigure: () => document.body.dataset.route === 'room' ? activeTimeline?.getSyntheticTimelineFigure() ?? null : null,
   }));
   figureTools.setFigureMode(figureTools.isFigureMode());
   (window as Window & { __threatscope?: CityScene }).__threatscope = scene;
@@ -704,7 +704,7 @@ function openSettingsModal(): void {
       },
     },
     // Figures only make sense with a room on screen, not from the landing page.
-    active ? figures ?? undefined : undefined,
+    active && document.body.dataset.route === 'room' ? figures ?? undefined : undefined,
   );
 }
 
