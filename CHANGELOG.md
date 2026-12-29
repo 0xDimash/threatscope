@@ -39,6 +39,16 @@ commits after merge, not retroactively assigned.
 
 ---
 
+## 0.18.2 — 2026-12-29
+
+**More map space in landscape**
+
+### Fixed
+
+- **City in short landscape windows.** The map starts higher, with compact title and provenance, two labelled native filter controls and reset focus on the visible control. Portrait and ordinary desktop layout, map selection, relationships and route memory are unchanged.
+
+---
+
 ## 0.18.1 — 2026-12-29
 
 **Faster initial app loading**
