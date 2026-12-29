@@ -39,6 +39,21 @@ commits after merge, not retroactively assigned.
 
 ---
 
+## 0.14.0 — 2026-12-29
+
+**Visual workspace and compact review**
+
+### Added
+
+- **Workspace previews.** A lightweight original room illustration uses the already loaded component coordinates. Saved layouts with unavailable coordinates show an illustrative silhouette rather than invented positions. A featured room, compact room list and restrained building preview make navigation visual without loading the 3D renderer or requesting new data.
+- **Local review breakdown.** Imported unique records drive severity and event-type summaries; existing filters, paging, local privacy and redacted export behavior are unchanged.
+
+### Changed
+
+- **Less, clearer copy.** Workspace emphasizes real spaces, links and counts. Logs places review data ahead of supplementary privacy details; AI keeps a concise guide-only status and makes detailed prerequisites available on demand without hiding essential setup warnings.
+
+---
+
 ## 0.13.0 — 2026-12-29
 
 **Placed Room device navigator**

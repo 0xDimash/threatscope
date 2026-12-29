@@ -416,7 +416,7 @@ export function renderMenu(root: HTMLElement, callbacks: MenuCallbacks, options:
   provenanceSection.setAttribute('aria-labelledby', 'wk-provenance-heading');
   provenanceSection.innerHTML = `
     <h2 class="wsh-prov-title" id="wk-provenance-heading">Data provenance</h2>
-    <p class="wsh-prov-text">Simulated demo inventory and scenarios; CVE records from NVD. Rooms read backend state (offline: bundled mock). Building is synthetic; Logs and AI stay in this browser.</p>
+    <p class="wsh-prov-text">Simulated demo inventory and scenarios; CVE records from NVD. Rooms read backend state (offline: bundled mock). Building is synthetic; Logs stay local; AI is a setup guide.</p>
   `;
 
   main.append(head, guidePanelHost, roomsSection, toolsSection, provenanceSection);
