@@ -25,6 +25,7 @@ import type { TimelineApi } from './ui/timeline';
 import { disposeMenuGuide, renderMenu } from './ui/menu';
 import { openSpaceEditor } from './ui/newSpace';
 import { showNotice, showNoticeOnce } from './ui/notice';
+import { disposeRouteDialogs } from './ui/dom';
 import { connection, mountConnectionBanner } from './ui/connection';
 import { describeStatus } from './ui/apiMessages';
 import { findSpace, loadSpaces, type SpaceDef } from './ui/spaces';
@@ -152,7 +153,18 @@ function openDevice(assetId: string, onChanged?: () => void, ws?: RoomWorkspaceM
     show(ws);
     return;
   }
-  void loadRoomWorkspace().then(show, () => showNotice('Device details could not be loaded.'));
+  const seq = routeSeq;
+  const spaceId = activeSpaceId;
+  void loadRoomWorkspace().then(
+    (mod) => {
+      if (seq !== routeSeq || currentRoute?.name !== 'space' || currentRoute.id !== spaceId) return;
+      show(mod);
+    },
+    () => {
+      if (seq !== routeSeq || currentRoute?.name !== 'space' || currentRoute.id !== spaceId) return;
+      showNotice('Device details could not be loaded.');
+    },
+  );
 }
 
 function openMap(options: { event?: SecurityEvent; assetId?: string } = {}, ws?: RoomWorkspaceModule): void {
@@ -712,10 +724,19 @@ function removeBoot(): void {
   document.getElementById('boot')?.remove();
 }
 
+function routeKey(route: ShellRoute | null): string {
+  if (!route) return '';
+  if (route.name === 'space') return `space:${route.id}`;
+  if (route.name === 'unknown') return `unknown:${route.path}`;
+  return route.name;
+}
+
 async function route(): Promise<void> {
   const seq = ++routeSeq;
   const next = parseRoute(window.location.hash);
-  const cameFrom = currentRoute?.name ?? null;
+  const previous = currentRoute;
+  if (routeKey(previous) !== routeKey(next)) disposeRouteDialogs();
+  const cameFrom = previous?.name ?? null;
   currentRoute = next;
   // Every route starts at the top of its page scroll container (Logs -> AI after deep scrolling).
   pageRoot.scrollTop = 0;
