@@ -197,7 +197,7 @@ export function mountProductGuide(host: HTMLElement, panelHost: HTMLElement = ho
   office.body.append(
     paragraph(
       'pg-text',
-      'Open the office and choose a model: Aster Tower (10 floors, default) or Meridian House (3 floors). Use the elevator-style floor bar beside the scene (Overview, previous/next, direct floor) or the View tree, then click a floor, room or device. Selected target names what you picked.',
+      'Open the office and choose a model: Aster Tower (40 floors, default) or Meridian House (3 floors). Use the elevator-style floor bar above the scene (Overview, previous/next, direct floor) or the View tree, then click a floor, room or device. Selected target names what you picked.',
     ),
     paragraph(
       'pg-text',

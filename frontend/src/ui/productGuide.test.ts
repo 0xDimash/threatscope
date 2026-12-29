@@ -58,7 +58,7 @@ check(
 // ---- workflow copy: office models, explicit demo event, replay, logs, AI/MCP, figures, recovery
 const requiredCopy: ReadonlyArray<readonly [string, RegExp]> = [
   ['synthetic office selection', /synthetic office/i],
-  ['Aster Tower ten-floor default', /Aster Tower \(10 floors, default\)/],
+  ['Aster Tower forty-floor default', /Aster Tower \(40 floors, default\)/],
   ['Meridian House three-floor choice', /Meridian House \(3 floors\)/],
   ['elevator-style floor bar', /elevator-style floor bar/i],
   ['floor, room and device selection', /floors?[^.]*rooms?[^.]*devices?/i],
