@@ -5,7 +5,12 @@
  */
 
 export type SceneFailure = 'webgl' | 'scene';
-export type RoomRecoveryState = 'room-load-error' | 'webgl-unavailable' | 'scene-start-error';
+export type RoomRecoveryState =
+  | 'room-load-error'
+  | 'webgl-unavailable'
+  | 'scene-start-error'
+  | 'graphics-interrupted'
+  | 'graphics-lost';
 export type ModuleKind = 'logs' | 'ai';
 export type ModuleFailure = 'missing' | 'load-error' | 'invalid' | 'mount-error';
 
@@ -51,6 +56,22 @@ export function roomRecoveryCopy(state: RoomRecoveryState): RecoveryCopy {
         title: '3D rendering unavailable',
         body: "This browser couldn't start WebGL, so the 3D room view can't be shown. The workspace, log import and AI tools still work.",
         note: 'Enable WebGL or hardware acceleration in this browser, then reload to try the room again.',
+        source: 'No room data was changed',
+      };
+    case 'graphics-interrupted':
+      return {
+        eyebrow: 'Room · 3D rendering',
+        title: '3D view interrupted',
+        body: "The browser paused the room's 3D graphics, so the scene is hidden while it waits to come back. Any replay that was playing is paused; resume it after the view returns. Your room and route stay where they were.",
+        note: 'If the view does not return on its own, reload the page or go back to the workspace. Nothing was changed.',
+        source: 'No room data was changed',
+      };
+    case 'graphics-lost':
+      return {
+        eyebrow: 'Room · 3D rendering',
+        title: '3D view stopped',
+        body: "The browser lost the room's 3D graphics and did not restore them. The 3D view is hidden until this page reloads.",
+        note: 'Reload to try the room again, or go back to the workspace. Nothing was changed.',
         source: 'No room data was changed',
       };
     default:

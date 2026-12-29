@@ -195,9 +195,9 @@ function startBuilding(
         <div class="bld-intro">
           <p class="bld-eyebrow">Synthetic demonstration</p>
           <h2 class="bld-heading">Office building</h2>
-          <p class="bld-note" id="bld-model-label">Aster Tower · 10 floors · fictional synthetic demo</p>
-          <p class="bld-note">Explore a simulated office with fixture events. Nothing here comes from the backend, the room workspace or a live feed.</p>
-          <p class="bld-callout" role="note">${icon('info', 15)}<span>Synthetic fixture · not live telemetry. Events are demo data from the building module.</span></p>
+          <p class="bld-note" id="bld-model-label">Aster Tower · 10 floors · fictional synthetic model</p>
+          <p class="bld-note">Explore the fictional model with illustrative fixture events. No backend, workspace or live feed is connected.</p>
+          <p class="bld-callout" role="note">${icon('info', 15)}<span><strong>Synthetic fixture — not live or observed.</strong> Events are illustrative, not proof of cause or real activity.</span></p>
         </div>
         <p class="bld-status" id="bld-status" role="status" aria-live="polite"></p>
         <section class="bld-section" aria-labelledby="bld-pick-title">
@@ -239,7 +239,7 @@ function startBuilding(
               <option value="tower">Aster Tower · 10 floors</option>
               <option value="meridian">Meridian House · 3 floors</option>
             </select>
-            <p class="bld-variant-note" id="bld-variant-note">Fictional synthetic demo models · not a real building</p>
+            <p class="bld-variant-note" id="bld-variant-note">Both models are fictional; fixtures are illustrative.</p>
           </div>
           <div id="bld-floor-picker" class="bld-floor-picker-host"></div>
         </div>
@@ -583,7 +583,7 @@ function startBuilding(
     const floorCount = parsed.floors.length || fallbackFloors;
     const floors = `${floorCount} ${floorCount === 1 ? 'floor' : 'floors'}`;
     modelSelect.value = variant;
-    modelLabel.textContent = `${copy.name} · ${floors} · fictional synthetic demo`;
+    modelLabel.textContent = `${copy.name} · ${floors} · fictional synthetic model`;
     stageTag.textContent = `Synthetic ${copy.name} · demo fixtures`;
     canvas?.setAttribute('aria-label', `3D synthetic ${copy.name} office building demonstration`);
   }
@@ -710,7 +710,7 @@ function startBuilding(
     }
     paintView();
     announce(
-      `Synthetic office ready: ${VARIANT_COPY[variant].name} · ${countLabel(model.floors.length, 'floor', 'floors')} · fictional synthetic fixtures only.`,
+      `Synthetic demo ready: ${VARIANT_COPY[variant].name} · ${countLabel(model.floors.length, 'floor', 'floors')}.`,
     );
     // Some scene implementations resize on start; one deferred resize covers layout after mount.
     requestAnimationFrame(() => {

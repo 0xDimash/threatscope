@@ -40,6 +40,8 @@ import {
   mountLogsPage,
   mountNotFoundPage,
   mountRenderUnavailable,
+  mountRoomGraphicsInterrupted,
+  mountRoomGraphicsLost,
   mountRoomLoadError,
   mountRoomLoading,
 } from './ui/modulePages';
@@ -236,8 +238,13 @@ function browserCanCreateWebGL(): boolean {
 
 let stopDockSync: (() => void) | null = null;
 let hudEvents: AbortController | null = null;
+let stopGraphicsWatch: (() => void) | null = null;
+/** How long a lost room context may stay down before the recovery view becomes terminal. */
+const GRAPHICS_RESTORE_TIMEOUT_MS = 8_000;
 
 function disposeActive(): void {
+  stopGraphicsWatch?.();
+  stopGraphicsWatch = null;
   hudEvents?.abort();
   hudEvents = null;
   stopDockSync?.();
@@ -425,10 +432,11 @@ async function openSpace(spaceId: string): Promise<void> {
   disposePage();
   active = scene;
   const figureTools = figures ?? (figures = ws.createFigureTools({
-    getScene: () => active,
+    getScene: () => document.body.dataset.route === 'room' ? active : null,
     getSpaceId: () => activeSpaceId,
     getHudHost: () => document.querySelector<HTMLElement>('#hud'),
     getSelectedAssetId: () => activeHud?.selectedId() ?? null,
+    getSyntheticTimelineFigure: () => document.body.dataset.route === 'room' ? activeTimeline?.getSyntheticTimelineFigure() ?? null : null,
   }));
   figureTools.setFigureMode(figureTools.isFigureMode());
   (window as Window & { __threatscope?: CityScene }).__threatscope = scene;
@@ -511,20 +519,26 @@ async function openSpace(spaceId: string): Promise<void> {
         replayUi.setLink(link);
       });
 
-      // Live feed via the real WebSocket client.
-      const stopFeed = connectFeed({
-        onFrame(frame) {
-          if (!replayUi.isLive()) return;
-          if (frame.kind === 'event') {
-            showEvent(frame.data, true);
-          } else if (frame.kind === 'state') {
-            hud.setState(frame.data);
-          } else if (frame.kind === 'risk') {
-            hud.updateRisk(frame.data.asset_id, frame.data);
-          }
-        },
-      });
-      (active as any).__stopFeed = stopFeed;
+      // Live feed via the real WebSocket client. It is stopped while the graphics context is
+      // interrupted and reopened on recovery; never leave a second socket behind.
+      let stopFeed: (() => void) | null = null;
+      const startRoomFeed = (): void => {
+        stopFeed?.();
+        stopFeed = connectFeed({
+          onFrame(frame) {
+            if (!replayUi.isLive()) return;
+            if (frame.kind === 'event') {
+              showEvent(frame.data, true);
+            } else if (frame.kind === 'state') {
+              hud.setState(frame.data);
+            } else if (frame.kind === 'risk') {
+              hud.updateRisk(frame.data.asset_id, frame.data);
+            }
+          },
+        });
+        (scene as any).__stopFeed = stopFeed;
+      };
+      startRoomFeed();
 
       // The #hud host survives space rebuilds, so its listeners are aborted in disposeActive().
       hudEvents = new AbortController();
@@ -554,6 +568,63 @@ async function openSpace(spaceId: string): Promise<void> {
       hudHost.addEventListener('hud:hover', (e: any) => {
         scene.highlight?.(deviceForAsset(e.detail) ?? e.detail);
       }, { signal });
+
+      // A context lost after startup pauses room work and shows an honest recovery state. Three
+      // keeps this renderer and restores it without a duplicate context, so we resume the same
+      // scene on webglcontextrestored. If it never returns, dispose and show Reload/Back.
+      let graphicsInterrupted = false;
+      let restoreTimer = 0;
+      const clearRestoreTimer = (): void => {
+        if (!restoreTimer) return;
+        window.clearTimeout(restoreTimer);
+        restoreTimer = 0;
+      };
+      const onContextLost = (event: Event): void => {
+        event.preventDefault();
+        if (graphicsInterrupted || active !== scene || currentRoute?.name !== 'space' || currentRoute.id !== spaceId) return;
+        graphicsInterrupted = true;
+        // A replay playing behind the interruption would keep advancing invisibly; pause it
+        // before stopping the renderer and let the user resume explicitly after restore.
+        if (activeReplay && !activeReplay.isLive()) activeReplay.pause();
+        scene.stop();
+        stopFeed?.();
+        stopFeed = null;
+        (scene as any).__stopFeed = null;
+        suspendGlobalFeed();
+        disposePage();
+        document.body.dataset.route = 'room-interrupted';
+        menuRoot.hidden = true;
+        topbar.hidden = false;
+        pageRoot.hidden = false;
+        pageRoot.scrollTop = 0;
+        stopPage = mountRoomGraphicsInterrupted(pageRoot);
+        clearRestoreTimer();
+        restoreTimer = window.setTimeout(() => {
+          if (!graphicsInterrupted || active !== scene || currentRoute?.name !== 'space' || currentRoute.id !== spaceId) return;
+          graphicsInterrupted = false;
+          showRoomFailure(spaceId, space, 'graphics-lost');
+        }, GRAPHICS_RESTORE_TIMEOUT_MS);
+      };
+      const onContextRestored = (): void => {
+        if (!graphicsInterrupted || active !== scene || currentRoute?.name !== 'space' || currentRoute.id !== spaceId) return;
+        clearRestoreTimer();
+        graphicsInterrupted = false;
+        disposePage();
+        document.body.dataset.route = 'room';
+        pageRoot.hidden = true;
+        pageRoot.className = '';
+        scene.start();
+        if (currentRoute) syncConnectionScope(currentRoute);
+        startRoomFeed();
+        showNotice('3D view restored.');
+      };
+      canvas.addEventListener('webglcontextlost', onContextLost);
+      canvas.addEventListener('webglcontextrestored', onContextRestored);
+      stopGraphicsWatch = () => {
+        clearRestoreTimer();
+        canvas.removeEventListener('webglcontextlost', onContextLost);
+        canvas.removeEventListener('webglcontextrestored', onContextRestored);
+      };
     }
   }
 }
@@ -562,7 +633,7 @@ async function openSpace(spaceId: string): Promise<void> {
  * A room whose page could not download or whose 3D scene could not start gets an honest recovery
  * view instead of a blank page. The room route and header stay real; no raw error details leak.
  */
-function showRoomFailure(spaceId: string, space: SpaceDef, kind: 'load-error' | SceneFailure): void {
+function showRoomFailure(spaceId: string, space: SpaceDef, kind: 'load-error' | SceneFailure | 'graphics-lost'): void {
   disposeActive();
   disposePage();
   figures?.setFigureMode(false);
@@ -581,7 +652,11 @@ function showRoomFailure(spaceId: string, space: SpaceDef, kind: 'load-error' | 
     },
   );
   document.title = routeTitle({ name: 'space', id: spaceId }, space.title);
-  stopPage = kind === 'load-error' ? mountRoomLoadError(pageRoot) : mountRenderUnavailable(pageRoot, kind);
+  stopPage = kind === 'load-error'
+    ? mountRoomLoadError(pageRoot)
+    : kind === 'graphics-lost'
+      ? mountRoomGraphicsLost(pageRoot)
+      : mountRenderUnavailable(pageRoot, kind);
 }
 
 function showPage(route: ShellRoute): void {
@@ -629,7 +704,7 @@ function openSettingsModal(): void {
       },
     },
     // Figures only make sense with a room on screen, not from the landing page.
-    active ? figures ?? undefined : undefined,
+    active && document.body.dataset.route === 'room' ? figures ?? undefined : undefined,
   );
 }
 
@@ -752,44 +827,51 @@ let stopGlobalBanner: (() => void) | null = null;
  * The app-wide feed is only opened on the workspace and room routes. Local-only pages (building,
  * logs, AI, not-found) close it, pause connection probing and remove the offline banner.
  */
-function syncConnectionScope(next: ShellRoute): void {
-  const wantsFeed = next.name === 'workspace' || next.name === 'space';
-  if (wantsFeed) {
-    connection.setSuspended(false);
-    if (!stopGlobalFeed) {
-      stopGlobalFeed = connectFeed({
-        onStatus(status: FeedStatus, detail?: string): void {
-          live.feed = status;
-          connection.reportFeed(status);
-          console.info(`[threatscope] live feed ${status}${detail ? ` (${detail})` : ''}`);
-        },
-        onFrame(frame): void {
-          if (activeReplay && !activeReplay.isLive()) return;
-          if (frame.kind === 'event') {
-            live.events += 1;
-            live.lastEvent = frame.data;
-            // A room draws its own arcs from the feed opened in openSpace(); spawning here too drew
-            // every arc twice. Other templates have no feed of their own, so they still draw here.
-            if (activeSpace?.template !== 'room') active?.spawnArc?.(frame.data);
-          } else if (frame.kind === 'state') {
-            live.state = frame.data;
-          }
-        },
-      });
-    }
-    if (!stopGlobalBanner) stopGlobalBanner = mountConnectionBanner();
-    return;
-  }
+function openGlobalFeed(): void {
+  if (stopGlobalFeed) return;
+  stopGlobalFeed = connectFeed({
+    onStatus(status: FeedStatus, detail?: string): void {
+      live.feed = status;
+      connection.reportFeed(status);
+      console.info(`[threatscope] live feed ${status}${detail ? ` (${detail})` : ''}`);
+    },
+    onFrame(frame): void {
+      if (activeReplay && !activeReplay.isLive()) return;
+      if (frame.kind === 'event') {
+        live.events += 1;
+        live.lastEvent = frame.data;
+        // A room draws its own arcs from the feed opened in openSpace(); spawning here too drew
+        // every arc twice. Other templates have no feed of their own, so they still draw here.
+        if (activeSpace?.template !== 'room') active?.spawnArc?.(frame.data);
+      } else if (frame.kind === 'state') {
+        live.state = frame.data;
+      }
+    },
+  });
+}
+
+function suspendGlobalFeed(): void {
   if (stopGlobalFeed) {
     stopGlobalFeed();
     stopGlobalFeed = null;
-    live.feed = 'closed';
   }
+  live.feed = 'closed';
   if (stopGlobalBanner) {
     stopGlobalBanner();
     stopGlobalBanner = null;
   }
   connection.setSuspended(true);
+}
+
+function syncConnectionScope(next: ShellRoute): void {
+  const wantsFeed = next.name === 'workspace' || next.name === 'space';
+  if (wantsFeed) {
+    connection.setSuspended(false);
+    openGlobalFeed();
+    if (!stopGlobalBanner) stopGlobalBanner = mountConnectionBanner();
+    return;
+  }
+  suspendGlobalFeed();
 }
 
 window.addEventListener('beforeunload', () => {

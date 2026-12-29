@@ -66,6 +66,13 @@ function renderFigureSection(modal: HTMLElement, figures: FigureTools): void {
   if (figures.hasTimeline()) {
     actions.push({ label: 'Timeline SVG', run: () => figures.exportTimelineSvg() });
   }
+  if (figures.hasSyntheticTimeline()) {
+    const note = document.createElement('p');
+    note.className = 'modal-note';
+    note.textContent = 'Fictional recorded demo · not observed telemetry. Exports the full bundled demo timeline; filters are not applied.';
+    section.querySelector('.export-grid')?.before(note);
+    actions.push({ label: 'Synthetic timeline SVG', run: () => figures.exportSyntheticTimelineSvg() });
+  }
   actions.push({ label: 'State JSON', run: () => figures.exportState() });
 
   const buttons: HTMLButtonElement[] = [];

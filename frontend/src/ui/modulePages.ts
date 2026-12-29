@@ -262,6 +262,16 @@ export function mountRenderUnavailable(page: HTMLElement, kind: 'webgl' | 'scene
   return mountRoomRecovery(page, kind === 'webgl' ? 'webgl-unavailable' : 'scene-start-error');
 }
 
+/** Accessible state while a running room waits for its lost graphics context to return. */
+export function mountRoomGraphicsInterrupted(page: HTMLElement): Cleanup {
+  return mountRoomRecovery(page, 'graphics-interrupted');
+}
+
+/** Terminal recovery view when the graphics context never returns; Reload/Back are explicit. */
+export function mountRoomGraphicsLost(page: HTMLElement): Cleanup {
+  return mountRoomRecovery(page, 'graphics-lost');
+}
+
 export function mountNotFoundPage(page: HTMLElement, path: string): Cleanup {
   page.className = 'page page-state-page';
   const wrap = document.createElement('div');
