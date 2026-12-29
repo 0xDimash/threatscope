@@ -126,30 +126,78 @@ export const CITY_WINDOWS: readonly CityTimeWindow[] = [
   { id: 'dawn', label: '02:00–05:30', from: 360, to: null, ariaLabel: 'Time window 02:00 to 05:30' },
 ];
 
-export const ASTER_FLOOR_GROUPS: readonly CityFloorGroup[] = [
-  { id: 'lobby', from: 1, to: 1, use: 'Lobby & reception' },
-  { id: 'client', from: 2, to: 10, use: 'Client suites' },
-  { id: 'operations', from: 11, to: 20, use: 'Operations' },
-  { id: 'studio', from: 21, to: 30, use: 'Design studio' },
-  { id: 'leadership', from: 31, to: 38, use: 'Leadership' },
-  { id: 'terrace', from: 39, to: 40, use: 'Terrace & plant' },
+/*
+ * Aster floor alignment (static, no runtime import):
+ * threatscope-midnight-tower40-20261229/frontend/src/scene/towerModel.ts
+ * - L0 uses the Reception & Meeting floor; L1-L9 use the authored special floors;
+ * - L10-L38 rotate UPPER_FLOOR_PROGRAMS[(level - 10) % 8];
+ * - L39 is Sky Commons & Leadership (TOWER_FLOOR_COUNT - 1).
+ * cityWorkspace.test.ts pins these 40 names against that exact model fixture.
+ */
+const ASTER_FOUNDATION_USES: readonly string[] = [
+  'Reception & Meeting',
+  'Design & Project',
+  'Operations & Support',
+  'Engineering & Research',
+  'Client Projects & Planning',
+  'Research & Records',
+  'Operations & Engineering',
+  'Design & Finance',
+  'Operations & Research',
+  'Equipment & Common',
 ];
 
+const ASTER_UPPER_PROGRAM_USES: readonly string[] = [
+  'Design & Studio',
+  'Engineering & Research',
+  'Operations & Planning',
+  'Finance & Records',
+  'Client Projects',
+  'People & Workplace',
+  'Research & Data',
+  'Product & Delivery',
+];
+
+const ASTER_TOP_USE = 'Sky Commons & Leadership';
+
 export function asterFloorLevel(floorNumber: number): string {
-  return `L${String(floorNumber).padStart(2, '0')}`;
+  return `L${floorNumber}`;
 }
+
+const ASTER_FLOORS: readonly CityFloor[] = [
+  ...ASTER_FOUNDATION_USES.map((use, level) => ({ level: asterFloorLevel(level), name: use })),
+  ...Array.from({ length: 29 }, (_, offset) => {
+    const level = 10 + offset;
+    return {
+      level: asterFloorLevel(level),
+      name: ASTER_UPPER_PROGRAM_USES[offset % ASTER_UPPER_PROGRAM_USES.length],
+    };
+  }),
+  { level: asterFloorLevel(39), name: ASTER_TOP_USE },
+];
+
+const ASTER_BANDS = [
+  { id: 'ground', from: 0, to: 9 },
+  { id: 'cycle-1', from: 10, to: 17 },
+  { id: 'cycle-2', from: 18, to: 25 },
+  { id: 'cycle-3', from: 26, to: 33 },
+  { id: 'cycle-4', from: 34, to: 38 },
+  { id: 'top', from: 39, to: 39 },
+] as const;
+
+export const ASTER_FLOOR_GROUPS: readonly CityFloorGroup[] = ASTER_BANDS.map((band) => {
+  const first = ASTER_FLOORS[band.from];
+  const last = ASTER_FLOORS[band.to];
+  return {
+    ...band,
+    use: first.name === last.name ? first.name : `${first.name} → ${last.name}`,
+  };
+});
 
 export function asterFloorRange(group: CityFloorGroup): string {
   const from = asterFloorLevel(group.from);
   return group.from === group.to ? from : `${from}–${asterFloorLevel(group.to)}`;
 }
-
-const ASTER_FLOORS: readonly CityFloor[] = ASTER_FLOOR_GROUPS.flatMap((group) =>
-  Array.from({ length: group.to - group.from + 1 }, (_, offset) => ({
-    level: asterFloorLevel(group.from + offset),
-    name: group.use,
-  })),
-);
 
 export const CITY_BUILDINGS: readonly CityBuilding[] = [
   {
@@ -299,7 +347,7 @@ export const CITY_BUILDINGS: readonly CityBuilding[] = [
     name: 'Aster Tower',
     shortName: 'Aster',
     kind: 'Office tower',
-    summary: 'Fictional 40-floor office tower; grouped uses and height compressed for this overview.',
+    summary: 'Fictional 40-floor office tower; labels follow the authored model, height compressed on the map.',
     style: 'highrise',
     gx: 8.2,
     gy: 0.8,
@@ -344,8 +392,8 @@ export const CITY_EVENTS: readonly CityEvent[] = [
   { id: 'SIM-018', minute: 464, category: 'access', sourceId: 'archive', sourceFloor: 'L05', targetId: 'permit', targetFloor: 'L03', note: 'Synthetic reading-room sign-in recorded at the hearing room.' },
   { id: 'SIM-019', minute: 498, category: 'transfer', sourceId: 'permit', sourceFloor: 'L01', targetId: 'transit', targetFloor: 'L02', note: 'Authored permit batch sent from the public hall to dispatch.' },
   { id: 'SIM-020', minute: 520, category: 'disruption', sourceId: 'signal', sourceFloor: 'L01', targetId: 'grid', targetFloor: 'L03', note: 'Fictional equipment-bay silence flagged to the control gallery.' },
-  { id: 'SIM-021', minute: 532, category: 'transfer', sourceId: 'aster', sourceFloor: 'L28', targetId: 'archive', targetFloor: 'L04', note: 'Authored design-index batch from the fictional tower to the archive.' },
-  { id: 'SIM-022', minute: 544, category: 'probe', sourceId: 'aster', sourceFloor: 'L40', targetId: 'signal', targetFloor: 'L02', note: 'Synthetic roof-plant poll from the fictional tower to dispatch.' },
+  { id: 'SIM-021', minute: 532, category: 'transfer', sourceId: 'aster', sourceFloor: 'L28', targetId: 'archive', targetFloor: 'L04', note: 'Authored operations-index batch from the fictional tower to the archive.' },
+  { id: 'SIM-022', minute: 544, category: 'probe', sourceId: 'signal', sourceFloor: 'L02', targetId: 'aster', targetFloor: 'L39', note: 'Synthetic sky-commons poll from dispatch to the fictional tower.' },
   { id: 'SIM-023', minute: 556, category: 'disruption', sourceId: 'aster', sourceFloor: 'L12', targetId: 'grid', targetFloor: 'L03', note: 'Fictional power-check gap flagged from the tower operations floor to the control gallery.' },
 ];
 
@@ -424,4 +472,75 @@ export function asterGroupEventCounts(events: readonly CityEvent[]): Record<stri
 export function cityAnchor(buildingId: CityBuildingId): CityPoint {
   const building = CITY_BUILDINGS_BY_ID[buildingId];
   return cityIso(building.gx, building.gy, building.anchorZ);
+}
+
+// ---------- Bounded module-memory state (never browser storage) ----------
+
+export interface CityMemoryState {
+  category: CityCategoryFilter;
+  windowId: CityTimeWindowId;
+  selectedBuildingId: CityBuildingId | null;
+  activeEventId: string | null;
+  asterFloor: string;
+}
+
+export const CITY_DEFAULT_MEMORY: Readonly<CityMemoryState> = {
+  category: 'all',
+  windowId: 'all',
+  selectedBuildingId: null,
+  activeEventId: null,
+  asterFloor: 'L0',
+};
+
+function hasOwn(record: object, key: string): boolean {
+  return Object.prototype.hasOwnProperty.call(record, key);
+}
+
+/** Accept only state that exists in this static model and is internally consistent. */
+export function sanitizeCityMemory(raw: unknown): CityMemoryState {
+  const fallback: CityMemoryState = { ...CITY_DEFAULT_MEMORY };
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return fallback;
+  const data = raw as Record<string, unknown>;
+
+  const category: CityCategoryFilter =
+    data.category === 'all' || (typeof data.category === 'string' && hasOwn(CITY_CATEGORIES_BY_ID, data.category))
+      ? (data.category as CityCategoryFilter)
+      : fallback.category;
+  const windowId: CityTimeWindowId =
+    typeof data.windowId === 'string' && CITY_WINDOWS.some((window) => window.id === data.windowId)
+      ? (data.windowId as CityTimeWindowId)
+      : fallback.windowId;
+  const selectedBuildingId: CityBuildingId | null =
+    typeof data.selectedBuildingId === 'string' && hasOwn(CITY_BUILDINGS_BY_ID, data.selectedBuildingId)
+      ? (data.selectedBuildingId as CityBuildingId)
+      : fallback.selectedBuildingId;
+  const asterFloor: string =
+    typeof data.asterFloor === 'string' && ASTER_FLOORS.some((floor) => floor.level === data.asterFloor)
+      ? data.asterFloor
+      : fallback.asterFloor;
+
+  let activeEventId: string | null = null;
+  if (typeof data.activeEventId === 'string') {
+    const event = CITY_EVENTS.find((item) => item.id === data.activeEventId);
+    if (
+      event &&
+      event.targetId === selectedBuildingId &&
+      (category === 'all' || event.category === category) &&
+      cityClockInWindow(event.minute, windowId)
+    ) {
+      activeEventId = event.id;
+    }
+  }
+
+  return { category, windowId, selectedBuildingId, activeEventId, asterFloor };
+}
+
+export function isDefaultCityMemory(state: CityMemoryState): boolean {
+  return (
+    state.category === CITY_DEFAULT_MEMORY.category &&
+    state.windowId === CITY_DEFAULT_MEMORY.windowId &&
+    state.selectedBuildingId === CITY_DEFAULT_MEMORY.selectedBuildingId &&
+    state.activeEventId === CITY_DEFAULT_MEMORY.activeEventId &&
+    state.asterFloor === CITY_DEFAULT_MEMORY.asterFloor
+  );
 }
