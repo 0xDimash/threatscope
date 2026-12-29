@@ -8,7 +8,7 @@ only rendered while a room is open (`main.ts` passes the figure tools only when 
 
 ## Before you start: bundled Demo, no reset, no ingest
 
-The safe workflow for figures uses the compiled **bundled synthetic Demo** (`frontend/src/ui/demoScenario.json`).
+The safe Room workflow for figures uses the compiled **bundled synthetic Demo** (`frontend/src/ui/demoScenario.json`).
 It does not need a database reset, a backend, a simulator stream, or any real/live event data:
 
 ```bash
@@ -29,8 +29,9 @@ http://localhost:5173/?replay=demo&at=32#/space/room   # paused at 32 s for a re
 - `?replay=demo` starts from 0 and plays; `&at=<seconds>` opens paused at that relative offset.
   Press the replay play/pause control to hold the moment before exporting.
 - The Demo itself plays offline. Other existing exports (scene/state JSON/event files) may still
-  call the local API and record errors when the backend is not running; only the synthetic
-  timeline SVG is local-only.
+  call the local API and record errors when the backend is not running; the synthetic
+  timeline SVG is the standalone fixture-only Room export. The separate Building floor SVG
+  is also a fixture-only local download.
 - Use a desktop window **at least 1280 px wide** for the 2400×1350 scene exports. For the
   synthetic SVG, all drawing is a fixed 1200×740 vector built from the fixture, so the window
   width does not change the downloaded file.
