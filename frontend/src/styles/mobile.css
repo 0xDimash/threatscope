@@ -12,10 +12,10 @@
   :root {
     --tap: 44px;
     --gap: 12px;
-    --ink: #eceef1;
-    --ink-soft: #b9bdc4;
-    --line: #4a4d53;
-    --panel: rgba(13, 15, 19, 0.97);
+    --ink: #f3f1e9;
+    --ink-soft: #c9c5ba;
+    --line: #7a756b;
+    --panel: var(--hud-strong);
     --mono: 'SF Mono', ui-monospace, Consolas, Menlo, monospace;
   }
 
@@ -38,7 +38,7 @@
   body[data-route='room'] #topbar {
     position: static;
     grid-area: top;
-    background: #000000;
+    background: var(--bg-deep);
     border-bottom: 1px solid var(--border);
   }
   .topbar-back {
@@ -111,7 +111,7 @@
     display: none;
   }
 
-  /* ----- workspace home: single column, whole page scrolls ----- */
+  /* ----- workspace home: native flat tabs + list rows, whole page scrolls ----- */
   #menu {
     overflow-y: auto;
   }
@@ -126,30 +126,50 @@
   }
   .wk-brand {
     order: 1;
-    padding: 14px 16px 10px;
-    gap: 10px;
-  }
-  .wk-logo {
-    width: 34px;
-    height: 34px;
+    padding: 12px 16px 8px;
+    gap: 9px;
   }
   .wk-wordmark {
-    font-size: 17px;
+    font-size: 16px;
   }
+  .wk-tagline {
+    font-size: 9px;
+  }
+  /* flat text/icon tabs with an underline bar for the current section, never a tile */
   .wk-nav {
     order: 2;
     flex-direction: row;
-    flex-wrap: wrap;
-    gap: 4px;
-    padding: 0 12px 12px;
+    flex-wrap: nowrap;
+    gap: 0;
+    padding: 0 8px;
     border-bottom: 1px solid var(--border);
-    background: var(--bg);
+    background: var(--bg-deep);
   }
   .wk-nav-item {
-    min-height: var(--tap);
-    padding: 0 10px;
-    gap: 7px;
+    flex: 1 1 auto;
+    justify-content: center;
+    min-height: 46px;
+    padding: 0 8px;
+    gap: 6px;
+    border-radius: 0;
     font-size: 13px;
+    white-space: nowrap;
+  }
+  .wk-nav-item::before {
+    left: 8px;
+    right: 8px;
+    top: auto;
+    bottom: 0;
+    width: auto;
+    height: 2px;
+    border-radius: 0;
+  }
+  .wk-nav-item .icon {
+    width: 16px;
+    height: 16px;
+  }
+  .wk-nav-item.is-active {
+    background: transparent;
   }
   .wk-nav-tag {
     display: none;
@@ -158,36 +178,52 @@
     order: 3;
     height: auto;
     overflow: visible;
-    padding: 18px 16px 24px;
+    padding: 18px 16px 28px;
   }
   .wk-side-foot {
     order: 4;
-    margin-top: 0;
-    padding: 14px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+    margin-top: auto;
+    padding: 14px 16px calc(18px + env(safe-area-inset-bottom, 0px));
     border-top: 1px solid var(--border);
     background: var(--bg-deep);
   }
+  /* title + compact action share the first row; the subline sits underneath both */
   .wk-head {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 12px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'title action' 'sub sub';
+    align-items: center;
+    gap: 4px 12px;
     margin-bottom: 20px;
   }
+  .wk-head-text {
+    display: contents;
+  }
   .wk-title {
-    font-size: 22px;
+    grid-area: title;
+    margin: 0;
+    font-size: 23px;
+  }
+  .wk-sub {
+    grid-area: sub;
+    font-size: 13px;
+    line-height: 1.45;
   }
   .wk-new {
+    grid-area: action;
+    align-self: center;
     min-height: var(--tap);
-    align-self: flex-start;
-    padding: 0 16px;
-    font-size: 14px;
+    padding: 0 12px;
+    gap: 6px;
+    font-size: 13px;
   }
   .wk-room .menu-row {
-    min-height: 60px;
-    padding: 10px 12px;
+    min-height: 64px;
+    margin-left: -8px;
+    padding: 10px 8px;
   }
   .menu-row-name {
-    font-size: 15px;
+    font-size: 15.5px;
   }
   .menu-row-meta {
     font-size: 12.5px;
@@ -199,22 +235,53 @@
   }
   .wk-settings {
     min-height: var(--tap);
-    padding: 0 14px;
+    padding: 0 10px;
+    margin-right: -10px;
     font-size: 13px;
   }
   .wk-provenance {
     color: var(--ink-soft);
     font-size: 12.5px;
   }
-  .wk-tools,
   .wk-notes {
     grid-template-columns: 1fr;
   }
+  .wk-notes li {
+    padding: 12px 0 0;
+  }
+  .wk-notes li + li {
+    margin-top: 12px;
+    padding-left: 0;
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+  .wk-tools {
+    grid-template-columns: 1fr;
+  }
   .wk-tool {
+    align-items: center;
     min-height: 64px;
+    padding: 12px 0;
+    gap: 12px;
+  }
+  .wk-tool + .wk-tool {
+    padding-left: 0;
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+  .wk-tool-icon {
+    margin-top: 0;
   }
   .wk-tool-desc {
     font-size: 13px;
+  }
+  .wk-tool-arrow {
+    display: grid;
+    margin-top: 0;
+  }
+  .wk-icon-btn.is-danger:hover,
+  .wk-icon-btn:hover {
+    background: transparent;
   }
 
   /* ----- shell pages: logs, AI, not found, building ----- */
@@ -224,8 +291,8 @@
     align-items: flex-start;
   }
   .page-state-card {
-    padding: 20px 16px;
-    margin-top: 8vh;
+    padding: 0;
+    margin-top: 6vh;
   }
   .page-state-title {
     font-size: 18px;
@@ -384,30 +451,30 @@
     transform: none;
     justify-self: start;
     margin: 0 var(--gap) 8px;
-    gap: 8px;
-    padding: 6px 8px;
+    gap: 6px;
+    padding: 4px 6px;
     font-size: 12px;
     color: var(--ink-soft);
-    border-radius: 999px;
+    border-radius: var(--radius);
     backdrop-filter: none;
   }
   .feed-control button {
     min-width: var(--tap);
     min-height: var(--tap);
-    border-radius: 999px;
+    border-radius: var(--radius-sm);
     font-size: 13px;
     color: var(--ink);
   }
 
-  /* ----- the dock bar: Replay / Timeline / Events in one place ----- */
+  /* ----- the dock bar: three flat tabs, current panel marked by a jade underline ----- */
   .dock-bar {
     display: grid;
     grid-area: bar;
     grid-auto-flow: column;
     grid-auto-columns: minmax(0, 1fr);
-    gap: 8px;
-    padding: 8px var(--gap) calc(8px + env(safe-area-inset-bottom, 0px));
-    background: #000000;
+    gap: 0;
+    padding: 0 0 env(safe-area-inset-bottom, 0px);
+    background: var(--bg-deep);
     border-top: 1px solid var(--border);
     pointer-events: auto;
   }
@@ -419,14 +486,14 @@
     justify-content: center;
     width: 100%;
     min-width: 0;
-    min-height: var(--tap);
+    min-height: 48px;
     margin: 0;
     padding: 0 8px;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    background: #000000;
-    color: var(--ink);
-    font: 600 12.5px/1 var(--font-ui);
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--ink-soft);
+    font: 600 12px/1 var(--font-ui);
     letter-spacing: 0.06em;
     text-transform: uppercase;
     cursor: pointer;
@@ -435,17 +502,17 @@
     display: none;
   }
   .dock-bar > button.open {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--accent-ink);
+    background: rgba(243, 241, 233, 0.06);
+    color: var(--ink);
+    box-shadow: inset 0 -2px 0 var(--accent);
   }
   .dock-bar > button:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
+    outline: 2px solid var(--focus);
+    outline-offset: -3px;
   }
   @media (hover: hover) {
     .dock-bar > button:not(.open):hover {
-      border-color: #ffffff;
+      color: var(--ink);
     }
   }
 
@@ -577,14 +644,21 @@
   }
   .hud-filter {
     min-height: var(--tap);
-    padding: 0 9px;
-    font-size: 12px;
-    color: var(--ink-soft);
+    padding: 0 8px;
     border-color: var(--line);
+    font-size: 11.5px;
+    color: var(--ink-soft);
   }
   .hud-filter.active {
-    color: #ffffff;
-    border-color: #ffffff;
+    border-color: var(--line);
+    background: var(--surface-2);
+    color: var(--ink);
+  }
+  .hud-filters .hud-filter::before {
+    margin-right: 5px;
+  }
+  .hud-filters .hud-filter[data-sev='info']::before {
+    margin: 0 6px 0 1px;
   }
   .hud-event {
     min-height: var(--tap);
@@ -640,9 +714,10 @@
     border-color: var(--line);
   }
   .replay button.active {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--accent-ink);
+    background: var(--surface-3);
+    border-color: var(--line);
+    color: var(--ink);
+    box-shadow: inset 0 -2px 0 var(--accent);
   }
   .replay-toggle {
     /* a dock button, not a button inside the panel */
@@ -662,9 +737,9 @@
     box-sizing: border-box;
   }
   .replay.is-replay .replay-badge {
-    background: #ffffff;
-    border-color: #ffffff;
-    color: #000000;
+    background: var(--action);
+    border-color: var(--action);
+    color: var(--action-ink);
   }
   .replay-time {
     font-size: 13px;
@@ -695,7 +770,7 @@
     min-height: var(--tap);
     color: var(--ink);
     border-color: var(--line);
-    background: #000000;
+    background: var(--bg-deep);
   }
   .tl-scope,
   .tl-count,
@@ -717,7 +792,7 @@
   }
   .tl-tick,
   .tl-rowline {
-    stroke: #3a3d42;
+    stroke: #3b3a35;
   }
 
   /* ----- dialogs and workspace builder on touch screens ----- */
@@ -747,6 +822,12 @@
     height: var(--tap);
     color: var(--ink-soft);
   }
+  /* release summaries are disclosure controls too: keep the whole row tappable */
+  .whats-new-release > summary {
+    align-items: center;
+    min-height: var(--tap);
+    padding: 4px 0;
+  }
   .modal-note,
   .modal-row-text span {
     color: var(--ink-soft);
@@ -759,7 +840,7 @@
     font-size: 14px;
   }
   .modal-foot {
-    color: #8a8e95;
+    color: var(--ink-soft);
   }
   .field-input {
     font-size: 16px; /* keeps iOS Safari from zooming when an input takes focus */
@@ -832,6 +913,9 @@
     border-top: none;
     border-right: 1px solid var(--border);
   }
+  .dock-bar > button.open {
+    box-shadow: inset 2px 0 0 var(--accent);
+  }
 
   .hud-panel,
   .timeline,
@@ -894,15 +978,22 @@
     min-height: 0;
     border-bottom: none;
   }
-  /* workspace home: compact header row instead of a screen-tall brand block */
+  /* workspace home: compact identity + tabs in one short header band */
   .wk-brand {
-    padding: 10px 16px 6px;
+    padding: 8px 16px 4px;
   }
-  .wk-nav {
-    padding-bottom: 8px;
+  .wk-nav-item {
+    min-height: 44px;
   }
   .wk-main {
     padding-top: 14px;
+  }
+}
+
+/* narrow phones: four tabs fit without icons, so keep them on one line */
+@media (max-width: 359px) {
+  .wk-nav-item .icon {
+    display: none;
   }
 }
 
