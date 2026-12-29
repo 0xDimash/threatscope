@@ -267,6 +267,9 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
   const signal = listenerController.signal;
   const compactQuery = window.matchMedia(COMPACT_QUERY);
 
+  let revealFrame = 0;
+  let revealToken = 0;
+
   const state = {
     result: null as ImportSuccess | null,
     failure: null as ImportFailure | null,
@@ -345,6 +348,7 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
   const resultTitleWrap = el('div', 'ts-import-result-titlewrap');
   const provenanceEl = el('div', 'ts-import-provenance');
   const resultTitle = el('h2', 'ts-import-result-title');
+  resultTitle.tabIndex = -1;
   resultTitleWrap.append(resultTitle, provenanceEl);
   resultHead.append(resultTitleWrap);
   const scopeNote = el('p', 'ts-import-scope');
@@ -523,6 +527,42 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
     }
   }
 
+  function cancelPendingReveal(): void {
+    revealToken += 1;
+    if (revealFrame) {
+      window.cancelAnimationFrame(revealFrame);
+      revealFrame = 0;
+    }
+  }
+
+  function revealResults(): void {
+    cancelPendingReveal();
+    if (typeof window.requestAnimationFrame !== 'function') return;
+    const token = revealToken;
+    revealFrame = window.requestAnimationFrame(() => {
+      revealFrame = 0;
+      if (
+        token !== revealToken ||
+        state.disposed ||
+        state.failure !== null ||
+        state.result === null ||
+        resultsEl.hidden
+      ) {
+        return;
+      }
+      const reduceMotion =
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      resultTitle.focus({ preventScroll: true });
+      if (typeof resultTitle.scrollIntoView === 'function') {
+        resultTitle.scrollIntoView({
+          behavior: reduceMotion ? 'auto' : 'smooth',
+          block: 'start',
+        });
+      }
+    });
+  }
+
   function exportProvenance(): 'synthetic_sample' | 'local_import' | null {
     if (state.sourceKind === 'synthetic') return 'synthetic_sample';
     if (state.sourceKind === 'file') return 'local_import';
@@ -633,6 +673,7 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
   }
 
   function clearSuccessDom(): void {
+    cancelPendingReveal();
     cancelPendingDownload();
     exportSection.hidden = true;
     exportBtn.disabled = true;
@@ -997,6 +1038,7 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
 
   function finishFailure(run: number, failure: ImportFailure): void {
     if (run !== state.readRun || state.disposed) return;
+    cancelPendingReveal();
     state.busy = false;
     state.result = null;
     state.failure = failure;
@@ -1031,6 +1073,7 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
       state.page = 1;
       state.status = { kind: 'success', result };
     } else {
+      cancelPendingReveal();
       state.result = null;
       state.failure = result;
       state.sourceKind = null;
@@ -1039,9 +1082,11 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
     renderResults();
     updateControls();
     renderStatus();
+    if (result.ok) revealResults();
   }
 
   function startBusy(messageKey: 'logs.reading' | 'logs.loadingSample'): number {
+    cancelPendingReveal();
     state.readRun += 1;
     const run = state.readRun;
     abortActiveRead();
@@ -1106,6 +1151,7 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
   }
 
   function discard(): void {
+    cancelPendingReveal();
     cancelPendingDownload();
     const wasBusy = state.busy;
     state.readRun += 1;
@@ -1244,6 +1290,7 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
   return () => {
     if (state.disposed) return;
     state.disposed = true;
+    cancelPendingReveal();
     unsubscribeLocale();
     listenerController.abort();
     cancelPendingDownload();

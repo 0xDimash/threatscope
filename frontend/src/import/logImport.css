@@ -422,10 +422,16 @@ body .ts-import .ts-import-badge.is-synthetic {
 
 .ts-import-result-title {
   margin: 0;
+  scroll-margin-top: calc(var(--topbar-h, 52px) + 10px);
   color: var(--tsi-text);
   font-size: 15px;
   font-weight: 650;
   letter-spacing: -0.01em;
+}
+
+.ts-import-result-title:focus {
+  outline: 2px solid var(--focus, #f3f1e9);
+  outline-offset: 3px;
 }
 
 .ts-import-provenance {
@@ -1252,6 +1258,35 @@ body .ts-import .ts-import-badge.is-synthetic {
 
   .ts-import-table .ts-time {
     white-space: normal;
+  }
+}
+
+/* Short landscape phones: tighten the source card so the status line stays above the fold. */
+@media (max-height: 500px) and (max-width: 950px) and (orientation: landscape) {
+  body .ts-import {
+    padding-top: 8px;
+  }
+
+  .ts-import-head {
+    margin-bottom: 6px;
+    padding-bottom: 4px;
+  }
+
+  body .ts-import .ts-import-card {
+    padding: 8px 12px;
+  }
+
+  .ts-import-lede {
+    max-width: none;
+  }
+
+  .ts-import-actions {
+    margin-top: 6px;
+  }
+
+  .ts-import-status {
+    margin-top: 6px;
+    padding: 4px 8px;
   }
 }
 

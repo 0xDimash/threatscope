@@ -12,9 +12,11 @@ import {
   roomConnectionCopy,
   roomEmptyEventsText,
   roomEventTypeLabel,
+  roomRiskStateLabel,
   roomSeverityLabel,
   roomStageLabel,
   roomT,
+  roomTopTypesLabel,
   roomEn,
   type RoomMessageKey,
 } from './roomUiMessages';
@@ -88,6 +90,18 @@ eq(roomEventTypeLabel('custom_type', 'kk'), 'custom_type', 'unknown event type s
 eq(roomEventTypeLabel(null, 'en'), '—', 'missing event type keeps dash');
 eq(roomStageLabel('lateral_movement', false, 'ru'), 'горизонтальное перемещение', 'full stage label');
 eq(roomStageLabel('lateral_movement', true, 'kk'), 'бүйір', 'short stage label');
+eq(roomRiskStateLabel('ok', 'ru'), 'в норме', 'known risk state ok localized');
+eq(roomRiskStateLabel('compromised', 'ru'), 'скомпрометирован', 'known risk state compromised localized');
+eq(roomRiskStateLabel('elevated', 'kk'), 'жоғарылатылған', 'known risk state elevated localized');
+eq(roomRiskStateLabel('severe', 'en'), 'severe', 'risk state does not reuse threat-level enum');
+eq(roomRiskStateLabel('custom_state', 'ru'), 'custom_state', 'unknown risk state stays raw');
+eq(roomTopTypesLabel(['ransomware', 'custom_type'], 'ru'), 'Программа-вымогатель, custom_type', 'known top types localized, unknown raw');
+eq(roomTopTypesLabel([], 'en'), '—', 'empty top types uses missing dash');
+eq(roomT('hud.shownTitle', { visible: 1, total: 1 }, 'ru'), 'Показано событий: 1 из 1', 'RU shown title avoids count agreement edge');
+eq(roomT('replay.progress', { index: 1, total: 21 }, 'ru'), 'Событие 1 из 21', 'RU replay progress grammar');
+eq(roomT('timeline.emptyFiltered', { scope: 'Атака: фишинг' }, 'ru'), 'В этом окне нет событий (Атака: фишинг).', 'RU scoped timeline grammar');
+eq(roomT('timeline.capped', { shown: 60, total: 100 }, 'ru'), 'Ограничение: показаны последние события (60 из 100).', 'RU timeline capped grammar');
+eq(roomT('device.othersLessSevere', { count: 1 }, 'ru'), 'Ещё менее серьёзные: 1. Они всё равно учитываются, если событие использует одну из них.', 'RU other count grammar');
 eq(roomConnectionCopy('live', true, 'ru'), {
   glyph: '●',
   label: sharedSeverity('ru', 'status.connected'),
@@ -149,6 +163,7 @@ const dynamicKeys = new Set<RoomMessageKey>([
   'hud.field.name', 'hud.field.kind', 'hud.field.criticality', 'hud.field.district', 'hud.field.ip',
   'hud.field.model', 'hud.field.version', 'hud.field.tags',
   'hud.level.low', 'hud.level.guarded', 'hud.level.elevated', 'hud.level.high', 'hud.level.severe',
+  'hud.riskState.ok', 'hud.riskState.elevated', 'hud.riskState.critical', 'hud.riskState.compromised',
   'stage.reconnaissance', 'stage.initial_access', 'stage.c2', 'stage.exploitation', 'stage.lateral_movement', 'stage.impact',
   'stage.other',
   'stageShort.reconnaissance', 'stageShort.initial_access', 'stageShort.c2', 'stageShort.exploitation',

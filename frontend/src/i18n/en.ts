@@ -90,6 +90,20 @@ export const en = {
   'workspace.roomMissing': 'This space no longer exists on the server. It may have been deleted elsewhere.',
   'workspace.deviceDetailsError': 'Device details could not be loaded.',
   'workspace.mapError': 'The network map could not be loaded.',
+  'workspace.roomDevicesError': 'Room devices could not be loaded.',
+  'workspace.spaceUnavailable': 'That space is not available. Back to the workspace.',
+  'room.riskStale': '{status} Risk numbers may be out of date.',
+  'room.exportEmpty': 'No events to export.',
+  'room.exportTruncated': {
+    one: 'Only the newest {count} event was read.',
+    other: 'Only the newest {count} events were read.',
+  },
+  'room.exportOfflineNote': 'The server could not be reached, so these are only the events on screen.',
+  'room.exportSaved': {
+    one: 'Saved {count} event to {filename}.',
+    other: 'Saved {count} events to {filename}.',
+  },
+  'room.viewRestored': '3D view restored.',
 
   // ----- Settings -----
   'settings.title': 'Settings',
