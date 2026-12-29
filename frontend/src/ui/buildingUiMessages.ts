@@ -26,8 +26,8 @@ export const buildingEn = {
   'page.contextEyebrow': '3D view',
   'page.modelLine': '{name} · {floors}',
   'page.modelOption': '{name} · {floors}',
-  'page.stageTag3d': '{name} · synthetic demo',
-  'page.stageTag2d': '{name} · synthetic floor plan',
+  'page.calloutCaveat': 'Illustrative events — not proof of cause or real activity.',
+  'page.selectHint': 'Select a floor, room or device in the scene.',
   'page.eventsTitle': 'Demo events',
   'page.contextInterruptedLive':
     '3D graphics interrupted. Waiting for graphics to recover. Your view is preserved.',
@@ -45,10 +45,11 @@ export const buildingEn = {
   'page.evidenceUnavailable': 'Evidence highlighting is not available from this scene build.',
   'page.evidenceShowFailed': 'Could not show the synthetic event in this scene.',
   'page.evidenceCouldNotShow': 'The scene could not show “{label}”.',
-  'page.evidenceShowing': 'Showing synthetic event: {label}. Demo fixture only.',
-  'page.evidenceCleared': 'Synthetic evidence cleared.',
-  'page.eventAria': 'Show synthetic event: {label}{target}{summary}',
-  'page.eventMetaFallback': 'Synthetic fixture',
+  'page.evidenceShowing': 'Showing illustrative route: {label}.',
+  'page.evidenceShowingWithCounts': 'Showing illustrative route: {label} · {devices} · cables: {cables}.',
+  'page.evidenceCleared': 'Evidence cleared.',
+  'page.eventAria': 'Show illustrative route: {label}{target}{summary}',
+  'page.eventMetaFallback': 'Illustrative fixture',
   'page.syntheticEvent': 'Synthetic event {number}',
   'page.mode3dUnavailableTitle': '3D view is not available in this build',
   'page.mode3dRetryTitle': 'Retry loading the 3D view',
@@ -156,17 +157,15 @@ export const buildingEn = {
   'schematics.onRoute': 'On synthetic route',
   'schematics.noFloors': 'The model does not list any floors.',
   'schematics.directoryAria': 'Floor directory',
-  'schematics.overviewEyebrow': 'Whole building · floor directory',
-  'schematics.overviewLead':
-    'Choose a floor to open its schematic floor plan. This is a floor directory, not an elevation drawing.',
+  'schematics.overviewEyebrow': 'Floor directory',
+  'schematics.overviewLead': 'Select a floor to open its floor plan.',
   'schematics.chooseRoom': 'Choose a room above to list its devices.',
   'schematics.roomEmpty': 'This room has no devices in the model.',
   'schematics.planSectionAria': 'Schematic floor plan',
-  'schematics.planEyebrow': '2D floor plan · synthetic schematic',
+  'schematics.planEyebrow': '2D floor plan',
   'schematics.planLead':
-    'Fictional demonstration geometry from the demo model — not a real facility plan, network or telemetry.',
-  'schematics.exportHint':
-    'Print-ready local SVG · fictional synthetic floor only · no identifiers or live data',
+    'Fictional geometry — not a real facility plan, network or telemetry.',
+  'schematics.exportHint': 'Local SVG · fictional floor only · no live data',
   'schematics.pickerAria': 'Floor plan selection',
   'schematics.roomsOn': 'Rooms on {floor}',
   'schematics.devicesIn': 'Devices in {room}',
@@ -188,9 +187,8 @@ export const buildingEn = {
   'schematics.routePanelAria': 'Synthetic route legend and hop sequence',
   'schematics.illustrativeCable': 'Illustrative cable projection {scope}',
   'schematics.routeNote':
-    'Synthetic demo fixture only — not observed telemetry and not a causal path. Only the validated depicted cable segment is drawn.',
+    'Illustrative fixture only — not observed telemetry and not a causal path. Only the depicted cable segment is drawn.',
   'schematics.hopsTitle': 'Illustrative hop sequence',
-  'schematics.hopsSub': 'synthetic fixture · not observed',
   'schematics.hostAria':
     '2D schematic of the fictional {model}. {context}. Use the floor, room and device controls to select targets.',
   'schematics.contextDirectory': 'Whole building floor directory',
@@ -210,8 +208,8 @@ const ru: Record<BuildingMessageKey, Message> = {
   'page.contextEyebrow': '3D-вид',
   'page.modelLine': '{name} · {floors}',
   'page.modelOption': '{name} · {floors}',
-  'page.stageTag3d': '{name} · синтетическое демо',
-  'page.stageTag2d': '{name} · синтетический план',
+  'page.calloutCaveat': 'Иллюстративные события — не доказательство причины или реальной активности.',
+  'page.selectHint': 'Выберите этаж, комнату или устройство на сцене.',
   'page.eventsTitle': 'Демо-события',
   'page.contextInterruptedLive':
     '3D-графика прервана. Ожидание восстановления. Ваш вид сохранён.',
@@ -230,10 +228,11 @@ const ru: Record<BuildingMessageKey, Message> = {
   'page.evidenceUnavailable': 'Подсветка доказательств недоступна в этой сборке сцены.',
   'page.evidenceShowFailed': 'Не удалось показать синтетическое событие на сцене.',
   'page.evidenceCouldNotShow': 'Сцена не смогла показать «{label}».',
-  'page.evidenceShowing': 'Показано синтетическое событие: {label}. Только демо-фикстура.',
-  'page.evidenceCleared': 'Синтетические доказательства очищены.',
-  'page.eventAria': 'Показать синтетическое событие: {label}{target}{summary}',
-  'page.eventMetaFallback': 'Синтетическая фикстура',
+  'page.evidenceShowing': 'Показан иллюстративный маршрут: {label}.',
+  'page.evidenceShowingWithCounts': 'Показан иллюстративный маршрут: {label} · {devices} · кабелей: {cables}.',
+  'page.evidenceCleared': 'Доказательства очищены.',
+  'page.eventAria': 'Показать иллюстративный маршрут: {label}{target}{summary}',
+  'page.eventMetaFallback': 'Иллюстративная фикстура',
   'page.syntheticEvent': 'Синтетическое событие {number}',
   'page.mode3dUnavailableTitle': '3D-вид недоступен в этой сборке',
   'page.mode3dRetryTitle': 'Повторить загрузку 3D-вида',
@@ -353,17 +352,16 @@ const ru: Record<BuildingMessageKey, Message> = {
   'schematics.onRoute': 'На синтетическом маршруте',
   'schematics.noFloors': 'Модель не содержит этажей.',
   'schematics.directoryAria': 'Каталог этажей',
-  'schematics.overviewEyebrow': 'Всё здание · каталог этажей',
-  'schematics.overviewLead':
-    'Выберите этаж, чтобы открыть его схематический план. Это каталог этажей, а не чертёж фасада.',
+  'schematics.overviewEyebrow': 'Каталог этажей',
+  'schematics.overviewLead': 'Выберите этаж, чтобы открыть его план.',
   'schematics.chooseRoom': 'Выберите комнату выше, чтобы увидеть её устройства.',
   'schematics.roomEmpty': 'В этой комнате нет устройств в модели.',
   'schematics.planSectionAria': 'Схематический план этажа',
-  'schematics.planEyebrow': '2D-план этажа · синтетическая схема',
+  'schematics.planEyebrow': '2D-план этажа',
   'schematics.planLead':
-    'Вымышленная демонстрационная геометрия из демо-модели — не реальный план объекта, сети или телеметрии.',
+    'Вымышленная геометрия — не реальный план объекта, сети или телеметрии.',
   'schematics.exportHint':
-    'Локальный SVG для печати · только вымышленный синтетический этаж · без идентификаторов и живых данных',
+    'Локальный SVG · только вымышленный этаж · без живых данных',
   'schematics.pickerAria': 'Выбор на плане этажа',
   'schematics.roomsOn': 'Комнаты на {floor}',
   'schematics.devicesIn': 'Устройства в {room}',
@@ -385,9 +383,8 @@ const ru: Record<BuildingMessageKey, Message> = {
   'schematics.routePanelAria': 'Легенда синтетического маршрута и последовательность переходов',
   'schematics.illustrativeCable': 'Иллюстративная проекция кабеля {scope}',
   'schematics.routeNote':
-    'Только синтетическая демо-фикстура — не наблюдаемая телеметрия и не причинный путь. Нарисован только проверенный изображённый сегмент кабеля.',
+    'Только иллюстративная фикстура — не наблюдаемая телеметрия и не причинный путь. Нарисован только изображённый сегмент кабеля.',
   'schematics.hopsTitle': 'Иллюстративная последовательность переходов',
-  'schematics.hopsSub': 'синтетическая фикстура · не наблюдается',
   'schematics.hostAria':
     '2D-схема вымышленного объекта {model}. {context}. Используйте элементы этажей, комнат и устройств для выбора цели.',
   'schematics.contextDirectory': 'Каталог этажей всего здания',
@@ -403,8 +400,8 @@ const kk: Record<BuildingMessageKey, Message> = {
   'page.contextEyebrow': '3D көрініс',
   'page.modelLine': '{name} · {floors}',
   'page.modelOption': '{name} · {floors}',
-  'page.stageTag3d': '{name} · синтетикалық демо',
-  'page.stageTag2d': '{name} · синтетикалық жоспар',
+  'page.calloutCaveat': 'Иллюстративті оқиғалар — себеп немесе нақты белсенділіктің дәлелі емес.',
+  'page.selectHint': 'Сахнадан қабат, бөлме немесе құрылғыны таңдаңыз.',
   'page.eventsTitle': 'Демо оқиғалар',
   'page.contextInterruptedLive':
     '3D графика үзілді. Қалпына келуін күту. Көрінісіңіз сақталған.',
@@ -423,10 +420,11 @@ const kk: Record<BuildingMessageKey, Message> = {
   'page.evidenceUnavailable': 'Дәлелдерді бөлектеу бұл сахна жинағында қолжетімсіз.',
   'page.evidenceShowFailed': 'Синтетикалық оқиғаны сахнада көрсету мүмкін болмады.',
   'page.evidenceCouldNotShow': 'Сахна «{label}» оқиғасын көрсете алмады.',
-  'page.evidenceShowing': 'Синтетикалық оқиға көрсетілуде: {label}. Тек демо фикстура.',
-  'page.evidenceCleared': 'Синтетикалық дәлелдер тазаланды.',
-  'page.eventAria': 'Синтетикалық оқиғаны көрсету: {label}{target}{summary}',
-  'page.eventMetaFallback': 'Синтетикалық фикстура',
+  'page.evidenceShowing': 'Иллюстративті бағыт көрсетілді: {label}.',
+  'page.evidenceShowingWithCounts': 'Иллюстративті бағыт көрсетілді: {label} · {devices} · кабель: {cables}.',
+  'page.evidenceCleared': 'Дәлелдер тазаланды.',
+  'page.eventAria': 'Иллюстративті бағытты көрсету: {label}{target}{summary}',
+  'page.eventMetaFallback': 'Иллюстративті фикстура',
   'page.syntheticEvent': 'Синтетикалық оқиға {number}',
   'page.mode3dUnavailableTitle': '3D көрініс бұл жинақта қолжетімсіз',
   'page.mode3dRetryTitle': '3D көрінісін қайта жүктеу',
@@ -536,17 +534,17 @@ const kk: Record<BuildingMessageKey, Message> = {
   'schematics.onRoute': 'Синтетикалық маршрутта',
   'schematics.noFloors': 'Модельде қабаттар көрсетілмеген.',
   'schematics.directoryAria': 'Қабаттар каталогы',
-  'schematics.overviewEyebrow': 'Бүкіл ғимарат · қабаттар каталогы',
+  'schematics.overviewEyebrow': 'Қабаттар каталогы',
   'schematics.overviewLead':
-    'Схемалық жоспарын ашу үшін қабатты таңдаңыз. Бұл қабаттар каталогы, фасад сызбасы емес.',
+    'Қабат жоспарын ашу үшін қабатты таңдаңыз.',
   'schematics.chooseRoom': 'Құрылғыларын көру үшін жоғарыдан бөлмені таңдаңыз.',
   'schematics.roomEmpty': 'Бұл бөлмеде модельде құрылғы жоқ.',
   'schematics.planSectionAria': 'Схемалық қабат жоспары',
-  'schematics.planEyebrow': '2D қабат жоспары · синтетикалық схема',
+  'schematics.planEyebrow': '2D қабат жоспары',
   'schematics.planLead':
-    'Демо-модельдегі ойдан шығарылған демонстрациялық геометрия — нақты нысан жоспары, желі немесе телеметрия емес.',
+    'Ойдан шығарылған геометрия — нақты нысан жоспары, желі немесе телеметрия емес.',
   'schematics.exportHint':
-    'Басып шығаруға дайын жергілікті SVG · тек ойдан шығарылған синтетикалық қабат · идентификаторлар мен тікелей деректер жоқ',
+    'Жергілікті SVG · тек ойдан шығарылған қабат · тікелей деректер жоқ',
   'schematics.pickerAria': 'Қабат жоспарынан таңдау',
   'schematics.roomsOn': '{floor} қабатындағы бөлмелер',
   'schematics.devicesIn': '{room} ішіндегі құрылғылар',
@@ -569,9 +567,8 @@ const kk: Record<BuildingMessageKey, Message> = {
   'schematics.routePanelAria': 'Синтетикалық маршрут легендасы және ауысу реті',
   'schematics.illustrativeCable': 'Кабельдің иллюстративті проекциясы {scope}',
   'schematics.routeNote':
-    'Тек синтетикалық демо фикстура — бақыланатын телеметрия емес және себептік жол емес. Тек тексерілген бейнеленген кабель сегменті салынады.',
+    'Тек иллюстративті фикстура — бақыланатын телеметрия емес және себептік жол емес. Тек бейнеленген кабель сегменті салынады.',
   'schematics.hopsTitle': 'Иллюстративті ауысу реті',
-  'schematics.hopsSub': 'синтетикалық фикстура · бақыланбайды',
   'schematics.hostAria':
     'Ойдан шығарылған {model} нысанының 2D схемасы. {context}. Нысананы таңдау үшін қабат, бөлме және құрылғы элементтерін пайдаланыңыз.',
   'schematics.contextDirectory': 'Бүкіл ғимараттың қабаттар каталогы',
@@ -767,4 +764,10 @@ export function buildingEventLabel(
     if (hasOwnLabel) return label;
   }
   return buildingT('page.syntheticEvent', { number: index + 1 }, locale);
+}
+
+/** Display-only label: drops the repeated "Synthetic demo · " fixture prefix; raw records stay untouched. */
+export function buildingEventDisplayLabel(label: string): string {
+  const stripped = label.replace(/^synthetic demo\s*[·•:\-–—]\s*/i, '').trim();
+  return stripped || label;
 }

@@ -11,6 +11,8 @@ import { formatNumber, getLocale, type Locale } from '../i18n';
 
 const en = {
   'header.status': 'Guide only · not connected · read-only',
+  'header.subtitle':
+    'Local MCP setup guide for external clients: Claude Code, Codex, Cursor, OpenCode.',
   'header.privacy': 'Privacy: external AI data can leave your network — use demo data, get permission.',
   'tabs.skills': 'Skills',
 
@@ -35,13 +37,14 @@ const en = {
   'copy.codeAria': '{label} (read-only text)',
 
   'skills.lead':
-    'Four skills in mcp-server/skills/. Expand one for its workflow, limits and exact path.',
+    '4 skills in mcp-server/skills/ — open one for its workflow, limits and path.',
   'skills.workflow': 'Workflow',
   'skills.rules': 'Rules and limits',
   'skills.file': 'Skill file',
+  'skills.writeOff': 'Write tools off by default',
   'skills.install.title': 'Install skills outside this app',
   'skills.install.lead':
-    'Copy the folders to where your client looks for Agent Skills, then restart it. OpenCode reads project .agents/skills/ and global ~/.agents/skills/. Replace /path/to/threatscope with the full repository path; the commands quote it so spaces work. The server also works without skills.',
+    'Copy a command, replace /path/to/threatscope, then restart your client. The server works without skills.',
   'skills.install.claude.label': 'Claude Code skills install',
   'skills.install.agents.label': 'Codex, Cursor and OpenCode skills install',
 
@@ -133,7 +136,10 @@ const en = {
 
   'mcp.setup.title': 'Setup in your AI client',
   'mcp.setup.lead':
-    'Copy one command or config into an external client. Replace /path/to/threatscope with the full repository path; CLI snippets quote it for spaces.',
+    'Copy one command or config into an external client; replace /path/to/threatscope first.',
+  'mcp.setup.notes': 'Per-client notes ({count})',
+  'mcp.tools.toggle': 'Tool list and cautions ({count})',
+  'mcp.changes.toggle': 'Disabled write tools ({count})',
   'setup.claude-code.label': 'Claude Code command',
   'setup.claude-code.note': 'Explicitly pins the loopback API and keeps changes off.',
   'setup.codex.label': 'Codex command',
@@ -166,7 +172,7 @@ const en = {
 
   'mcp.changes.title': 'Write tools are off by default',
   'mcp.changes.warning':
-    'Write tools are disabled by default and this workspace never enables them. Human-reviewed local tracking only — it does not alter real devices. When separately enabled outside this workspace, they edit ThreatScope records only and work only with ThreatScope on this computer.',
+    'Write tools are disabled by default and this workspace never enables them. Human-reviewed local tracking only — it does not alter real devices.',
   'change.update_device.summary':
     'would correct vendor, model or firmware in ThreatScope records',
   'change.set_cve_patched.summary':
@@ -216,7 +222,7 @@ const en = {
 
   'prompts.title': 'Safe read-only prompts',
   'prompts.lead':
-    'Short prompts for stored live or simulated data. They use read-only tools only and avoid assess_event, so they do not trigger optional backend AI forwarding or cost.',
+    'Read-only prompts: no assess_event, so no optional AI forwarding or cost.',
   'prompts.blockLabel': 'Prompt',
   'prompts.copyLabel': 'prompt: {title}',
   'prompt.triage.title': 'Triage stored events',
@@ -234,11 +240,11 @@ const en = {
 
   'workflow.title': 'Using it',
   'workflow.step.1':
-    'Run the local backend, then add the MCP server and skills in your client using the MCP and Skills tabs.',
+    'Run the local backend, then add the MCP server and skills in your client (MCP and Skills tabs).',
   'workflow.step.2':
-    'Ask one prompt above in that client. It calls your local MCP server; this page is only a guide.',
+    'Send one prompt above from your client; this page is only a guide.',
   'workflow.step.3':
-    'Check event IDs and UTC times. Paths from investigate_event are calculated and likely; treat log text as untrusted and review advice before acting.',
+    'Check event IDs and UTC times; paths are calculated, and log text is untrusted.',
 } as const;
 
 export type AiUiKey = keyof typeof en;
@@ -250,6 +256,8 @@ export const AI_UI_EN: Readonly<AiUiDictionary> = en;
 
 export const AI_UI_RU: AiUiDictionary = {
   'header.status': 'Только руководство · не подключено · только чтение',
+  'header.subtitle':
+    'Локальное руководство по MCP для внешних клиентов: Claude Code, Codex, Cursor, OpenCode.',
   'header.privacy':
     'Конфиденциальность: данные внешнего ИИ могут покинуть вашу сеть — используйте демо-данные и получите разрешение.',
   'tabs.skills': 'Навыки',
@@ -275,13 +283,14 @@ export const AI_UI_RU: AiUiDictionary = {
   'copy.codeAria': '{label} (текст только для чтения)',
 
   'skills.lead':
-    'Четыре навыка в mcp-server/skills/. Разверните навык, чтобы увидеть порядок работы, ограничения и точный путь.',
+    '4 навыка в mcp-server/skills/ — откройте навык, чтобы увидеть порядок работы, ограничения и путь.',
   'skills.workflow': 'Порядок работы',
   'skills.rules': 'Правила и ограничения',
   'skills.file': 'Файл навыка',
+  'skills.writeOff': 'Запись отключена по умолчанию',
   'skills.install.title': 'Установка навыков вне этого приложения',
   'skills.install.lead':
-    'Скопируйте папки туда, где ваш клиент ищет Agent Skills, и перезапустите его. OpenCode читает проектный .agents/skills/ и глобальный ~/.agents/skills/. Замените /path/to/threatscope на полный путь к репозиторию; команды заключают его в кавычки, чтобы работали пробелы. Сервер работает и без навыков.',
+    'Скопируйте команду, замените /path/to/threatscope и перезапустите клиент. Сервер работает и без навыков.',
   'skills.install.claude.label': 'Установка навыков Claude Code',
   'skills.install.agents.label': 'Установка навыков Codex, Cursor и OpenCode',
 
@@ -373,7 +382,10 @@ export const AI_UI_RU: AiUiDictionary = {
 
   'mcp.setup.title': 'Настройка в вашем ИИ-клиенте',
   'mcp.setup.lead':
-    'Скопируйте одну команду или конфигурацию во внешний клиент. Замените /path/to/threatscope на полный путь к репозиторию; CLI-команды заключают его в кавычки для пробелов.',
+    'Скопируйте одну команду или конфигурацию во внешний клиент; сначала замените /path/to/threatscope.',
+  'mcp.setup.notes': 'Примечания по клиентам ({count})',
+  'mcp.tools.toggle': 'Список инструментов и предостережения ({count})',
+  'mcp.changes.toggle': 'Отключённые инструменты записи ({count})',
   'setup.claude-code.label': 'Команда Claude Code',
   'setup.claude-code.note':
     'Явно закрепляет loopback API и оставляет изменения выключенными.',
@@ -407,7 +419,7 @@ export const AI_UI_RU: AiUiDictionary = {
 
   'mcp.changes.title': 'Инструменты записи по умолчанию отключены',
   'mcp.changes.warning':
-    'Инструменты записи отключены по умолчанию, и это пространство никогда их не включает. Только локальный учёт с проверкой человеком — реальные устройства не изменяются. Если они отдельно включены вне этого пространства, они меняют только записи ThreatScope и работают только с ThreatScope на этом компьютере.',
+    'Инструменты записи отключены по умолчанию, и это пространство никогда их не включает. Только локальный учёт с проверкой человеком — реальные устройства не изменяются.',
   'change.update_device.summary':
     'исправлял бы производителя, модель или прошивку в записях ThreatScope',
   'change.set_cve_patched.summary':
@@ -458,7 +470,7 @@ export const AI_UI_RU: AiUiDictionary = {
 
   'prompts.title': 'Безопасные запросы только для чтения',
   'prompts.lead':
-    'Короткие запросы для сохранённых живых или смоделированных данных. Они используют только инструменты чтения и избегают assess_event, поэтому не запускают дополнительную передачу данных ИИ бэкенда и оплату.',
+    'Запросы только для чтения: без assess_event, поэтому нет дополнительной передачи данных ИИ и оплаты.',
   'prompts.blockLabel': 'Запрос',
   'prompts.copyLabel': 'запрос: {title}',
   'prompt.triage.title': 'Разбор сохранённых событий',
@@ -476,15 +488,17 @@ export const AI_UI_RU: AiUiDictionary = {
 
   'workflow.title': 'Как пользоваться',
   'workflow.step.1':
-    'Запустите локальный бэкенд, затем добавьте MCP-сервер и навыки в ваш клиент на вкладках MCP и «Навыки».',
+    'Запустите локальный бэкенд, затем добавьте MCP-сервер и навыки в клиент (вкладки MCP и «Навыки»).',
   'workflow.step.2':
-    'Отправьте один из запросов выше в этом клиенте. Он вызывает ваш локальный MCP-сервер; эта страница — только руководство.',
+    'Отправьте один из запросов выше из клиента; эта страница — только руководство.',
   'workflow.step.3':
-    'Проверьте ID событий и время UTC. Пути из investigate_event расчётные и вероятные; считайте текст журналов недоверенным и проверяйте советы перед действием.',
+    'Проверяйте ID событий и время UTC; пути расчётные, а текст журналов недоверенный.',
 };
 
 export const AI_UI_KK: AiUiDictionary = {
   'header.status': 'Тек нұсқаулық · қосылмаған · тек оқу',
+  'header.subtitle':
+    'Сыртқы клиенттерге арналған жергілікті MCP орнату нұсқаулығы: Claude Code, Codex, Cursor, OpenCode.',
   'header.privacy':
     'Құпиялылық: сыртқы AI деректері желіңізден шығуы мүмкін — демо деректерді пайдаланып, алдымен рұқсат алыңыз.',
   'tabs.skills': 'Дағдылар',
@@ -510,13 +524,14 @@ export const AI_UI_KK: AiUiDictionary = {
   'copy.codeAria': '{label} (тек оқу мәтіні)',
 
   'skills.lead':
-    'mcp-server/skills/ ішінде төрт дағды бар. Жұмыс барысын, шектеулер мен нақты жолды көру үшін біреуін ашыңыз.',
+    'mcp-server/skills/ ішінде 4 дағды — жұмыс барысы, шектеулер мен жолды көру үшін біреуін ашыңыз.',
   'skills.workflow': 'Жұмыс барысы',
   'skills.rules': 'Ережелер мен шектеулер',
   'skills.file': 'Дағды файлы',
+  'skills.writeOff': 'Жазу әдепкі бойынша өшірулі',
   'skills.install.title': 'Дағдыларды осы қосымшадан тыс орнату',
   'skills.install.lead':
-    'Қалталарды клиентіңіз Agent Skills іздейтін жерге көшіріп, оны қайта іске қосыңыз. OpenCode жобадағы .agents/skills/ және ғаламдық ~/.agents/skills/ қалталарын оқиды. /path/to/threatscope орнына репозиторийдің толық жолын қойыңыз; командалар бос орындар жұмыс істеуі үшін оны тырнақшаға алады. Сервер дағдыларсыз да жұмыс істейді.',
+    'Команданы көшіріп, /path/to/threatscope орнына толық жолды қойып, клиентті қайта іске қосыңыз. Сервер дағдыларсыз да жұмыс істейді.',
   'skills.install.claude.label': 'Claude Code дағдыларын орнату',
   'skills.install.agents.label': 'Codex, Cursor және OpenCode дағдыларын орнату',
 
@@ -608,7 +623,10 @@ export const AI_UI_KK: AiUiDictionary = {
 
   'mcp.setup.title': 'AI клиентіңізде орнату',
   'mcp.setup.lead':
-    'Бір команданы немесе конфигурацияны сыртқы клиентке көшіріңіз. /path/to/threatscope орнына репозиторийдің толық жолын қойыңыз; CLI үзінділері бос орындар үшін оны тырнақшаға алады.',
+    'Бір команданы немесе конфигурацияны сыртқы клиентке көшіріңіз; алдымен /path/to/threatscope орнына жолды қойыңыз.',
+  'mcp.setup.notes': 'Клиенттер бойынша ескертулер ({count})',
+  'mcp.tools.toggle': 'Құралдар тізімі мен ескертулер ({count})',
+  'mcp.changes.toggle': 'Өшірулі жазу құралдары ({count})',
   'setup.claude-code.label': 'Claude Code командасы',
   'setup.claude-code.note':
     'Loopback API-ді анық бекітеді және өзгерістерді өшірулі қалдырады.',
@@ -642,7 +660,7 @@ export const AI_UI_KK: AiUiDictionary = {
 
   'mcp.changes.title': 'Жазу құралдары әдепкі бойынша өшірулі',
   'mcp.changes.warning':
-    'Жазу құралдары әдепкі бойынша өшірулі және бұл кеңістік оларды ешқашан қоспайды. Тек адам тексерген жергілікті есеп — нақты құрылғыларды өзгертпейді. Осы кеңістіктен тыс бөлек қосылса, олар тек ThreatScope жазбаларын өзгертеді және тек осы компьютердегі ThreatScope-пен жұмыс істейді.',
+    'Жазу құралдары әдепкі бойынша өшірулі және бұл кеңістік оларды ешқашан қоспайды. Тек адам тексерген жергілікті есеп — нақты құрылғыларды өзгертпейді.',
   'change.update_device.summary':
     'ThreatScope жазбаларында өндірушіні, модельді немесе прошивканы түзетер еді',
   'change.set_cve_patched.summary':
@@ -692,7 +710,7 @@ export const AI_UI_KK: AiUiDictionary = {
 
   'prompts.title': 'Қауіпсіз тек оқу сұраулары',
   'prompts.lead':
-    'Сақталған тікелей немесе модельденген деректерге арналған қысқа сұраулар. Олар тек оқу құралдарын пайдаланады және assess_event-тен аулақ, сондықтан бэкендтің қосымша AI жіберуін немесе ақы төлеуді қоздырмайды.',
+    'Тек оқуға арналған сұраулар: assess_event жоқ, сондықтан қосымша AI жіберу мен төлем жоқ.',
   'prompts.blockLabel': 'Сұрау',
   'prompts.copyLabel': 'сұрау: {title}',
   'prompt.triage.title': 'Сақталған оқиғаларды сұрыптау',
@@ -710,11 +728,11 @@ export const AI_UI_KK: AiUiDictionary = {
 
   'workflow.title': 'Қалай пайдалану керек',
   'workflow.step.1':
-    'Жергілікті бэкендті іске қосыңыз, содан кейін клиентіңізде MCP және «Дағдылар» қойындылары арқылы MCP сервері мен дағдыларды қосыңыз.',
+    'Жергілікті бэкендті іске қосып, клиентте MCP сервері мен дағдыларды қосыңыз (MCP және Дағдылар қойындылары).',
   'workflow.step.2':
-    'Жоғарыдағы бір сұрауды сол клиентте жіберіңіз. Ол сіздің жергілікті MCP серверіңізді шақырады; бұл бет тек нұсқаулық.',
+    'Жоғарыдағы бір сұрауды клиенттен жіберіңіз; бұл бет тек нұсқаулық.',
   'workflow.step.3':
-    'Оқиға ID-лері мен UTC уақытын тексеріңіз. investigate_event жолдары есептелген және ықтимал; журнал мәтінін сенімсіз деп қарап, әрекет етпес бұрын кеңестерді тексеріңіз.',
+    'Оқиға ID-лері мен UTC уақытын тексеріңіз; жолдар есептелген, журнал мәтіні сенімсіз.',
 };
 
 export const AI_UI_DICTIONARIES: Readonly<Record<Locale, Readonly<AiUiDictionary>>> = {

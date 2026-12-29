@@ -98,19 +98,19 @@
 .bs-eyebrow {
   margin: 0;
   font-family: var(--font-mono, ui-monospace, Menlo, monospace);
-  font-size: 9.5px;
+  font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--bs-synthetic);
+  color: var(--bs-ink-3);
 }
 
 .bs-title {
   margin: 0;
-  font-size: 18px;
-  font-weight: 650;
-  line-height: 1.25;
-  letter-spacing: -0.01em;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
   color: var(--bs-ink);
   overflow-wrap: anywhere;
 }
@@ -732,12 +732,6 @@
   text-transform: uppercase;
 }
 
-.bs-hops-sub {
-  font-weight: 500;
-  letter-spacing: 0;
-  text-transform: none;
-}
-
 .bs-hops {
   display: flex;
   flex-direction: column;
@@ -862,7 +856,7 @@
   }
 
   .bs-title {
-    font-size: 17px;
+    font-size: 20px;
   }
 
   .bs-hop-room {

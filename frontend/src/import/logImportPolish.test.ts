@@ -6,7 +6,7 @@ export {};
  */
 import type { ImportedRecord } from './types';
 import { countByLinkStatus, countBySeverity, countByType, sharedRowContext } from './logImport';
-import { logEn, logRu } from './logUiMessages';
+import { logEn, logKk, logRu } from './logUiMessages';
 import { translate } from '../i18n';
 
 type Fs = {
@@ -146,6 +146,26 @@ check(
   !logTs.includes("'Local only'") && logTs.includes("tr('logs.reviewTitle')"),
 );
 check(
+  'compact step rail and idle status are localized in all three locales',
+  [
+    'log.idleStatus',
+    'log.cancelRead',
+    'log.stepSource',
+    'log.stepReview',
+    'log.stepExport',
+  ].every((key) => key in logEn && key in logRu && key in logKk) &&
+    logTs.includes("'ts-import-steps'") &&
+    logTs.includes('data-stage') &&
+    logTs.includes('ts-import-cancel') &&
+    !('log.resetHint' in logEn),
+);
+check(
+  'discard lives beside results and is hidden while idle',
+  logTs.includes("const resultActions = el('div', 'ts-import-secondary-actions')") &&
+    logTs.includes('resultActions.hidden = !hasEvidence') &&
+    logTs.includes('foot.hidden = failure !== null || result !== null'),
+);
+check(
   'footer privacy note is preserved',
   logTs.includes("tr('logs.footer')") &&
     translate('en', 'logs.footer').includes(
@@ -154,8 +174,9 @@ check(
 );
 check(
   'export privacy copy is preserved',
-  logEn['log.exportCopy'].includes('Counts cover all unique imported records, regardless of current filters or page.') &&
-    logEn['log.exportCopy'].includes('It contains no raw records, hosts, IPs, asset names, filenames, paths or times.'),
+  logEn['log.exportCopy'].includes('all unique records, not just this filter or page.') &&
+    logEn['log.exportCopy'].includes('No raw records, hosts, IPs, asset names, filenames, paths or times.') &&
+    logEn['log.exportCopy'].includes('can still be sensitive'),
 );
 check(
   'shared row context is rendered once from the shown records',

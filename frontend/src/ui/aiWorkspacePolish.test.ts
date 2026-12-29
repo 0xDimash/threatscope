@@ -129,6 +129,17 @@ check(
     !aiTs.includes('initI18n('),
 );
 check(
+  'MCP reference lists are folded while essential caveats stay visible',
+  aiTs.includes("aiT('header.subtitle')") &&
+    aiTs.includes("aiT('skills.writeOff')") &&
+    aiTs.includes("aiT('mcp.setup.notes'") &&
+    aiTs.includes("aiT('mcp.tools.toggle'") &&
+    aiTs.includes("aiT('mcp.changes.toggle'") &&
+    aiTs.includes("aiT('mcp.changes.warning')") &&
+    aiTs.includes("aiT('header.status')") &&
+    aiTs.includes("aiT('header.privacy')"),
+);
+check(
   'AI styles keep flat underline tabs, compact 44px controls and no gradient',
   aiCss.includes(compactQuery) &&
     aiCss.includes('box-shadow: inset 0 -2px 0 var(--ai-accent)') &&

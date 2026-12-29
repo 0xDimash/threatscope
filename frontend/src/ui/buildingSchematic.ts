@@ -354,7 +354,7 @@ function evidenceMarkup(snapshot: SchematicSnapshot, model: BuildingModel): stri
       <p class="bs-route-head"><span class="bs-swatch bs-swatch--${severity}" aria-hidden="true"></span><strong>${esc(buildingT('schematics.illustrativeCable', { scope }))}</strong><span class="bs-sev bs-sev--${severity}">${esc(buildingSeverityLabel(evidence.severity))}</span></p>
       <p class="bs-route-note">${esc(buildingT('schematics.routeNote'))}</p>
       ${lines.join('')}
-      <h4 class="bs-hops-title">${esc(buildingT('schematics.hopsTitle'))} <span class="bs-hops-sub">${esc(buildingT('schematics.hopsSub'))}</span></h4>
+      <h4 class="bs-hops-title">${esc(buildingT('schematics.hopsTitle'))}</h4>
       <ol class="bs-hops">${hops}</ol>
     </section>`;
 }

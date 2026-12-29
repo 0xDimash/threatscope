@@ -248,7 +248,7 @@ for (const locale of ['en', 'ru', 'kk'] as const) {
   const exportCopy = String(dict['log.exportCopy']);
   check(`${locale} limits keep exact sizes and no-storage/no-egress wording`, limits.includes('2 МиБ') || limits.includes('2 MiB'), `${locale} guide limits size`);
   check(`${locale} limits mention RFC 5737 sample and no storage`, limits.includes('RFC 5737') && /(storage|хранилище|жадқа)/.test(limits));
-  check(`${locale} export copy says counts-only and no raw records`, /(JSON)/.test(exportCopy) && /(raw records|исходных записей|шикі жазбалар)/.test(exportCopy));
+  check(`${locale} export copy says counts-only and no raw records`, /(JSON)/.test(exportCopy) && /(raw records|исходных записей|шикі жазбалар)/i.test(exportCopy));
 }
 
 // Imported record data, aggregate counts and export schema/filename do not change with locale.

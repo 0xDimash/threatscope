@@ -7,7 +7,7 @@
  * the backend or the inventory is mapped into the office; every event shown here is one of the
  * module's own demo fixtures and the page says so.
  */
-import { escapeHtml, subscribeLocale, t } from '../i18n';
+import { escapeHtml, formatNumber, subscribeLocale, t } from '../i18n';
 import {
   describeEvidence,
   describeEvidenceResult,
@@ -30,9 +30,11 @@ import {
 } from './buildingData';
 import {
   buildingCount,
+  buildingEventDisplayLabel,
   buildingEventLabel,
   buildingFallback,
   buildingPickCopy,
+  buildingSeverityLabel,
   buildingT,
   buildingViewCopy,
 } from './buildingUiMessages';
@@ -339,14 +341,14 @@ function startBuilding(
         <div class="bld-intro">
           <h2 class="bld-heading">${escapeHtml(t('building.title'))}</h2>
           <p class="bld-model" id="bld-model-label">${escapeHtml(initialModelLine)}</p>
-          <p class="bld-callout" role="note">${icon('info', 14)}<span><strong id="bld-callout-title">${escapeHtml(t('building.fixtureCallout'))}</strong> <span id="bld-callout-body">${escapeHtml(t('building.fixtureCalloutBody'))}</span></span></p>
+          <p class="bld-callout" role="note">${icon('info', 14)}<span><strong id="bld-callout-title">${escapeHtml(t('building.fixtureCallout'))}</strong> <span id="bld-callout-body">${escapeHtml(buildingT('page.calloutCaveat'))}</span></span></p>
         </div>
         <p class="bld-status" id="bld-status" role="status" aria-live="polite"></p>
         <section class="bld-section" id="bld-pick-section" aria-labelledby="bld-pick-title">
           <div class="bld-section-head">
             <h3 id="bld-pick-title">${escapeHtml(t('building.selectedTarget'))}</h3>
           </div>
-          <p class="bld-pick" id="bld-pick">${escapeHtml(t('building.selectHint'))}</p>
+          <p class="bld-pick" id="bld-pick">${escapeHtml(buildingT('page.selectHint'))}</p>
         </section>
         <div id="bld-discovery"></div>
         <section class="bld-section bld-section--events" aria-labelledby="bld-evidence-title">
@@ -385,7 +387,6 @@ function startBuilding(
             </div>
           </div>
           <p class="bld-sr" id="bld-context-live" role="status" aria-live="assertive" aria-atomic="true"></p>
-          <div class="bld-stage-tag" aria-hidden="true">${escapeHtml(buildingT('page.stageTag3d', { name: VARIANT_COPY[selectedVariant].name }))}</div>
         </div>
         <div class="bld-stage-rail">
           <div class="bld-stage-variant">
@@ -424,7 +425,6 @@ function startBuilding(
   const pickEl = page.querySelector<HTMLElement>('#bld-pick')!;
   const pickSection = page.querySelector<HTMLElement>('#bld-pick-section')!;
   const modelLabel = page.querySelector<HTMLElement>('#bld-model-label')!;
-  const stageTag = page.querySelector<HTMLElement>('.bld-stage-tag')!;
   const modelSelect = page.querySelector<HTMLSelectElement>('#bld-model-select')!;
   const discoveryHost = page.querySelector<HTMLElement>('#bld-discovery');
   const floorPickerHost = page.querySelector<HTMLElement>('#bld-floor-picker');
@@ -698,8 +698,15 @@ function startBuilding(
     paintView();
   }
 
+  const KNOWN_SEVERITIES = new Set(['critical', 'high', 'medium', 'low', 'info']);
+
+  function eventSeverityClass(ev: EvidenceDescription): string {
+    const raw = typeof ev.severity === 'string' ? ev.severity.trim().toLowerCase() : '';
+    return KNOWN_SEVERITIES.has(raw) ? raw : 'info';
+  }
+
   function eventSummary(ev: EvidenceDescription): string {
-    return [ev.time, ev.severity].filter(Boolean).join(' · ');
+    return [buildingSeverityLabel(ev.severity), ev.time].filter(Boolean).join(' · ');
   }
 
   function eventEndpoint(value: string | null): string | null {
@@ -716,7 +723,10 @@ function startBuilding(
 
   function evidenceDescription(raw: unknown, index: number): EvidenceDescription {
     const desc = describeEvidence(raw, index);
-    return { ...desc, label: buildingEventLabel(raw, desc.label, index) };
+    return {
+      ...desc,
+      label: buildingEventDisplayLabel(buildingEventLabel(raw, desc.label, index)),
+    };
   }
 
   function selectedAnnouncement(desc: PickDescription): string {
@@ -738,7 +748,7 @@ function startBuilding(
 
   function renderEvents(): void {
     eventsEl.replaceChildren();
-    eventsCount.textContent = events.length ? buildingCount('event', events.length) : '';
+    eventsCount.textContent = events.length ? formatNumber(events.length) : '';
     if (!events.length) {
       const empty = document.createElement('p');
       empty.className = 'bld-empty';
@@ -754,16 +764,20 @@ function startBuilding(
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'bld-event';
+      button.dataset.severity = eventSeverityClass(desc);
       button.setAttribute('aria-pressed', 'false');
       button.innerHTML = `
         <span class="bld-event-body">
           <span class="bld-event-label"></span>
-          <span class="bld-event-meta"></span>
+          <span class="bld-event-meta">
+            <span class="bld-event-mark" aria-hidden="true"></span>
+            <span class="bld-event-meta-text"></span>
+          </span>
           <span class="bld-event-target"></span>
         </span>
       `;
       button.querySelector<HTMLElement>('.bld-event-label')!.textContent = desc.label;
-      button.querySelector<HTMLElement>('.bld-event-meta')!.textContent =
+      button.querySelector<HTMLElement>('.bld-event-meta-text')!.textContent =
         summary || buildingT('page.eventMetaFallback');
       const targetEl = button.querySelector<HTMLElement>('.bld-event-target')!;
       targetEl.textContent = target;
@@ -817,7 +831,24 @@ function startBuilding(
     }
     activeEvent = index;
     paintEventButtons();
-    announce(outcome.message ?? buildingT('page.evidenceShowing', { label: summary.label }), true);
+    // A shown synthetic route exposes validated hop IDs. Keep its useful count in the
+    // localized status, without repeating raw IDs or the longer scene prose.
+    const shown = result && typeof result === 'object' ? result as Record<string, unknown> : null;
+    const hops = shown?.hopDeviceIds;
+    const event = raw && typeof raw === 'object' ? raw as Record<string, unknown> : null;
+    const route = event?.route && typeof event.route === 'object' ? event.route as Record<string, unknown> : null;
+    const links = route?.linkIds;
+    if (shown?.status === 'shown' && Array.isArray(hops) && Array.isArray(links) &&
+      hops.every((id) => typeof id === 'string') && links.every((id) => typeof id === 'string') &&
+      hops.length === links.length + 1) {
+      announce(buildingT('page.evidenceShowingWithCounts', {
+        label: summary.label,
+        devices: buildingCount('device', hops.length),
+        cables: formatNumber(links.length),
+      }), true);
+    } else {
+      announce(buildingT('page.evidenceShowing', { label: summary.label }), true);
+    }
   }
 
   function clearEvidence(): void {
@@ -861,7 +892,7 @@ function startBuilding(
     pickEl.classList.toggle('has-value', Boolean(desc));
     pickSection.classList.toggle('has-value', Boolean(desc));
     if (!desc) {
-      pickEl.textContent = t('building.selectHint');
+      pickEl.textContent = buildingT('page.selectHint');
       return;
     }
     const kind = document.createElement('span');
@@ -928,10 +959,6 @@ function startBuilding(
       });
     }
     modelLabel.textContent = buildingT('page.modelLine', { name: copy.name, floors });
-    stageTag.textContent =
-      mode === '2d'
-        ? buildingT('page.stageTag2d', { name: copy.name })
-        : buildingT('page.stageTag3d', { name: copy.name });
     if (canvas) canvas.setAttribute('aria-label', buildingT('page.mode3dAria', { name: copy.name }));
   }
 
@@ -1656,7 +1683,7 @@ function startBuilding(
     sideEl.setAttribute('aria-label', buildingT('page.asideAria'));
     headingEl.textContent = t('building.title');
     calloutTitle.textContent = t('building.fixtureCallout');
-    calloutBody.textContent = t('building.fixtureCalloutBody');
+    calloutBody.textContent = buildingT('page.calloutCaveat');
     pickTitle.textContent = t('building.selectedTarget');
     evidenceTitle.textContent = buildingT('page.eventsTitle');
     clearBtn.textContent = t('building.clearEvidence');
