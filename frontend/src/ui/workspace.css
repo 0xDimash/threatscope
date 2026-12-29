@@ -1278,11 +1278,12 @@
 @media (max-width: 359px) {
   #menu .wsh-nav {
     padding-inline: 2px;
+    gap: 2px;
   }
 
   #menu .wsh-nav .wk-nav-item {
     gap: 3px;
-    padding: 5px 0;
+    padding: 5px 3px;
     font-size: 11px;
   }
 
