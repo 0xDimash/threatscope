@@ -11,7 +11,7 @@ import {
 } from '../i18n';
 import type { RoomComponent } from '../scene/componentKinds';
 import type { Link } from './connectionState';
-import { previewDeviceCount, renderRoomPreview } from './workspacePreview';
+import { previewDeviceCount, previewPlacedCount, renderRoomPreview } from './workspacePreview';
 
 type WorkspacePlural = Partial<Record<Intl.LDMLPluralRule, string>> & { other: string };
 export type WorkspaceMessage = string | WorkspacePlural;
@@ -218,10 +218,11 @@ export function localizedRoomPreview(
   locale: Locale = getLocale(),
 ): string {
   const svg = renderRoomPreview(components);
+  const placed = previewPlacedCount(components);
   const label = Array.isArray(components)
-    ? components.length === 0
+    ? placed === 0
       ? workspaceTranslate(locale, 'previewEmptyAria')
-      : workspaceTranslate(locale, 'previewDevicesAria', { count: components.length })
+      : workspaceTranslate(locale, 'previewDevicesAria', { count: placed })
     : workspaceTranslate(locale, 'previewGenericAria');
   return svg.replace(/aria-label="[^"]*"/, `aria-label="${escapeHtml(label)}"`);
 }

@@ -3,7 +3,7 @@
  * Plain script, same style as the other source/CSS guards. Run from frontend/: `npm test -- workspacePreview`
  */
 import type { ComponentKind, RoomComponent } from '../scene/componentKinds';
-import { previewDeviceCount, renderBuildingThumb, renderCityThumb, renderRoomPreview, workspaceSummary } from './workspacePreview';
+import { previewDeviceCount, previewPlacedCount, renderBuildingThumb, renderCityThumb, renderRoomPreview, workspaceSummary } from './workspacePreview';
 import { NAV_ITEMS } from './shellRoutes';
 
 let failures = 0;
@@ -47,6 +47,30 @@ const stacked = renderRoomPreview([
 const tops = [...stacked.matchAll(/wsh-pv-face-top" points="([^"]+)"/g)].map((m) => m[1]);
 check('co-located components stack vertically instead of collapsing', tops.length === 2 && tops[0] !== tops[1] && (stacked.match(/class="wsh-pv-device"/g) ?? []).length === 2);
 
+// ---- recognizable type details, same canonical boxes/counts
+const kinds: ComponentKind[] = ['rack', 'switch', 'pc', 'monitor', 'nas', 'cam', 'iot'];
+for (const kind of kinds) {
+  const single = renderRoomPreview([{ id: 'one', kind, x: 0, z: 0, asset_id: null }]);
+  check(
+    `${kind} keeps three faces and draws projected type details`,
+    (single.match(/class="wsh-pv-face /g) ?? []).length === 3 &&
+      (single.match(/class="wsh-pv-device"/g) ?? []).length === 1 &&
+      /class="wsh-pv-(detail|screen)"/.test(single) &&
+      /class="wsh-pv-led"/.test(single) &&
+      !single.includes('NaN'),
+  );
+}
+const monitorOnly = renderRoomPreview([{ id: 'm', kind: 'monitor', x: 0, z: 0, asset_id: null }]);
+check('monitor draws a dark screen panel without adding devices', monitorOnly.includes('class="wsh-pv-screen"') && (monitorOnly.match(/class="wsh-pv-device"/g) ?? []).length === 1);
+check('fixture details do not add labels, links or interactive controls', !/<text\b|<a\b|<button\b|tabindex|onload=/i.test(layout));
+
+const colliding = renderRoomPreview([
+  { id: 'a', kind: 'rack', x: 1, z: 1, asset_id: null },
+  { id: 'b', kind: 'nas', x: 1.2, z: 1, asset_id: null },
+  { id: 'c', kind: 'monitor', x: 1, z: 1.3, asset_id: null },
+]);
+check('colliding devices at nearby coordinates all render without fabricating a stack count', (colliding.match(/class="wsh-pv-device"/g) ?? []).length === 3 && colliding.includes('3 devices placed'));
+
 const empty = renderRoomPreview([]);
 check('empty layout draws the room with no device marks', empty.includes('empty 12 by 10 metre room') && !empty.includes('class="wsh-pv-device"'));
 
@@ -61,9 +85,63 @@ check('out-of-range and non-finite coordinates are clamped, never NaN', (() => {
   return !odd.includes('NaN') && !odd.includes('Infinity') && odd.includes('2 devices placed');
 })());
 
+// safe framing: boundary devices and dense layouts remain inside the 480x260 viewBox
+function withinViewBox(svg: string): boolean {
+  const fit = /<g transform="translate\(([-\d.]+) ([-\d.]+)\) scale\(([-\d.]+)\)">/.exec(svg);
+  const tx = fit ? Number(fit[1]) : 0;
+  const ty = fit ? Number(fit[2]) : 0;
+  const scale = fit ? Number(fit[3]) : 1;
+  let count = 0;
+  for (const match of svg.matchAll(/points="([^"]+)"/g)) {
+    const values = match[1].trim().split(/\s+/).map((pair) => pair.split(',').map(Number));
+    for (const [x, y] of values) {
+      count += 1;
+      const px = x * scale + tx;
+      const py = y * scale + ty;
+      if (!(px >= -0.6 && px <= 480.6 && py >= -0.6 && py <= 260.6)) return false;
+    }
+  }
+  return count > 0;
+}
+
+const boundaryCorners: RoomComponent[] = kinds.map((kind, index) => ({
+  id: `edge-${index}`,
+  kind,
+  x: index % 2 === 0 ? -6 : 6,
+  z: index % 4 < 2 ? -5 : 5,
+  asset_id: null,
+}));
+const boundary = renderRoomPreview(boundaryCorners);
+check('boundary devices are safely framed inside the fixed viewBox', boundary.includes('transform="translate(') && withinViewBox(boundary) && !boundary.includes('NaN'));
+const emptyFits = withinViewBox(empty);
+check('default empty room fits the viewBox without a fit transform', emptyFits && !empty.includes('transform="translate(') && withinViewBox(layout));
+
+const dense: RoomComponent[] = Array.from({ length: 64 }, (_, index) => ({
+  id: `dense-${index}`,
+  kind: kinds[index % kinds.length],
+  x: index % 8 === 0 ? -6 : index % 8 === 7 ? 6 : -6 + ((index % 8) * 12) / 7,
+  z: index < 8 ? -5 : index >= 56 ? 5 : -5 + (Math.floor(index / 8) * 10) / 7,
+  asset_id: null,
+}));
+const denseSvg = renderRoomPreview(dense);
+check('64-component layout draws all 64 devices and keeps them in frame', (denseSvg.match(/class="wsh-pv-device"/g) ?? []).length === 64 && denseSvg.includes('64 devices placed') && withinViewBox(denseSvg) && !denseSvg.includes('NaN'));
+const piled = renderRoomPreview(Array.from({ length: 64 }, (_, index) => ({ id: `pile-${index}`, kind: kinds[index % kinds.length], x: 0, z: 0, asset_id: null })));
+check('64 stacked components stay drawn, counted and framed', (piled.match(/class="wsh-pv-device"/g) ?? []).length === 64 && piled.includes('64 devices placed') && withinViewBox(piled));
+
+const hostile = renderRoomPreview([
+  { id: '"><script>alert(1)</script>', kind: '<img src=x onerror=alert(1)>', x: 1, z: 1, asset_id: null },
+  null,
+  'raw',
+  { id: 'bad', kind: 'rack', x: String(Number.NaN), z: {}, asset_id: null },
+] as unknown as RoomComponent[]);
+check('malformed and hostile entries render safely as fallback kinds without injection', !/script|onerror|img src=|<text/i.test(hostile) && !hostile.includes('NaN') && hostile.includes('data-kind="pc"') && hostile.includes('data-kind="rack"') && (hostile.match(/class="wsh-pv-device"/g) ?? []).length === 2 && hostile.includes('2 devices placed'));
+check('renderable device count skips malformed entries for truthful labels', previewPlacedCount([null, 7, { id: 'x', kind: 'pc', x: 0, z: 0, asset_id: null }] as unknown as RoomComponent[]) === 1 && previewPlacedCount(undefined) === 0);
+
 const building = renderBuildingThumb();
 check('building thumbnail is a static original SVG with no numeric claims', building.startsWith('<svg ') && building.includes('aria-hidden="true"') && !/>\s*\d+\s*</.test(building));
 check('building thumbnail contains no external reference or script', !/href=|url\(|<script/i.test(building));
+check('building thumbnail is a stylized high-rise tower with dense floor bands, not a three-storey block', building.includes('class="wsh-bld-tower"') && building.includes('M133 24V8') && (building.match(/wsh-bld-line/g) ?? []).length >= 2 && (building.match(/wsh-bld-tower/g) ?? []).length === 1);
+check('building thumbnail adds no labels, links or floor-plan text', !/<text\b|<a\b|<button\b|tabindex/i.test(building));
 
 const city = renderCityThumb();
 check('city thumbnail is a static original SVG with no numeric claims', city.startsWith('<svg ') && city.includes('aria-hidden="true"') && !/>\s*\d+\s*</.test(city));

@@ -648,7 +648,7 @@
   fill: none;
   stroke: var(--border);
   stroke-width: 0.8;
-  opacity: 0.8;
+  opacity: 0.65;
 }
 
 #menu .wsh-pv-floor-edge {
@@ -659,8 +659,8 @@
 }
 
 #menu .wsh-pv-face {
-  stroke: var(--border-strong);
-  stroke-width: 1;
+  stroke: var(--text-2);
+  stroke-width: 1.45;
   stroke-linejoin: round;
 }
 
@@ -673,7 +673,27 @@
 }
 
 #menu .wsh-pv-face-right {
-  fill: var(--surface-1);
+  fill: var(--bg);
+}
+
+#menu .wsh-pv-detail {
+  fill: none;
+  stroke: var(--text-3);
+  stroke-width: 0.95;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#menu .wsh-pv-screen {
+  fill: var(--bg-deep);
+  stroke: var(--text-3);
+  stroke-width: 0.95;
+  stroke-linejoin: round;
+}
+
+#menu .wsh-pv-led {
+  fill: var(--accent);
+  stroke: none;
 }
 
 #menu .wsh-pv-ghost {
@@ -823,37 +843,36 @@
 
 #menu .wsh-bld-face {
   fill: var(--surface-2);
-  stroke: var(--border-strong);
-  stroke-width: 1;
+  stroke: var(--text-2);
+  stroke-width: 1.5;
   stroke-linejoin: round;
 }
 
 #menu .wsh-bld-side {
   fill: var(--surface-1);
-  stroke: var(--border-strong);
-  stroke-width: 1;
+  stroke: var(--text-2);
+  stroke-width: 1.5;
   stroke-linejoin: round;
 }
 
 #menu .wsh-bld-slab {
   fill: var(--surface-3);
-  stroke: var(--border-strong);
-  stroke-width: 1;
+  stroke: var(--text-2);
+  stroke-width: 1.5;
   stroke-linejoin: round;
-}
-
-#menu .wsh-bld-low {
-  fill: var(--surface-1);
 }
 
 #menu .wsh-bld-line {
   fill: none;
-  stroke: var(--border);
-  stroke-width: 0.8;
+  stroke: var(--border-strong);
+  stroke-width: 0.9;
 }
 
-#menu .wsh-bld-win {
-  fill: var(--text-3);
+#menu .wsh-bld-mast {
+  fill: none;
+  stroke: var(--text-2);
+  stroke-width: 1.4;
+  stroke-linecap: round;
 }
 
 #menu .wsh-bld-accent {
