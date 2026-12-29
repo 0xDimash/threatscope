@@ -97,7 +97,7 @@ export function mountProductGuide(host: HTMLElement, panelHost: HTMLElement = ho
   const lead = el(
     'p',
     'pg-note',
-    'A compact tour of the synthetic workflow. Nothing runs automatically, nothing is saved, and this panel makes no network or AI calls.',
+    'A compact synthetic tour. Nothing runs until you click, nothing is saved, and this guide makes no network or AI calls.',
   );
   lead.id = leadId;
   body.append(lead);
@@ -116,58 +116,80 @@ export function mountProductGuide(host: HTMLElement, panelHost: HTMLElement = ho
     setOpen(false, 'trigger');
   }
 
-  // 1. Synthetic office: choose a floor / room / device, then an explicit demo event.
+  // 1. Synthetic office: model choice, 3D/floor plan, elevator floor toolbar, explicit demo event.
   const office = section('Synthetic office', true);
   office.body.append(
     paragraph(
       'pg-text',
-      'Open the office and choose a target: use View to pick a floor, then a room, or click a floor, room or device in the scene. Selected target names what you picked.',
+      'Open the office and choose a model: Aster Tower (10 floors, default) or Meridian House (3 floors). Use the elevator-style floor bar beside the scene (Overview, previous/next, direct floor) or the View tree, then click a floor, room or device. Selected target names what you picked.',
+    ),
+    paragraph(
+      'pg-text',
+      'Use the 3D / Floor plan switch. If WebGL is unavailable or 3D fails, the floor plan opens without WebGL and keeps the same fictional model, selection and synthetic event fixture. It is not a real facility layout; cross-floor continuation is text only and no causal route is inferred.',
     ),
     paragraph(
       'pg-fine',
-      'Synthetic fixtures only — not live telemetry, not backend data, and not real facility evidence.',
+      'Synthetic fixtures only — not live telemetry, backend data or real facility evidence.',
     ),
     linkRow({ href: '#/building', label: 'Open synthetic office', snippet: '#/building' }, signal, closeForNavigation),
     paragraph(
       'pg-text',
-      'Demo event: under Synthetic events, select one explicit event yourself. Any path shown is illustrative, not actual evidence or observed traffic. Clear evidence removes the highlight.',
+      'Synthetic events: select one explicit event to highlight its illustrative modeled path. Paths are illustrative, not actual evidence or observed traffic; Clear evidence removes the highlight.',
     ),
   );
 
-  // 2. Recorded room replay: exact deep link, time windows and severity filters.
-  const replay = section('Recorded room replay');
+  // 2. Room Network Map search: loaded names/types, active layer, no extra requests.
+  const mapSearch = section('Room network map search');
+  mapSearch.body.append(
+    paragraph(
+      'pg-text',
+      'In a Room, open Map and use Search devices on already-loaded device names and types only — not raw IDs, IP addresses or tags. Selecting a result reveals it on the active Physical or Logical layer; Clear removes the query without changing your selection. Search makes no additional requests.',
+    ),
+  );
+
+  // 3. Recorded Demo replay: relative deep link, transport, and History-only time windows.
+  const replay = section('Recorded Demo replay');
   replay.body.append(
     paragraph(
       'pg-text',
-      'Open the built-in room directly in recorded Demo replay. Use Demo, a time window (5m, 15m, 1h or 24h), play/pause or scrub, and the Events severity filters.',
+      'Open the built-in room in recorded Demo replay. Use play/pause, speed and scrub, plus the Events severity filters. Add &at=32 for a relative paused deep link: ?replay=demo&at=32#/space/room opens paused at 32 s.',
     ),
     paragraph(
       'pg-fine',
-      'Recorded scenario replay only — not live traffic, and replay events are not stored evidence.',
+      'Demo plays the bundled 39-event fixture offline — not live traffic, and replay events are not stored. Time windows (5m, 15m, 1h or 24h) belong to History and query the backend, not Demo.',
     ),
     linkRow(
       { href: '?replay=demo#/space/room', label: 'Open recorded room replay', snippet: '?replay=demo#/space/room' },
       signal,
       closeForNavigation,
     ),
+    linkRow(
+      { href: '?replay=demo&at=32#/space/room', label: 'Open paused at 32 s', snippet: '?replay=demo&at=32#/space/room' },
+      signal,
+      closeForNavigation,
+    ),
   );
 
-  // 3. Local log preview: supported formats, local-only boundary, no live risk.
+  // 4. Local log preview: supported formats, local-only boundary, redacted summary caveat.
   const logs = section('Local log preview');
   logs.body.append(
     paragraph(
       'pg-text',
-      'In Logs, choose Load synthetic sample (demo), or pick a local log file in a supported format: Normalized contract JSON, Suricata eve.json, Zeek notice.log TSV or Syslog RFC 5424.',
+      'In Logs, choose Load synthetic sample (demo), or pick a local log file: Normalized contract JSON, Suricata eve.json, Zeek notice.log TSV or Syslog RFC 5424.',
     ),
     paragraph(
       'pg-fine',
-      'Previewed in browser memory only: nothing is sent or uploaded, records are not saved, and the scene and risk scores stay unchanged. Asset matching uses only the inventory already loaded in this session (open a Room first to load it); opening Logs makes no backend request. Preview records are not live risk or confirmed detections.',
+      'Previewed in browser memory only: nothing is sent or uploaded, records are not saved, and the scene and risk scores stay unchanged. Asset matching uses only the inventory already loaded in this session (open a Room first); opening Logs makes no backend request. Preview records are not live risk or confirmed detections.',
+    ),
+    paragraph(
+      'pg-fine',
+      'Download redacted summary (JSON) writes fixed counts-only aggregates to threatscope-log-summary.json — no raw records, hosts, filenames or times — but counts may still be sensitive; decide before sharing.',
     ),
     linkRow({ href: '#/logs', label: 'Open local log preview', snippet: '#/logs' }, signal, closeForNavigation),
     el('code', 'pg-snippet', 'normalized JSON · suricata eve.json · zeek notice.log · syslog RFC 5424'),
   );
 
-  // 4. AI / MCP: external read-only setup, no calls from this guide.
+  // 5. AI / MCP: external read-only setup, no calls from this guide.
   const ai = section('External AI & MCP');
   ai.body.append(
     paragraph(
@@ -182,7 +204,20 @@ export function mountProductGuide(host: HTMLElement, panelHost: HTMLElement = ho
     el('code', 'pg-snippet', 'THREATSCOPE_ALLOW_CHANGES=false'),
   );
 
-  // 5. Provenance, empty states and offline recovery.
+  // 6. Figures: safe synthetic vector from bundled Demo only; current-room exports are not redacted.
+  const figures = section('Figures & exports');
+  figures.body.append(
+    paragraph(
+      'pg-text',
+      'Safe diploma vector: open bundled Demo, pause at the moment you want, then Settings → Figures → Synthetic timeline SVG. It appears only while the exact bundled Demo is loaded and saves threatscope-synthetic-timeline.svg: a standalone white vector with full 39-event fixture data, relative times only, and timeline filters not applied.',
+    ),
+    paragraph(
+      'pg-fine',
+      'Other current-room exports (Scene PNG, Scene + HUD PNG, State JSON, and on-screen Timeline SVG only if shown) are not redacted and may contain room identifiers, device names, backend state and visible events — take care. State JSON asks for confirmation first and may call read-only /api/state (plus selected asset risk); Cancel makes no request. Only Synthetic timeline SVG is standalone Demo fixture data.',
+    ),
+  );
+
+  // 7. Provenance, empty states, graphics and offline recovery.
   const recovery = section('Provenance, empty & offline recovery');
   const keys = el('dl', 'pg-kv');
   const rows: ReadonlyArray<readonly [string, string]> = [
@@ -195,8 +230,12 @@ export function mountProductGuide(host: HTMLElement, panelHost: HTMLElement = ho
       'History window empty: choose a longer window or Demo. Events filtered out: turn a severity back on or use Show all severities. Log filters hide rows: Clear filters. Empty office: the building module did not provide floors or events in this build.',
     ],
     [
+      '3D recovery',
+      'If 3D graphics are interrupted, Room and Building pause and wait to restore. Room pauses any replay and resumes the same scene; Building preserves the same floor, camera and selected evidence and offers Open floor plan. If graphics do not return (about 8 s), use the floor plan (no WebGL), Reload or Back to workspace.',
+    ],
+    [
       'Offline',
-      'Office, Logs and the AI guide need no backend. Recorded Demo replay still plays offline; Live and History need the backend. If History errors, stay on Demo or restore the local backend and retry.',
+      'Office, Logs, the AI guide and recorded Demo still play offline; Live and History need the backend. If History errors, stay on Demo or restore the local backend and retry.',
     ],
     [
       'Rule of thumb',
@@ -210,7 +249,7 @@ export function mountProductGuide(host: HTMLElement, panelHost: HTMLElement = ho
   }
   recovery.body.append(keys);
 
-  body.append(office.details, replay.details, logs.details, ai.details, recovery.details);
+  body.append(office.details, mapSearch.details, replay.details, logs.details, ai.details, figures.details, recovery.details);
   panel.append(head, body);
   root.append(trigger);
   panelHost.append(panel);

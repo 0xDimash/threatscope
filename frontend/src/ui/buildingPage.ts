@@ -24,10 +24,12 @@ import {
   viewLabel,
   type BuildingFallbackKind,
   type BuildingModel,
+  type BuildingPick,
   type BuildingView,
   type EvidenceDescription,
   type PickDescription,
 } from './buildingData';
+import type { BuildingSchematicHandle } from './buildingSchematic';
 import { mountBuildingDiscovery, type BuildingDiscoveryHandle, type BuildingSearchResult } from './buildingDiscovery';
 import { mountBuildingFloorPicker, type BuildingFloorPickerHandle } from './buildingFloorPicker';
 import { icon } from './icons';
@@ -46,6 +48,7 @@ import {
   type BuildingGraphicsLifecycle,
 } from '../scene/buildingContextLifecycle';
 import './buildingContext.css';
+import './buildingModeSwitch.css';
 
 export interface BuildingPageOptions {
   getSettings(): { bloom: boolean; labels: boolean };
@@ -64,7 +67,95 @@ const FALLBACK_STATE: Record<BuildingFallbackKind, string> = {
   'load-error': 'building-load-error',
   invalid: 'building-invalid',
   'render-error': 'building-render-error',
+  'schematic-error': 'building-schematic-error',
 };
+
+type BuildingLoader =
+  | { status: 'ready'; factory: NonNullable<ReturnType<typeof guardBuildingFactory>> }
+  | { status: 'missing' }
+  | { status: 'error' }
+  | { status: 'invalid' };
+
+type BuildingMode = '3d' | '2d';
+
+type NoticeKind = 'webgl' | 'chunk' | 'missing' | 'invalid' | 'still-error';
+
+interface ModeNotice {
+  kind: NoticeKind;
+  title: string;
+  text: string;
+  retry: boolean;
+}
+
+const MODE_NOTICES: Record<NoticeKind, ModeNotice> = {
+  webgl: {
+    kind: 'webgl',
+    title: '3D view could not start — showing the floor plan',
+    text: 'WebGL is unavailable or disabled in this browser. The 2D schematic does not use WebGL and stays available.',
+    retry: false,
+  },
+  chunk: {
+    kind: 'chunk',
+    title: '3D module could not be loaded — showing the floor plan',
+    text: 'The optional 3D building download failed. The 2D floor plan works independently; retry the 3D download only when you choose.',
+    retry: true,
+  },
+  missing: {
+    kind: 'missing',
+    title: '3D module is not in this build — showing the floor plan',
+    text: 'This build has no optional 3D building module. The 2D floor plan is shown instead.',
+    retry: false,
+  },
+  invalid: {
+    kind: 'invalid',
+    title: '3D module is incompatible — showing the floor plan',
+    text: 'The optional 3D building module did not expose the expected scene interface. The 2D floor plan is shown instead.',
+    retry: false,
+  },
+  'still-error': {
+    kind: 'still-error',
+    title: '3D module still could not be loaded — showing the floor plan',
+    text: 'The optional 3D building download is still unavailable. The 2D floor plan keeps working.',
+    retry: true,
+  },
+};
+
+interface RestoreSnapshot {
+  view: BuildingView;
+  pick: BuildingPick | null;
+  evidenceId: string | null;
+}
+
+type SchematicFactory = typeof import('./buildingSchematic')['createBuildingSchematic'];
+
+// The 2D schematic (SVG layout, session, controller and CSS) is its own lazy chunk so the shell
+// entry stays as small as the 0.9.1 baseline; it loads only when the Building page needs 2D.
+const SCHEMATIC_MODULES = import.meta.glob('./buildingSchematic.ts');
+let schematicFactory: SchematicFactory | null = null;
+let schematicLoad: Promise<SchematicFactory | null> | null = null;
+
+async function loadSchematicFactory(): Promise<SchematicFactory | null> {
+  if (schematicFactory) return schematicFactory;
+  if (!schematicLoad) {
+    const load = SCHEMATIC_MODULES['./buildingSchematic.ts'];
+    schematicLoad = (async () => {
+      if (typeof load !== 'function') return null;
+      try {
+        const module = (await load()) as { createBuildingSchematic?: unknown };
+        if (typeof module.createBuildingSchematic === 'function') {
+          schematicFactory = module.createBuildingSchematic as SchematicFactory;
+          return schematicFactory;
+        }
+        return null;
+      } catch {
+        return null;
+      } finally {
+        schematicLoad = null;
+      }
+    })();
+  }
+  return schematicLoad;
+}
 
 const RENDER_LINKS = `
   <nav class="page-state-links" aria-label="Available destinations">
@@ -117,24 +208,21 @@ export function mountBuildingPage(page: HTMLElement, options: BuildingPageOption
   void (async () => {
     const loaded = await loadBuildingScene();
     if (disposed) return;
+    let loader: BuildingLoader;
     if (loaded.status === 'missing') {
-      page.replaceChildren(fallbackView('missing'));
-      return;
-    }
-    if (loaded.status === 'error') {
-      page.replaceChildren(fallbackView('load-error'));
-      return;
-    }
-    const factory = guardBuildingFactory(loaded.module);
-    if (!factory) {
-      page.replaceChildren(fallbackView('invalid'));
-      return;
+      loader = { status: 'missing' };
+    } else if (loaded.status === 'error') {
+      loader = { status: 'error' };
+    } else {
+      const factory = guardBuildingFactory(loaded.module);
+      loader = factory ? { status: 'ready', factory } : { status: 'invalid' };
     }
     try {
-      sceneCleanup = startBuilding(page, factory, options, () => disposed);
-    } catch (error) {
-      // A factory/start failure is a 3D rendering failure, never "module not available".
-      page.replaceChildren(fallbackView('render-error'));
+      // 2D works without the optional 3D chunk; startBuilding opens it with an honest notice
+      // when 3D is missing/failed and only throws if the bundled 2D schematic itself fails.
+      sceneCleanup = startBuilding(page, loader, options, () => disposed);
+    } catch {
+      page.replaceChildren(fallbackView('schematic-error'));
       sceneCleanup = () => {};
     }
   })();
@@ -177,19 +265,28 @@ function releaseDiscardedCanvas(target: HTMLCanvasElement): void {
 
 function startBuilding(
   page: HTMLElement,
-  factory: NonNullable<ReturnType<typeof guardBuildingFactory>>,
+  loader: BuildingLoader,
   options: BuildingPageOptions,
   isDisposed: () => boolean,
 ): Cleanup {
   const abort = new AbortController();
   const signal = abort.signal;
+  let loaderStatus: BuildingLoader['status'] = loader.status;
+  let factory: NonNullable<ReturnType<typeof guardBuildingFactory>> | null = loader.status === 'ready' ? loader.factory : null;
+  let mode: BuildingMode = '3d';
+  let modeNotice: ModeNotice | null = null;
+  let retryToken = 0;
   let sceneRef: BuildingSceneLike | null = null;
+  let schematicHost: HTMLElement | null = null;
   let sceneAbort: AbortController | null = null;
+  let sidebarAbort: AbortController | null = null;
+  let sidebarSignal: AbortSignal = signal;
   let sceneGeneration = 0;
   let selectedVariant: BuildingVariant = 'tower';
   let model: BuildingModel = { floors: [] };
   let events: unknown[] = [];
   let currentView: BuildingView = { kind: 'building' };
+  let selectedPick: BuildingPick | null = null;
   let activeEvent: number | null = null;
   let discovery: BuildingDiscoveryHandle | null = null;
   let floorPicker: BuildingFloorPickerHandle | null = null;
@@ -236,7 +333,10 @@ function startBuilding(
       </aside>
       <div class="bld-stage bld-stage--picker">
         <div class="bld-stage-canvas">
-          <canvas id="building-canvas" class="bld-canvas" role="img" aria-label="3D synthetic office building demonstration"></canvas>
+          <div class="bld-mode" role="group" aria-label="View mode">
+            <button type="button" class="bld-mode-btn" id="bld-mode-3d" data-mode="3d" aria-pressed="true" aria-label="3D view">3D</button>
+            <button type="button" class="bld-mode-btn" id="bld-mode-2d" data-mode="2d" aria-pressed="false" aria-label="Floor plan (2D schematic)">Floor plan</button>
+          </div>
           <div class="bld-context-panel" id="bld-context-panel" role="alertdialog" aria-modal="false" aria-labelledby="bld-context-title" aria-describedby="bld-context-body" tabindex="-1" hidden>
             <div class="bld-context-card">
               <p class="bld-context-eyebrow">3D view · Synthetic office</p>
@@ -245,6 +345,7 @@ function startBuilding(
               <div class="bld-context-actions">
                 <a class="bld-context-action" href="#/">Back to workspace</a>
                 <button type="button" class="bld-context-action" id="bld-context-reload">Reload</button>
+                <button type="button" class="bld-context-action" id="bld-context-schematic">Open floor plan</button>
               </div>
             </div>
           </div>
@@ -287,6 +388,11 @@ function startBuilding(
   const contextBody = page.querySelector<HTMLElement>('#bld-context-body')!;
   const contextLive = page.querySelector<HTMLElement>('#bld-context-live')!;
   const contextReload = page.querySelector<HTMLButtonElement>('#bld-context-reload')!;
+  const contextSchematic = page.querySelector<HTMLButtonElement>('#bld-context-schematic')!;
+  const stageEl = page.querySelector<HTMLElement>('.bld-stage')!;
+  const stageCanvasEl = page.querySelector<HTMLElement>('.bld-stage-canvas')!;
+  const mode3dBtn = page.querySelector<HTMLButtonElement>('#bld-mode-3d')!;
+  const mode2dBtn = page.querySelector<HTMLButtonElement>('#bld-mode-2d')!;
 
   function announce(text: string): void {
     statusEl.textContent = text;
@@ -427,8 +533,9 @@ function startBuilding(
       if (!view || viewKey(view) !== viewKey(entry.view)) return false;
       currentView = view;
       paintView();
-      const desc = describePick({ kind: 'device', floorId, roomId, deviceId: entry.deviceId }, model);
-      paintPick(desc);
+      const devicePick: BuildingPick = { kind: 'device', floorId, roomId, deviceId: entry.deviceId };
+      const desc = describePick(devicePick, model);
+      selectPick(devicePick);
       announce(`Selected device: ${desc.title} · ${desc.context}.`);
       return true;
     }
@@ -440,11 +547,11 @@ function startBuilding(
     }
     if (!changeView(entry.view)) return false;
     const view = entry.view;
-    const desc =
+    const pick: BuildingPick =
       view.kind === 'floor'
-        ? describePick({ kind: 'floor', floorId: view.floorId, roomId: null, deviceId: null }, model)
-        : describePick({ kind: 'room', floorId: view.floorId, roomId: view.roomId, deviceId: null }, model);
-    paintPick(desc);
+        ? { kind: 'floor', floorId: view.floorId, roomId: null, deviceId: null }
+        : { kind: 'room', floorId: view.floorId, roomId: view.roomId, deviceId: null };
+    selectPick(pick);
     return true;
   }
 
@@ -456,7 +563,7 @@ function startBuilding(
     button.innerHTML = `<span class="bld-view-name"></span><span class="bld-view-meta"></span>`;
     button.querySelector<HTMLElement>('.bld-view-name')!.textContent = label;
     button.querySelector<HTMLElement>('.bld-view-meta')!.textContent = meta;
-    button.addEventListener('click', () => changeView(view), { signal });
+    button.addEventListener('click', () => changeView(view), { signal: sidebarSignal });
     return button;
   }
 
@@ -567,7 +674,7 @@ function startBuilding(
           }
           selectEvidence(index);
         },
-        { signal },
+        { signal: sidebarSignal },
       );
       eventsEl.append(button);
     });
@@ -624,9 +731,18 @@ function startBuilding(
     if (blockSceneInteraction()) return;
     const smooth = typeof window.matchMedia === 'function' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     page.scrollTo({ top: 0, behavior: smooth ? 'smooth' : 'auto' });
-    canvas?.focus({ preventScroll: true });
-    announce(`Viewing ${VARIANT_COPY[selectedVariant].name} scene.`);
+    (mode === '2d' ? schematicHost : canvas)?.focus({ preventScroll: true });
+    announce(
+      mode === '2d'
+        ? `Viewing ${VARIANT_COPY[selectedVariant].name} floor plan.`
+        : `Viewing ${VARIANT_COPY[selectedVariant].name} scene.`,
+    );
   }, { signal });
+
+  function selectPick(pick: BuildingPick | null): void {
+    selectedPick = pick ? { ...pick } : null;
+    paintPick(selectedPick ? describePick(selectedPick, model) : null);
+  }
 
   function paintPick(desc: PickDescription | null): void {
     pickEl.replaceChildren();
@@ -674,12 +790,12 @@ function startBuilding(
       }
       const pick = parsePick(raw);
       if (!pick) {
-        paintPick(null);
+        selectPick(null);
         announce('No floor, room or device at that point.');
         return;
       }
       const desc = describePick(pick, model);
-      paintPick(desc);
+      selectPick(pick);
       announce(`Selected ${desc.kindLabel.toLowerCase()}: ${desc.title}${desc.context ? ` · ${desc.context}` : ''}.`);
     }, { signal: controlSignal });
   }
@@ -691,14 +807,62 @@ function startBuilding(
     const floors = `${floorCount} ${floorCount === 1 ? 'floor' : 'floors'}`;
     modelSelect.value = variant;
     modelLabel.textContent = `${copy.name} · ${floors} · fictional synthetic model`;
-    stageTag.textContent = `Synthetic ${copy.name} · demo fixtures`;
-    canvas?.setAttribute('aria-label', `3D synthetic ${copy.name} office building demonstration`);
+    stageTag.textContent =
+      mode === '2d' ? `Schematic ${copy.name} · synthetic demo` : `Synthetic ${copy.name} · demo fixtures`;
+    if (canvas) canvas.setAttribute('aria-label', `3D synthetic ${copy.name} office building demonstration`);
   }
 
-  function teardownScene(): void {
+  function fixtureIdOf(raw: unknown): string | null {
+    if (typeof raw !== 'object' || raw === null) return null;
+    const id = (raw as { id?: unknown }).id;
+    return typeof id === 'string' ? id : null;
+  }
+
+  function captureSnapshot(): RestoreSnapshot {
+    const evidenceId = activeEvent !== null ? fixtureIdOf(events[activeEvent]) : null;
+    return {
+      view: parseBuildingView(currentView) ?? { kind: 'building' },
+      pick: selectedPick ? { ...selectedPick } : null,
+      evidenceId,
+    };
+  }
+
+  function paintModeChrome(): void {
+    mode3dBtn.setAttribute('aria-pressed', String(mode === '3d'));
+    mode2dBtn.setAttribute('aria-pressed', String(mode === '2d'));
+    const cannot3d = loaderStatus === 'missing' || loaderStatus === 'invalid';
+    mode3dBtn.disabled = cannot3d;
+    mode3dBtn.title = cannot3d
+      ? '3D view is not available in this build'
+      : loaderStatus === 'error'
+        ? 'Retry loading the 3D view'
+        : '';
+    stageEl.classList.toggle('bld-stage--schematic', mode === '2d');
+    page.dataset.buildingMode = mode;
+  }
+
+  function resetPageState(): void {
+    model = { floors: [] };
+    events = [];
+    currentView = { kind: 'building' };
+    selectedPick = null;
+    activeEvent = null;
+    modeNotice = null;
+    treeEl.replaceChildren();
+    eventsEl.replaceChildren();
+    eventsCount.textContent = '';
+    clearBtn.hidden = true;
+    paintPick(null);
+    viewCurrent.textContent = 'Whole building';
+  }
+
+  function disposeActiveRenderer(): void {
     sceneGeneration += 1;
     contextLifecycle?.dispose();
     contextLifecycle = null;
+    sidebarAbort?.abort();
+    sidebarAbort = null;
+    sidebarSignal = signal;
     try {
       floorPicker?.();
     } catch {
@@ -716,6 +880,7 @@ function startBuilding(
     const target = sceneRef;
     sceneRef = null;
     delete (page as HTMLElement & { __bldScene?: BuildingSceneLike }).__bldScene;
+    delete (page as HTMLElement & { __bldSchematic?: BuildingSchematicHandle }).__bldSchematic;
     if (target) {
       try {
         target.stop?.();
@@ -733,20 +898,20 @@ function startBuilding(
     // event cannot reach this page or a replacement scene.
     if (canvas) {
       releaseDiscardedCanvas(canvas);
+      canvas.remove();
       canvas = null;
+    }
+    if (schematicHost) {
+      schematicHost.remove();
+      schematicHost = null;
     }
     movedFocusToPanel = false;
     focusOrigin = null;
-    activeEvent = null;
-    events = [];
-    model = { floors: [] };
-    currentView = { kind: 'building' };
-    treeEl.replaceChildren();
-    eventsEl.replaceChildren();
-    eventsCount.textContent = '';
-    clearBtn.hidden = true;
-    paintPick(null);
-    viewCurrent.textContent = 'Whole building';
+  }
+
+  function teardownScene(): void {
+    disposeActiveRenderer();
+    resetPageState();
   }
 
   function enterTerminalForGeneration(
@@ -775,17 +940,72 @@ function startBuilding(
     announce('3D graphics could not recover. Reload or go back to the workspace.');
   }
 
-  function buildSceneFor(variant: BuildingVariant): void {
-    selectedVariant = variant;
-    const generation = ++sceneGeneration;
+  function mountSidebarForModel(variant: BuildingVariant): void {
+    sidebarAbort?.abort();
+    sidebarAbort = new AbortController();
+    sidebarSignal = sidebarAbort.signal;
+    updateModelChrome(variant, model);
+    renderTree();
+    renderEvents();
+    paintPick(selectedPick ? describePick(selectedPick, model) : null);
+    if (discoveryHost) {
+      discovery = mountBuildingDiscovery(discoveryHost, {
+        model,
+        getView: () => currentView,
+        onActivate: activateEntry,
+      });
+    }
+    if (floorPickerHost) {
+      floorPicker = mountBuildingFloorPicker(floorPickerHost, {
+        model,
+        getView: () => currentView,
+        onActivate: changeView,
+      });
+    }
+    paintView();
+  }
+
+  /** Applies a saved view/pick/evidence fixture by fixture ID to a freshly created renderer. */
+  function applyRestore(scene: BuildingSceneLike, snapshot: RestoreSnapshot): void {
+    const before = parseBuildingView(scene.getView?.()) ?? { kind: 'building' };
+    try {
+      scene.setView?.({ ...snapshot.view });
+    } catch {
+      /* restore is best-effort; the renderer's validated view stays */
+    }
+    if (snapshot.pick?.kind === 'device' && snapshot.pick.deviceId) {
+      try {
+        scene.focusAsset?.(snapshot.pick.deviceId);
+      } catch {
+        /* keep the restored view when a focus fails */
+      }
+    }
+    currentView = parseBuildingView(scene.getView?.()) ?? before;
+    activeEvent = null;
+    if (snapshot.evidenceId) {
+      const index = events.findIndex((raw, i) => describeEvidence(raw, i).eventId === snapshot.evidenceId);
+      if (index >= 0 && typeof scene.showEvidence === 'function') {
+        let result: unknown;
+        try {
+          result = scene.showEvidence(events[index]);
+        } catch {
+          result = undefined;
+        }
+        activeEvent = describeEvidenceResult(result).ok ? index : null;
+      }
+    }
+  }
+
+  function build3DRenderer(variant: BuildingVariant, restore: RestoreSnapshot | null, generation: number): void {
+    if (loaderStatus !== 'ready' || !factory) throw new Error('The 3D building view is not available.');
+    mode = '3d';
+    modeNotice = null;
     const freshCanvas = document.createElement('canvas');
     freshCanvas.id = 'building-canvas';
     freshCanvas.className = 'bld-canvas';
     freshCanvas.setAttribute('role', 'img');
     freshCanvas.setAttribute('aria-label', `3D synthetic ${VARIANT_COPY[variant].name} office building demonstration`);
-    const oldCanvas = page.querySelector<HTMLCanvasElement>('#building-canvas');
-    if (oldCanvas) oldCanvas.replaceWith(freshCanvas);
-    else page.querySelector<HTMLElement>('.bld-stage-canvas')?.prepend(freshCanvas);
+    stageCanvasEl.prepend(freshCanvas);
     canvas = freshCanvas;
     const canvasAbort = new AbortController();
     sceneAbort = canvasAbort;
@@ -794,7 +1014,7 @@ function startBuilding(
       bloom: settings.bloom,
       labels: settings.labels,
       variant,
-      startFocusedFloor: variant === 'tower' && startsFocused(),
+      startFocusedFloor: variant === 'tower' && !restore && startsFocused(),
       onViewChange(view: unknown): void {
         if (isDisposed() || generation !== sceneGeneration) return;
         const parsed = parseBuildingView(view);
@@ -881,40 +1101,290 @@ function startBuilding(
     generationCanvas.addEventListener('webglcontextrestored', onContextRestored, { signal: canvasAbort.signal });
     model = parseBuildingModel(nextScene.getModel?.());
     events = demoEventsFrom(nextScene.getDemoEvents?.());
-    currentView = parseBuildingView(nextScene.getView?.()) ?? { kind: 'building' };
-    activeEvent = null;
-    updateModelChrome(variant, model);
-    renderTree();
-    renderEvents();
-    paintPick(null);
-    if (discoveryHost) {
-      discovery = mountBuildingDiscovery(discoveryHost, {
-        model,
-        getView: () => currentView,
-        onActivate: activateEntry,
-      });
+    if (restore) {
+      applyRestore(nextScene, restore);
+    } else {
+      currentView = parseBuildingView(nextScene.getView?.()) ?? { kind: 'building' };
+      selectedPick = null;
+      activeEvent = null;
     }
-    if (floorPickerHost) {
-      floorPicker = mountBuildingFloorPicker(floorPickerHost, {
-        model,
-        getView: () => currentView,
-        onActivate: changeView,
-      });
-    }
-    paintView();
-    announce(
-      `Synthetic demo ready: ${VARIANT_COPY[variant].name} · ${countLabel(model.floors.length, 'floor', 'floors')}.`,
-    );
+    mountSidebarForModel(variant);
+    paintModeChrome();
     // Some scene implementations resize on start; one deferred resize covers layout after mount.
     requestAnimationFrame(() => {
       if (!isDisposed() && generation === sceneGeneration && sceneRef === nextScene) sceneRef?.resize?.();
     });
   }
 
-  function showRenderError(): void {
-    abort.abort();
-    page.replaceChildren(fallbackView('render-error'));
+  function renderNotice(placeholder: { host: HTMLElement; signal: AbortSignal }): void {
+    if (!modeNotice) return;
+    const notice = document.createElement('div');
+    notice.className = 'bld-mode-notice';
+    notice.dataset.notice = modeNotice.kind;
+    notice.setAttribute('role', 'status');
+    const copy = document.createElement('p');
+    const title = document.createElement('strong');
+    title.textContent = modeNotice.title;
+    const body = document.createElement('span');
+    body.textContent = ` ${modeNotice.text}`;
+    copy.append(title, body);
+    notice.append(copy);
+    if (modeNotice.retry) {
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.textContent = 'Retry 3D view';
+      retry.addEventListener('click', () => void retry3D(), { signal: placeholder.signal });
+      notice.append(retry);
+    }
+    placeholder.host.prepend(notice);
   }
+
+  function build2DRenderer(
+    createSchematic: SchematicFactory,
+    variant: BuildingVariant,
+    restore: RestoreSnapshot | null,
+    generation: number,
+  ): void {
+    mode = '2d';
+    const host = document.createElement('div');
+    host.id = 'bld-schematic';
+    host.className = 'bld-schematic';
+    stageCanvasEl.prepend(host);
+    schematicHost = host;
+    const hostAbort = new AbortController();
+    sceneAbort = hostAbort;
+    const handle = createSchematic(host, {
+      variant,
+      startFocusedFloor: variant === 'tower' && !restore && startsFocused(),
+      onViewChange(view: BuildingView): void {
+        if (isDisposed() || generation !== sceneGeneration || sceneRef !== handle) return;
+        const parsed = parseBuildingView(view);
+        if (!parsed) return;
+        currentView = parsed;
+        paintView();
+      },
+      onPick(pick: BuildingPick): void {
+        if (isDisposed() || generation !== sceneGeneration || sceneRef !== handle) return;
+        if (contextState !== 'active') return;
+        selectPick(pick);
+        const desc = describePick(pick, model);
+        announce(`Selected ${desc.kindLabel.toLowerCase()}: ${desc.title}${desc.context ? ` · ${desc.context}` : ''}.`);
+      },
+    });
+    sceneRef = handle;
+    try {
+      handle.start();
+    } catch (error) {
+      try {
+        handle.dispose();
+      } catch {
+        /* ignore */
+      }
+      sceneRef = null;
+      throw error;
+    }
+    (page as HTMLElement & { __bldSchematic?: BuildingSchematicHandle }).__bldSchematic = handle;
+    model = parseBuildingModel(handle.getModel());
+    events = demoEventsFrom(handle.getDemoEvents());
+    if (restore) {
+      applyRestore(handle, restore);
+    } else {
+      currentView = parseBuildingView(handle.getView()) ?? { kind: 'building' };
+      selectedPick = null;
+      activeEvent = null;
+    }
+    if (modeNotice) renderNotice({ host, signal: hostAbort.signal });
+    mountSidebarForModel(variant);
+    paintModeChrome();
+  }
+
+  /** Synchronous 3D build (factory is already loaded); throws on factory/start failure. */
+  function build3DNow(variant: BuildingVariant, restore: RestoreSnapshot | null): void {
+    const generation = ++sceneGeneration;
+    selectedVariant = variant;
+    build3DRenderer(variant, restore, generation);
+    paintModeChrome();
+  }
+
+  type Build2DOutcome = 'ok' | 'stale' | 'unavailable' | 'failed';
+
+  /**
+   * Awaits the lazy schematic chunk, then disposes the active renderer and mounts 2D. Any model,
+   * mode, retry or route-disposal change bumps `retryToken`; stale loads never touch the DOM.
+   * The old renderer stays alive until the chunk is available so a load failure can keep 3D.
+   */
+  async function build2DWhenReady(
+    variant: BuildingVariant,
+    notice: ModeNotice | null,
+    expectedToken: number,
+    getRestore: (() => RestoreSnapshot) | null,
+    focusHost: boolean,
+  ): Promise<Build2DOutcome> {
+    const createSchematic = await loadSchematicFactory();
+    if (isDisposed() || expectedToken !== retryToken) return 'stale';
+    if (!createSchematic) return 'unavailable';
+    const restore = getRestore ? getRestore() : null;
+    disposeActiveRenderer();
+    if (isDisposed() || expectedToken !== retryToken) return 'stale';
+    const generation = ++sceneGeneration;
+    selectedVariant = variant;
+    mode = '2d';
+    modeNotice = notice;
+    try {
+      build2DRenderer(createSchematic, variant, restore, generation);
+    } catch {
+      disposeActiveRenderer();
+      return 'failed';
+    }
+    if (focusHost) schematicHost?.focus({ preventScroll: true });
+    return 'ok';
+  }
+
+  function announceReady(variant: BuildingVariant): void {
+    announce(
+      `Synthetic demo ready: ${VARIANT_COPY[variant].name} · ${countLabel(model.floors.length, 'floor', 'floors')}.`,
+    );
+  }
+
+  function announceFloorPlan(variant: BuildingVariant): void {
+    announce(
+      `Floor plan ready: ${VARIANT_COPY[variant].name} · ${countLabel(model.floors.length, 'floor', 'floors')}. Synthetic demo only.`,
+    );
+  }
+
+  function showSchematicFailure(): void {
+    retryToken += 1;
+    disposeActiveRenderer();
+    abort.abort();
+    page.replaceChildren(fallbackView('schematic-error'));
+  }
+
+  function loaderNotice(): ModeNotice {
+    if (loaderStatus === 'error') return MODE_NOTICES.chunk;
+    if (loaderStatus === 'missing') return MODE_NOTICES.missing;
+    return MODE_NOTICES.invalid;
+  }
+
+  function switchMode(target: BuildingMode): void {
+    if (isDisposed() || target === mode) return;
+    if (target === '2d') {
+      const variant = selectedVariant;
+      const token = ++retryToken;
+      const focusWasInPanel =
+        contextPanel.contains(document.activeElement) ||
+        document.activeElement === contextPanel ||
+        document.activeElement === canvas ||
+        document.activeElement === document.body ||
+        document.activeElement === null;
+      void build2DWhenReady(variant, null, token, () => captureSnapshot(), focusWasInPanel).then((outcome) => {
+        if (outcome === 'stale') return;
+        if (outcome === 'ok') {
+          announceFloorPlan(variant);
+          return;
+        }
+        if (outcome === 'unavailable') {
+          // The old renderer was never disposed; keep the current view honest.
+          announce('Floor plan could not be loaded. Continuing with the current view.');
+          paintModeChrome();
+          return;
+        }
+        // 2D UI failed after the lazy chunk loaded: try to return to healthy 3D, else fall back.
+        if (loaderStatus === 'ready' && factory) {
+          try {
+            const restore = captureSnapshot();
+            disposeActiveRenderer();
+            mode = '3d';
+            modeNotice = null;
+            build3DNow(variant, restore);
+            announce('Floor plan could not be shown. Returning to the 3D view.');
+            return;
+          } catch {
+            /* fall through to accessible page fallback */
+          }
+        }
+        showSchematicFailure();
+      });
+      return;
+    }
+    if (loaderStatus !== 'ready' || !factory) {
+      if (loaderStatus === 'error') {
+        void retry3D();
+        return;
+      }
+      announce('3D view is not available in this build. Floor plan shown.');
+      return;
+    }
+    const snapshot = captureSnapshot();
+    const variant = selectedVariant;
+    retryToken += 1;
+    disposeActiveRenderer();
+    mode = '3d';
+    modeNotice = null;
+    try {
+      build3DNow(variant, snapshot);
+      announce(`3D view: ${VARIANT_COPY[variant].name}.`);
+    } catch {
+      disposeActiveRenderer();
+      const token = ++retryToken;
+      mode = '2d';
+      modeNotice = MODE_NOTICES.webgl;
+      void build2DWhenReady(variant, MODE_NOTICES.webgl, token, () => snapshot, false).then((outcome) => {
+        if (outcome === 'ok') announce('3D view could not start. Floor plan shown instead.');
+        else if (outcome === 'failed' || outcome === 'unavailable') showSchematicFailure();
+      });
+    }
+  }
+
+  async function retry3D(): Promise<void> {
+    if (isDisposed() || mode !== '2d' || loaderStatus === 'missing' || loaderStatus === 'invalid') return;
+    const token = ++retryToken;
+    const variant = selectedVariant;
+    announce('Trying the 3D view again.');
+    const loaded = await loadBuildingScene();
+    if (isDisposed() || token !== retryToken || mode !== '2d' || selectedVariant !== variant) return;
+    let nextStatus: BuildingLoader['status'];
+    let nextFactory: typeof factory = null;
+    if (loaded.status === 'missing') {
+      nextStatus = 'missing';
+    } else if (loaded.status === 'error') {
+      nextStatus = 'error';
+    } else {
+      nextFactory = guardBuildingFactory(loaded.module);
+      nextStatus = nextFactory ? 'ready' : 'invalid';
+    }
+    loaderStatus = nextStatus;
+    factory = nextFactory;
+    if (nextStatus === 'ready' && nextFactory) {
+      const restore = captureSnapshot();
+      disposeActiveRenderer();
+      mode = '3d';
+      modeNotice = null;
+      try {
+        build3DNow(variant, restore);
+        announce(`3D view: ${VARIANT_COPY[variant].name}.`);
+        return;
+      } catch {
+        disposeActiveRenderer();
+        const outcome = await build2DWhenReady(variant, MODE_NOTICES.webgl, token, () => restore, false);
+        if (outcome === 'ok') announce('3D view could not start. Floor plan shown instead.');
+        else if (outcome === 'failed' || outcome === 'unavailable') showSchematicFailure();
+        return;
+      }
+    }
+    const notice =
+      nextStatus === 'error'
+        ? MODE_NOTICES['still-error']
+        : nextStatus === 'missing'
+          ? MODE_NOTICES.missing
+          : MODE_NOTICES.invalid;
+    const outcome = await build2DWhenReady(variant, notice, token, () => captureSnapshot(), false);
+    if (outcome === 'ok') announce(`${notice.title}.`);
+    else if (outcome === 'failed' || outcome === 'unavailable') showSchematicFailure();
+  }
+
+  mode3dBtn.addEventListener('click', () => switchMode('3d'), { signal });
+  mode2dBtn.addEventListener('click', () => switchMode('2d'), { signal });
+  contextSchematic.addEventListener('click', () => switchMode('2d'), { signal });
 
   modelSelect.addEventListener(
     'change',
@@ -930,26 +1400,92 @@ function startBuilding(
         return;
       }
       if (value === selectedVariant && sceneRef) return;
-      teardownScene();
-      try {
-        buildSceneFor(value);
-      } catch (error) {
-        teardownScene();
-        showRenderError();
+      const previousMode = mode;
+      if (previousMode === '2d') {
+        const token = ++retryToken;
+        resetPageState();
+        void build2DWhenReady(value, null, token, null, false).then((outcome) => {
+          if (outcome === 'stale') return;
+          if (outcome === 'ok') announceFloorPlan(value);
+          else showSchematicFailure();
+        });
+        return;
       }
+      retryToken += 1;
+      disposeActiveRenderer();
+      resetPageState();
+      if (loaderStatus === 'ready' && factory) {
+        try {
+          build3DNow(value, null);
+          announceReady(value);
+          return;
+        } catch {
+          disposeActiveRenderer();
+          resetPageState();
+          const token = ++retryToken;
+          mode = '2d';
+          modeNotice = MODE_NOTICES.webgl;
+          void build2DWhenReady(value, MODE_NOTICES.webgl, token, null, false).then((outcome) => {
+            if (outcome === 'stale') return;
+            if (outcome === 'ok') announce('3D view could not start. Floor plan shown instead.');
+            else if (outcome === 'failed' || outcome === 'unavailable') showSchematicFailure();
+          });
+          return;
+        }
+      }
+      const notice = loaderNotice();
+      const token = ++retryToken;
+      mode = '2d';
+      modeNotice = notice;
+      paintModeChrome();
+      void build2DWhenReady(value, notice, token, null, false).then((outcome) => {
+        if (outcome === 'stale') return;
+        if (outcome === 'ok') announce(`${notice.title}.`);
+        else if (outcome === 'failed' || outcome === 'unavailable') showSchematicFailure();
+      });
     },
     { signal },
   );
 
   try {
-    buildSceneFor('tower');
-  } catch (error) {
-    teardownScene();
-    abort.abort();
-    throw error;
+    if (loaderStatus === 'ready' && factory) {
+      try {
+        build3DNow('tower', null);
+        announceReady('tower');
+      } catch {
+        disposeActiveRenderer();
+        resetPageState();
+        const token = ++retryToken;
+        mode = '2d';
+        modeNotice = MODE_NOTICES.webgl;
+        paintModeChrome();
+        announce('3D view could not start. Loading the floor plan.');
+        void build2DWhenReady('tower', MODE_NOTICES.webgl, token, null, false).then((outcome) => {
+          if (outcome === 'stale') return;
+          if (outcome === 'ok') announce('3D view could not start. Floor plan shown instead.');
+          else if (outcome === 'failed' || outcome === 'unavailable') showSchematicFailure();
+        });
+      }
+    } else {
+      const notice = loaderNotice();
+      const token = ++retryToken;
+      mode = '2d';
+      modeNotice = notice;
+      paintModeChrome();
+      announce('Loading the 2D floor plan.');
+      void build2DWhenReady('tower', notice, token, null, false).then((outcome) => {
+        if (outcome === 'stale') return;
+        if (outcome === 'ok') announce(`${notice.title}.`);
+        else if (outcome === 'failed' || outcome === 'unavailable') showSchematicFailure();
+      });
+    }
+  } catch {
+    showSchematicFailure();
+    throw new Error('The 2D schematic could not start.');
   }
 
   return () => {
+    retryToken += 1;
     abort.abort();
     teardownScene();
   };

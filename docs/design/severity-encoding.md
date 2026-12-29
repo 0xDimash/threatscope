@@ -13,17 +13,14 @@ The mounted room uses `createRoomArcsLayer()` (`viz/roomArcs.ts`), called once f
 `scene/room.ts`. The older `viz/arcs.ts` layer belongs to `city.legacy.ts` and is not mounted:
 `main.ts` registers only the `room` factory. Only `roomArcs.ts` values are documented here.
 
-An event becomes an arc when a live `event` frame reaches `scene.spawnArc()`. There are **two
-feed subscriptions in `main.ts`**: the room-level one inside `openSpace()` calls `spawnArc` only
-when `ev.dst.asset_id` is truthy (`main.ts` 134–143), and the module-level one used for
-`window.__threatscopeLive` calls it for every event frame (`main.ts` 229–243). `connectFeed()`
-opens a separate socket per call and does not deduplicate (`data/socket.ts` 44–107). While a room
-is open, both handlers are live, so in the code as written an event normally reaches `spawnArc`
-twice, and an event with a `null` destination id still produces an arc through the second handler.
-This duplication is a frontend defect, not a design rule; it was found by reading the code and was
-not observed in a running browser for this documentation. Endpoint resolution then decides which
-two points each arc connects; if the destination id is not a device in this room, the arc ends at
-`UNKNOWN_TARGET` rather than a guessed device (see [decisions.md](decisions.md), decision 2).
+An event becomes an arc when a live `event` frame reaches `scene.spawnArc()`. `main.ts` still
+opens two feed subscriptions while a room is open: the room-level one inside `openSpace()` and
+the app-wide one used for `window.__threatscopeLive`. The room handler calls `spawnArc` only when
+`ev.dst.asset_id` is truthy; the app-wide handler now skips `spawnArc` for room spaces, so a room
+event is drawn once (`main.ts` `openGlobalFeed()`; see `docs/scene.md`). Other templates still
+use the app-wide handler for arcs. Endpoint resolution then decides which two points each arc
+connects; if the destination id is not a device in this room, the arc ends at `UNKNOWN_TARGET`
+rather than a guessed device (see [decisions.md](decisions.md), decision 2).
 
 ## The constants
 
@@ -134,9 +131,8 @@ neutral `other` row.
   `activeFilters`, which contains only the five known values (`hud.ts` 83, 213–218). It does not
   throw, but it is not visible. This path is not exercised by the simulator.
 - **Several events at once** produce separate overlapping arcs. There is no aggregation, count
-  badge or per-asset severity state on the arc; each `spawnArc` call is one line (with the double
-  feed subscription above, one event normally produces two). The `RiskState` number lives only in
-  the detail card.
+  badge or per-asset severity state on the arc; each `spawnArc` call is one line. The `RiskState`
+  number lives only in the detail card.
 - **No severity legend is drawn in the scene.** The only legend is the event-list dot plus the
   filter chips; the width/dash/packet mapping is learned from the events themselves.
 

@@ -16,6 +16,8 @@ import { renderInvestigation } from './investigation';
 import {
   INTERNET, NODE, clampView, edgePath, layoutNetwork, nodeIdOf, type MapEdge, type MapLayout, type MapLayoutOptions, type MapNode, type MapView,
 } from './netLayout';
+import { revealViewForNode } from './networkReveal';
+import { searchNetworkDevices } from './networkSearch';
 
 export interface NetworkMapOptions {
   /** Read each time the map draws, so edits made in the device form show up. */
@@ -51,6 +53,7 @@ function clip(text: string, length: number): string {
 }
 
 const pairKey = (a: string, b: string): string => [a, b].sort().join('|');
+let searchFieldSeq = 0;
 
 export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): void {
   const { event } = options;
@@ -64,11 +67,34 @@ export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): v
   const tabs = el('div', 'netmap-tabs', layerButtons.physical, layerButtons.logical);
   tabs.setAttribute('role', 'group');
   tabs.setAttribute('aria-label', 'Map layer');
+
+  const searchSeq = ++searchFieldSeq;
+  const searchInput = el('input', 'netmap-search-input');
+  searchInput.type = 'search';
+  searchInput.id = `netmap-search-${searchSeq}`;
+  searchInput.placeholder = 'Search devices';
+  searchInput.autocomplete = 'off';
+  searchInput.spellcheck = false;
+  searchInput.setAttribute('aria-label', 'Search devices');
+  const searchClear = button('netmap-search-clear', 'Clear', () => clearSearch());
+  searchClear.setAttribute('aria-label', 'Clear search');
+  searchClear.disabled = true;
+  const searchCount = el('span', 'netmap-search-count');
+  searchCount.setAttribute('role', 'status');
+  searchCount.setAttribute('aria-live', 'polite');
+  const searchResults = el('div', 'netmap-search-results');
+  searchResults.id = `netmap-search-results-${searchSeq}`;
+  searchResults.hidden = true;
+  searchResults.setAttribute('aria-label', 'Device search results');
+  searchInput.setAttribute('aria-controls', searchResults.id);
+  const search = el('div', 'netmap-search', searchInput, searchClear, searchCount, searchResults);
+
   dialog.append(
     el(
       'header', 'netmap-head',
       el('h2', '', event ? 'Attack path' : 'Network map'),
       tabs,
+      search,
       button('netmap-close', 'Close', () => dialog.close()),
     ),
     stage,
@@ -78,6 +104,9 @@ export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): v
   let layer: LinkLayer = 'logical';
   let selected: string | null = options.assetId ?? null;
   let found: Investigation | null = null;
+  let query = '';
+  let searchOpen = false;
+  let suppressFocusOpen = false;
   const isCompact = (): boolean => window.matchMedia(compactQuery).matches;
   const margin = (): number => (isCompact() ? 12 : MARGIN);
   const layoutOptions = (): MapLayoutOptions => {
@@ -92,9 +121,14 @@ export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): v
   let view: MapView = { x: 0, y: 0, width: 1, height: 1 };
 
   function setLayer(next: LinkLayer): void {
+    const focusInStage = stage.contains(document.activeElement);
     layer = next;
     draw();
     fit();
+    if (selected) {
+      revealSelected();
+      if (focusInStage) focusNode(nodeIdOf(options.inventory().assets, layer)(selected));
+    }
   }
 
   function applyView(): void {
@@ -157,28 +191,22 @@ export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): v
     });
   }
 
-  /** Pan just enough to show a node inside the safe area (below the phone zoom bar). */
+  /** Reveal a node inside the safe area, zooming in to a readable bounded scale if needed. */
   function revealNode(nodeId: string): void {
     const node = layout.nodes.find((candidate) => candidate.id === nodeId);
     if (!node) return;
     const compact = isCompact();
     const inset = 16;
-    const safeLeft = view.x + inset;
-    const safeRight = view.x + view.width - inset;
-    const topInset = compact ? COMPACT_TOP_INSET : inset;
-    const safeTop = view.y + topInset;
-    const safeBottom = view.y + view.height - inset;
-    // Where a centred node should sit inside the new view (safe area excludes the top controls).
-    const centreY = topInset + (view.height - topInset - inset) / 2;
-    let x = view.x;
-    let y = view.y;
-    if (node.x + NODE.width <= safeLeft || node.x >= safeRight) x = node.x + NODE.width / 2 - view.width / 2;
-    else if (node.x < safeLeft) x += node.x - safeLeft;
-    else if (node.x + NODE.width > safeRight) x += node.x + NODE.width - safeRight;
-    if (node.y + NODE.height <= safeTop || node.y >= safeBottom) y = node.y + NODE.height / 2 - centreY;
-    else if (node.y < safeTop) y += node.y - safeTop;
-    else if (node.y + NODE.height > safeBottom) y += node.y + NODE.height - safeBottom;
-    if (x !== view.x || y !== view.y) setView({ ...view, x, y });
+    setView(
+      revealViewForNode(view, node, layout, {
+        stageWidth: stage.clientWidth,
+        stageHeight: stage.clientHeight,
+        sideInset: inset,
+        topInset: compact ? COMPACT_TOP_INSET : inset,
+        bottomInset: inset,
+        pad: margin(),
+      }),
+    );
   }
 
   function revealSelected(): void {
@@ -230,6 +258,7 @@ export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): v
     stage.replaceChildren(canvas, zoomBar);
     applyView();
     renderSide();
+    renderSearch();
   }
 
   function drawNode(node: MapNode, step: number, isExposed: boolean, isChosen: boolean): SVGGElement {
@@ -285,6 +314,142 @@ export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): v
       focusNode(nodeIdOf(options.inventory().assets, layer)(id));
     }
   }
+
+  // ----- search (already-loaded inventory only; no API calls) -----
+
+  function searchResultButtons(): HTMLButtonElement[] {
+    return [...searchResults.querySelectorAll<HTMLButtonElement>('.netmap-search-result')];
+  }
+
+  function renderSearch(): void {
+    const outcome = searchNetworkDevices(options.inventory().assets, query);
+    searchClear.disabled = query.length === 0;
+    if (!outcome.hasInventory) {
+      searchCount.textContent = 'No devices yet';
+      searchCount.title = 'Device search uses the loaded inventory; no devices are loaded yet.';
+    } else if (!outcome.hasQuery) {
+      searchCount.textContent = `${outcome.mappedDeviceCount} ${outcome.mappedDeviceCount === 1 ? 'device' : 'devices'}`;
+      searchCount.removeAttribute('title');
+    } else {
+      searchCount.textContent = `${outcome.total} of ${outcome.mappedDeviceCount}`;
+      searchCount.title = `${outcome.total} of ${outcome.mappedDeviceCount} devices match`;
+    }
+    if (!searchOpen || !outcome.hasQuery) {
+      searchResults.hidden = true;
+      searchResults.replaceChildren();
+      return;
+    }
+    if (!outcome.hasInventory) {
+      searchResults.replaceChildren(el('p', 'netmap-search-empty', 'No devices are loaded yet.'));
+      searchResults.hidden = false;
+      return;
+    }
+    if (outcome.total === 0) {
+      searchResults.replaceChildren(el('p', 'netmap-search-empty', `No devices match “${outcome.query}”.`));
+      searchResults.hidden = false;
+      return;
+    }
+    const list = el('ul', 'netmap-search-list');
+    list.setAttribute('aria-label', 'Device search results');
+    for (const result of outcome.results) {
+      const item = el('li');
+      const resultButton = button('netmap-search-result', '', () => chooseSearchResult(result.assetId));
+      resultButton.append(
+        el('span', 'netmap-search-name', result.name),
+        el('span', 'netmap-search-meta', result.detail),
+      );
+      if (result.assetId === selected) resultButton.setAttribute('aria-current', 'true');
+      item.append(resultButton);
+      list.append(item);
+    }
+    searchResults.replaceChildren(list);
+    searchResults.hidden = false;
+  }
+
+  function chooseSearchResult(id: string): void {
+    searchOpen = false;
+    choose(id);
+  }
+
+  function clearSearch(): void {
+    query = '';
+    searchInput.value = '';
+    searchOpen = false;
+    renderSearch();
+    searchInput.focus({ preventScroll: true });
+  }
+
+  function syncSearchFromInput(): void {
+    query = searchInput.value;
+    searchOpen = query.trim().length > 0;
+    renderSearch();
+  }
+
+  searchInput.addEventListener('input', syncSearchFromInput);
+  searchInput.addEventListener('search', syncSearchFromInput);
+  searchInput.addEventListener('focus', () => {
+    if (!suppressFocusOpen && query.trim().length > 0 && !searchOpen) {
+      searchOpen = true;
+      renderSearch();
+    }
+  });
+  searchInput.addEventListener('click', () => {
+    if (query.trim().length > 0 && !searchOpen) {
+      searchOpen = true;
+      renderSearch();
+    }
+  });
+  searchInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      if (query.length > 0 || searchOpen) clearSearch();
+      else dialog.close();
+      return;
+    }
+    const buttons = searchResultButtons();
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (!searchOpen || buttons.length === 0) return;
+      e.preventDefault();
+      (e.key === 'ArrowDown' ? buttons[0] : buttons[buttons.length - 1]).focus({ preventScroll: true });
+      return;
+    }
+    if (e.key === 'Enter' && searchOpen && buttons.length > 0) {
+      e.preventDefault();
+      buttons[0].click();
+    }
+  });
+  searchResults.addEventListener('keydown', (e) => {
+    const target = (e.target as Element | null)?.closest<HTMLButtonElement>('.netmap-search-result');
+    if (!target) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      searchOpen = false;
+      renderSearch();
+      suppressFocusOpen = true;
+      searchInput.focus({ preventScroll: true });
+      suppressFocusOpen = false;
+      return;
+    }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    const buttons = searchResultButtons();
+    const current = buttons.indexOf(target);
+    if (current < 0) return;
+    e.preventDefault();
+    if (e.key === 'ArrowUp' && current === 0) {
+      searchInput.focus({ preventScroll: true });
+      return;
+    }
+    const next = e.key === 'ArrowDown' ? Math.min(buttons.length - 1, current + 1) : Math.max(0, current - 1);
+    buttons[next]?.focus({ preventScroll: true });
+  });
+  const onDocumentPointerDown = (e: PointerEvent): void => {
+    if (!searchOpen || search.contains(e.target as Node)) return;
+    searchOpen = false;
+    renderSearch();
+  };
+  document.addEventListener('pointerdown', onDocumentPointerDown, true);
 
   // ----- side column -----
 
@@ -442,6 +607,49 @@ export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): v
     e.preventDefault();
     choose(id);
   });
+
+  let lastInventoryAssets = options.inventory().assets;
+  let lastInventoryLinks = options.inventory().links;
+  let inventoryWatch = 0;
+  let closeWatcher: MutationObserver | null = null;
+  let cleanedUp = false;
+  function cleanupMap(): void {
+    if (cleanedUp) return;
+    cleanedUp = true;
+    window.clearInterval(inventoryWatch);
+    document.removeEventListener('pointerdown', onDocumentPointerDown, true);
+    closeWatcher?.disconnect();
+    dialog.removeEventListener('close', cleanupMap);
+  }
+  dialog.addEventListener('close', cleanupMap);
+  closeWatcher = new MutationObserver(() => {
+    if (!dialog.hasAttribute('open')) cleanupMap();
+  });
+  closeWatcher.observe(dialog, { attributes: true, attributeFilter: ['open'] });
+  // In-memory only: notices the inventory arriving or refreshing through the existing getter;
+  // it never calls the API.
+  inventoryWatch = window.setInterval(() => {
+    if (!dialog.isConnected || !dialog.hasAttribute('open')) {
+      cleanupMap();
+      return;
+    }
+    const current = options.inventory();
+    if (current.assets === lastInventoryAssets && current.links === lastInventoryLinks) return;
+    const hadNoDevices = lastInventoryAssets.length === 0;
+    lastInventoryAssets = current.assets;
+    lastInventoryLinks = current.links;
+    const activeNode = stage.contains(document.activeElement)
+      ? (document.activeElement as Element | null)?.closest<SVGGElement>('[data-node]')?.dataset.node ?? null
+      : null;
+    draw();
+    if (hadNoDevices && current.assets.length > 0) {
+      fit();
+      if (selected) revealSelected();
+    } else {
+      setView(view);
+    }
+    if (activeNode) focusNode(activeNode);
+  }, 400);
 
   draw();
   fit();

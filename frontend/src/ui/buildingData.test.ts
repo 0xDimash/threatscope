@@ -95,6 +95,9 @@ eq(buildingFallbackCopy('render-error').title, '3D rendering could not start', '
 eq(/not available in this build/i.test(buildingFallbackCopy('render-error').title), false, 'render error is not a missing-module claim');
 eq(/WebGL/i.test(buildingFallbackCopy('render-error').body), true, 'render error explains WebGL');
 eq(/could not be loaded/i.test(buildingFallbackCopy('load-error').title), true, 'load error is distinct');
+eq(/floor plan could not be shown/i.test(buildingFallbackCopy('schematic-error').title), true, 'schematic fallback is distinct from 3D rendering');
+eq(/WebGL/i.test(buildingFallbackCopy('schematic-error').body), false, 'schematic fallback does not blame WebGL');
+eq(/raw|Error:/i.test(buildingFallbackCopy('schematic-error').body), false, 'schematic fallback exposes no raw error');
 eq(/not available in this build/i.test(buildingFallbackCopy('load-error').title), false, 'load error is not a missing-module claim');
 
 console.log('buildingData: ok');
