@@ -276,6 +276,7 @@ function startBuilding(
   let mode: BuildingMode = '3d';
   let modeNotice: ModeNotice | null = null;
   let retryToken = 0;
+  let pending2dToken: number | null = null;
   let sceneRef: BuildingSceneLike | null = null;
   let schematicHost: HTMLElement | null = null;
   let sceneAbort: AbortController | null = null;
@@ -396,6 +397,29 @@ function startBuilding(
 
   function announce(text: string): void {
     statusEl.textContent = text;
+  }
+
+  function isPending2D(): boolean {
+    return pending2dToken !== null && pending2dToken === retryToken;
+  }
+
+  // Bumps the shared retry generation and marks the lazy 2D load as pending, so the mode
+  // switch can expose an honest busy state without changing the active 3D renderer yet.
+  function beginPending2D(): number {
+    const token = ++retryToken;
+    pending2dToken = token;
+    paintModeChrome();
+    return token;
+  }
+
+  function settlePending2D(token: number): void {
+    if (pending2dToken !== token) return;
+    pending2dToken = null;
+    if (!isDisposed()) paintModeChrome();
+  }
+
+  function clearPending2D(): void {
+    pending2dToken = null;
   }
 
   function isCurrentScene(scene: BuildingSceneLike, targetCanvas: HTMLCanvasElement, generation: number): boolean {
@@ -828,8 +852,17 @@ function startBuilding(
   }
 
   function paintModeChrome(): void {
+    const pending2d = isPending2D();
     mode3dBtn.setAttribute('aria-pressed', String(mode === '3d'));
     mode2dBtn.setAttribute('aria-pressed', String(mode === '2d'));
+    if (pending2d) mode2dBtn.setAttribute('aria-busy', 'true');
+    else mode2dBtn.removeAttribute('aria-busy');
+    mode2dBtn.setAttribute(
+      'aria-label',
+      pending2d ? 'Floor plan (2D schematic), loading' : 'Floor plan (2D schematic)',
+    );
+    if (pending2d) page.dataset.buildingModePending = '2d';
+    else delete page.dataset.buildingModePending;
     const cannot3d = loaderStatus === 'missing' || loaderStatus === 'invalid';
     mode3dBtn.disabled = cannot3d;
     mode3dBtn.title = cannot3d
@@ -858,6 +891,7 @@ function startBuilding(
 
   function disposeActiveRenderer(): void {
     sceneGeneration += 1;
+    clearPending2D();
     contextLifecycle?.dispose();
     contextLifecycle = null;
     sidebarAbort?.abort();
@@ -1254,6 +1288,7 @@ function startBuilding(
 
   function showSchematicFailure(): void {
     retryToken += 1;
+    clearPending2D();
     disposeActiveRenderer();
     abort.abort();
     page.replaceChildren(fallbackView('schematic-error'));
@@ -1266,18 +1301,36 @@ function startBuilding(
   }
 
   function switchMode(target: BuildingMode): void {
-    if (isDisposed() || target === mode) return;
+    if (isDisposed()) return;
+    if (target === mode) {
+      if (target === '3d' && isPending2D()) {
+        // The user's latest intent is 3D again: cancel the pending lazy load without
+        // disposing or rebuilding the healthy renderer that stayed alive underneath.
+        retryToken += 1;
+        clearPending2D();
+        paintModeChrome();
+        announce(
+          contextState === 'active'
+            ? 'Floor plan loading cancelled. Continuing with the 3D view.'
+            : 'Floor plan loading cancelled.',
+        );
+      }
+      return;
+    }
     if (target === '2d') {
+      if (isPending2D()) return;
       const variant = selectedVariant;
-      const token = ++retryToken;
       const focusWasInPanel =
         contextPanel.contains(document.activeElement) ||
         document.activeElement === contextPanel ||
         document.activeElement === canvas ||
         document.activeElement === document.body ||
         document.activeElement === null;
+      const token = beginPending2D();
+      announce('Loading the 2D floor plan. The 3D view stays available.');
       void build2DWhenReady(variant, null, token, () => captureSnapshot(), focusWasInPanel).then((outcome) => {
-        if (outcome === 'stale') return;
+        settlePending2D(token);
+        if (outcome === 'stale' || isDisposed()) return;
         if (outcome === 'ok') {
           announceFloorPlan(variant);
           return;
@@ -1285,7 +1338,6 @@ function startBuilding(
         if (outcome === 'unavailable') {
           // The old renderer was never disposed; keep the current view honest.
           announce('Floor plan could not be loaded. Continuing with the current view.');
-          paintModeChrome();
           return;
         }
         // 2D UI failed after the lazy chunk loaded: try to return to healthy 3D, else fall back.
@@ -1317,6 +1369,7 @@ function startBuilding(
     const snapshot = captureSnapshot();
     const variant = selectedVariant;
     retryToken += 1;
+    clearPending2D();
     disposeActiveRenderer();
     mode = '3d';
     modeNotice = null;
@@ -1325,10 +1378,13 @@ function startBuilding(
       announce(`3D view: ${VARIANT_COPY[variant].name}.`);
     } catch {
       disposeActiveRenderer();
-      const token = ++retryToken;
       mode = '2d';
       modeNotice = MODE_NOTICES.webgl;
+      const token = beginPending2D();
+      announce('3D view could not start. Loading the floor plan.');
       void build2DWhenReady(variant, MODE_NOTICES.webgl, token, () => snapshot, false).then((outcome) => {
+        settlePending2D(token);
+        if (outcome === 'stale' || isDisposed()) return;
         if (outcome === 'ok') announce('3D view could not start. Floor plan shown instead.');
         else if (outcome === 'failed' || outcome === 'unavailable') showSchematicFailure();
       });
@@ -1338,6 +1394,8 @@ function startBuilding(
   async function retry3D(): Promise<void> {
     if (isDisposed() || mode !== '2d' || loaderStatus === 'missing' || loaderStatus === 'invalid') return;
     const token = ++retryToken;
+    clearPending2D();
+    paintModeChrome();
     const variant = selectedVariant;
     announce('Trying the 3D view again.');
     const loaded = await loadBuildingScene();
@@ -1365,7 +1423,13 @@ function startBuilding(
         return;
       } catch {
         disposeActiveRenderer();
-        const outcome = await build2DWhenReady(variant, MODE_NOTICES.webgl, token, () => restore, false);
+        mode = '2d';
+        modeNotice = MODE_NOTICES.webgl;
+        const fallbackToken = beginPending2D();
+        announce('3D view could not start. Loading the floor plan.');
+        const outcome = await build2DWhenReady(variant, MODE_NOTICES.webgl, fallbackToken, () => restore, false);
+        settlePending2D(fallbackToken);
+        if (outcome === 'stale' || isDisposed()) return;
         if (outcome === 'ok') announce('3D view could not start. Floor plan shown instead.');
         else if (outcome === 'failed' || outcome === 'unavailable') showSchematicFailure();
         return;
@@ -1377,7 +1441,11 @@ function startBuilding(
         : nextStatus === 'missing'
           ? MODE_NOTICES.missing
           : MODE_NOTICES.invalid;
-    const outcome = await build2DWhenReady(variant, notice, token, () => captureSnapshot(), false);
+    const fallbackToken = beginPending2D();
+    announce('Loading the 2D floor plan.');
+    const outcome = await build2DWhenReady(variant, notice, fallbackToken, () => captureSnapshot(), false);
+    settlePending2D(fallbackToken);
+    if (outcome === 'stale' || isDisposed()) return;
     if (outcome === 'ok') announce(`${notice.title}.`);
     else if (outcome === 'failed' || outcome === 'unavailable') showSchematicFailure();
   }
@@ -1402,16 +1470,19 @@ function startBuilding(
       if (value === selectedVariant && sceneRef) return;
       const previousMode = mode;
       if (previousMode === '2d') {
-        const token = ++retryToken;
         resetPageState();
+        const token = beginPending2D();
+        announce(`Loading the ${VARIANT_COPY[value].name} floor plan.`);
         void build2DWhenReady(value, null, token, null, false).then((outcome) => {
-          if (outcome === 'stale') return;
+          settlePending2D(token);
+          if (outcome === 'stale' || isDisposed()) return;
           if (outcome === 'ok') announceFloorPlan(value);
           else showSchematicFailure();
         });
         return;
       }
       retryToken += 1;
+      clearPending2D();
       disposeActiveRenderer();
       resetPageState();
       if (loaderStatus === 'ready' && factory) {
@@ -1422,11 +1493,13 @@ function startBuilding(
         } catch {
           disposeActiveRenderer();
           resetPageState();
-          const token = ++retryToken;
           mode = '2d';
           modeNotice = MODE_NOTICES.webgl;
+          const token = beginPending2D();
+          announce('3D view could not start. Loading the floor plan.');
           void build2DWhenReady(value, MODE_NOTICES.webgl, token, null, false).then((outcome) => {
-            if (outcome === 'stale') return;
+            settlePending2D(token);
+            if (outcome === 'stale' || isDisposed()) return;
             if (outcome === 'ok') announce('3D view could not start. Floor plan shown instead.');
             else if (outcome === 'failed' || outcome === 'unavailable') showSchematicFailure();
           });
@@ -1434,12 +1507,13 @@ function startBuilding(
         }
       }
       const notice = loaderNotice();
-      const token = ++retryToken;
       mode = '2d';
       modeNotice = notice;
-      paintModeChrome();
+      const token = beginPending2D();
+      announce('Loading the 2D floor plan.');
       void build2DWhenReady(value, notice, token, null, false).then((outcome) => {
-        if (outcome === 'stale') return;
+        settlePending2D(token);
+        if (outcome === 'stale' || isDisposed()) return;
         if (outcome === 'ok') announce(`${notice.title}.`);
         else if (outcome === 'failed' || outcome === 'unavailable') showSchematicFailure();
       });
@@ -1455,26 +1529,26 @@ function startBuilding(
       } catch {
         disposeActiveRenderer();
         resetPageState();
-        const token = ++retryToken;
         mode = '2d';
         modeNotice = MODE_NOTICES.webgl;
-        paintModeChrome();
+        const token = beginPending2D();
         announce('3D view could not start. Loading the floor plan.');
         void build2DWhenReady('tower', MODE_NOTICES.webgl, token, null, false).then((outcome) => {
-          if (outcome === 'stale') return;
+          settlePending2D(token);
+          if (outcome === 'stale' || isDisposed()) return;
           if (outcome === 'ok') announce('3D view could not start. Floor plan shown instead.');
           else if (outcome === 'failed' || outcome === 'unavailable') showSchematicFailure();
         });
       }
     } else {
       const notice = loaderNotice();
-      const token = ++retryToken;
       mode = '2d';
       modeNotice = notice;
-      paintModeChrome();
+      const token = beginPending2D();
       announce('Loading the 2D floor plan.');
       void build2DWhenReady('tower', notice, token, null, false).then((outcome) => {
-        if (outcome === 'stale') return;
+        settlePending2D(token);
+        if (outcome === 'stale' || isDisposed()) return;
         if (outcome === 'ok') announce(`${notice.title}.`);
         else if (outcome === 'failed' || outcome === 'unavailable') showSchematicFailure();
       });
@@ -1486,6 +1560,7 @@ function startBuilding(
 
   return () => {
     retryToken += 1;
+    clearPending2D();
     abort.abort();
     teardownScene();
   };
