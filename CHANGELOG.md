@@ -39,6 +39,17 @@ commits after merge, not retroactively assigned.
 
 ---
 
+## 0.15.0 — 2026-12-29
+
+**Visual step-by-step guide**
+
+### Added
+
+- **Optional animated micro-demos.** Open Guide in Workspace to see illustrated instructions for opening or creating a room, exploring a fictional building, reviewing local Logs, or using recorded Demo replay. Playback starts paused and has manual steps, Play/Pause and Restart. The city concept is explicitly a preview until the actual City workspace is available.
+- **Accessible, lightweight learning.** The visual guide loads only on request, respects reduced motion with static step frames, supports keyboard and touch, and disposes playback when closed or leaving the page. Existing detailed privacy, provenance and setup help remains in closed disclosures. No app data, AI calls, uploads or storage are involved.
+
+---
+
 ## 0.14.0 — 2026-12-29
 
 **Visual workspace and compact review**

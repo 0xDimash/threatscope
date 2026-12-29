@@ -49,7 +49,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     yield
 
 
-app = FastAPI(title="ThreatScope 3D API", version="0.14.0", lifespan=lifespan)
+app = FastAPI(title="ThreatScope 3D API", version="0.15.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
