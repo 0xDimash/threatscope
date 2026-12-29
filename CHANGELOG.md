@@ -26,8 +26,8 @@ Each version has the same four headings, and a heading is left out when it is em
 
 1. Rename the `Unreleased` heading to the new version and date, and open a fresh `Unreleased` above it.
 2. Set the same number in `frontend/package.json`, `backend/pyproject.toml` and the `version=` in
-   `backend/app/main.py`. All three say `0.9.0`.
-3. Tag the merge commit: `git tag -a v0.9.0 -m "0.9.0" <commit> && git push origin v0.9.0`.
+   `backend/app/main.py`. All three say `0.9.1`.
+3. Tag the merge commit: `git tag -a v0.9.1 -m "0.9.1" <commit> && git push origin v0.9.1`.
 
 Versions 0.1.0 to 0.3.0 below were assigned afterwards, one per sprint. They are not git tags yet;
 earlier headings give the commit to tag. 0.4.0 and later are tagged normally on their merge
@@ -36,6 +36,29 @@ commits after merge, not retroactively assigned.
 ---
 
 ## Unreleased
+
+---
+
+## 0.9.1 — 2026-12-29
+
+**Reliable current-room figure downloads**
+
+### Changed
+
+- **Clear figure privacy scope.** The local current-room PNG, on-screen Timeline SVG and State
+  JSON exports are labeled not redacted. State JSON includes current backend state and the
+  selected asset risk when available, plus Demo relative replay metadata when applicable; it is
+  not synthetic-only. An explicit confirmation precedes its existing read-only requests and
+  download. The separately labeled bundled synthetic timeline SVG stays fixture-only.
+
+### Fixed
+
+- **Stale export cancellation.** Capture current room, scene, selected asset, camera and replay
+  snapshot at click time; reject after a route, scene, selection, mode or graphics interruption
+  invalidates it. Do not request risk after a stale state read, or download obsolete JSON/PNG.
+- **Diagnostic privacy.** State JSON errors contain a fixed request category and numeric HTTP
+  status or generic network failure, not arbitrary server error bodies, exception details or
+  repeated identifiers. Existing raw current-room data fields remain non-redacted.
 
 ---
 
