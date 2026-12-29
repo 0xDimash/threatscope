@@ -436,6 +436,7 @@ async function openSpace(spaceId: string): Promise<void> {
     getSpaceId: () => activeSpaceId,
     getHudHost: () => document.querySelector<HTMLElement>('#hud'),
     getSelectedAssetId: () => activeHud?.selectedId() ?? null,
+    getSyntheticTimelineFigure: () => activeTimeline?.getSyntheticTimelineFigure() ?? null,
   }));
   figureTools.setFigureMode(figureTools.isFigureMode());
   (window as Window & { __threatscope?: CityScene }).__threatscope = scene;
