@@ -138,6 +138,41 @@ for (const locale of ['en', 'ru', 'kk'] as const) {
   check(`${locale} keeps synthetic provenance warning`, /synthetic|синтет|синтетика/i.test(guideText('pg.office.fixture', locale)) && /39/.test(guideText('pg.replay.note', locale)));
 }
 
+// Guide instructions quote real localized controls, badges, windows and timeline terms.
+eq(guideEn['gd.svg.simulatedDemo'], 'SIMULATED · DEMO', 'EN replay frame uses actual badge');
+eq(guideRu['gd.svg.simulatedDemo'], 'СИМУЛЯЦИЯ · ДЕМО', 'RU replay frame uses actual badge');
+eq(guideKk['gd.svg.simulatedDemo'], 'СИМУЛЯЦИЯ · ДЕМО', 'KK replay frame uses actual badge');
+check('EN replay visual quotes actual badge', guideEn['gd.topic.replay.step1.visual'].includes('SIMULATED · DEMO'));
+check('RU replay visual quotes actual badge', guideRu['gd.topic.replay.step1.visual'].includes('«СИМУЛЯЦИЯ · ДЕМО»') && !guideRu['gd.topic.replay.step1.visual'].includes('Смоделированное демо'));
+check('KK replay visual quotes actual badge', guideKk['gd.topic.replay.step1.visual'].includes('«СИМУЛЯЦИЯ · ДЕМО»') && !guideKk['gd.topic.replay.step1.visual'].includes('Модельденген демо'));
+check('RU empty-state instruction quotes actual Show all label', guideRu['pg.recovery.empty.def'].includes('«Показать все уровни серьёзности»') && !guideRu['pg.recovery.empty.def'].includes('Показать все важности'));
+check('KK empty-state instruction quotes actual Show all label', guideKk['pg.recovery.empty.def'].includes('«Барлық ауырлық деңгейлерін көрсету»') && !guideKk['pg.recovery.empty.def'].includes('Барлық маңыздылықтарды көрсету'));
+for (const [locale, dict, category] of [
+  ['en', guideEn, 'Probe'],
+  ['ru', guideRu, 'Зондирование'],
+  ['kk', guideKk, 'Зондтау'],
+] as const) {
+  const cityCaption = dict['gd.topic.city.step2.caption'];
+  const cityVisual = dict['gd.topic.city.step2.visual'];
+  check(`${locale} city step names actual category and clock window`, cityCaption.includes(category) && cityVisual.includes(category) && cityCaption.includes('02:00–05:30') && cityVisual.includes('02:00–05:30'));
+  check(`${locale} city step has no raw dawn token`, !/\bdawn\b/.test(cityCaption + ' ' + cityVisual));
+  if (locale !== 'en') {
+    check(`${locale} city step has no raw Probe token`, !/\bProbe\b/.test(cityCaption + ' ' + cityVisual));
+  }
+  check(`${locale} replay note keeps localized duration windows`, {
+    en: /5m, 15m, 1h or 24h/.test(dict['pg.replay.note']),
+    ru: /5 мин, 15 мин, 1 ч или 24 ч/.test(dict['pg.replay.note']) && !/\b(?:5m|15m|1h|24h)\b/.test(dict['pg.replay.note']),
+    kk: /5 мин, 15 мин, 1 сағ немесе 24 сағ/.test(dict['pg.replay.note']) && !/\b(?:5m|15m|1h|24h)\b/.test(dict['pg.replay.note']),
+  }[locale]);
+}
+check('RU timeline copy uses consistent Хронология term and actual settings label', guideRu['pg.figures.timeline'].includes('SVG синтетической шкалы') && guideRu['pg.figures.timeline'].includes('фильтров хронологии') && !/временн\p{L}*\s+шкал/iu.test(guideRu['pg.figures.timeline'] + guideRu['pg.figures.note']));
+check('KK timeline copy uses consistent хронология term and actual settings label', guideKk['pg.figures.timeline'].includes('Синтетикалық шкала SVG') && guideKk['pg.figures.timeline'].includes('хронология сүзгілерінсіз') && !/уақыт шкаласы/iu.test(guideKk['pg.figures.timeline'] + guideKk['pg.figures.note']));
+check('RU figures/export copy translates read-only and quotes actual export labels', !/read-only/i.test(guideRu['pg.figures.note']) && guideRu['pg.figures.note'].includes('только для чтения') && guideRu['pg.figures.note'].includes('«Сцена PNG»') && guideRu['pg.figures.note'].includes('«State JSON»') && guideRu['pg.figures.note'].includes('«SVG шкалы (на экране, не обезличено)»'));
+check('KK figures/export copy quotes actual export labels', guideKk['pg.figures.note'].includes('«Сахна PNG»') && guideKk['pg.figures.note'].includes('«State JSON»') && guideKk['pg.figures.note'].includes('«Шкала SVG (экранда, жасырылмаған)»'));
+check('RU logs summary says share, not publish, and keeps sensitive-count warning', /делиться/.test(guideRu['pg.logs.export']) && !/публикац/i.test(guideRu['pg.logs.export']) && /чувствительны/.test(guideRu['pg.logs.export']));
+check('KK logs summary keeps before-sharing and sensitive-count warning', /бөлісу алдында/.test(guideKk['pg.logs.export']) && /құпия/.test(guideKk['pg.logs.export']));
+check('RU/KK log demo instructions quote exact load control', guideRu['gd.topic.logs.step1.visual'].includes('«Загрузить синтетический образец (демо)»') && guideKk['gd.topic.logs.step1.visual'].includes('«Синтетикалық үлгіні жүктеу (демо)»'));
+
 // Model-independent office copy: no hardcoded 10-floor/10-floor default claim.
 const allValues = enKeys.flatMap((key) => [
   guideEn[key as GuideMessageKey],
