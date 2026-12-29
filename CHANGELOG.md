@@ -26,8 +26,8 @@ Each version has the same four headings, and a heading is left out when it is em
 
 1. Rename the `Unreleased` heading to the new version and date, and open a fresh `Unreleased` above it.
 2. Set the same number in `frontend/package.json`, `backend/pyproject.toml` and the `version=` in
-   `backend/app/main.py`. All three say `0.8.0`.
-3. Tag the merge commit: `git tag -a v0.8.0 -m "0.8.0" <commit> && git push origin v0.8.0`.
+   `backend/app/main.py`. All three say `0.9.0`.
+3. Tag the merge commit: `git tag -a v0.9.0 -m "0.9.0" <commit> && git push origin v0.9.0`.
 
 Versions 0.1.0 to 0.3.0 below were assigned afterwards, one per sprint. They are not git tags yet;
 earlier headings give the commit to tag. 0.4.0 and later are tagged normally on their merge
@@ -36,6 +36,50 @@ commits after merge, not retroactively assigned.
 ---
 
 ## Unreleased
+
+---
+
+## 0.9.0 — 2026-12-29
+
+**Synthetic thesis timeline and Room graphics recovery**
+
+### Added
+
+- **Safe synthetic diploma timeline SVG.** **Settings → Figures** offers **Synthetic timeline SVG**
+  only while the exact bundled recorded Demo timeline is loaded, never in Live or History. It
+  downloads the fixed local filename `threatscope-synthetic-timeline.svg` without network or
+  storage: a white, print-friendly vector with shape-coded severities, kill-chain stage labels,
+  relative replay position and duration, and the provenance
+  `Fictional recorded demo · not observed telemetry`. It exports the full demo and states that
+  timeline filters are not applied. It contains no event IDs, hosts, IPs, raw fields, absolute
+  times, external references or scripts.
+- **Demo-only relative replay metadata in State JSON.** Existing State JSON export adds relative
+  Demo replay metadata (`source`, `position_ms`, `duration_ms`, `playing`) only while the
+  verified bundled Demo timeline is active. Other existing fields are unchanged and remain not
+  privacy-safe.
+
+### Changed
+
+- **Taller office focused-floor view.** Compact focused floors are framed more plan-like with
+  tighter safe margins and an exact floor-fit box, filling more of the usable viewport (about
+  68.7% of viewport height, up from 40.8%, in a scoped 390-px DPR-2 measurement). Meridian House
+  remains selectable alongside Aster Tower.
+- **Sharper scene labels and concise synthetic provenance.** Building labels use larger,
+  higher-contrast pills with compact room names and clearer spacing; the building page states
+  succinctly that the model and its fixtures are fictional and illustrative, not live or
+  observed. The illustrative cable path remains visible.
+- **Safe bundled Demo figure guide.** `docs/design/figures.md` now generates thesis figures from
+  the bundled synthetic Demo with `?replay=demo`, explicitly avoiding database reset and
+  live-ingest commands, and documents the synthetic timeline SVG checks and limits.
+
+### Fixed
+
+- **Room graphics context-loss recovery.** A real WebGL context loss no longer leaves a blank
+  room, render loop or feed running. The interrupted view pauses non-live replay, stops the room
+  and global feeds and resumes the same renderer/scene if the context is restored; otherwise it
+  disposes after a timeout and offers explicit Reload and Back actions with no auto-reload.
+  Exports are refused from interrupted or stale room views. Building-view context loss remains
+  a separate future task.
 
 ---
 
