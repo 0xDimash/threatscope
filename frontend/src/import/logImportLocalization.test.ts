@@ -128,8 +128,44 @@ check(
     localizeEventType('port_scan', 'en') === 'Port scan',
 );
 eq(localizeEventType('FutureRawType', 'ru'), 'FutureRawType', 'unknown event type stays raw');
+eq(localizeEventType('lateral_movement', 'ru'), 'Горизонтальное перемещение', 'RU lateral movement matches room label');
+eq(localizeEventType('defacement', 'ru'), 'Дефейс', 'RU defacement matches room label');
+eq(translateLog('ru', 'log.sensor', { sensor: 'win_evtx' }), 'Сенсор: win_evtx', 'RU sensor label matches room term');
+eq(translateLog('kk', 'log.sensor', { sensor: 'win_evtx' }), 'Сенсор: win_evtx', 'KK sensor label matches room term');
+
+// Severity labels use Room's terminology while known severity meanings stay unchanged.
+eq(translateLog('ru', 'log.breakdownSeverity'), 'Уникальные записи по серьёзности', 'RU severity breakdown label');
+eq(translateLog('ru', 'log.severityAll'), 'Все уровни серьёзности источника', 'RU all-severity filter label');
+eq(
+  localizeSeverityBasis('Syslog log level warning · not an attack severity', 'ru'),
+  'Уровень журнала syslog warning · не серьёзность атаки',
+  'RU syslog basis uses severity term',
+);
+eq(localizeIssueMessage('Severity must be text.', 'ru'), 'Серьёзность должна быть текстом.', 'RU severity issue term');
+eq(translateLog('kk', 'log.breakdownSeverity'), 'Ауырлық бойынша бірегей жазбалар', 'KK severity breakdown label');
+eq(translateLog('kk', 'log.severityAll'), 'Дереккөздің барлық ауырлықтары', 'KK all-severity filter label');
+eq(
+  localizeSeverityBasis('Syslog log level warning · not an attack severity', 'kk'),
+  'Syslog журнал деңгейі warning · шабуыл ауырлығы емес',
+  'KK syslog basis uses severity term',
+);
+eq(localizeIssueMessage('Severity must be text.', 'kk'), 'Ауырлық мәтін болуы керек.', 'KK severity issue term');
 eq(localizeSeverity('critical', 'ru'), 'Критическая', 'known severity localizes');
+eq(localizeSeverity('high', 'ru'), 'Высокая', 'known high severity meaning kept');
+eq(localizeSeverity('low', 'kk'), 'Төмен', 'known low severity meaning kept');
 eq(localizeSeverity('custom-severity', 'ru'), 'custom-severity', 'unknown severity stays raw');
+
+// Pagination range wording stays grammatical for counts ending in 1 and 21.
+eq(
+  translateLog('ru', 'log.showingMatching', { start: 1, end: 1, matching: 1, total: 4 }),
+  'Показано 1–1; совпадений: 1 (всего 4)',
+  'RU matching range grammar for 1',
+);
+eq(
+  translateLog('ru', 'log.showingMatching', { start: 1, end: 21, matching: 21, total: 25 }),
+  'Показано 1–21; совпадений: 21 (всего 25)',
+  'RU matching range grammar for 21',
+);
 eq(localizeTypeBasis('Contract event type · source-reported', 'ru'), logRu['log.typeBasisContract'], 'type basis localizes');
 eq(
   localizeSeverityBasis('Suricata alert level 7 · source-reported', 'ru'),
@@ -138,7 +174,7 @@ eq(
 );
 eq(
   localizeSeverityBasis('Syslog log level warning · not an attack severity', 'kk'),
-  'Syslog журнал деңгейі warning · шабуыл маңыздылығы емес',
+  'Syslog журнал деңгейі warning · шабуыл ауырлығы емес',
   'dynamic syslog level keeps raw source level',
 );
 eq(
@@ -399,7 +435,9 @@ eq(tbody.children.length, 1, 'filtered result rows survive locale change');
 eq(severitySelect.value, 'low', 'active severity filter survives locale change');
 eq(formatSelect.value, 'suricata', 'selected format value survives locale change');
 check('RU status localizes without losing result', findOne(root, 'ts-import-status').textContent.includes('Просмотр готов'));
-check('row presentation localizes while raw timestamp stays', tbody.textContent.includes('2026-11-10T09:14:22.481Z') && tbody.textContent.includes('Сканирование портов'));
+check('RU severity breakdown control uses Room terminology', findOne(root, 'ts-import-breakdown-label').textContent === 'Уникальные записи по серьёзности');
+check('RU severity filter all-option uses Room terminology', severitySelect.options[0].textContent === 'Все уровни серьёзности источника');
+check('row presentation localizes while raw timestamp stays', tbody.textContent.includes('2026-11-10T09:14:22.481Z') && tbody.textContent.includes('Сканирование портов') && tbody.textContent.includes('Сенсор: '));
 check('row raw timestamp and row number preserved', tbody.textContent.includes('Строка 1') && tbody.textContent.includes('2026-11-10T09:14:22.481Z'));
 
 setLocale('kk');

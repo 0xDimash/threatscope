@@ -94,6 +94,45 @@ for (const locale of ['ru', 'kk'] as const) {
   check(`${locale} translates every local key`, untranslated.length === 0, untranslated.join(', '));
 }
 
+// Localized severity controls use Room terminology; RU exposed copy uses model-based reachability.
+equal('RU severity column label', AI_UI_RU['preview.col.severity'], 'Серьёзность');
+equal('KK severity column label', AI_UI_KK['preview.col.severity'], 'Ауырлық');
+check(
+  'RU preview severity summary uses severity term and keeps counts',
+  presentPreviewFacts(SAMPLE_PREVIEW, textFor('ru')).known[1].startsWith('Высокая серьёзность: ') &&
+    presentPreviewFacts(SAMPLE_PREVIEW, textFor('ru')).known[1].includes('критическая:'),
+);
+check(
+  'KK preview severity summary uses severity term and keeps counts',
+  presentPreviewFacts(SAMPLE_PREVIEW, textFor('kk')).known[1].startsWith('Жоғары ауырлық: ') &&
+    presentPreviewFacts(SAMPLE_PREVIEW, textFor('kk')).known[1].includes('сыни:'),
+);
+const ruInvestigateTool = presentTool(
+  DEFAULT_READ_TOOLS.find((tool) => tool.name === 'investigate_event')!,
+  textFor('ru'),
+);
+equal(
+  'RU investigate tool uses model-based reachable neighbours and keeps uncertainty',
+  ruInvestigateTool.summary,
+  'Расчётный вероятный физический и логический путь, достижимые соседи и статус CVE для одного сохранённого события. Не наблюдение; достижимость не означает атаку.',
+);
+const ruInvestigateSkill = presentSkill(SKILLS.find((skill) => skill.id === 'investigate')!, textFor('ru'));
+check(
+  'RU investigate skill step uses model-based reachable devices',
+  ruInvestigateSkill.steps[1].includes('достижимых устройств') &&
+    !ruInvestigateSkill.steps[1].includes('открытых устройств'),
+);
+const ruInvestigatePrompt = presentPrompt(
+  EXAMPLE_PROMPTS.find((prompt) => prompt.id === 'investigate')!,
+  textFor('ru'),
+);
+check('RU investigate prompt uses severity terminology', ruInvestigatePrompt.text.includes('наибольшей серьёзности'));
+check(
+  'device importance wording is not conflated with event severity',
+  AI_UI_RU['skill.triage.step.3'].includes('важность устройства') &&
+    AI_UI_KK['skill.triage.step.3'].includes('құрылғы маңыздылығы'),
+);
+
 // English local copy stays byte-identical to the canonical guide data.
 const enText = textFor('en');
 equal('EN header status is guide-only and not connected', AI_UI_EN['header.status'], 'Guide only · not connected · read-only');

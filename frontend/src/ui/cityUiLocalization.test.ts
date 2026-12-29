@@ -99,6 +99,30 @@ eq(
   'RU category ARIA',
 );
 
+// RU building ARIA/announcement avoid plural agreement with singular event strings.
+const ruBuilding = { name: 'Aster Tower', kind: 'Офисная башня', floors: '40 этажей' };
+eq(
+  cityT(
+    'city.buildingAria',
+    { ...ruBuilding, events: '3 синтетических события', action: 'Нажмите Enter или Пробел, чтобы осмотреть.' },
+    'ru',
+  ),
+  'Aster Tower, вымышленное здание: Офисная башня, 40 этажей. События, затрагивающие здание: 3 синтетических события. Нажмите Enter или Пробел, чтобы осмотреть.',
+  'RU building ARIA is grammar-safe and keeps context/placeholders',
+);
+eq(
+  cityT('city.inspectBuildingAria', { ...ruBuilding, events: '1 синтетическое событие' }, 'ru'),
+  'Осмотреть Aster Tower, вымышленное здание: Офисная башня, 40 этажей. События, затрагивающие здание: 1 синтетическое событие.',
+  'RU inspect ARIA is grammar-safe with singular event text',
+);
+eq(
+  cityT('city.announce.buildingSelected', { name: 'Aster Tower', events: '3 синтетических события', visible: 23 }, 'ru'),
+  'Aster Tower выбрано. События, затрагивающие здание: 3 синтетических события из 23 показанных.',
+  'RU building-selected announcement is grammar-safe',
+);
+eq(cityT('city.noMatches', undefined, 'ru'), 'Нет синтетических событий по этому фильтру', 'RU no-matches copy uses filter case');
+eq(cityT('city.provenance', undefined, 'ru'), 'Синтетика · не наблюдение', 'RU provenance keeps synthetic/not-observed wording');
+
 // Category, window, building and event presentation helpers
 for (const locale of ['en', 'ru', 'kk'] as const) {
   const categoryLabels = CITY_CATEGORIES.map((category) => cityCategoryLabel(category.id, locale));
