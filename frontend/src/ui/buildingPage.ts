@@ -831,7 +831,24 @@ function startBuilding(
     }
     activeEvent = index;
     paintEventButtons();
-    announce(buildingT('page.evidenceShowing', { label: summary.label }), true);
+    // A shown synthetic route exposes validated hop IDs. Keep its useful count in the
+    // localized status, without repeating raw IDs or the longer scene prose.
+    const shown = result && typeof result === 'object' ? result as Record<string, unknown> : null;
+    const hops = shown?.hopDeviceIds;
+    const event = raw && typeof raw === 'object' ? raw as Record<string, unknown> : null;
+    const route = event?.route && typeof event.route === 'object' ? event.route as Record<string, unknown> : null;
+    const links = route?.linkIds;
+    if (shown?.status === 'shown' && Array.isArray(hops) && Array.isArray(links) &&
+      hops.every((id) => typeof id === 'string') && links.every((id) => typeof id === 'string') &&
+      hops.length === links.length + 1) {
+      announce(buildingT('page.evidenceShowingWithCounts', {
+        label: summary.label,
+        devices: buildingCount('device', hops.length),
+        cables: formatNumber(links.length),
+      }), true);
+    } else {
+      announce(buildingT('page.evidenceShowing', { label: summary.label }), true);
+    }
   }
 
   function clearEvidence(): void {

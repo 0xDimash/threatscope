@@ -77,6 +77,10 @@ eq(buildingCount('floor', 40, 'ru'), '40 этажей', 'RU 40 floors');
 eq(buildingCount('room', 2, 'ru'), '2 комнаты', 'RU few rooms');
 eq(buildingCount('device', 5, 'ru'), '5 устройств', 'RU many devices');
 eq(buildingCount('device', 2, 'kk'), '2 құрылғы', 'KK devices');
+for (const locale of ['en', 'ru', 'kk'] as const) {
+  const status = buildingT('page.evidenceShowingWithCounts', { label: 'L0 fixture', devices: buildingCount('device', 5, locale), cables: 4 }, locale);
+  check(`${locale} evidence status keeps the selected label and actual path counts`, status.includes('L0 fixture') && status.includes('5') && status.includes('4'));
+}
 eq(buildingCount('event', 3, 'ru'), '3 события', 'RU few events');
 eq(buildingCount('result', 1, 'kk'), '1 нәтиже', 'KK one result');
 eq(buildingT('discovery.quickMore', { count: 1234 }, 'en'), '+1,234 more — search to narrow.', 'EN Intl number formatting');
