@@ -26,6 +26,7 @@ export interface MenuCallbacks {
   onNewSpace(): void;
   onEditSpace(spaceId: string): void;
   onSettings(): void;
+  onGuideClose?(): void;
 }
 
 /** Short, honest labels for the three tool links; the full description stays in the title/aria. */
@@ -357,7 +358,7 @@ export function disposeMenuGuide(): void {
   stopMenuGuide = null;
 }
 
-function mountGuide(head: HTMLElement, newButton: HTMLButtonElement): HTMLElement {
+function mountGuide(head: HTMLElement, newButton: HTMLButtonElement, onClose?: () => void): HTMLElement {
   const actions = document.createElement('div');
   actions.className = 'pg-head-actions';
   const triggerHost = document.createElement('div');
@@ -366,17 +367,23 @@ function mountGuide(head: HTMLElement, newButton: HTMLButtonElement): HTMLElemen
   panelHost.className = 'pg-panel-host';
   actions.append(triggerHost, newButton);
   head.append(actions);
-  stopMenuGuide = mountGuideTrigger(triggerHost, panelHost);
+  stopMenuGuide = mountGuideTrigger(triggerHost, panelHost, onClose);
   return panelHost;
 }
 
-export function renderMenu(root: HTMLElement, callbacks: MenuCallbacks, options: { pending?: boolean } = {}): void {
+export function renderMenu(
+  root: HTMLElement,
+  callbacks: MenuCallbacks,
+  options: { pending?: boolean; focusKey?: string | null } = {},
+): void {
   stopMenuStatus?.();
   stopMenuStatus = null;
   disposeMenuGuide();
-  const previouslyFocused = document.activeElement instanceof HTMLElement && root.contains(document.activeElement)
-    ? document.activeElement.dataset.focusKey ?? null
-    : null;
+  const previouslyFocused = options.focusKey !== undefined
+    ? options.focusKey
+    : document.activeElement instanceof HTMLElement && root.contains(document.activeElement)
+      ? document.activeElement.dataset.focusKey ?? null
+      : null;
   const jobs: LocaleJob[] = [];
   menuLocaleJobs = jobs;
   root.innerHTML = '';
@@ -474,7 +481,7 @@ export function renderMenu(root: HTMLElement, callbacks: MenuCallbacks, options:
   newLabel.textContent = t('workspace.newSpace');
   trackLocale(jobs, newLabel, null, () => t('workspace.newSpace'));
   newButton.addEventListener('click', callbacks.onNewSpace);
-  const guidePanelHost = mountGuide(head, newButton);
+  const guidePanelHost = mountGuide(head, newButton, callbacks.onGuideClose);
 
   const roomsSection = document.createElement('section');
   roomsSection.className = 'wsh-rooms';

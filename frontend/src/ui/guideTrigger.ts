@@ -35,7 +35,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = ''): HTML
   return node;
 }
 
-export function mountGuideTrigger(triggerHost: HTMLElement, panelHost: HTMLElement): () => void {
+export function mountGuideTrigger(triggerHost: HTMLElement, panelHost: HTMLElement, onClose?: () => void): () => void {
   triggerCount += 1;
   const panelId = `pg-${triggerCount}-panel`;
   const controller = new AbortController();
@@ -157,12 +157,14 @@ export function mountGuideTrigger(triggerHost: HTMLElement, panelHost: HTMLEleme
 
   function requestClose(focusTrigger: boolean): void {
     if (disposed) return;
+    const wasOpen = open;
     open = false;
     requestToken += 1;
     syncTrigger();
+    if (focusTrigger) trigger.focus({ preventScroll: true });
+    if (wasOpen) onClose?.();
     panel?.close();
     removeStatus();
-    if (focusTrigger) trigger.focus();
   }
 
   trigger.addEventListener(

@@ -45,6 +45,7 @@ export interface SpaceEditorCallbacks {
   /** Present when editing an existing space. */
   space?: SpaceDef;
   onSaved(spaceId: string): void;
+  onClose?(): void;
 }
 
 const KINDS = Object.keys(COMPONENT_KINDS) as ComponentKind[];
@@ -250,6 +251,7 @@ export function openSpaceEditor(root: HTMLElement, callbacks: SpaceEditorCallbac
     stopTrap();
     modal.remove();
     if (!fromRoute) restoreFocus(opener);
+    callbacks.onClose?.();
   };
   const stopTrap = trapFocus(panel, (reason) => close(reason === 'route'));
 

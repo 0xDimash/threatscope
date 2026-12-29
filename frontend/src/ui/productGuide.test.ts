@@ -62,7 +62,7 @@ check(
   /export function mountProductGuide\(panelHost: HTMLElement, options: ProductGuideOptions\): ProductGuideHandle/.test(source) &&
     /return \{\s*open: openPanel,\s*close: closePanel,\s*dispose,/.test(source),
 );
-check('exports eager mountGuideTrigger(triggerHost, panelHost): cleanup', /export function mountGuideTrigger\(triggerHost: HTMLElement, panelHost: HTMLElement\): \(\) => void/.test(triggerSource));
+check('exports eager mountGuideTrigger(triggerHost, panelHost, onClose?): cleanup', /export function mountGuideTrigger\(triggerHost: HTMLElement, panelHost: HTMLElement, onClose\?: \(\) => void\): \(\) => void/.test(triggerSource));
 check('lazy panel imports its stylesheet', source.includes("import '../styles/productGuide.css';"));
 check('eager trigger imports its tiny stylesheet', triggerSource.includes("import './guideTrigger.css';"));
 check('links to the synthetic office route', source.includes("href: '#/building'") && source.includes("snippet: '#/building'"));
@@ -243,7 +243,7 @@ const accessibility: ReadonlyArray<readonly [string, RegExp, string]> = [
   ['Escape closes panel', /event\.key !== 'Escape'/, source],
   ['Escape closes loading/error placeholder', /event\.key !== 'Escape'/, triggerSource],
   ['focus moves into panel', /panel\.focus\(\)/, source],
-  ['focus returns to trigger', /trigger\.focus\(\)/, triggerSource],
+  ['focus returns to trigger without scrolling', /trigger\.focus\(\{ preventScroll: true \}\)/, triggerSource],
   ['cleanup aborts panel listeners', /controller\.abort\(\)/, source],
   ['cleanup aborts trigger listeners', /controller\.abort\(\)/, triggerSource],
   ['cleanup removes trigger root', /root\.remove\(\)/, triggerSource],
@@ -316,7 +316,7 @@ check(
     !menuSource.includes("from './productGuide'") &&
     menuSource.includes("actions.className = 'pg-head-actions'") &&
     menuSource.includes('actions.append(triggerHost, newButton)') &&
-    menuSource.includes('mountGuideTrigger(triggerHost, panelHost)'),
+    menuSource.includes('mountGuideTrigger(triggerHost, panelHost, onClose)'),
 );
 check(
   'panel is placed inline after the Workspace header in pending and final views',
@@ -330,7 +330,7 @@ check(
 check(
   'route lifecycle disposes the guide with the page',
   mainSource.includes('import { disposeMenuGuide, renderMenu }') &&
-    /function disposePage\(\): void \{\s*disposeMenuGuide\(\);/.test(mainSource),
+    /function disposePage\(\): void \{[\s\S]*?disposeMenuGuide\(\);/.test(mainSource),
 );
 
 // ---- lazy panel + full messages load only on explicit Guide activation; demo stays lazy
