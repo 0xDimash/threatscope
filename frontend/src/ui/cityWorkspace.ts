@@ -38,6 +38,8 @@ import {
   cityTimeWindow,
   countCityEvents,
   filterCityEvents,
+  isDefaultCityMemory,
+  sanitizeCityMemory,
   touchesBuilding,
   type CityBuilding,
   type CityBuildingId,
@@ -46,12 +48,19 @@ import {
   type CityCategoryId,
   type CityEvent,
   type CityFloor,
+  type CityMemoryState,
   type CityTimeWindowId,
 } from './cityData';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const COMPACT_QUERY = '(max-width: 640px)';
 let instanceCount = 0;
+/**
+ * Bounded route memory: at most one small, validated snapshot per host element. It stays in
+ * module memory only, is never written to browser storage or sent over the network, and is gone
+ * on a browser reload.
+ */
+const rememberedCity = new WeakMap<HTMLElement, CityMemoryState>();
 
 interface Pt {
   x: number;
@@ -506,13 +515,14 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
   const { signal } = controller;
   const instance = ++instanceCount;
 
-  // ---------- State ----------
-  let category: CityCategoryFilter = 'all';
-  let timeWindowId: CityTimeWindowId = 'all';
-  let selectedBuildingId: CityBuildingId | null = null;
-  let activeEventId: string | null = null;
+  // ---------- State (validated module-memory restore; hot hover never persists) ----------
+  const restored = sanitizeCityMemory(rememberedCity.get(host));
+  let category: CityCategoryFilter = restored.category;
+  let timeWindowId: CityTimeWindowId = restored.windowId;
+  let selectedBuildingId: CityBuildingId | null = restored.selectedBuildingId;
+  let activeEventId: string | null = restored.activeEventId;
   let hotEventId: string | null = null;
-  let asterSelectedFloor = 'L01';
+  let asterSelectedFloor = restored.asterFloor;
   let visibleIds = new Set<string>(CITY_EVENTS.map((event) => event.id));
   const visibleBuildingCounts = new Map<CityBuildingId, number>(
     CITY_BUILDINGS.map((building) => [building.id, buildingEventCount(building.id, CITY_EVENTS)]),
@@ -768,6 +778,12 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
         'stroke-linecap': 'round',
         'marker-end': `url(#city-ws-${instance}-arrow-${categoryInfo.id})`,
       }),
+      // Directional dots are visible only while this exact relationship is selected.
+      svgEl('path', {
+        class: 'city-link-flow',
+        d: pathData,
+        stroke: categoryInfo.color,
+      }),
     );
     const mid = quadMidpoint(from, control, to);
     const badge = svgEl('g', {
@@ -799,10 +815,10 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
   const stageMeta = el('div', 'city-stage-meta');
   const stageStatus = el('p', 'city-stage-status', `${totalEvents} of ${totalEvents} synthetic events shown`);
   stageStatus.setAttribute('aria-hidden', 'true');
-  const resetButton = el('button', 'city-reset', 'Reset filters');
+  const resetButton = el('button', 'city-reset', 'Reset view');
   resetButton.type = 'button';
   resetButton.hidden = true;
-  resetButton.addEventListener('click', () => resetFilters(), { signal });
+  resetButton.addEventListener('click', () => resetView(), { signal });
   const stageStatusWrap = el('div', 'city-stage-status-wrap');
   stageStatusWrap.append(stageStatus, resetButton);
   const stageHint = el('p', 'city-stage-hint', 'Select a building.');
@@ -849,9 +865,9 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
   const emptyState = el('div', 'city-ledger-empty');
   emptyState.hidden = true;
   const emptyText = el('p', 'city-ledger-empty-text');
-  const emptyReset = el('button', 'city-reset city-reset-empty', 'Reset filters');
+  const emptyReset = el('button', 'city-reset city-reset-empty', 'Reset view');
   emptyReset.type = 'button';
-  emptyReset.addEventListener('click', () => resetFilters(), { signal });
+  emptyReset.addEventListener('click', () => resetView(), { signal });
   emptyState.append(emptyText, emptyReset);
   ledger.append(ledgerHead, ledgerNote, emptyState, eventList);
 
@@ -895,6 +911,26 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
     );
   }
 
+  function currentMemory(): CityMemoryState {
+    return {
+      category,
+      windowId: timeWindowId,
+      selectedBuildingId,
+      activeEventId,
+      asterFloor: asterSelectedFloor,
+    };
+  }
+
+  function updateResetControl(): void {
+    resetButton.hidden = isDefaultCityMemory(currentMemory());
+  }
+
+  function persistMemory(): void {
+    const snapshot = currentMemory();
+    if (isDefaultCityMemory(snapshot)) rememberedCity.delete(host);
+    else rememberedCity.set(host, snapshot);
+  }
+
   function updateFilterControls(): void {
     for (const [id, button] of categoryButtons) {
       button.setAttribute('aria-pressed', String(category === id));
@@ -902,7 +938,7 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
     for (const [id, button] of windowButtons) {
       button.setAttribute('aria-pressed', String(timeWindowId === id));
     }
-    resetButton.hidden = category === 'all' && timeWindowId === 'all';
+    updateResetControl();
   }
 
   function updateStageStatus(visible: readonly CityEvent[]): void {
@@ -941,7 +977,7 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
     const focusEvent = focusId ? eventsById.get(focusId) ?? null : null;
     for (const [id, arc] of arcEls) {
       if (!visibleIds.has(id)) {
-        arc.classList.remove('is-focus', 'is-related', 'is-dim');
+        arc.classList.remove('is-focus', 'is-related', 'is-dim', 'is-selected-link');
         continue;
       }
       const event = eventsById.get(id);
@@ -952,6 +988,7 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
       arc.classList.toggle('is-focus', isFocus);
       arc.classList.toggle('is-related', related);
       arc.classList.toggle('is-dim', dim);
+      arc.classList.toggle('is-selected-link', activeEventId === id);
     }
     for (const building of CITY_BUILDINGS) {
       const group = buildingEls.get(building.id);
@@ -967,6 +1004,7 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
       updateBuildingAria(building);
     }
     updateEventRowsActive();
+    updateResetControl();
   }
 
   function renderInspector(visible: readonly CityEvent[], focusAfter: InspectorFocus = null): void {
@@ -1100,7 +1138,7 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
       option.value = floor.level;
       select.append(option);
     }
-    if (!building.floors.some((floor) => floor.level === asterSelectedFloor)) asterSelectedFloor = 'L01';
+    if (!building.floors.some((floor) => floor.level === asterSelectedFloor)) asterSelectedFloor = 'L0';
     select.value = asterSelectedFloor;
     const detail = el('p', 'city-floor-detail');
     detail.setAttribute('role', 'status');
@@ -1112,6 +1150,7 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
         asterSelectedFloor = select.value;
         const floor = building.floors.find((item) => item.level === asterSelectedFloor) ?? building.floors[0];
         detail.textContent = asterFloorDetail(floor, counts[floor.level] ?? 0);
+        updateResetControl();
       },
       { signal },
     );
@@ -1207,11 +1246,17 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
     }
   }
 
-  function resetFilters(): void {
+  function resetView(): void {
     category = 'all';
     timeWindowId = 'all';
-    applyFilters(true);
+    selectedBuildingId = null;
+    activeEventId = null;
+    hotEventId = null;
+    asterSelectedFloor = 'L0';
+    rememberedCity.delete(host);
+    applyFilters(false);
     categoryButtons.get('all')?.focus({ preventScroll: true });
+    announce(`View reset. ${totalEvents} of ${totalEvents} synthetic events shown.`);
   }
 
   function clearSelection(focusAfter: InspectorFocus = null): void {
@@ -1261,6 +1306,7 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
     }
     activeEventId = event.id;
     selectedBuildingId = event.targetId;
+    if (event.targetId === 'aster') asterSelectedFloor = event.targetFloor;
     renderInspector(currentVisible());
     applyEmphasis();
     const source = CITY_BUILDINGS_BY_ID[event.sourceId];
@@ -1336,6 +1382,7 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
   return () => {
     if (disposed) return;
     disposed = true;
+    persistMemory();
     controller.abort();
     if (root.parentNode === host) host.replaceChildren();
   };

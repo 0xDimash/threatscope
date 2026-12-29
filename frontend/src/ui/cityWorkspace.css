@@ -695,6 +695,31 @@
   stroke-width: 2.8;
 }
 
+/* Only the one selected relationship gets moving dots over its static arrowed line. */
+.city-link-flow {
+  fill: none;
+  stroke-width: 2.4;
+  stroke-dasharray: 1.6 18.4;
+  stroke-linecap: round;
+  opacity: 0;
+  pointer-events: none;
+  vector-effect: non-scaling-stroke;
+}
+
+.city-link.is-selected-link:not(.is-dim) .city-link-flow {
+  opacity: 0.95;
+  animation: city-link-flow 1.5s linear infinite;
+}
+
+@keyframes city-link-flow {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -20;
+  }
+}
+
 .city-link-badge-bg {
   fill: #0d0d0c;
   stroke: #0d0d0c;
@@ -1597,8 +1622,16 @@
     min-height: 44px;
   }
 
+  .city-floor-jump {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
   .city-floor-select {
     min-height: 44px;
+    padding: 0 26px 0 9px;
+    font-size: 12px;
   }
 
   .city-ledger-note,
@@ -1622,5 +1655,10 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0s !important;
     scroll-behavior: auto !important;
+  }
+
+  .city-link.is-selected-link .city-link-flow {
+    animation: none !important;
+    opacity: 0 !important;
   }
 }
