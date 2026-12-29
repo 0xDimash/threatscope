@@ -45,7 +45,7 @@ export const kk: Record<MessageKey, Message> = {
   'context.kindWorkspace': 'Жұмыс кеңістігі',
   'context.kindNotFound': 'Табылмады',
   'context.cityTitle': 'Қала',
-  'context.cityMeta': 'Ойдан шығарылған кампус · синтетикалық оқиғалар · тікелей телеметрия емес',
+  'context.cityMeta': 'Ойдан шығарылған кампус',
   'context.buildingTitle': 'Кеңсе ғимараты',
   'context.buildingMeta': 'Модельденген деректер · тікелей телеметрия емес',
   'context.logsTitle': 'Журнал импорты',

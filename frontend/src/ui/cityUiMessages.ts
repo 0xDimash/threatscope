@@ -12,13 +12,10 @@ import type { Message, MessageParams, PluralCategory, PluralMessage } from '../i
 import type { CityBuildingId, CityCategoryId, CityTimeWindowId } from './cityData';
 
 export const cityEn = {
-  'city.title': 'Northspar after hours',
-  'city.lead': 'Fictional campus. Authored events are shown as logical links, not live routes.',
-  'city.metaAria': 'Provenance and dataset size',
-  'city.provenance': 'Synthetic · not observed',
+  'city.title': 'Northspar campus',
+  'city.subtitle': 'Fictional campus',
   'city.factBuildings': { one: 'building', other: 'buildings' },
-  'city.factEvents': { one: 'synthetic event', other: 'synthetic events' },
-  'city.factWindow': 'window',
+  'city.factEvents': { one: 'event', other: 'events' },
   'city.controlsAria': 'Filter synthetic events',
   'city.categoryLabel': 'Event category',
   'city.all': 'All',
@@ -46,7 +43,7 @@ export const cityEn = {
   'city.window.dawnAria': 'Time window 02:00 to 05:30',
   'city.mapAria':
     'Isometric map of {buildings} fictional Northspar campus buildings. Arcs show logical links in authored synthetic events, not observed routes. Select a building to inspect it.',
-  'city.shownEvents': '{visible} of {total} synthetic events shown',
+  'city.shownEvents': '{visible} of {total} events shown',
   'city.noMatches': 'No synthetic events match this filter',
   'city.reset': 'Reset view',
   'city.stageHint': 'Select a building.',
@@ -68,9 +65,7 @@ export const cityEn = {
   'city.legendNote':
     'Logical links only — not physical routes, live traffic or proof of cause.',
   'city.inspectorAria': 'Building inspector',
-  'city.ledgerTitle': 'Synthetic event ledger',
-  'city.ledgerCount': '{shown} / {total} shown',
-  'city.ledgerNote': 'Authored fictional events; source → destination is logical.',
+  'city.ledgerTitle': 'Event ledger',
   'city.eventListAria': 'Filtered synthetic events',
   'city.floorCount': { one: '{count} floor', other: '{count} floors' },
   'city.visibleEventCount': {
@@ -86,8 +81,6 @@ export const cityEn = {
   'city.inspectBuildingAria':
     'Inspect {name}, fictional {kind}, {floors}, {events} touching it.',
   'city.campusIndex': 'Campus index',
-  'city.campusIndexSummary':
-    'Select a building to inspect its authored floors and synthetic events.',
   'city.buildingKicker': 'Building {index} / {total} · {kind}',
   'city.back': '← Campus index',
   'city.backAria': 'Back to campus index',
@@ -190,11 +183,8 @@ export const cityEn = {
 export type CityMessageKey = keyof typeof cityEn & string;
 
 export const cityRu: Record<CityMessageKey, Message> = {
-  'city.title': 'Northspar после закрытия',
-  'city.lead':
-    'Вымышленный кампус. Авторские события показаны как логические связи, а не живые маршруты.',
-  'city.metaAria': 'Источник данных и размер набора',
-  'city.provenance': 'Синтетика · не наблюдение',
+  'city.title': 'Кампус Northspar',
+  'city.subtitle': 'Вымышленный кампус',
   'city.factBuildings': {
     one: 'здание',
     few: 'здания',
@@ -202,12 +192,11 @@ export const cityRu: Record<CityMessageKey, Message> = {
     other: 'здания',
   },
   'city.factEvents': {
-    one: 'синтетическое событие',
-    few: 'синтетических события',
-    many: 'синтетических событий',
-    other: 'синтетического события',
+    one: 'событие',
+    few: 'события',
+    many: 'событий',
+    other: 'события',
   },
-  'city.factWindow': 'интервал',
   'city.controlsAria': 'Фильтр синтетических событий',
   'city.categoryLabel': 'Категория события',
   'city.all': 'Все',
@@ -239,7 +228,7 @@ export const cityRu: Record<CityMessageKey, Message> = {
   'city.window.dawnAria': 'Окно 02:00–05:30',
   'city.mapAria':
     'Изометрическая карта вымышленного кампуса Northspar: {buildings} зданий. Дуги показывают логические связи авторских синтетических событий, а не наблюдаемые маршруты. Выберите здание для осмотра.',
-  'city.shownEvents': 'Показано {visible} из {total} синтетических событий',
+  'city.shownEvents': 'Показано {visible} из {total} событий',
   'city.noMatches': 'Нет синтетических событий по этому фильтру',
   'city.reset': 'Сбросить вид',
   'city.stageHint': 'Выберите здание.',
@@ -261,10 +250,7 @@ export const cityRu: Record<CityMessageKey, Message> = {
   'city.legendNote':
     'Только логические связи — не физические маршруты, живой трафик и не доказательство причины.',
   'city.inspectorAria': 'Инспектор здания',
-  'city.ledgerTitle': 'Журнал синтетических событий',
-  'city.ledgerCount': 'Показано {shown} / {total}',
-  'city.ledgerNote':
-    'Авторские вымышленные события; «источник → назначение» — логическая связь.',
+  'city.ledgerTitle': 'Журнал событий',
   'city.eventListAria': 'Отфильтрованные синтетические события',
   'city.floorCount': {
     one: '{count} этаж',
@@ -292,8 +278,6 @@ export const cityRu: Record<CityMessageKey, Message> = {
   'city.inspectBuildingAria':
     'Осмотреть {name}, вымышленное здание: {kind}, {floors}. События, затрагивающие здание: {events}.',
   'city.campusIndex': 'Индекс кампуса',
-  'city.campusIndexSummary':
-    'Выберите здание, чтобы осмотреть его авторские этажи и синтетические события.',
   'city.buildingKicker': 'Здание {index} / {total} · {kind}',
   'city.back': '← Индекс кампуса',
   'city.backAria': 'Назад к индексу кампуса',
@@ -395,14 +379,10 @@ export const cityRu: Record<CityMessageKey, Message> = {
 };
 
 export const cityKk: Record<CityMessageKey, Message> = {
-  'city.title': 'Northspar жабылғаннан кейін',
-  'city.lead':
-    'Ойдан шығарылған кампус. Авторлық оқиғалар тікелей маршрут емес, логикалық байланыс ретінде көрсетіледі.',
-  'city.metaAria': 'Дереккөз және жиынтық көлемі',
-  'city.provenance': 'Синтетика · бақыланған емес',
+  'city.title': 'Northspar кампусы',
+  'city.subtitle': 'Ойдан шығарылған кампус',
   'city.factBuildings': { one: 'ғимарат', other: 'ғимарат' },
-  'city.factEvents': { one: 'синтетикалық оқиға', other: 'синтетикалық оқиға' },
-  'city.factWindow': 'аралығы',
+  'city.factEvents': { one: 'оқиға', other: 'оқиға' },
   'city.controlsAria': 'Синтетикалық оқиғаларды сүзу',
   'city.categoryLabel': 'Оқиға санаты',
   'city.all': 'Барлығы',
@@ -430,7 +410,7 @@ export const cityKk: Record<CityMessageKey, Message> = {
   'city.window.dawnAria': '02:00–05:30 аралығы',
   'city.mapAria':
     'Northspar ойдан шығарылған кампусының {buildings} ғимараты бар изометриялық карта. Доғалар авторлық синтетикалық оқиғалардағы логикалық байланысты көрсетеді, бақыланған маршрут емес. Қарау үшін ғимаратты таңдаңыз.',
-  'city.shownEvents': '{total} синтетикалық оқиғаның {visible} көрсетілді',
+  'city.shownEvents': '{total} оқиғаның {visible} көрсетілді',
   'city.noMatches': 'Бұл сүзгіге синтетикалық оқиғалар сәйкес келмейді',
   'city.reset': 'Көріністі қалпына келтіру',
   'city.stageHint': 'Ғимаратты таңдаңыз.',
@@ -452,10 +432,7 @@ export const cityKk: Record<CityMessageKey, Message> = {
   'city.legendNote':
     'Тек логикалық байланыстар — физикалық маршрут, тікелей трафик немесе себеп дәлелі емес.',
   'city.inspectorAria': 'Ғимарат инспекторы',
-  'city.ledgerTitle': 'Синтетикалық оқиғалар журналы',
-  'city.ledgerCount': '{shown} / {total} көрсетілді',
-  'city.ledgerNote':
-    'Авторлық ойдан шығарылған оқиғалар; «дереккөз → мақсат» — логикалық байланыс.',
+  'city.ledgerTitle': 'Оқиғалар журналы',
   'city.eventListAria': 'Сүзілген синтетикалық оқиғалар',
   'city.floorCount': { one: '{count} қабат', other: '{count} қабат' },
   'city.visibleEventCount': {
@@ -471,8 +448,6 @@ export const cityKk: Record<CityMessageKey, Message> = {
   'city.inspectBuildingAria':
     '{name} ғимаратын қарау: ойдан шығарылған {kind}, {floors}, {events} оған қатысады.',
   'city.campusIndex': 'Кампус индексі',
-  'city.campusIndexSummary':
-    'Авторлық қабаттары мен синтетикалық оқиғаларын қарау үшін ғимаратты таңдаңыз.',
   'city.buildingKicker': 'Ғимарат {index} / {total} · {kind}',
   'city.back': '← Кампус индексі',
   'city.backAria': 'Кампус индексіне оралу',

@@ -71,7 +71,7 @@ eq(routeTitle({ name: 'unknown', path: '/x' }), 'Page not found · ThreatScope 3
 
 // Page context provenance
 eq(pageContext({ name: 'city' }).provenance, 'synthetic', 'city is synthetic');
-if (!/not live/i.test(pageContext({ name: 'city' }).meta ?? '')) throw new Error('city meta must say it is not live');
+if (!/fictional campus/i.test(pageContext({ name: 'city' }).meta ?? '')) throw new Error('city meta names the fictional campus');
 eq(pageContext({ name: 'city' }).kind, 'Synthetic demo', 'city header kind is synthetic');
 eq(pageContext({ name: 'building' }).provenance, 'synthetic', 'building is synthetic');
 eq(pageContext({ name: 'building', initialFloor: { variant: 'aster', level: 'L39' } }).provenance, 'synthetic', 'building floor stays synthetic');
@@ -127,7 +127,7 @@ eq(routeTitle({ name: 'unknown', path: '/x' }), 'Страница не найд�
 const ruCity = pageContext({ name: 'city' });
 eq(ruCity.kind, 'Синтетическое демо', 'RU city kind');
 expect(ruCity.provenance === 'synthetic', 'RU city provenance stays synthetic');
-expect(/не живая телеметрия/i.test(ruCity.meta ?? ''), 'RU city meta says not live telemetry');
+expect(/вымышленный кампус/i.test(ruCity.meta ?? ''), 'RU city meta names the fictional campus; not-live wording stays in the amber provenance chip');
 const ruBuilding = pageContext({ name: 'building' });
 eq(ruBuilding.kind, 'Синтетическое демо', 'RU building kind');
 expect(ruBuilding.provenance === 'synthetic', 'RU building provenance stays synthetic');
@@ -154,7 +154,7 @@ eq(routeTitle({ name: 'unknown', path: '/x' }), 'Бет табылмады · Th
 const kkCity = pageContext({ name: 'city' });
 eq(kkCity.kind, 'Синтетикалық демо', 'KK city kind');
 expect(kkCity.provenance === 'synthetic', 'KK city provenance stays synthetic');
-expect(/тікелей телеметрия емес/i.test(kkCity.meta ?? ''), 'KK city meta says not live telemetry');
+expect(/ойдан шығарылған кампус/i.test(kkCity.meta ?? ''), 'KK city meta names the fictional campus; not-live wording stays in the amber provenance chip');
 const kkBuilding = pageContext({ name: 'building' });
 expect(/тікелей телеметрия емес/i.test(kkBuilding.meta ?? ''), 'KK building meta says not live telemetry');
 const kkLogs = pageContext({ name: 'logs' });

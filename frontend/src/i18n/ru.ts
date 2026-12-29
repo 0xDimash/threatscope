@@ -45,7 +45,7 @@ export const ru: Record<MessageKey, Message> = {
   'context.kindWorkspace': 'Рабочее пространство',
   'context.kindNotFound': 'Не найдено',
   'context.cityTitle': 'Город',
-  'context.cityMeta': 'Вымышленный кампус · синтетические события · не живая телеметрия',
+  'context.cityMeta': 'Вымышленный кампус',
   'context.buildingTitle': 'Офисное здание',
   'context.buildingMeta': 'Смоделированные данные · не живая телеметрия',
   'context.logsTitle': 'Импорт журналов',

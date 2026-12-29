@@ -26,7 +26,7 @@ Each version has the same four headings, and a heading is left out when it is em
 
 1. Rename the `Unreleased` heading to the new version and date, and open a fresh `Unreleased` above it.
 2. Set the same number in `frontend/package.json`, `backend/pyproject.toml` and the `version=` in
-   `backend/app/main.py`. All three say `0.13.0`.
+   `backend/app/main.py`. All three say the same current release number.
 3. Tag the merge commit: `git tag -a v0.13.0 -m "0.13.0" <commit> && git push origin v0.13.0`.
 
 Versions 0.1.0 to 0.3.0 below were assigned afterwards, one per sprint. They are not git tags yet;
@@ -36,6 +36,17 @@ commits after merge, not retroactively assigned.
 ---
 
 ## Unreleased
+
+---
+
+## 0.21.3 — 2026-12-30
+
+**Calmer visual Workspace and City**
+
+### Changed
+
+- **Workspace.** Lead with the room visual and clearer City/Building navigation; deduplicate the Logs and AI destinations and keep detailed provenance in a disclosure.
+- **City.** Compact title, counts and filters, more prominent map and event ledger, with responsive EN/RU/KK labels and synthetic provenance preserved.
 
 ---
 

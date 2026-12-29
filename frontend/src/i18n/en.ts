@@ -44,7 +44,7 @@ export const en = {
   'context.kindWorkspace': 'Workspace',
   'context.kindNotFound': 'Not found',
   'context.cityTitle': 'City',
-  'context.cityMeta': 'Fictional campus · synthetic events · not live telemetry',
+  'context.cityMeta': 'Fictional campus',
   'context.buildingTitle': 'Office building',
   'context.buildingMeta': 'Simulated fixtures · not live telemetry',
   'context.logsTitle': 'Log import',
