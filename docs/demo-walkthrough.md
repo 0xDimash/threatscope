@@ -75,8 +75,10 @@ Open the paused deep link so the moment is repeatable. Point out:
   exact existing component in the 3D scene, open its ordinary asset card and return focus to the
   scene. Duplicate labels get
   stable layout ordinals; unbound devices and unavailable names or bindings are labelled honestly,
-  and raw identifiers or IP addresses are never shown. It makes no new API, WebSocket, storage or
-  topology query. **Escape** closes the dialog without closing the underlying compact dock.
+  and raw identifiers or IP literals are not substituted as directory labels or search fields
+  (ordinary app views and asset cards still show existing asset information and may be
+  non-redacted). It makes no new API, WebSocket, storage or topology query. **Escape** closes the
+  dialog without closing the underlying compact dock.
 - In the room header, **Map** opens the network map. **Physical** and **Logical** lines depict
   configured/recorded inventory fixture links (cables / conversations respectively), not
   directly observed real cabling or traffic; a redundant pair counts as one router.
