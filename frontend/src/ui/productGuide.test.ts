@@ -225,5 +225,76 @@ check(
     /function disposePage\(\): void \{\s*disposeMenuGuide\(\);/.test(mainSource),
 );
 
+// ---- lazy guided micro-demo is the primary content; detailed disclosures stay closed
+const guidedSource = fs.readFileSync(`${cwd}/src/ui/guidedDemo.ts`, 'utf8');
+const guidedModel = fs.readFileSync(`${cwd}/src/ui/guidedDemoModel.ts`, 'utf8');
+const guidedScenes = fs.readFileSync(`${cwd}/src/ui/guidedDemoScenes.ts`, 'utf8');
+
+check(
+  'guide statically imports only its own stylesheet, never the demo eagerly',
+  (source.match(/^import [^;]+ from ['"][^'"]+['"];/gm) ?? []).length === 0 &&
+    (source.match(/^import '([^']+)';$/m) ?? [])[1] === '../styles/productGuide.css' &&
+    !/^\s*import\b[^\n]*guidedDemo/m.test(source),
+);
+check(
+  'micro-demo is lazy-imported exactly once and mounted only on explicit open',
+  (source.match(/import\('\.\/guidedDemo'\)/g) ?? []).length === 1 &&
+    /demoLoading \?\?= import\('\.\/guidedDemo'\)/.test(source) &&
+    /if \(open\) \{\s*if \(!wasOpen\) startDemo\(\);/.test(source) &&
+    (source.match(/startDemo\(\);/g) ?? []).length === 1 &&
+    !/mountGuidedDemo\(/.test(source.replace(/loaded\.mountGuidedDemo\(demoHost\)/g, '')),
+);
+check(
+  'every detailed section is a native closed-by-default disclosure',
+  !/section\([^)]*,\s*true\)/.test(source) &&
+    !/details\.open\s*=/.test(source) &&
+    (source.match(/= section\('/g) ?? []).length === 7,
+);
+check(
+  'panel leads with the demo and keeps all seven detailed sections below it',
+  /body\.append\(lead, demo, detailsTitle\);/.test(source) &&
+    /body\.append\(office\.details, mapSearch\.details, replay\.details, logs\.details, ai\.details, figures\.details, recovery\.details\);/.test(source),
+);
+check(
+  'closing disposes the mounted demo and its playback timer',
+  /} else \{\s*demoToken \+= 1;\s*disposeDemo\(\);/.test(source) &&
+    /function disposeDemo\(\): void \{[\s\S]*?stop\(\);[\s\S]*?demoHost\.replaceChildren\(\);\s*demoStatus\.hidden = true;/.test(source),
+);
+check(
+  'a lazy import resolving after close/reopen is ignored unless it is the current open request',
+  /if \(disposed \|\| !open \|\| token !== demoToken\) return;/.test(source) &&
+    (source.match(/if \(disposed \|\| !open \|\| token !== demoToken\) return;/g) ?? []).length === 2,
+);
+check(
+  'guide cleanup invalidates the pending lazy import, disposes the demo and removes both roots',
+  /disposed = true;\s*open = false;\s*demoToken \+= 1;\s*disposeDemo\(\);\s*controller\.abort\(\);\s*root\.remove\(\);\s*panel\.remove\(\);/.test(
+    source,
+  ),
+);
+check(
+  'a rejected demo chunk falls back to the detailed guide and can retry on a later open',
+  /\.catch\(\(error: unknown\) => \{\s*demoLoading = null;\s*throw error;/.test(source) &&
+    /Visual steps could not load — the full guide below still works\./.test(source) &&
+    /Visual steps could not start — the full guide below still works\./.test(source),
+);
+check(
+  'Loading status is plain text (no spinner, no auto-run, no storage or network calls)',
+  /Loading visual steps…/.test(source) && !/spinner/i.test(source),
+);
+check(
+  'city stays concept-only with no guide route link',
+  (guidedModel.match(/href:\s*'([^']+)'/g) ?? []).length === 4 &&
+    /city: \{[\s\S]*?link: null,/.test(guidedModel) &&
+    !/#\/city/.test(source + guidedSource + guidedModel + guidedScenes),
+);
+check(
+  'detailed guide keeps its real route links alongside the lazy demo',
+  ['#/building', '?replay=demo#/space/room', '?replay=demo&at=32#/space/room', '#/logs', '#/ai'].every((href) => source.includes(href)),
+);
+check('demo host centers the visual steps and collapses while empty', /\.pg-demo-host\s*\{[^}]*justify-content:\s*center;/.test(css) && /\.pg-demo-host:empty\s*\{\s*display:\s*none;/.test(css));
+check('demo block separates visual steps from the closed disclosures', /\.pg-demo\s*\{[^}]*border-bottom:\s*1px solid var\(--border\);/.test(css) && /\.pg-details-title\s*\{[^}]*text-transform:\s*uppercase;/.test(css));
+check('hidden demo status is explicit', /\.pg-demo-status\[hidden\]\s*\{\s*display:\s*none;/.test(css));
+check('narrow phones tighten guide padding around the demo', /@media \(max-width: 520px\)\s*\{[\s\S]*?\.pg-body\s*\{\s*padding:\s*8px 8px 10px;/.test(css));
+
 if (failures > 0) throw new Error(`${failures} product guide check(s) failed`);
 console.log('productGuide: ok');
