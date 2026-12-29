@@ -216,7 +216,7 @@ check(
   menu.includes('restoreMenuFocus(root, previouslyFocused)') &&
     menu.includes('previouslyFocused') &&
     menu.includes('window.confirm(') &&
-    menu.includes('mountProductGuide(triggerHost, panelHost)') &&
+    menu.includes('mountGuideTrigger(triggerHost, panelHost)') &&
     menu.includes('startConnectionStatus(status)') &&
     menu.includes('disposeMenuGuide()'),
 );

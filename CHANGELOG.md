@@ -39,6 +39,16 @@ commits after merge, not retroactively assigned.
 
 ---
 
+## 0.18.1 — 2026-12-29
+
+**Faster initial app loading**
+
+### Changed
+
+- **Workspace Guide.** Download the optional guide and its translations only when requested. The localized trigger remains immediately available, with loading, retry and cancellation states; the guide continues to support keyboard navigation and reduced motion.
+
+---
+
 ## 0.18.0 — 2026-12-29
 
 **Map-first compact City and localized room editor**

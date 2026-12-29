@@ -98,7 +98,7 @@ check(
     [
       'NAV_ITEMS',
       'window.confirm(',
-      'mountProductGuide(triggerHost, panelHost)',
+      'mountGuideTrigger(triggerHost, panelHost)',
       'startConnectionStatus(status)',
       'disposeMenuGuide()',
       'renderCityThumb()',
