@@ -1,3 +1,4 @@
+import './workspace.css';
 import { allSpaces, deleteSpace, type SpaceDef } from './spaces';
 import { showNotice } from './notice';
 import { connection } from './connection';
