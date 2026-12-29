@@ -98,7 +98,7 @@ check('real changelog starts with Unreleased', real[0]?.version, null);
 check('fresh unreleased is not reported by the real file', hasUnreleased(real), false);
 check('real changelog has a released version', /^\d+\.\d+\.\d+$/.test(currentVersion(real, '')), true);
 check('real changelog latest version', currentVersion(real, ''), '0.9.1');
-check('real changelog latest title and date', [released[0]?.title, released[0]?.date], ['Reliable current-room figure downloads', '2026-12-29']);
+check('real changelog latest title and date', [released[0]?.title, released[0]?.date], ['Reliable current-room figure downloads and Building graphics recovery', '2026-12-29']);
 check('every released version has a date', released.every((r) => r.date !== null), true);
 check('every released version has at least one group', released.every((r) => r.groups.length > 0), true);
 check('versions are newest first', released.map((r) => r.version), [...released.map((r) => r.version as string)].sort((a, b) => b.localeCompare(a, undefined, { numeric: true })));

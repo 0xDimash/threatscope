@@ -41,7 +41,7 @@ commits after merge, not retroactively assigned.
 
 ## 0.9.1 — 2026-12-29
 
-**Reliable current-room figure downloads**
+**Reliable current-room figure downloads and Building graphics recovery**
 
 ### Changed
 
@@ -59,6 +59,11 @@ commits after merge, not retroactively assigned.
 - **Diagnostic privacy.** State JSON errors contain a fixed request category and numeric HTTP
   status or generic network failure, not arbitrary server error bodies, exception details or
   repeated identifiers. Existing raw current-room data fields remain non-redacted.
+- **Building graphics recovery.** Native WebGL context loss pauses its render loop and shows
+  an accessible interruption notice; a restored context resumes the same synthetic scene,
+  floor, camera, selected device and evidence fixture. After an approximately eight-second
+  timeout it offers explicit Reload or Back with no automatic retry. Switching the model or
+  leaving the route disposes the interrupted renderer and ignores stale callbacks.
 
 ---
 
