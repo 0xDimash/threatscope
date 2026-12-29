@@ -39,6 +39,17 @@ commits after merge, not retroactively assigned.
 
 ---
 
+## 0.21.5 — 2026-12-30
+
+**Calmer Building and tools workflows**
+
+### Changed
+
+- **Building.** Compact evidence rows with visible severity shapes and localized labels, cleaner selected-target hierarchy and concise 2D notes. Keep validated path counts and synthetic provenance, all 40 floors and model controls.
+- **Logs and AI.** Compact source/review/counts-only workflow, conditional cancel/discard, shorter read-only setup guide with optional details. Import parsing/export/privacy and external-client safety warnings unchanged.
+
+---
+
 ## 0.21.4 — 2026-12-30
 
 **Full City map in short landscape**
