@@ -26,8 +26,8 @@ Each version has the same four headings, and a heading is left out when it is em
 
 1. Rename the `Unreleased` heading to the new version and date, and open a fresh `Unreleased` above it.
 2. Set the same number in `frontend/package.json`, `backend/pyproject.toml` and the `version=` in
-   `backend/app/main.py`. All three say `0.9.1`.
-3. Tag the merge commit: `git tag -a v0.9.1 -m "0.9.1" <commit> && git push origin v0.9.1`.
+   `backend/app/main.py`. All three say `0.10.0`.
+3. Tag the merge commit: `git tag -a v0.10.0 -m "0.10.0" <commit> && git push origin v0.10.0`.
 
 Versions 0.1.0 to 0.3.0 below were assigned afterwards, one per sprint. They are not git tags yet;
 earlier headings give the commit to tag. 0.4.0 and later are tagged normally on their merge
@@ -36,6 +36,36 @@ commits after merge, not retroactively assigned.
 ---
 
 ## Unreleased
+
+---
+
+## 0.10.0 — 2026-12-29
+
+**Accessible office floor plans and network-map search**
+
+### Added
+
+- **2D synthetic office schematic.** Switch between the existing 3D view and accessible floor
+  plan for Aster Tower or Meridian House. The plan uses the same fictional model geometry,
+  floor, room, device and explicit evidence fixture; native room/device controls and numbered
+  compact markers support keyboard and touch. Model-only depicted cable segments are projected
+  onto the selected floor with text-only cross-floor continuation, not inferred causal or
+  real facility routes.
+- **Useful fallback without WebGL.** If the optional 3D renderer fails to start or recover,
+  the floor plan works without a WebGL canvas; it preserves selected model, floor, room, device
+  and explicit synthetic evidence on transition. 3D and schematic modules remain deferred
+  from unrelated cold routes.
+- **Room Network Map search.** Search loaded device names and types, inspect matches, and reveal
+  selected nodes at readable scale on the active logical/physical layer. Native controls for
+  keyboard and touch, honest empty/duplicate states, bounds-aware zoom, and no additional
+  API request or persistence. No search of IPs, tags, interfaces or raw identifiers.
+
+### Changed
+
+- **More accurate first-use guide.** Correct Demo playback vs History-only time windows, add
+  the meaningful paused 32-second Demo link, current floor navigation, Logs redacted aggregate
+  caution, synthetic timeline figure workflow, current-room export privacy and graphics recovery.
+  Updated product documentation to distinguish the verified prototype from historical audit notes.
 
 ---
 
