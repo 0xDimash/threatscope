@@ -4,6 +4,7 @@
  */
 import './networkMap.css';
 import { analyseEvent, investigateEvent, markCve, type AssetExposure, type Inventory, type Investigation } from '../data/api';
+import { subscribeLocale, t } from '../i18n';
 import type { Asset, LinkLayer, SecurityEvent } from '../types/contract';
 import { describeFailure } from './apiMessages';
 import { MISSING, indexAssets, modelLabel, textOrDash } from './assetInfo';
@@ -13,6 +14,7 @@ import { investigationReport } from './eventExport';
 import { openCveCount, type ExposureIndex } from './exposure';
 import { downloadBlob, figureFileName } from './figures';
 import { renderInvestigation } from './investigation';
+import { mapT, networkResultDetail } from './mapUiMessages';
 import {
   INTERNET, NODE, clampView, compactMapLayout, edgePath, layoutNetwork, nodeIdOf, type MapEdge, type MapLayout, type MapLayoutOptions, type MapNode, type MapView,
 } from './netLayout';
@@ -59,27 +61,27 @@ let detailPaneSeq = 0;
 
 export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): void {
   const { event } = options;
-  const dialog = openDialog(root, 'netmap', 'Network map');
+  const dialog = openDialog(root, 'netmap', mapT('map.title.network'));
   const stage = el('div', 'netmap-stage');
   const side = el('aside', 'netmap-side');
   const layerButtons = {
-    physical: button('netmap-tab', 'Physical', () => setLayer('physical')),
-    logical: button('netmap-tab', 'Logical', () => setLayer('logical')),
+    physical: button('netmap-tab', mapT('map.layer.physical'), () => setLayer('physical')),
+    logical: button('netmap-tab', mapT('map.layer.logical'), () => setLayer('logical')),
   };
   const tabs = el('div', 'netmap-tabs', layerButtons.physical, layerButtons.logical);
   tabs.setAttribute('role', 'group');
-  tabs.setAttribute('aria-label', 'Map layer');
+  tabs.setAttribute('aria-label', mapT('map.layerGroupAria'));
 
   const searchSeq = ++searchFieldSeq;
   const searchInput = el('input', 'netmap-search-input');
   searchInput.type = 'search';
   searchInput.id = `netmap-search-${searchSeq}`;
-  searchInput.placeholder = 'Search devices';
+  searchInput.placeholder = mapT('map.search.placeholder');
   searchInput.autocomplete = 'off';
   searchInput.spellcheck = false;
-  searchInput.setAttribute('aria-label', 'Search devices');
-  const searchClear = button('netmap-search-clear', 'Clear', () => clearSearch());
-  searchClear.setAttribute('aria-label', 'Clear search');
+  searchInput.setAttribute('aria-label', mapT('map.search.placeholder'));
+  const searchClear = button('netmap-search-clear', t('button.clear'), () => clearSearch());
+  searchClear.setAttribute('aria-label', mapT('map.search.clearAria'));
   searchClear.disabled = true;
   const searchCount = el('span', 'netmap-search-count');
   searchCount.setAttribute('role', 'status');
@@ -87,7 +89,7 @@ export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): v
   const searchResults = el('div', 'netmap-search-results');
   searchResults.id = `netmap-search-results-${searchSeq}`;
   searchResults.hidden = true;
-  searchResults.setAttribute('aria-label', 'Device search results');
+  searchResults.setAttribute('aria-label', mapT('map.search.resultsAria'));
   searchInput.setAttribute('aria-controls', searchResults.id);
   const search = el('div', 'netmap-search', searchInput, searchClear, searchCount, searchResults);
 
@@ -104,13 +106,15 @@ export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): v
   sideToggle.setAttribute('aria-controls', sideBody.id);
   side.append(sideToggle, sideBody);
 
+  const titleEl = el('h2', '', event ? mapT('map.title.attackPath') : mapT('map.title.network'));
+  const closeButton = button('netmap-close', t('button.close'), () => dialog.close());
   dialog.append(
     el(
       'header', 'netmap-head',
-      el('h2', '', event ? 'Attack path' : 'Network map'),
+      titleEl,
       tabs,
       search,
-      button('netmap-close', 'Close', () => dialog.close()),
+      closeButton,
     ),
     stage,
     side,
@@ -140,7 +144,7 @@ export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): v
     dialog.classList.toggle('is-details-open', open);
     sideToggle.setAttribute('aria-expanded', String(open));
     sideBody.hidden = !open;
-    sideAction.textContent = open ? 'Hide details' : 'Show details';
+    sideAction.textContent = mapT(open ? 'map.side.hideDetails' : 'map.side.showDetails');
   }
 
   function toggleDetails(): void {
@@ -277,9 +281,10 @@ export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): v
 
     canvas = svg('svg', { class: route.length ? 'netmap-svg has-route' : 'netmap-svg' });
     for (const group of layout.groups) {
+      const groupLabel = group.label === 'Subnet not recorded' ? mapT('map.group.notRecorded') : group.label;
       canvas.append(
         svg('rect', { class: 'netmap-group', x: group.x, y: group.y, width: group.width, height: group.height, rx: 8 }),
-        svg('text', { class: 'netmap-group-label', x: group.x + 16, y: group.y + 21 }, group.label),
+        svg('text', { class: 'netmap-group-label', x: group.x + 16, y: group.y + 21 }, groupLabel),
       );
     }
     // Route edges last, so they sit on top of the others.
@@ -308,8 +313,10 @@ export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): v
   function drawNode(node: MapNode, step: number, isExposed: boolean, isChosen: boolean): SVGGElement {
     const main = node.members[0] as Asset | undefined;
     const pair = node.members.length > 1;
-    const title = main ? main.name : 'Internet';
-    const second = main ? (pair ? `${node.members.length} as 1 router` : modelLabel(main) || (main.ip ?? main.kind)) : 'Outside the network';
+    const title = main ? main.name : mapT('map.node.internet');
+    const second = main
+      ? (pair ? mapT('map.node.pairRouter', { count: node.members.length }) : modelLabel(main) || (main.ip ?? main.kind))
+      : mapT('map.node.outside');
     const open = Math.max(0, ...node.members.map((asset) => openCveCount(options.exposure().get(asset.id))));
     const isTarget = step >= 0 && step === (found?.[layer].hops.length ?? 0) - (found?.[layer].from_outside ? 0 : 1);
     const group = svg('g', {
@@ -319,8 +326,12 @@ export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): v
       ].filter(Boolean).join(' '),
       transform: `translate(${node.x} ${node.y})`,
     });
-    const role = isTarget ? 'target of the attack' : step >= 0 ? 'on the likely path' : isExposed ? 'could also be affected' : '';
-    const label = [title, second, open ? `${open} open CVEs` : '', role].filter(Boolean).join(', ');
+    const role = isTarget
+      ? mapT('map.node.roleTarget')
+      : step >= 0
+        ? mapT('map.node.rolePath')
+        : isExposed ? mapT('map.node.roleExposed') : '';
+    const label = [title, second, open ? mapT('map.node.openCvesAria', { count: open }) : '', role].filter(Boolean).join(', ');
     if (pair) group.append(svg('rect', { class: 'netmap-shadow', x: 5, y: -5, width: NODE.width, height: NODE.height, rx: 6 }));
     group.append(
       svg('title', {}, label),
@@ -329,7 +340,7 @@ export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): v
       svg('text', { class: 'netmap-sub', x: 11, y: 38 }, clip(second, open ? 13 : 23)),
     );
     if (open) {
-      group.append(svg('text', { class: 'netmap-cves', x: NODE.width - 9, y: 38, 'text-anchor': 'end' }, `${open} CVE`));
+      group.append(svg('text', { class: 'netmap-cves', x: NODE.width - 9, y: 38, 'text-anchor': 'end' }, mapT('map.node.cveBadge', { count: open })));
     }
     if (step >= 0) {
       group.append(
@@ -397,14 +408,20 @@ export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): v
     const outcome = searchNetworkDevices(options.inventory().assets, query);
     searchClear.disabled = query.length === 0;
     if (!outcome.hasInventory) {
-      searchCount.textContent = 'No devices yet';
-      searchCount.title = 'Device search uses the loaded inventory; no devices are loaded yet.';
+      searchCount.textContent = mapT('map.search.noDevicesYet');
+      searchCount.title = mapT('map.search.noDevicesTitle');
     } else if (!outcome.hasQuery) {
-      searchCount.textContent = `${outcome.mappedDeviceCount} ${outcome.mappedDeviceCount === 1 ? 'device' : 'devices'}`;
+      searchCount.textContent = mapT('map.search.deviceCount', { count: outcome.mappedDeviceCount });
       searchCount.removeAttribute('title');
     } else {
-      searchCount.textContent = `${outcome.total} of ${outcome.mappedDeviceCount}`;
-      searchCount.title = `${outcome.total} of ${outcome.mappedDeviceCount} devices match`;
+      searchCount.textContent = mapT('map.search.progress', {
+        total: outcome.total,
+        mapped: outcome.mappedDeviceCount,
+      });
+      searchCount.title = mapT('map.search.progressTitle', {
+        total: outcome.total,
+        mapped: outcome.mappedDeviceCount,
+      });
     }
     if (!searchOpen || !outcome.hasQuery) {
       searchResults.hidden = true;
@@ -412,23 +429,24 @@ export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): v
       return;
     }
     if (!outcome.hasInventory) {
-      searchResults.replaceChildren(el('p', 'netmap-search-empty', 'No devices are loaded yet.'));
+      searchResults.replaceChildren(el('p', 'netmap-search-empty', mapT('map.search.noDevicesLoaded')));
       searchResults.hidden = false;
       return;
     }
     if (outcome.total === 0) {
-      searchResults.replaceChildren(el('p', 'netmap-search-empty', `No devices match “${outcome.query}”.`));
+      searchResults.replaceChildren(el('p', 'netmap-search-empty', mapT('map.search.noMatches', { query: outcome.query })));
       searchResults.hidden = false;
       return;
     }
     const list = el('ul', 'netmap-search-list');
-    list.setAttribute('aria-label', 'Device search results');
+    list.setAttribute('aria-label', mapT('map.search.resultsAria'));
     for (const result of outcome.results) {
       const item = el('li');
       const resultButton = button('netmap-search-result', '', () => chooseSearchResult(result.assetId));
+      resultButton.dataset.result = result.assetId;
       resultButton.append(
         el('span', 'netmap-search-name', result.name),
-        el('span', 'netmap-search-meta', result.detail),
+        el('span', 'netmap-search-meta', networkResultDetail(result)),
       );
       if (result.assetId === selected) resultButton.setAttribute('aria-current', 'true');
       item.append(resultButton);
@@ -535,24 +553,25 @@ export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): v
     if (event) parts.push(eventPanel);
     else if (!members.length) {
       parts.push(
-        el('p', 'netmap-note', 'Select a device to see its addresses, connections and known vulnerabilities.'),
-        el('p', 'netmap-note', layer === 'physical'
-          ? 'Physical: lines are cables. Hold the pointer over one to see its ports.'
-          : 'Logical: lines join devices that talk to each other. A redundant pair counts as one router.'),
-        el('p', 'netmap-note', 'The number on a device is how many known CVEs are still open on its exact version.'),
+        el('p', 'netmap-note', mapT('map.empty.selectDevice')),
+        el('p', 'netmap-note', mapT(layer === 'physical' ? 'map.legend.physical' : 'map.legend.logical')),
+        el('p', 'netmap-note', mapT('map.legend.cveNumber')),
       );
     }
     const linksWarning = assets.length > 0 && !layout.edges.some((edge) => edge.source !== INTERNET && edge.target !== INTERNET);
     if (linksWarning) {
-      parts.unshift(el('p', 'netmap-note is-warning', `No ${layer} links are recorded.`));
+      parts.unshift(el(
+        'p', 'netmap-note is-warning',
+        mapT(layer === 'physical' ? 'map.linksWarning.physicalSentence' : 'map.linksWarning.logicalSentence'),
+      ));
     }
-    const selectedName = members.map((asset) => asset.name || 'Unnamed device').join(' + ');
-    sideTitle.textContent = selectedName || (event ? 'Event details' : 'Details');
+    const selectedName = members.map((asset) => asset.name || mapT('map.unnamedDevice')).join(' + ');
+    sideTitle.textContent = selectedName || (event ? mapT('map.details.eventTitle') : mapT('map.details.title'));
     sideStatus.textContent = linksWarning
-      ? `No ${layer} links recorded`
+      ? mapT(layer === 'physical' ? 'map.linksWarning.physicalStatus' : 'map.linksWarning.logicalStatus')
       : event
-        ? 'Event investigation'
-        : selectedName ? 'Selected device' : 'No device selected';
+        ? mapT('map.status.eventInvestigation')
+        : selectedName ? mapT('map.status.selectedDevice') : mapT('map.status.noDeviceSelected');
     sideBody.replaceChildren(...parts);
     applyDetailState();
     if (found && event) paintEvent();
@@ -562,13 +581,21 @@ export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): v
     const exposure: AssetExposure | undefined = options.exposure().get(asset.id);
     const rows = el('dl', 'netmap-facts');
     const fact = (label: string, value: string): void => void rows.append(el('dt', '', label), el('dd', '', value));
-    fact('Model', modelLabel(asset) || MISSING);
-    fact('Version', textOrDash(asset.firmware));
+    fact(mapT('map.device.model'), modelLabel(asset) || MISSING);
+    fact(mapT('map.device.version'), textOrDash(asset.firmware));
     for (const item of asset.interfaces ?? []) {
-      fact(item.name, [item.ip ?? 'no address', item.vlan ? `VLAN ${item.vlan}` : ''].filter(Boolean).join(' · '));
+      fact(item.name, [
+        item.ip ?? mapT('map.device.noAddress'),
+        item.vlan ? mapT('map.device.vlan', { vlan: item.vlan }) : '',
+      ].filter(Boolean).join(' · '));
     }
-    if (!asset.interfaces?.length) fact('Address', textOrDash(asset.ip));
-    fact('Open CVEs', exposure?.match === 'exact' ? String(openCveCount(exposure)) : exposure?.match ? 'Version not confirmed' : 'Not checked');
+    if (!asset.interfaces?.length) fact(mapT('map.device.address'), textOrDash(asset.ip));
+    fact(
+      mapT('map.device.openCves'),
+      exposure?.match === 'exact'
+        ? mapT('map.device.openCveCount', { count: openCveCount(exposure) })
+        : exposure?.match ? mapT('map.device.versionNotConfirmed') : mapT('map.device.notChecked'),
+    );
 
     const { assets, links } = options.inventory();
     const names = indexAssets(assets);
@@ -580,15 +607,18 @@ export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): v
         const other = names.get(outgoing ? link.target : link.source);
         const own = outgoing ? link.source_interface : link.target_interface;
         const far = outgoing ? link.target_interface : link.source_interface;
-        const name = other?.kind === 'external' ? 'Internet' : (other?.name ?? MISSING);
+        const name = other?.kind === 'external' ? mapT('map.node.internet') : (other?.name ?? MISSING);
         return `${own ? `${own} → ` : ''}${name}${far ? ` (${far})` : ''}`;
       });
     const panel = el(
       'section', 'netmap-device', el('h3', '', asset.name), rows,
-      button('export-btn', 'Device details and CVEs', () => options.openDevice(asset.id, draw)),
+      button('export-btn', mapT('map.device.detailsButton'), () => options.openDevice(asset.id, draw)),
     );
     if (cables.length) {
-      panel.append(el('h4', '', layer === 'physical' ? 'Cables' : 'Talks to'), el('ul', 'netmap-list', ...[...new Set(cables)].map((text) => el('li', '', text))));
+      panel.append(
+        el('h4', '', mapT(layer === 'physical' ? 'map.device.cables' : 'map.device.talksTo')),
+        el('ul', 'netmap-list', ...[...new Set(cables)].map((text) => el('li', '', text))),
+      );
     }
     return panel;
   }
@@ -614,22 +644,39 @@ export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): v
     });
   }
 
+  let loadState: 'idle' | 'loading' | 'error' = 'idle';
+  let loadError: unknown = null;
+
+  function paintLoadState(): void {
+    if (!event) return;
+    if (loadState === 'loading') {
+      eventPanel.replaceChildren(el('p', 'netmap-note', mapT('map.event.loadingPath')));
+    } else if (loadState === 'error') {
+      eventPanel.replaceChildren(
+        el('p', 'netmap-note is-warning', describeFailure(loadError, 'work out the path')),
+        button('export-btn', mapT('map.event.tryAgain'), () => void load()),
+      );
+    }
+  }
+
   async function load(): Promise<void> {
     if (!event) return;
-    eventPanel.replaceChildren(el('p', 'netmap-note', 'Working out the likely path…'));
+    loadState = 'loading';
+    loadError = null;
+    paintLoadState();
     try {
       found = await investigateEvent(event);
       if (!dialog.isConnected) return;
+      loadState = 'idle';
       // Open on the layer that has an answer.
       if (found.logical.status !== 'routed' && found.physical.status === 'routed') layer = 'physical';
       draw();
       fit();
       revealSelected();
     } catch (error) {
-      eventPanel.replaceChildren(
-        el('p', 'netmap-note is-warning', describeFailure(error, 'work out the path')),
-        button('export-btn', 'Try again', () => void load()),
-      );
+      loadState = 'error';
+      loadError = error;
+      paintLoadState();
     }
   }
 
@@ -637,10 +684,48 @@ export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): v
 
   const zoomBar = el(
     'div', 'netmap-zoom',
-    button('', '+', () => zoom(0.8)), button('', '−', () => zoom(1.25)), button('', 'Fit', fit),
+    button('', '+', () => zoom(0.8)), button('', '−', () => zoom(1.25)), button('', mapT('map.zoom.fit'), fit),
   );
-  zoomBar.children[0].setAttribute('aria-label', 'Zoom in');
-  zoomBar.children[1].setAttribute('aria-label', 'Zoom out');
+  zoomBar.children[0].setAttribute('aria-label', mapT('map.zoom.in'));
+  zoomBar.children[1].setAttribute('aria-label', mapT('map.zoom.out'));
+
+  function syncLabels(): void {
+    dialog.setAttribute('aria-label', mapT('map.title.network'));
+    titleEl.textContent = event ? mapT('map.title.attackPath') : mapT('map.title.network');
+    layerButtons.physical.textContent = mapT('map.layer.physical');
+    layerButtons.logical.textContent = mapT('map.layer.logical');
+    tabs.setAttribute('aria-label', mapT('map.layerGroupAria'));
+    searchInput.placeholder = mapT('map.search.placeholder');
+    searchInput.setAttribute('aria-label', mapT('map.search.placeholder'));
+    searchClear.textContent = t('button.clear');
+    searchClear.setAttribute('aria-label', mapT('map.search.clearAria'));
+    searchResults.setAttribute('aria-label', mapT('map.search.resultsAria'));
+    closeButton.textContent = t('button.close');
+    zoomBar.children[0].setAttribute('aria-label', mapT('map.zoom.in'));
+    zoomBar.children[1].setAttribute('aria-label', mapT('map.zoom.out'));
+    (zoomBar.children[2] as HTMLButtonElement).textContent = mapT('map.zoom.fit');
+    applyDetailState();
+  }
+
+  /** Repaint copy in place on locale switch; keeps the open dialog, view, layer, query and pane state. */
+  function repaintForLocale(): void {
+    if (!dialog.isConnected) return;
+    const activeNode = stage.contains(document.activeElement)
+      ? (document.activeElement as Element | null)?.closest<SVGGElement>('[data-node]')?.dataset.node ?? null
+      : null;
+    const activeResult = searchResults.contains(document.activeElement)
+      ? (document.activeElement as HTMLElement | null)?.dataset.result ?? null
+      : null;
+    syncLabels();
+    draw();
+    if (event && loadState !== 'idle') paintLoadState();
+    if (activeNode) focusNode(activeNode);
+    if (activeResult) {
+      searchResults.querySelector<HTMLButtonElement>(
+        `[data-result="${CSS.escape(activeResult)}"]`,
+      )?.focus({ preventScroll: true });
+    }
+  }
 
   const pointers = new Map<number, { x: number; y: number }>();
   let moved = 0;
@@ -725,10 +810,13 @@ export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): v
   let inventoryWatch = 0;
   let closeWatcher: MutationObserver | null = null;
   let resizeWatcher: ResizeObserver | null = null;
+  let stopLocale: (() => void) | null = null;
   let cleanedUp = false;
   function cleanupMap(): void {
     if (cleanedUp) return;
     cleanedUp = true;
+    stopLocale?.();
+    stopLocale = null;
     window.clearInterval(inventoryWatch);
     document.removeEventListener('pointerdown', onDocumentPointerDown, true);
     closeWatcher?.disconnect();
@@ -769,6 +857,7 @@ export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): v
     if (activeNode) focusNode(activeNode);
   }, 400);
 
+  stopLocale = subscribeLocale(repaintForLocale);
   draw();
   fit();
   if (selected) {

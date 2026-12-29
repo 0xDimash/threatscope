@@ -8,6 +8,8 @@
  * unavailable the controls still work for the session. All text goes through `textContent`.
  */
 import './panels.css';
+import { subscribeLocale } from '../i18n';
+import { mapT } from './mapUiMessages';
 import {
   DEFAULT_LAYOUT,
   KEY_STEP,
@@ -50,6 +52,45 @@ function iconButton(className: string, text: string, label: string): HTMLButtonE
   return button;
 }
 
+/** Controls are created and discarded by the HUD without a dispose hook; track live nodes only. */
+const localeUpdaters = new Map<() => void, HTMLElement>();
+let stopPanelLocale: (() => void) | null = null;
+
+function trackLocaleLabels(element: HTMLElement, update: () => void): () => void {
+  for (const [fn, node] of [...localeUpdaters]) {
+    if (!node.isConnected) localeUpdaters.delete(fn);
+  }
+  localeUpdaters.set(update, element);
+  if (!stopPanelLocale) {
+    stopPanelLocale = subscribeLocale(() => {
+      for (const [fn, node] of [...localeUpdaters]) {
+        if (!node.isConnected) {
+          localeUpdaters.delete(fn);
+          continue;
+        }
+        try {
+          fn();
+        } catch {
+          /* one removed control must not stop the others from updating */
+        }
+      }
+      if (localeUpdaters.size === 0 && stopPanelLocale) {
+        const stop = stopPanelLocale;
+        stopPanelLocale = null;
+        stop();
+      }
+    });
+  }
+  return () => {
+    localeUpdaters.delete(update);
+    if (localeUpdaters.size === 0 && stopPanelLocale) {
+      const stop = stopPanelLocale;
+      stopPanelLocale = null;
+      stop();
+    }
+  };
+}
+
 export interface EventsPanelControls {
   isCollapsed(): boolean;
   setCollapsed(collapsed: boolean): void;
@@ -66,26 +107,36 @@ export function attachEventsPanel(panel: HTMLElement, head: HTMLElement): Events
   let layout = readStored();
   layout.width = clampWidth(layout.width, window.innerWidth);
 
-  const collapse = iconButton('hud-panel-collapse', '›', 'Hide the events panel');
+  const collapse = iconButton('hud-panel-collapse', '›', mapT('panels.hide'));
   head.appendChild(collapse);
 
   const handle = document.createElement('div');
   handle.className = 'hud-panel-resize';
   handle.setAttribute('role', 'separator');
   handle.setAttribute('aria-orientation', 'vertical');
-  handle.setAttribute('aria-label', 'Resize the events panel');
+  handle.setAttribute('aria-label', mapT('panels.resizeAria'));
   handle.setAttribute('aria-valuemin', String(MIN_EVENTS_WIDTH));
-  handle.title = 'Drag to resize; use arrow keys when focused';
+  handle.title = mapT('panels.resizeTitle');
   handle.tabIndex = 0;
   panel.appendChild(handle);
 
   const tab = document.createElement('button');
   tab.type = 'button';
   tab.className = 'hud-panel-tab';
-  tab.textContent = '‹ Events';
-  tab.setAttribute('aria-label', 'Show the events panel');
+  tab.textContent = mapT('panels.showTab');
+  tab.setAttribute('aria-label', mapT('panels.showTabAria'));
   tab.hidden = true;
   panel.parentElement?.appendChild(tab);
+
+  const untrackLabels = trackLocaleLabels(panel, () => {
+    const hide = mapT('panels.hide');
+    collapse.setAttribute('aria-label', hide);
+    collapse.title = hide;
+    handle.setAttribute('aria-label', mapT('panels.resizeAria'));
+    handle.title = mapT('panels.resizeTitle');
+    tab.textContent = mapT('panels.showTab');
+    tab.setAttribute('aria-label', mapT('panels.showTabAria'));
+  });
 
   function apply(save: boolean): void {
     root.style.setProperty('--events-w', `${layout.width}px`);
@@ -168,6 +219,7 @@ export function attachEventsPanel(panel: HTMLElement, head: HTMLElement): Events
     isCollapsed: () => layout.collapsed,
     setCollapsed: (collapsed: boolean) => setCollapsed(collapsed, false),
     dispose(): void {
+      untrackLabels();
       window.removeEventListener('resize', onResize);
       document.body.classList.remove('hud-resizing');
       root.style.removeProperty('--events-w');
@@ -179,15 +231,20 @@ export function attachEventsPanel(panel: HTMLElement, head: HTMLElement): Events
 
 /** Minimise the asset card to its title row. The body stays in the DOM, so updates keep working. */
 export function attachCardMinimise(card: HTMLElement, head: HTMLElement): HTMLButtonElement {
-  const button = iconButton('hud-detail-min', '–', 'Minimise the asset card');
+  const button = iconButton('hud-detail-min', '–', mapT('panels.cardMinimise'));
   button.setAttribute('aria-expanded', 'true');
-  button.addEventListener('click', () => {
-    const minimised = card.classList.toggle('is-minimised');
+  const syncLabel = (): void => {
+    const minimised = card.classList.contains('is-minimised');
     button.textContent = minimised ? '+' : '–';
-    const label = minimised ? 'Expand the asset card' : 'Minimise the asset card';
+    const label = mapT(minimised ? 'panels.cardExpand' : 'panels.cardMinimise');
     button.setAttribute('aria-label', label);
     button.title = label;
     button.setAttribute('aria-expanded', String(!minimised));
+  };
+  trackLocaleLabels(button, syncLabel);
+  button.addEventListener('click', () => {
+    card.classList.toggle('is-minimised');
+    syncLabel();
   });
   head.insertBefore(button, head.lastElementChild);
   return button;
@@ -201,10 +258,14 @@ export function mountHideAll(host: HTMLElement): () => void {
   const reveal = document.createElement('button');
   reveal.type = 'button';
   reveal.className = 'hud-reveal';
-  reveal.textContent = 'Show panels · H';
-  reveal.setAttribute('aria-label', 'Show the panels (H)');
+  reveal.textContent = mapT('panels.showPanels');
+  reveal.setAttribute('aria-label', mapT('panels.showPanelsAria'));
   reveal.hidden = true;
   host.appendChild(reveal);
+  const untrackLabels = trackLocaleLabels(host, () => {
+    reveal.textContent = mapT('panels.showPanels');
+    reveal.setAttribute('aria-label', mapT('panels.showPanelsAria'));
+  });
 
   let previousFocus: HTMLElement | null = null;
   function set(hidden: boolean, moveFocus = false): void {
@@ -235,6 +296,7 @@ export function mountHideAll(host: HTMLElement): () => void {
   document.addEventListener('keydown', onKey);
 
   return () => {
+    untrackLabels();
     document.removeEventListener('keydown', onKey);
     document.body.classList.remove(HIDDEN_CLASS);
     reveal.remove();

@@ -5,23 +5,33 @@
  */
 import type { AssetExposure, CveStatus } from '../data/api';
 import type { SecurityEvent } from '../types/contract';
+import { mapT, type MapMessageKey } from './mapUiMessages';
 
 export type ExposureIndex = ReadonlyMap<string, AssetExposure>;
 
-export const STATUS_TEXT: Record<CveStatus, string> = {
-  vulnerable: 'Still open on this device',
-  patched: 'Patched on this device',
-  possible: 'Possibly open: the version is not confirmed',
-  not_listed: 'This version is not listed as affected',
-  unknown: 'Not known: check this device for CVEs first',
+const STATUS_KEYS: Record<CveStatus, MapMessageKey> = {
+  vulnerable: 'exposure.status.vulnerable',
+  patched: 'exposure.status.patched',
+  possible: 'exposure.status.possible',
+  not_listed: 'exposure.status.not_listed',
+  unknown: 'exposure.status.unknown',
 };
 
-const BADGE_TEXT: Record<CveStatus, string> = {
-  vulnerable: 'CVE open',
-  possible: 'CVE maybe open',
-  unknown: 'CVE unchecked',
-  not_listed: 'CVE not affected',
-  patched: 'CVE patched',
+/** Localized at read time, so open views repaint statuses with the active locale. */
+export const STATUS_TEXT: Record<CveStatus, string> = {
+  get vulnerable() { return mapT(STATUS_KEYS.vulnerable); },
+  get patched() { return mapT(STATUS_KEYS.patched); },
+  get possible() { return mapT(STATUS_KEYS.possible); },
+  get not_listed() { return mapT(STATUS_KEYS.not_listed); },
+  get unknown() { return mapT(STATUS_KEYS.unknown); },
+};
+
+const BADGE_KEYS: Record<CveStatus, MapMessageKey> = {
+  vulnerable: 'exposure.badge.vulnerable',
+  possible: 'exposure.badge.possible',
+  unknown: 'exposure.badge.unknown',
+  not_listed: 'exposure.badge.not_listed',
+  patched: 'exposure.badge.patched',
 };
 const WORST_FIRST: CveStatus[] = ['vulnerable', 'possible', 'unknown', 'not_listed', 'patched'];
 
@@ -41,7 +51,7 @@ export function eventBadge(event: SecurityEvent, index: ExposureIndex): { status
   const device = event.dst.asset_id ? index.get(event.dst.asset_id) : undefined;
   const statuses = cvesOf(event).map((id) => cveStatus(id, device));
   const status = WORST_FIRST.find((candidate) => statuses.includes(candidate));
-  return status ? { status, text: BADGE_TEXT[status] } : null;
+  return status ? { status, text: mapT(BADGE_KEYS[status]) } : null;
 }
 
 /** CVEs known for the device's exact version and not marked as patched. */
