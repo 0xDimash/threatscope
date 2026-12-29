@@ -7,6 +7,7 @@
  */
 import demoScenario from './demoScenario.json';
 import type { SecurityEvent, Severity } from '../types/contract';
+import type { AiUiKey, AiUiText } from './aiUiMessages';
 
 export type WorkspaceTabId = 'skills' | 'mcp' | 'example';
 
@@ -311,6 +312,7 @@ export const SETUP_SNIPPETS: readonly SetupSnippet[] = [
 ];
 
 export interface SkillInstallSnippet {
+  id: 'claude-code' | 'agents';
   target: string;
   label: string;
   text: string;
@@ -318,11 +320,13 @@ export interface SkillInstallSnippet {
 
 export const SKILL_INSTALL_SNIPPETS: readonly SkillInstallSnippet[] = [
   {
+    id: 'claude-code',
     target: 'Claude Code',
     label: 'Claude Code skills install',
     text: 'mkdir -p ~/.claude/skills && cp -R "/path/to/threatscope/mcp-server/skills/"threatscope-* ~/.claude/skills/',
   },
   {
+    id: 'agents',
     target: 'Codex, Cursor and OpenCode',
     label: 'Codex, Cursor and OpenCode skills install',
     text: 'mkdir -p ~/.agents/skills && cp -R "/path/to/threatscope/mcp-server/skills/"threatscope-* ~/.agents/skills/',
@@ -371,3 +375,219 @@ export const SAFETY = {
   changes: 'Write tools are disabled by default and this workspace never enables them. Human-reviewed local tracking only — it does not alter real devices.',
   changesDetail: 'If write tools are separately enabled outside this workspace, they change ThreatScope records only, work only with ThreatScope on this computer, and are logged to ~/.threatscope/agent-changes.jsonl before being sent. This workspace provides no write prompts and no way to turn them on.',
 } as const;
+
+// ---- Presentation helpers: localize prose only, never raw ids, paths, commands or config ----
+
+interface SkillMessageKeys {
+  summary: AiUiKey;
+  warning?: AiUiKey;
+  steps: readonly AiUiKey[];
+  limits: readonly AiUiKey[];
+}
+
+const SKILL_MESSAGE_KEYS: Record<SkillInfo['id'], SkillMessageKeys> = {
+  triage: {
+    summary: 'skill.triage.summary',
+    steps: ['skill.triage.step.1', 'skill.triage.step.2', 'skill.triage.step.3', 'skill.triage.step.4'],
+    limits: [
+      'skill.triage.limit.1',
+      'skill.triage.limit.2',
+      'skill.triage.limit.3',
+      'skill.triage.limit.4',
+      'skill.triage.limit.5',
+    ],
+  },
+  investigate: {
+    summary: 'skill.investigate.summary',
+    steps: [
+      'skill.investigate.step.1',
+      'skill.investigate.step.2',
+      'skill.investigate.step.3',
+      'skill.investigate.step.4',
+    ],
+    limits: [
+      'skill.investigate.limit.1',
+      'skill.investigate.limit.2',
+      'skill.investigate.limit.3',
+      'skill.investigate.limit.4',
+      'skill.investigate.limit.5',
+    ],
+  },
+  report: {
+    summary: 'skill.report.summary',
+    steps: ['skill.report.step.1', 'skill.report.step.2', 'skill.report.step.3'],
+    limits: ['skill.report.limit.1', 'skill.report.limit.2', 'skill.report.limit.3'],
+  },
+  'record-fix': {
+    summary: 'skill.record-fix.summary',
+    warning: 'skill.record-fix.warning',
+    steps: ['skill.record-fix.step.1', 'skill.record-fix.step.2', 'skill.record-fix.step.3'],
+    limits: ['skill.record-fix.limit.1', 'skill.record-fix.limit.2', 'skill.record-fix.limit.3'],
+  },
+};
+
+export function presentSkill(skill: SkillInfo, text: AiUiText): SkillInfo {
+  const keys = SKILL_MESSAGE_KEYS[skill.id];
+  const presented: SkillInfo = {
+    ...skill,
+    summary: text(keys.summary),
+    steps: keys.steps.map((key) => text(key)),
+    limits: keys.limits.map((key) => text(key)),
+  };
+  if (keys.warning) presented.warning = text(keys.warning);
+  return presented;
+}
+
+interface ToolMessageKeys {
+  summary: AiUiKey;
+  caution?: AiUiKey;
+}
+
+const READ_TOOL_MESSAGE_KEYS: Record<string, ToolMessageKeys> = {
+  get_overview: { summary: 'tool.get_overview.summary' },
+  search_events: { summary: 'tool.search_events.summary' },
+  get_device: { summary: 'tool.get_device.summary' },
+  investigate_event: { summary: 'tool.investigate_event.summary' },
+  assess_event: {
+    summary: 'tool.assess_event.summary',
+    caution: 'tool.assess_event.caution',
+  },
+};
+
+const CHANGE_TOOL_MESSAGE_KEYS: Record<string, AiUiKey> = {
+  update_device: 'change.update_device.summary',
+  set_cve_patched: 'change.set_cve_patched.summary',
+  check_device_cves: 'change.check_device_cves.summary',
+};
+
+export function presentTool(tool: ToolInfo, text: AiUiText): ToolInfo {
+  const keys = READ_TOOL_MESSAGE_KEYS[tool.name];
+  const presented: ToolInfo = { ...tool, summary: text(keys.summary) };
+  if (keys.caution) presented.caution = text(keys.caution);
+  return presented;
+}
+
+export function toolTag(tool: ToolInfo, text: AiUiText): string {
+  return text(tool.caution ? 'mcp.tools.tag.mayForward' : 'mcp.tools.tag.readOnly');
+}
+
+export function presentChangeTool(tool: ToolInfo, text: AiUiText): ToolInfo {
+  return { ...tool, summary: text(CHANGE_TOOL_MESSAGE_KEYS[tool.name]) };
+}
+
+const SETUP_MESSAGE_KEYS: Record<SetupSnippet['id'], { label: AiUiKey; note: AiUiKey }> = {
+  'claude-code': { label: 'setup.claude-code.label', note: 'setup.claude-code.note' },
+  codex: { label: 'setup.codex.label', note: 'setup.codex.note' },
+  opencode: { label: 'setup.opencode.label', note: 'setup.opencode.note' },
+  cursor: { label: 'setup.cursor.label', note: 'setup.cursor.note' },
+};
+
+export function presentSetupSnippet(snippet: SetupSnippet, text: AiUiText): SetupSnippet {
+  const keys = SETUP_MESSAGE_KEYS[snippet.id];
+  return { ...snippet, label: text(keys.label), note: text(keys.note) };
+}
+
+const INSTALL_MESSAGE_KEYS: Record<SkillInstallSnippet['id'], AiUiKey> = {
+  'claude-code': 'skills.install.claude.label',
+  agents: 'skills.install.agents.label',
+};
+
+export function presentInstallSnippet(
+  snippet: SkillInstallSnippet,
+  text: AiUiText,
+): SkillInstallSnippet {
+  return { ...snippet, label: text(INSTALL_MESSAGE_KEYS[snippet.id]) };
+}
+
+const PROMPT_MESSAGE_KEYS: Record<string, { title: AiUiKey; text: AiUiKey }> = {
+  triage: { title: 'prompt.triage.title', text: 'prompt.triage.text' },
+  devices: { title: 'prompt.devices.title', text: 'prompt.devices.text' },
+  investigate: { title: 'prompt.investigate.title', text: 'prompt.investigate.text' },
+  report: { title: 'prompt.report.title', text: 'prompt.report.text' },
+};
+
+export function presentPrompt(prompt: ExamplePrompt, text: AiUiText): ExamplePrompt {
+  const keys = PROMPT_MESSAGE_KEYS[prompt.id];
+  return { ...prompt, title: text(keys.title), text: text(keys.text) };
+}
+
+const PREREQUISITE_KEYS: readonly AiUiKey[] = [
+  'mcp.prereq.item.1',
+  'mcp.prereq.item.2',
+  'mcp.prereq.item.3',
+  'mcp.prereq.item.4',
+];
+
+export function presentPrerequisites(text: AiUiText): readonly string[] {
+  return PREREQUISITE_KEYS.map((key) => text(key));
+}
+
+export interface SafetyPresentation {
+  browserBoundary: string;
+  privacy: string;
+  package: string;
+  loopback: string;
+  assess: string;
+  replay: string;
+  changes: string;
+  changesDetail: string;
+}
+
+export function presentSafety(text: AiUiText): SafetyPresentation {
+  return {
+    browserBoundary: text('safety.browser'),
+    privacy: text('safety.privacy'),
+    package: text('safety.package'),
+    loopback: text('safety.loopback'),
+    assess: text('safety.assess'),
+    replay: text('safety.replay'),
+    changes: text('safety.changes'),
+    changesDetail: text('safety.changesDetail'),
+  };
+}
+
+export interface PreviewFacts {
+  known: readonly string[];
+  unknown: readonly string[];
+  notForwarded: readonly string[];
+}
+
+export function presentPreviewFacts(preview: SamplePreview, text: AiUiText): PreviewFacts {
+  const selectedIds =
+    preview.selected.length > 0
+      ? preview.selected.map((event) => event.id).join(', ')
+      : text('preview.none');
+  return {
+    known: [
+      text('preview.known.events', { total: preview.total, source: preview.source }),
+      text('preview.known.severity', {
+        high: preview.bySeverity.high,
+        critical: preview.bySeverity.critical,
+        highCritical: preview.highCritical,
+      }),
+      text('preview.known.selected', { ids: selectedIds }),
+      text('preview.known.timestamps'),
+    ],
+    unknown: [
+      text('preview.unknown.live'),
+      text('preview.unknown.replay'),
+      text('preview.unknown.path'),
+      text('preview.unknown.ai'),
+    ],
+    notForwarded: [text('preview.notForwarded.raw'), text('preview.notForwarded.synthetic')],
+  };
+}
+
+export const WORKFLOW_STEP_KEYS: readonly AiUiKey[] = [
+  'workflow.step.1',
+  'workflow.step.2',
+  'workflow.step.3',
+];
+
+export const PREVIEW_COLUMN_KEYS: readonly AiUiKey[] = [
+  'preview.col.id',
+  'preview.col.ts',
+  'preview.col.severity',
+  'preview.col.type',
+  'preview.col.target',
+];
