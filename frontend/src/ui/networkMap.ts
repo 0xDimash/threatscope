@@ -442,10 +442,12 @@ export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): v
     list.setAttribute('aria-label', mapT('map.search.resultsAria'));
     for (const result of outcome.results) {
       const item = el('li');
+      const rawName = options.inventory().assets.find((candidate) => candidate.id === result.assetId)?.name;
+      const displayName = typeof rawName === 'string' && rawName.trim() !== '' ? result.name : mapT('map.unnamedDevice');
       const resultButton = button('netmap-search-result', '', () => chooseSearchResult(result.assetId));
       resultButton.dataset.result = result.assetId;
       resultButton.append(
-        el('span', 'netmap-search-name', result.name),
+        el('span', 'netmap-search-name', displayName),
         el('span', 'netmap-search-meta', networkResultDetail(result)),
       );
       if (result.assetId === selected) resultButton.setAttribute('aria-current', 'true');
@@ -716,6 +718,9 @@ export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): v
     const activeResult = searchResults.contains(document.activeElement)
       ? (document.activeElement as HTMLElement | null)?.dataset.result ?? null
       : null;
+    const activeInvestigation = eventPanel.contains(document.activeElement)
+      ? (document.activeElement as HTMLElement | null)?.dataset.investigationControl ?? null
+      : null;
     syncLabels();
     draw();
     if (event && loadState !== 'idle') paintLoadState();
@@ -723,6 +728,11 @@ export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): v
     if (activeResult) {
       searchResults.querySelector<HTMLButtonElement>(
         `[data-result="${CSS.escape(activeResult)}"]`,
+      )?.focus({ preventScroll: true });
+    }
+    if (activeInvestigation) {
+      eventPanel.querySelector<HTMLElement>(
+        `[data-investigation-control="${CSS.escape(activeInvestigation)}"]`,
       )?.focus({ preventScroll: true });
     }
   }
