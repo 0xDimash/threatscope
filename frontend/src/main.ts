@@ -481,8 +481,11 @@ let currentRoute: ShellRoute | null = null;
 let routeSeq = 0;
 let openSpaceSeq = 0;
 let spacesSettled = false;
+/** Route seq whose settled space list is waiting for the open guide/dialog to close. */
+let pendingWorkspaceRefreshSeq: number | null = null;
 
 function disposePage(): void {
+  pendingWorkspaceRefreshSeq = null;
   disposeMenuGuide();
   try {
     stopPage();
@@ -501,26 +504,63 @@ function headerMetaFor(space: SpaceDef): string | undefined {
   return count === null ? undefined : deviceCountLabel(count);
 }
 
-/** Keep the workspace column scroll positions when the hidden menu is re-rendered on return. */
-let savedMenuScroll = { main: 0, side: 0 };
+/** Keep the workspace scroll positions when the menu is re-rendered or the hidden menu returns. */
+let savedMenuScroll = { main: 0, side: 0, menu: 0 };
 
 function rememberMenuScroll(): void {
   if (menuRoot.hidden) return;
   savedMenuScroll = {
     main: menuRoot.querySelector<HTMLElement>('.wk-main')?.scrollTop ?? 0,
     side: menuRoot.querySelector<HTMLElement>('.wk-side')?.scrollTop ?? 0,
+    menu: menuRoot.scrollTop,
   };
 }
 
 function restoreMenuScroll(): void {
   const main = menuRoot.querySelector<HTMLElement>('.wk-main');
   const side = menuRoot.querySelector<HTMLElement>('.wk-side');
+  menuRoot.scrollTop = savedMenuScroll.menu;
   if (main) main.scrollTop = savedMenuScroll.main;
   if (side) side.scrollTop = savedMenuScroll.side;
 }
 
+/** True while a full Workspace replacement would drop an open guide, editor or dialog. */
+function workspaceRefreshBlocked(): boolean {
+  return Boolean(
+    document.querySelector('dialog[open], .modal-backdrop') ||
+    menuRoot.querySelector('.pg-trigger[aria-expanded="true"]'),
+  );
+}
+
+/** Replace the pending Workspace once the settled list arrives unless something owns the DOM. */
+function settleWorkspaceSpaces(seq: number): void {
+  if (seq !== routeSeq || currentRoute?.name !== 'workspace') return;
+  if (workspaceRefreshBlocked()) {
+    pendingWorkspaceRefreshSeq = seq;
+    return;
+  }
+  pendingWorkspaceRefreshSeq = null;
+  showMenu();
+}
+
+/** Refresh once the guide/dialog that deferred the settled list has closed. */
+function refreshDeferredWorkspace(): void {
+  const seq = pendingWorkspaceRefreshSeq;
+  if (seq === null) return;
+  if (seq !== routeSeq || currentRoute?.name !== 'workspace') {
+    pendingWorkspaceRefreshSeq = null;
+    return;
+  }
+  if (workspaceRefreshBlocked()) return;
+  pendingWorkspaceRefreshSeq = null;
+  showMenu();
+}
+
 function showMenu(options: { pending?: boolean } = {}): void {
   rememberMenuScroll();
+  const focusKey = document.activeElement instanceof HTMLElement && menuRoot.contains(document.activeElement)
+    ? document.activeElement.dataset.focusKey ?? null
+    : null;
   disposeActive();
   disposePage();
   figures?.setFigureMode(false);
@@ -535,6 +575,9 @@ function showMenu(options: { pending?: boolean } = {}): void {
     },
     onNewSpace(): void {
       openSpaceEditor(modalRoot, {
+        onClose(): void {
+          refreshDeferredWorkspace();
+        },
         onSaved(spaceId: string): void {
           if (currentRoute?.name !== 'workspace') return;
           window.location.hash = `#/space/${spaceId}`;
@@ -546,6 +589,9 @@ function showMenu(options: { pending?: boolean } = {}): void {
       if (!space) return;
       openSpaceEditor(modalRoot, {
         space,
+        onClose(): void {
+          refreshDeferredWorkspace();
+        },
         onSaved(): void {
           if (currentRoute?.name !== 'workspace') return;
           // stay on the landing; re-render so the new name and device count show
@@ -556,8 +602,11 @@ function showMenu(options: { pending?: boolean } = {}): void {
     onSettings(): void {
       openSettingsModal();
     },
+    onGuideClose(): void {
+      refreshDeferredWorkspace();
+    },
   };
-  renderMenu(menuRoot, callbacks, options);
+  renderMenu(menuRoot, callbacks, { ...options, focusKey });
   restoreMenuScroll();
 }
 
@@ -909,6 +958,7 @@ function openSettingsModal(): void {
           const connected = activeElement instanceof HTMLElement && activeElement !== document.body && activeElement.isConnected;
           if (!connected) menuRoot.querySelector<HTMLElement>('[data-focus-key="settings"]')?.focus({ preventScroll: true });
         }
+        refreshDeferredWorkspace();
       },
     },
     // Figures only make sense with a room on screen, not from the landing page.
@@ -1000,9 +1050,8 @@ async function route(): Promise<void> {
     if (!spacesSettled) {
       void loadSpaces().then(() => {
         spacesSettled = true;
-        if (seq !== routeSeq || currentRoute?.name !== 'workspace') return;
         // Replace the pending view once the backend (or offline cache) has answered.
-        showMenu();
+        settleWorkspaceSpaces(seq);
       });
     }
     return;
