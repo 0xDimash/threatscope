@@ -125,7 +125,7 @@ interface Box {
   w: number;
   d: number;
   h: number;
-  kind: ComponentKind;
+  kind: ComponentKind | 'unknown';
 }
 
 type FacePoint = (u: number, v: number) => Point;
@@ -150,11 +150,12 @@ function ringOnFace(face: FacePoint, cu: number, cv: number, ru: number, rv: num
 /**
  * Restrained projected details that distinguish the real component kinds without changing the
  * canonical box footprint. `L` is the +z face, `R` the +x face, `T` the top face; coordinates are
- * normalised across each face so details scale with the loaded component sizes.
+ * normalised across each face so details scale with the loaded component sizes. Small filled
+ * glyphs are neutral hardware marks, not status or connectivity telemetry.
  */
 function detailMarkup(kind: ComponentKind, L: FacePoint, R: FacePoint, T: FacePoint, w: number, h: number): string {
   const ink: string[] = [];
-  const leds: string[] = [];
+  const glyphs: string[] = [];
   let fills = '';
   const outline = (face: FacePoint, u0: number, v0: number, u1: number, v1: number): void => {
     ink.push(rectOnFace(face, u0, v0, u1, v1));
@@ -162,8 +163,8 @@ function detailMarkup(kind: ComponentKind, L: FacePoint, R: FacePoint, T: FacePo
   const line = (face: FacePoint, u0: number, v0: number, u1: number, v1: number): void => {
     ink.push(lineOnFace(face, u0, v0, u1, v1));
   };
-  const led = (face: FacePoint, cu: number, cv: number, radiusMeters: number, faceW: number, faceH: number): void => {
-    leds.push(ringOnFace(face, cu, cv, radiusMeters / faceW, radiusMeters / faceH, 10));
+  const glyph = (face: FacePoint, cu: number, cv: number, radiusMeters: number, faceW: number, faceH: number): void => {
+    glyphs.push(ringOnFace(face, cu, cv, radiusMeters / faceW, radiusMeters / faceH, 10));
   };
 
   switch (kind) {
@@ -173,7 +174,7 @@ function detailMarkup(kind: ComponentKind, L: FacePoint, R: FacePoint, T: FacePo
         const v = 0.08 + i * 0.12;
         line(L, 0.14, v, 0.86, v);
       }
-      led(L, 0.84, 0.86, 0.055, w, h);
+      glyph(L, 0.84, 0.86, 0.055, w, h);
       for (let i = 0; i < 6; i += 1) {
         const v = 0.18 + i * 0.123;
         line(R, 0.16, v, 0.84, v);
@@ -186,7 +187,7 @@ function detailMarkup(kind: ComponentKind, L: FacePoint, R: FacePoint, T: FacePo
         outline(L, u, 0.18, u + 0.06, 0.62);
       }
       line(L, 0.79, 0.12, 0.79, 0.88);
-      led(L, 0.875, 0.5, 0.05, w, h);
+      glyph(L, 0.875, 0.5, 0.05, w, h);
       line(R, 0.18, 0.35, 0.82, 0.35);
       line(R, 0.18, 0.65, 0.82, 0.65);
       break;
@@ -198,7 +199,7 @@ function detailMarkup(kind: ComponentKind, L: FacePoint, R: FacePoint, T: FacePo
       line(L, 0.1, 0.24, 0.52, 0.24);
       line(L, 0.1, 0.34, 0.52, 0.34);
       line(L, 0.1, 0.44, 0.52, 0.44);
-      led(L, 0.84, 0.78, 0.04, w, h);
+      glyph(L, 0.84, 0.78, 0.04, w, h);
       line(R, 0.2, 0.3, 0.8, 0.3);
       line(R, 0.2, 0.5, 0.8, 0.5);
       line(R, 0.2, 0.7, 0.8, 0.7);
@@ -206,7 +207,7 @@ function detailMarkup(kind: ComponentKind, L: FacePoint, R: FacePoint, T: FacePo
     }
     case 'monitor': {
       fills = `<path class="wsh-pv-screen" d="${rectOnFace(L, 0.08, 0.2, 0.92, 0.9)}"/>`;
-      led(L, 0.5, 0.095, 0.035, w, h);
+      glyph(L, 0.5, 0.095, 0.035, w, h);
       break;
     }
     case 'nas': {
@@ -215,7 +216,7 @@ function detailMarkup(kind: ComponentKind, L: FacePoint, R: FacePoint, T: FacePo
       for (const bay of [1 / 6, 0.5, 5 / 6]) {
         line(L, bay - 0.05, 0.3, bay + 0.05, 0.3);
       }
-      led(L, 1 / 6, 0.72, 0.04, w, h);
+      glyph(L, 1 / 6, 0.72, 0.04, w, h);
       line(R, 0.15, 0.25, 0.85, 0.25);
       line(R, 0.15, 0.45, 0.85, 0.45);
       line(R, 0.15, 0.65, 0.85, 0.65);
@@ -224,7 +225,7 @@ function detailMarkup(kind: ComponentKind, L: FacePoint, R: FacePoint, T: FacePo
     case 'cam': {
       ink.push(ringOnFace(L, 0.5, 0.5, 0.17 / w, 0.17 / h, 12));
       line(L, 0.25, 0.88, 0.75, 0.88);
-      led(L, 0.5, 0.5, 0.075, w, h);
+      glyph(L, 0.5, 0.5, 0.075, w, h);
       line(R, 0.15, 0.32, 0.85, 0.32);
       line(R, 0.15, 0.68, 0.85, 0.68);
       break;
@@ -233,7 +234,7 @@ function detailMarkup(kind: ComponentKind, L: FacePoint, R: FacePoint, T: FacePo
       outline(T, 0.18, 0.18, 0.82, 0.82);
       outline(T, 0.34, 0.34, 0.66, 0.66);
       line(L, 0.18, 0.22, 0.82, 0.22);
-      led(L, 0.5, 0.55, 0.055, w, h);
+      glyph(L, 0.5, 0.55, 0.055, w, h);
       line(R, 0.2, 0.35, 0.8, 0.35);
       line(R, 0.2, 0.65, 0.8, 0.65);
       break;
@@ -241,8 +242,8 @@ function detailMarkup(kind: ComponentKind, L: FacePoint, R: FacePoint, T: FacePo
   }
 
   const detail = ink.length > 0 ? `<path class="wsh-pv-detail" d="${ink.join('')}"/>` : '';
-  const lights = leds.length > 0 ? `<path class="wsh-pv-led" d="${leds.join('')}"/>` : '';
-  return `${fills}${detail}${lights}`;
+  const marks = glyphs.length > 0 ? `<path class="wsh-pv-glyph" d="${glyphs.join('')}"/>` : '';
+  return `${fills}${detail}${marks}`;
 }
 
 function boxMarkup(box: Box): string {
@@ -268,7 +269,7 @@ function boxMarkup(box: Box): string {
     `<polygon class="wsh-pv-face wsh-pv-face-left" points="${points([leftBottom, frontBottom, frontTop, leftTop])}"/>`,
     `<polygon class="wsh-pv-face wsh-pv-face-right" points="${points([rightBottom, frontBottom, frontTop, rightTop])}"/>`,
     `<polygon class="wsh-pv-face wsh-pv-face-top" points="${points([backTop, rightTop, frontTop, leftTop])}"/>`,
-    detailMarkup(kind, onLeft, onRight, onTop, w, h),
+    kind === 'unknown' ? '' : detailMarkup(kind, onLeft, onRight, onTop, w, h),
     '</g>',
   ].join('');
 }
@@ -324,11 +325,13 @@ function renderLayout(components: readonly RoomComponent[]): string {
   const boxes: Box[] = safeComponents.map((component) => {
     const x = clamp(component.x, -ROOM_W / 2, ROOM_W / 2);
     const z = clamp(component.z, -ROOM_D / 2, ROOM_D / 2);
-    const kind: ComponentKind = KINDS.has(component.kind) ? component.kind : 'pc';
-    const spec = COMPONENT_KINDS[kind];
-    const key = `${x.toFixed(2)},${z.toFixed(2)},${kind === 'cam' ? 'cam' : 'floor'}`;
+    const known = KINDS.has(component.kind) ? (component.kind as ComponentKind) : null;
+    const kind: ComponentKind | 'unknown' = known ?? 'unknown';
+    // Unknown kinds borrow neutral box dimensions only; no known-kind face details or raw label.
+    const spec = COMPONENT_KINDS[known ?? 'pc'];
+    const key = `${x.toFixed(2)},${z.toFixed(2)},${known === 'cam' ? 'cam' : 'floor'}`;
     const previous = stack.get(key);
-    const baseY = kind === 'cam' ? Math.max(spec.y, previous ?? 0) : previous ?? 0;
+    const baseY = known === 'cam' ? Math.max(spec.y, previous ?? 0) : previous ?? 0;
     stack.set(key, baseY + spec.size.y + 0.08);
     return {
       x,

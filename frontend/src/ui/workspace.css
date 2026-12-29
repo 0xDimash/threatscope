@@ -691,8 +691,8 @@
   stroke-linejoin: round;
 }
 
-#menu .wsh-pv-led {
-  fill: var(--accent);
+#menu .wsh-pv-glyph {
+  fill: var(--text-3);
   stroke: none;
 }
 

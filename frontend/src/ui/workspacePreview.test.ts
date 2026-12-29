@@ -56,7 +56,8 @@ for (const kind of kinds) {
     (single.match(/class="wsh-pv-face /g) ?? []).length === 3 &&
       (single.match(/class="wsh-pv-device"/g) ?? []).length === 1 &&
       /class="wsh-pv-(detail|screen)"/.test(single) &&
-      /class="wsh-pv-led"/.test(single) &&
+      /class="wsh-pv-glyph"/.test(single) &&
+      !single.includes('wsh-pv-led') &&
       !single.includes('NaN'),
   );
 }
@@ -134,7 +135,26 @@ const hostile = renderRoomPreview([
   'raw',
   { id: 'bad', kind: 'rack', x: String(Number.NaN), z: {}, asset_id: null },
 ] as unknown as RoomComponent[]);
-check('malformed and hostile entries render safely as fallback kinds without injection', !/script|onerror|img src=|<text/i.test(hostile) && !hostile.includes('NaN') && hostile.includes('data-kind="pc"') && hostile.includes('data-kind="rack"') && (hostile.match(/class="wsh-pv-device"/g) ?? []).length === 2 && hostile.includes('2 devices placed'));
+const unknownBox = /<g class="wsh-pv-device" data-kind="unknown">([\s\S]*?)<\/g>/.exec(hostile)?.[1];
+check(
+  'unknown runtime kind renders one neutral box with safe data-kind, no PC detail or raw string',
+  Boolean(unknownBox) &&
+    (unknownBox!.match(/class="wsh-pv-face /g) ?? []).length === 3 &&
+    !/wsh-pv-(detail|glyph|screen)/.test(unknownBox!) &&
+    !hostile.includes('data-kind="pc"') &&
+    hostile.includes('data-kind="rack"') &&
+    (hostile.match(/class="wsh-pv-device"/g) ?? []).length === 2,
+);
+check(
+  'malformed and hostile entries render safely as neutral unknown boxes without injection',
+  !/script|onerror|img src=|<text/i.test(hostile) &&
+    !hostile.includes('NaN') &&
+    !hostile.includes('<img') &&
+    hostile.includes('data-kind="unknown"') &&
+    hostile.includes('2 devices placed'),
+);
+const safeKinds = [...hostile.matchAll(/data-kind="([^"]*)"/g)].map((match) => match[1]);
+check('preview data-kind values come only from the known set plus unknown', safeKinds.every((value) => value === 'unknown' || kinds.includes(value as ComponentKind)));
 check('renderable device count skips malformed entries for truthful labels', previewPlacedCount([null, 7, { id: 'x', kind: 'pc', x: 0, z: 0, asset_id: null }] as unknown as RoomComponent[]) === 1 && previewPlacedCount(undefined) === 0);
 
 const building = renderBuildingThumb();
@@ -164,6 +184,18 @@ check('every selector is scoped under #menu or the workspace root', (() => {
 })(), 'unscoped selector found');
 check('does not edit shared tokens or old workspace rules', !/^:root\s*\{/m.test(css) && !/^\.wk-(side|nav-item|room|tool|notes|provenance)\s*\{/m.test(css));
 check('uses no gradients, external URLs or fixed overlays', !/gradient\(|url\(|@import|position:\s*fixed/i.test(css));
+const roomCss = css.slice(
+  css.indexOf('/* ---------- axonometric room SVG ---------- */'),
+  css.indexOf('/* ---------- tools:'),
+);
+check(
+  'room preview glyphs stay neutral and tonal, with no accent/LED status styling',
+  roomCss.length > 0 &&
+    !/wsh-pv-led/.test(roomCss) &&
+    !/wsh-pv-led/.test(layout) &&
+    !/var\(--accent/.test(roomCss) &&
+    /#menu \.wsh-pv-glyph\s*\{[^}]*fill:\s*var\(--text-3\)/.test(roomCss),
+);
 check('contains no hard-coded colours', !/#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/.test(css));
 check('uses the shared compact query', css.includes('@media (max-width: 899px), (max-height: 500px) and (max-width: 950px)'));
 check('compact controls keep 44px targets', /--wsh-tap:\s*44px/.test(css) && /min-height:\s*var\(--wsh-tap\)/.test(css) && /width:\s*var\(--wsh-tap\)/.test(css));
