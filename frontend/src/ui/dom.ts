@@ -63,19 +63,19 @@ export function openDialog(root: HTMLElement, className: string, label: string, 
   let closed = false;
   let observer: MutationObserver | null = null;
   let unregister = (): void => {};
-  const cleanup = (): void => {
+  const cleanup = (notify = true): void => {
     if (closed) return;
     closed = true;
     unregister();
     observer?.disconnect();
     dialog.remove();
-    onClose?.();
+    if (notify) onClose?.();
   };
   dialog.addEventListener('pointerdown', (event) => (pressedOutside = event.target === dialog && isOutside(dialog, event)));
   dialog.addEventListener('click', (event) => {
     if (pressedOutside && event.target === dialog && isOutside(dialog, event)) dialog.close();
   });
-  dialog.addEventListener('close', cleanup);
+  dialog.addEventListener('close', () => cleanup());
   // Close events can be missed in some headless/embedded engines; the open attribute still goes
   // away, so clean up from that as well instead of leaving a closed dialog in the DOM.
   observer = new MutationObserver(() => {
@@ -94,7 +94,12 @@ export function openDialog(root: HTMLElement, className: string, label: string, 
     cleanup();
   });
   root.append(dialog);
-  dialog.showModal();
+  try {
+    dialog.showModal();
+  } catch (error) {
+    cleanup(false);
+    throw error;
+  }
   return dialog;
 }
 
@@ -106,7 +111,7 @@ function isOutside(dialog: HTMLElement, event: MouseEvent): boolean {
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /** Keep Tab inside a custom modal and route Escape to `onClose`. Returns the disposer. */
-export function trapFocus(container: HTMLElement, onClose: () => void): () => void {
+export function trapFocus(container: HTMLElement, onClose: (reason?: 'route') => void): () => void {
   let active = true;
   let unregister = (): void => {};
   const onKey = (event: KeyboardEvent): void => {
@@ -137,7 +142,7 @@ export function trapFocus(container: HTMLElement, onClose: () => void): () => vo
   };
   document.addEventListener('keydown', onKey);
   unregister = registerRouteDismisser(() => {
-    if (active) onClose();
+    if (active) onClose('route');
   });
   return stop;
 }

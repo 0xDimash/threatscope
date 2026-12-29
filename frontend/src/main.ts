@@ -437,6 +437,7 @@ function showMenu(options: { pending?: boolean } = {}): void {
     onNewSpace(): void {
       openSpaceEditor(modalRoot, {
         onSaved(spaceId: string): void {
+          if (currentRoute?.name !== 'workspace') return;
           window.location.hash = `#/space/${spaceId}`;
         },
       });
@@ -447,6 +448,7 @@ function showMenu(options: { pending?: boolean } = {}): void {
       openSpaceEditor(modalRoot, {
         space,
         onSaved(): void {
+          if (currentRoute?.name !== 'workspace') return;
           // stay on the landing; re-render so the new name and device count show
           showMenu();
         },
