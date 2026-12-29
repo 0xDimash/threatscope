@@ -323,20 +323,16 @@ export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): v
       transform: `translate(${node.x} ${node.y})`,
     });
     const role = isTarget ? 'target of the attack' : step >= 0 ? 'on the likely path' : isExposed ? 'could also be affected' : '';
-    const label = [title, second, open ? `${open} CVE open` : '', role].filter(Boolean).join(', ');
+    const label = [title, second, open ? `${open} open CVEs` : '', role].filter(Boolean).join(', ');
     if (pair) group.append(svg('rect', { class: 'netmap-shadow', x: 5, y: -5, width: NODE.width, height: NODE.height, rx: 6 }));
     group.append(
+      svg('title', {}, label),
       svg('rect', { class: 'netmap-box', width: NODE.width, height: NODE.height, rx: 6 }),
       svg('text', { class: 'netmap-name', x: 11, y: 21 }, clip(title, 20)),
-      // Separate the visible lines for text extraction; SVG ignores whitespace outside <text>.
-      document.createTextNode(' '),
       svg('text', { class: 'netmap-sub', x: 11, y: 38 }, clip(second, open ? 13 : 23)),
     );
     if (open) {
-      group.append(
-        document.createTextNode(' '),
-        svg('text', { class: 'netmap-cves', x: NODE.width - 9, y: 38, 'text-anchor': 'end' }, `${open} CVE`),
-      );
+      group.append(svg('text', { class: 'netmap-cves', x: NODE.width - 9, y: 38, 'text-anchor': 'end' }, `${open} CVE`));
     }
     if (step >= 0) {
       group.append(
@@ -349,8 +345,6 @@ export function openNetworkMap(root: HTMLElement, options: NetworkMapOptions): v
       group.setAttribute('tabindex', '0');
       group.setAttribute('aria-label', label);
       group.dataset.node = node.id;
-    } else {
-      group.append(svg('title', {}, label));
     }
     return group;
   }
