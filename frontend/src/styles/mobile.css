@@ -1,6 +1,8 @@
 /* ---------- phone / compact layout: portrait and landscape ----------
    Everything here sits inside the "compact" query, so the desktop layout is untouched. The query
-   matches ui/compact.ts. This file is imported last (main.ts) so it wins over the per-feature CSS.
+   matches ui/compact.ts. This file is imported last (main.ts), but lazy Room CSS chunks still load
+   after it; desktop-only rules live in their own desktop query and late timeline rules are scoped
+   to the room grid below so this compact contract wins.
 
    Room routes are a grid where every piece has its own cell, so nothing covers anything else:
      portrait   top bar / status / 3D view / asset card / open panel / bottom bar
@@ -703,7 +705,15 @@
   /* ----- Replay contents ----- */
   .replay {
     flex-direction: column;
+    gap: 6px;
+    padding: 8px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    pointer-events: auto;
     font-size: 12px;
+  }
+  .replay-row {
+    flex-wrap: wrap;
   }
   .replay button {
     min-height: var(--tap);
@@ -729,6 +739,7 @@
     font-size: 12px;
   }
   .replay-badge {
+    margin-left: 0;
     font-size: 12px;
     border-color: var(--line);
     order: 3;
@@ -742,6 +753,7 @@
     color: var(--action-ink);
   }
   .replay-time {
+    margin-left: auto;
     font-size: 13px;
   }
   .replay-scrub {
@@ -793,6 +805,63 @@
   .tl-tick,
   .tl-rowline {
     stroke: #3b3a35;
+  }
+
+  /* ----- lazy Room CSS safety: timeline.css loads after this file, so keep its sheet in the dock cell ----- */
+  body[data-route='room'] .timeline {
+    position: static;
+    inset: auto;
+    grid-area: dock;
+    display: none;
+    width: auto;
+    min-width: 0;
+    height: auto;
+    max-height: 42vh;
+    max-height: 42dvh;
+    margin: 0 var(--gap) 8px;
+    overflow-y: auto;
+    transform: none;
+    transition: none;
+    visibility: visible;
+    animation: none;
+    background: var(--panel);
+    backdrop-filter: none;
+    color: var(--ink);
+    font-family: var(--font-ui);
+    letter-spacing: 0.01em;
+    pointer-events: auto;
+  }
+  body[data-route='room'] .timeline.open {
+    display: flex;
+    transform: none;
+    visibility: visible;
+  }
+  body[data-route='room'] .timeline[hidden] {
+    display: none;
+  }
+  body.has-card[data-route='room'] .timeline {
+    max-height: 28vh;
+    max-height: 28dvh;
+  }
+  body[data-route='room'] .timeline button {
+    min-height: var(--tap);
+    min-width: var(--tap);
+  }
+  body[data-route='room'] .timeline .tl-attack {
+    flex: 1 1 100%;
+    max-width: none;
+    min-height: var(--tap);
+    font-size: 16px;
+  }
+  body[data-route='room'] .hud-panel.open ~ .replay {
+    display: none;
+  }
+  .replay button:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  body.figure-mode .dock-bar {
+    display: none !important;
   }
 
   /* ----- dialogs and workspace builder on touch screens ----- */
@@ -947,6 +1016,12 @@
   }
   .tl-hint {
     display: none;
+  }
+  body[data-route='room'] .timeline,
+  body.has-card[data-route='room'] .timeline {
+    max-height: 100%;
+    margin: 0 8px 8px;
+    align-self: start;
   }
   .hud-banner {
     margin: 6px var(--gap);
