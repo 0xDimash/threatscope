@@ -13,9 +13,24 @@ export interface BuildingPill {
   aspect: number;
 }
 
-const TEXTURE_HEIGHT = 88;
-const FONT = '600 60px "SF Mono", "SFMono-Regular", Menlo, Consolas, monospace';
-const PADDING_X = 26;
+const TEXTURE_HEIGHT = 120;
+const FONT_SIZE = 84;
+const FONT = `700 ${FONT_SIZE}px "SF Mono", "SFMono-Regular", Menlo, Consolas, monospace`;
+const PADDING_X = 32;
+/** Keeps each lazy label canvas bounded even for long captions. */
+export const MAX_LABEL_TEXTURE_WIDTH = 2048;
+
+/** Logical pill metrics scaled down only when a long caption would exceed the texture width cap. */
+export function labelTextureSize(textWidth: number): { width: number; height: number; scale: number; logicalWidth: number } {
+  const logicalWidth = Math.max(TEXTURE_HEIGHT, Math.ceil(Math.max(0, textWidth) + PADDING_X * 2));
+  const scale = Math.min(1, MAX_LABEL_TEXTURE_WIDTH / logicalWidth);
+  return {
+    logicalWidth,
+    scale,
+    width: Math.max(1, Math.round(logicalWidth * scale)),
+    height: Math.max(1, Math.round(TEXTURE_HEIGHT * scale)),
+  };
+}
 
 /**
  * Screen-legible pill labels sized to their text. New file so the existing room label textures
@@ -33,25 +48,26 @@ export class BuildingLabelFactory {
     if (cached) return cached;
 
     const probe = document.createElement('canvas').getContext('2d');
-    let textWidth = text.length * 36;
+    let textWidth = text.length * FONT_SIZE * 0.6;
     if (probe) {
       probe.font = FONT;
       textWidth = probe.measureText(text).width;
     }
-    const width = Math.max(88, Math.ceil(textWidth + PADDING_X * 2));
+    const { logicalWidth, scale, width, height } = labelTextureSize(textWidth);
     const canvas = document.createElement('canvas');
     canvas.width = width;
-    canvas.height = TEXTURE_HEIGHT;
+    canvas.height = height;
     const ctx = canvas.getContext('2d');
     if (ctx) {
+      ctx.scale(scale, scale);
       ctx.font = FONT;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      const r = 22;
-      const x = 3;
-      const y = 6;
-      const w = width - 6;
-      const h = TEXTURE_HEIGHT - 12;
+      const r = 30;
+      const x = 4;
+      const y = 8;
+      const w = logicalWidth - 8;
+      const h = TEXTURE_HEIGHT - 16;
       ctx.beginPath();
       ctx.moveTo(x + r, y);
       ctx.lineTo(x + w - r, y);
@@ -63,20 +79,20 @@ export class BuildingLabelFactory {
       ctx.lineTo(x, y + r);
       ctx.quadraticCurveTo(x, y, x + r, y);
       ctx.closePath();
-      ctx.fillStyle = 'rgba(8, 12, 17, 0.9)';
+      ctx.fillStyle = 'rgba(8, 12, 17, 0.94)';
       ctx.fill();
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = 'rgba(190, 208, 224, 0.38)';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(205, 220, 236, 0.55)';
       ctx.stroke();
       ctx.fillStyle = color;
-      ctx.fillText(text, width / 2, TEXTURE_HEIGHT / 2 + 2);
+      ctx.fillText(text, logicalWidth / 2, TEXTURE_HEIGHT / 2 + 3);
     }
     const texture = new CanvasTexture(canvas);
     texture.minFilter = LinearMipmapLinearFilter;
     texture.magFilter = LinearFilter;
     texture.anisotropy = 8;
     texture.colorSpace = SRGBColorSpace;
-    const entry = { texture, aspect: width / TEXTURE_HEIGHT };
+    const entry = { texture, aspect: width / height };
     this.cache.set(key, entry);
     return entry;
   }

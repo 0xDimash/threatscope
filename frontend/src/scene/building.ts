@@ -152,9 +152,9 @@ const BG_DARK = 0x121a23;
 const BG_LIGHT = 0xf3f1ec;
 const ACCENT_DARK = 0x9fe9f7;
 const ACCENT_LIGHT = 0x1c6d80;
-const LABEL_NORMAL = '#eaf1f8';
+const LABEL_NORMAL = '#f2f7fc';
 const LABEL_ACCENT = '#b0ecf7';
-const LABEL_ROOM = '#cbd8e4';
+const LABEL_ROOM = '#d5e2ef';
 const LABEL_CAPTION = '#b6ecf6';
 const CAPTION_TEXT = 'ILLUSTRATIVE CABLE PATH · SYNTHETIC DEMO';
 const XRAY_CAPTION_TEXT = 'ILLUSTRATIVE X-RAY CABLE PATH · SYNTHETIC DEMO';
@@ -169,6 +169,12 @@ const NARROW_LABEL_WIDTH = 600;
 function pillNameFor(device: BuildingDevice): string {
   if (device.kind === 'switch' && /idf-\d+$/.test(device.id)) return 'IDF';
   return device.name;
+}
+
+/** The floor caption already names the level, so room pills omit the repeated `L0 ` prefix. */
+function compactRoomName(floor: BuildingFloor, room: BuildingRoom): string {
+  const prefix = `${floor.shortName} `;
+  return room.name.startsWith(prefix) ? room.name.slice(prefix.length) : room.name;
 }
 
 const ROOM_COLORS: Record<BuildingRoom['kind'], { dark: number; light: number }> = {
@@ -964,7 +970,7 @@ export function createBuildingSceneWithProfile(
         id: `floor:${floor.id}`,
         kind: 'floor',
         floorId: floor.id,
-        anchor: new Vector3(floor.bounds.x, floor.elevation + 0.3, floor.bounds.z + floor.bounds.depth / 2 + 1.05),
+        anchor: new Vector3(floor.bounds.x, floor.elevation + 0.3, floor.bounds.z + floor.bounds.depth / 2 + 0.45),
         px: 19,
       },
       floor.name,
@@ -993,7 +999,7 @@ export function createBuildingSceneWithProfile(
           anchor: roomVisuals.get(room.id)?.labelAnchor ?? new Vector3(room.bounds.x, floor.elevation + 1.5, room.bounds.z),
           px: 17,
         },
-        room.name,
+        compactRoomName(floor, room),
         room.name,
         LABEL_ROOM,
       );
@@ -1837,7 +1843,7 @@ export function createBuildingSceneWithProfile(
     }
     // One short nudge lets three stacked labels (caption, riser continuation, room name) stay
     // readable on phones while device labels remain anchored to their own equipment.
-    const placed = layoutLabels(candidates, { width: viewWidth, height: viewHeight }, { gap: 4, maxNudges: 1 });
+    const placed = layoutLabels(candidates, { width: viewWidth, height: viewHeight }, { gap: 4, maxNudges: narrow ? 2 : 1 });
     let visibleCount = 0;
     for (let i = 0; i < placed.length; i += 1) {
       const result = placed[i];
