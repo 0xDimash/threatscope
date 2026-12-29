@@ -1,10 +1,11 @@
 /**
- * Checks for the optional City simulation module: the authored model is internally consistent,
- * filtering and floor summaries are pure calculations, and the workspace source stays local,
- * offline, hash-only and free of real-world security or location data. Run from frontend/:
- *   npm test -- city
+ * Checks for the optional City simulation module: the authored model is internally consistent
+ * (including Aster Tower's 40-floor stack), filtering and floor summaries are pure calculations,
+ * and the workspace source stays local, offline, hash-only and free of real-world security or
+ * location data. Run from frontend/: npm test -- city
  */
 import {
+  ASTER_FLOOR_GROUPS,
   CITY_BUILDINGS,
   CITY_BUILDING_LINK,
   CITY_CATEGORIES,
@@ -15,6 +16,9 @@ import {
   CITY_VIEWBOX,
   CITY_WINDOWS,
   CITY_WINDOW_MINUTES,
+  asterFloorLevel,
+  asterFloorRange,
+  asterGroupEventCounts,
   buildingEventCount,
   buildingFloorCounts,
   cityAnchor,
@@ -42,25 +46,71 @@ function equal(name: string, actual: unknown, expected: unknown): void {
 }
 
 // ---- authored dataset -------------------------------------------------------
-equal('seven fictional buildings', CITY_BUILDINGS.length, 7);
-equal('building indexes are 01..07', CITY_BUILDINGS.map((building) => building.index), [1, 2, 3, 4, 5, 6, 7]);
-check('building ids and names are unique', new Set(CITY_BUILDINGS.map((b) => b.id)).size === 7 && new Set(CITY_BUILDINGS.map((b) => b.name)).size === 7);
-check('every building has a distinct silhouette', new Set(CITY_BUILDINGS.map((b) => b.style)).size === 7);
+equal('eight fictional buildings', CITY_BUILDINGS.length, 8);
+equal('building indexes are 01..08 with Aster as 08', CITY_BUILDINGS.map((building) => [building.index, building.id]), [
+  [1, 'archive'],
+  [2, 'signal'],
+  [3, 'relay'],
+  [4, 'grid'],
+  [5, 'clinic'],
+  [6, 'transit'],
+  [7, 'permit'],
+  [8, 'aster'],
+]);
+check('building ids and names are unique', new Set(CITY_BUILDINGS.map((b) => b.id)).size === 8 && new Set(CITY_BUILDINGS.map((b) => b.name)).size === 8);
+check('every building has a distinct silhouette', new Set(CITY_BUILDINGS.map((b) => b.style)).size === 8);
 check('every building declares fictional floors and summary', CITY_BUILDINGS.every((b) => b.floors.length >= 2 && /fictional/i.test(b.summary) && b.floors.every((floor) => /^L\d\d$/.test(floor.level))));
 check('floor levels are unique inside every building', CITY_BUILDINGS.every((b) => new Set(b.floors.map((f) => f.level)).size === b.floors.length));
 equal('linked route is the verified existing building hash only', CITY_BUILDING_LINK, '#/building');
+
+// ---- Aster Tower: real 40-floor authored stack ------------------------------
+const aster = CITY_BUILDINGS.find((building) => building.id === 'aster')!;
+equal('Aster Tower identity', [aster.name, aster.kind, aster.style, aster.labelDetail], ['Aster Tower', 'Office tower', 'highrise', '40F']);
+equal('Aster has real relative floors L01..L40', [aster.floors.length, aster.floors[0].level, aster.floors[39].level], [40, 'L01', 'L40']);
+check('Aster floor labels are sequential', aster.floors.every((floor, index) => floor.level === asterFloorLevel(index + 1)));
+equal('Aster floor-use groups cover 40 floors top-down', [...ASTER_FLOOR_GROUPS].reverse().map((group) => [asterFloorRange(group), group.use, group.to - group.from + 1]), [
+  ['L39–L40', 'Terrace & plant', 2],
+  ['L31–L38', 'Leadership', 8],
+  ['L21–L30', 'Design studio', 10],
+  ['L11–L20', 'Operations', 10],
+  ['L02–L10', 'Client suites', 9],
+  ['L01', 'Lobby & reception', 1],
+]);
+check('Aster groups tile 1..40 with no gaps or overlaps', (() => {
+  let next = 1;
+  for (const group of ASTER_FLOOR_GROUPS) {
+    if (group.from !== next || group.to < group.from) return false;
+    next = group.to + 1;
+  }
+  return next === 41;
+})());
+equal('Aster group ranges are concise strings', ASTER_FLOOR_GROUPS.map((group) => asterFloorRange(group)), ['L01', 'L02–L10', 'L11–L20', 'L21–L30', 'L31–L38', 'L39–L40']);
+equal('Aster representative authored floors', ['L01', 'L12', 'L28', 'L38', 'L39', 'L40'].map((level) => cityFloor('aster', level)?.name), [
+  'Lobby & reception',
+  'Operations',
+  'Design studio',
+  'Leadership',
+  'Terrace & plant',
+  'Terrace & plant',
+]);
+check('Aster floor groups are static relative labels, not tenants', ASTER_FLOOR_GROUPS.every((group) => group.id.length > 0 && group.use.length > 0 && !/inc\.|corp|ltd|llc/i.test(group.use)));
 
 equal('five event categories', CITY_CATEGORIES.map((category) => category.id), ['probe', 'access', 'transfer', 'disruption', 'policy']);
 check('each category has a unique shape and dash pattern', new Set(CITY_CATEGORIES.map((c) => c.shape)).size === 5 && new Set(CITY_CATEGORIES.map((c) => c.dash)).size === 5);
 check('every category palette entry is a hex colour', CITY_CATEGORIES.every((c) => /^#[0-9a-f]{6}$/.test(c.color)));
 
-equal('twenty authored synthetic events', CITY_EVENTS.length, 20);
+equal('twenty-three authored synthetic events', CITY_EVENTS.length, 23);
 check('event ids are sequential, unique and chronological', CITY_EVENTS.every((event, index) => event.id === `SIM-${String(index + 1).padStart(3, '0')}` && (index === 0 || event.minute > CITY_EVENTS[index - 1].minute)));
 check('every event has exactly the authored fields', CITY_EVENTS.every((event) => JSON.stringify(Object.keys(event).sort()) === JSON.stringify(['category', 'id', 'minute', 'note', 'sourceFloor', 'sourceId', 'targetFloor', 'targetId'])));
 check('events stay inside the 20:00-05:30 synthetic window', CITY_EVENTS.every((event) => event.minute >= 0 && event.minute < CITY_WINDOW_MINUTES));
-check('every event is a single category and an inter-building logical link', CITY_EVENTS.every((event) => event.category in CITY_CATEGORIES_BY_ID && event.sourceId !== event.targetId));
+check('every event is a single category and an inter-building logical link between declared fictional sites', CITY_EVENTS.every((event) => event.category in CITY_CATEGORIES_BY_ID && event.sourceId !== event.targetId));
 check('every event references an authored floor on both ends', CITY_EVENTS.every((event) => cityFloor(event.sourceId, event.sourceFloor) !== undefined && cityFloor(event.targetId, event.targetFloor) !== undefined));
 check('every event note names it as authored, synthetic or fictional', CITY_EVENTS.every((event) => /authored|synthetic|fictional/i.test(event.note)));
+equal('Aster Tower has three authored synthetic relationships to declared sites', CITY_EVENTS.filter((event) => touchesBuilding(event, 'aster')).map((event) => [event.id, event.category, event.sourceId, event.sourceFloor, event.targetId, event.targetFloor]), [
+  ['SIM-021', 'transfer', 'aster', 'L28', 'archive', 'L04'],
+  ['SIM-022', 'probe', 'aster', 'L40', 'signal', 'L02'],
+  ['SIM-023', 'disruption', 'aster', 'L12', 'grid', 'L03'],
+]);
 
 const modelJson = JSON.stringify({ buildings: CITY_BUILDINGS, events: CITY_EVENTS, categories: CITY_CATEGORIES });
 check('model contains no operational, network or real-world security fields', !/\b(?:ip|ip_address|severity|risk|score|mitre|tactic|technique|technique_id|cve|password|credential|token|ingress|malware|ransomware|phishing|exploit|payload|latitude|longitude|gps)\b/i.test(modelJson));
@@ -78,30 +128,30 @@ equal('time window labels', CITY_WINDOWS.map((window) => window.label), ['Full n
 
 // ---- category and time filtering -------------------------------------------
 equal('category totals', CITY_CATEGORIES.map((category) => [category.id, countCityEvents(CITY_EVENTS, category.id)]), [
-  ['probe', 4],
+  ['probe', 5],
   ['access', 4],
-  ['transfer', 4],
-  ['disruption', 4],
+  ['transfer', 5],
+  ['disruption', 5],
   ['policy', 4],
 ]);
 equal('full-night window shows every event', filterCityEvents(CITY_EVENTS, 'all', 'all').map((event) => event.id), CITY_EVENTS.map((event) => event.id));
-equal('window counts sum to the full ledger', CITY_WINDOWS.slice(1).map((window) => filterCityEvents(CITY_EVENTS, 'all', window.id).length).reduce((a, b) => a + b, 0), 20);
+equal('window counts sum to the full ledger', CITY_WINDOWS.slice(1).map((window) => filterCityEvents(CITY_EVENTS, 'all', window.id).length).reduce((a, b) => a + b, 0), 23);
 equal('window counts by part of night', CITY_WINDOWS.map((window) => [window.id, filterCityEvents(CITY_EVENTS, 'all', window.id).length]), [
-  ['all', 20],
+  ['all', 23],
   ['evening', 9],
   ['late', 7],
-  ['dawn', 4],
+  ['dawn', 7],
 ]);
 equal('probe + late', filterCityEvents(CITY_EVENTS, 'probe', 'late').map((event) => event.id), ['SIM-010']);
-equal('transfer + dawn', filterCityEvents(CITY_EVENTS, 'transfer', 'dawn').map((event) => event.id), ['SIM-019']);
+equal('transfer + dawn includes the tower batch', filterCityEvents(CITY_EVENTS, 'transfer', 'dawn').map((event) => event.id), ['SIM-019', 'SIM-021']);
 equal('access + evening', filterCityEvents(CITY_EVENTS, 'access', 'evening').map((event) => event.id), ['SIM-002', 'SIM-006']);
 equal('policy + dawn is an honest empty combination', filterCityEvents(CITY_EVENTS, 'policy', 'dawn'), []);
 check('filtering never mutates or reorders the source', filterCityEvents(CITY_EVENTS, 'all', 'all').map((event) => event.id).join() === CITY_EVENTS.map((event) => event.id).join());
 
 // ---- building and floor summaries ------------------------------------------
 const archiveEvents = filterCityEvents(CITY_EVENTS, 'all', 'all').filter((event) => touchesBuilding(event, 'archive'));
-equal('archive visible-event count', buildingEventCount('archive', CITY_EVENTS), 8);
-equal('archive floor counts', buildingFloorCounts('archive', CITY_EVENTS), { L01: 0, L02: 2, L03: 2, L04: 3, L05: 1 });
+equal('archive visible-event count', buildingEventCount('archive', CITY_EVENTS), 9);
+equal('archive floor counts', buildingFloorCounts('archive', CITY_EVENTS), { L01: 0, L02: 2, L03: 2, L04: 4, L05: 1 });
 equal('floor counts sum to touching events for archive', Object.values(buildingFloorCounts('archive', archiveEvents)).reduce((a, b) => a + b, 0), archiveEvents.length);
 const policyVisible = filterCityEvents(CITY_EVENTS, 'policy', 'all');
 equal('policy-only archive floor counts', buildingFloorCounts('archive', policyVisible), { L01: 0, L02: 0, L03: 1, L04: 1, L05: 0 });
@@ -118,6 +168,14 @@ const allFloorCells = CITY_BUILDINGS.map((b) => Object.values(buildingFloorCount
 equal('every event contributes exactly two floor counts', allFloorCells, CITY_EVENTS.length * 2);
 equal('transit floor split is genuine', buildingFloorCounts('transit', CITY_EVENTS), { L01: 1, L02: 4 });
 
+const asterCounts = buildingFloorCounts('aster', CITY_EVENTS);
+equal('Aster has one authored floor count per real floor', [Object.keys(asterCounts).length, asterCounts.L01, asterCounts.L12, asterCounts.L28, asterCounts.L39, asterCounts.L40], [40, 0, 1, 1, 0, 1]);
+equal('Aster touching-event count', buildingEventCount('aster', CITY_EVENTS), 3);
+equal('Aster group counts over the full night', asterGroupEventCounts(CITY_EVENTS), { lobby: 0, client: 0, operations: 1, studio: 1, leadership: 0, terrace: 1 });
+const disruptionVisible = filterCityEvents(CITY_EVENTS, 'disruption', 'all');
+equal('Aster group counts follow the active filter', [buildingEventCount('aster', disruptionVisible), asterGroupEventCounts(disruptionVisible)], [1, { lobby: 0, client: 0, operations: 1, studio: 0, leadership: 0, terrace: 0 }]);
+equal('Aster group counts are zero when no visible event touches it', asterGroupEventCounts(policyVisible), { lobby: 0, client: 0, operations: 0, studio: 0, leadership: 0, terrace: 0 });
+
 // ---- scene geometry stays inside both authored viewBoxes --------------------
 function inBox(point: { x: number; y: number }, box: { x: number; y: number; width: number; height: number }): boolean {
   return point.x >= box.x && point.x <= box.x + box.width && point.y >= box.y && point.y <= box.y + box.height;
@@ -133,6 +191,11 @@ check('labels stay distinct at compact size', (() => {
     y: ((b.label.y - CITY_COMPACT_VIEWBOX.y) / CITY_COMPACT_VIEWBOX.height) * 100,
   }));
   return spots.every((a, i) => spots.every((b, j) => i === j || Math.abs(a.x - b.x) > 10 || Math.abs(a.y - b.y) > 6));
+})());
+check('Aster label has a compact safe margin on a 320px phone', (() => {
+  const center = ((aster.label.x - CITY_COMPACT_VIEWBOX.x) / CITY_COMPACT_VIEWBOX.width) * 296;
+  const top = ((aster.label.y - CITY_COMPACT_VIEWBOX.y) / CITY_COMPACT_VIEWBOX.height) * 218;
+  return center - 48 >= 0 && center + 48 <= 296 && top - 16 >= 0;
 })());
 
 // ---- source-level offline, provenance and accessibility guards -------------
@@ -152,6 +215,7 @@ check('module has no external URL except the SVG namespace', (() => {
   return !/https?:\/\//.test(withoutSvg) && !/https?:\/\//.test(cssSource);
 })());
 check('stylesheet has no imports, external assets, fonts or gradients', !/@import|url\(|@font-face|gradient\(/i.test(cssSource));
+check('stylesheet has no keyframe or autoplay animation', !/@keyframes|animation-name\s*:/i.test(cssSource));
 check('scene paint references are fragment-only internal ids', (() => {
   const refs = [...tsAll.matchAll(/url\(([^)]+)\)/g)].map((match) => match[1]);
   return refs.length >= 2 && refs.every((ref) => ref.startsWith('#'));
@@ -160,9 +224,13 @@ check('workspace uses no browser location, history or cookie APIs', !/location\.
 check('only one assigned link exists and it uses the verified hash constant', (workspaceSource.match(/\.href\s*=/g) ?? []).length === 1 && /link\.href\s*=\s*CITY_BUILDING_LINK/.test(workspaceSource) && /CITY_BUILDING_LINK\s*=\s*'#\/building'/.test(dataSource));
 const tsWithoutComments = tsAll.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
 check('no hash route other than #/building exists in the module', !/#\/(?!building\b)/.test(tsWithoutComments));
-check('workspace says synthetic, fictional and not observed in visible copy', /Synthetic · not observed/.test(workspaceSource) && /No live feed/.test(workspaceSource) && /fictional/i.test(workspaceSource) && /not live telemetry/.test(workspaceSource));
-check('legend explains logical links are not physical routes or proof of cause', /Logical connection only: not a cable, physical route, observed traffic, or proof that one event caused another\./.test(workspaceSource));
-check('floor summary and building index are marked as fictional', /fictional floors and the visible synthetic events/.test(workspaceSource) && /fictional campus building/.test(workspaceSource));
+check('one canonical provenance label and shortened copy', (workspaceSource.match(/Synthetic · not observed/g) ?? []).length === 1 && !/No live feed/.test(workspaceSource) && !/No API, storage or live feed/.test(workspaceSource) && !/ThreatScope · City simulation/.test(workspaceSource));
+check('legend is short and names logical vs physical limits', /Logical links only — not physical routes, live traffic or proof of cause\./.test(workspaceSource));
+check('ledger explanation is shortened', /Authored fictional events; source → destination is logical\./.test(workspaceSource));
+check('Aster office-model link is truthful and scoped to Aster', /building\.id === 'aster'[\s\S]*?Open office model [\s\S]*?Opens the whole tower at #\/building\. No floor is selected or transferred\./.test(workspaceSource) && !/Open existing building workspace/.test(workspaceSource));
+check('40-floor summary uses group rows and a floor jump select', /ASTER_FLOOR_GROUPS/.test(workspaceSource) && /asterFloorStack/.test(workspaceSource) && /el\('select', 'city-floor-select'\)/.test(workspaceSource) && /Jump to floor/.test(workspaceSource) && /asterGroupEventCounts/.test(workspaceSource) && /asterFloorDetail/.test(workspaceSource));
+check('floor jump select keeps a 40px desktop and 44px compact target', /el\('select', 'city-floor-select'\)/.test(workspaceSource) && /\.city-floor-select\s*\{[^}]*min-height:\s*40px/.test(cssSource) && /@media \(max-width: 640px\)[\s\S]*?\.city-floor-select\s*\{[^}]*min-height:\s*44px/.test(cssSource));
+check('workspace reduces repeated UI text and drops the footer', !/city-foot/.test(workspaceSource) && !/city-stage-plate/.test(workspaceSource) && /ledgerTitle = el\('h2', 'city-ledger-title'/.test(workspaceSource));
 check('SVG controls are keyboard reachable and labelled', /role: 'button'/.test(workspaceSource) && /tabindex: 0/.test(workspaceSource) && /aria-pressed/.test(workspaceSource) && /addEventListener\('keydown'/.test(workspaceSource) && /ArrowRight/.test(workspaceSource));
 check('layout uses responsive compact breakpoint and aspect-matched viewBox', /@media \(max-width: 640px\)/.test(cssSource) && /COMPACT_QUERY = '\(max-width: 640px\)'/.test(workspaceSource) && /aspect-ratio: 1000 \/ 580/.test(cssSource) && /aspect-ratio: 680 \/ 500/.test(cssSource));
 check('visible focus styles and inset row focus exist', /\.city-ws :focus-visible\s*\{[^}]*outline:\s*2px solid var\(--city-focus\)/.test(cssSource) && /\.city-bld:focus-visible \.city-bld-focus/.test(cssSource) && /\.city-bld:focus-visible \.city-bld-edge/.test(cssSource) && /\.city-event:focus-visible/.test(cssSource));
