@@ -39,6 +39,18 @@ commits after merge, not retroactively assigned.
 
 ---
 
+## 0.19.1 — 2026-12-29
+
+**Task-first compact views and readable Room HUD**
+
+### Fixed
+
+- **Room editor.** Cancel and Create/Save remain visible while the grid and device details scroll. Existing layout coordinates, identities and asset bindings are preserved unless explicitly edited.
+- **Building and Logs.** Compact Building prioritizes scene, target and search, retaining important visible evidence and recovery feedback and synthetic provenance. Explicit successful local log review focuses its results heading, with reduced-motion support and cancellation on discard or leaving.
+- **Room HUD.** Stage labels remain high contrast, with separate accessible progress meters on desktop instead of text opacity. Known risk labels and fixed interface notices are localized; raw records and server content remain unchanged.
+
+---
+
 ## 0.19.0 — 2026-12-29
 
 **Clearer Workspace previews and navigation**
