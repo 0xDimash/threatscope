@@ -40,13 +40,11 @@ http://localhost:5173/?replay=demo&at=32#/space/room   # paused at 32 s for a re
 
 ## Exact steps
 
-### Safe bundled synthetic timeline (new implementation, pending coordinator hook)
+### Safe bundled synthetic timeline (0.9.0 source implementation)
 
-> **Deployment state:** this export and its SVG builder are in the frontend source on the
-> `feat/threatscope-synthetic-timeline-figure-20261229` branch off deployed
-> **0.7.0 main `31be9d5`**. It is **not wired into `main.ts` on deployed main yet** and must not
-> be described as live/deployed until the coordinator lands the one-line hook below and the
-> branch is merged and released.
+> **Deployment state:** the 0.9.0 release candidate wires the export into the room source.
+> These instructions describe the candidate; verify Settings/version in the live app after
+> release before describing the feature as deployed.
 
 1. Open `http://localhost:5173/?replay=demo&at=32#/space/room` (or click **Demo** in the replay
    controls). The badge must read `SIMULATED · DEMO` and the timeline must show 39 events.
@@ -76,8 +74,8 @@ What the exported vector contains, and what it deliberately does not:
 - The file is deterministic for a given Demo playhead. It does not depend on viewport, space,
   user or export clock.
 
-**Minimal coordinator integration contract** (`frontend/src/main.ts` only): inside the existing
-`createFigureTools({ ... })` call in `openSpace`, add one optional dependency line:
+**Source integration** (`frontend/src/main.ts`): the existing `createFigureTools({ ... })`
+call in `openSpace` passes the verified snapshot accessor:
 
 ```ts
 getSyntheticTimelineFigure: () => activeTimeline?.getSyntheticTimelineFigure() ?? null,
@@ -114,7 +112,7 @@ The export buttons, in the order the modal builds them (`ui/settings.ts`):
 | **Scene + HUD PNG · window** | `…-scene-hud-<stamp>.png` | scene with the HUD panels painted on top, window size |
 | **Scene + HUD PNG · 2400×1350** | `…-scene-hud-2400x1350-<stamp>.png` | same, HUD laid out for 1280×720 and scaled 1.875× |
 | **Timeline SVG** | `…-timeline-<stamp>.svg` | vector timeline; **only shown once `getTimelineSvg` exists** (still pending; clones the on-screen SVG and is **not** the safe synthetic export) |
-| **Synthetic timeline SVG** | `threatscope-synthetic-timeline.svg` | safe standalone vector of the bundled Demo only; **shown only while Demo is active and the coordinator hook is wired** |
+| **Synthetic timeline SVG** | `threatscope-synthetic-timeline.svg` | safe standalone vector of the bundled Demo only; **shown only while Demo is active and the safe snapshot is available** |
 | **State JSON** | `…-state-<stamp>.json` | `/api/state`, selected asset's `RiskState`, camera, settings, replay metadata (see limits below) |
 
 Existing file names for scene/state exports remain
@@ -157,7 +155,7 @@ Camera: orbit with the mouse, or click a device to fly to it. The pose is saved 
 | 3 | Full product screen | Minimal room | bundled Demo, any moment | none | paused | Scene + HUD PNG · 2400×1350, figure mode on |
 | 4 | Asset drill-down | Minimal room | bundled Demo | click a device in the scene | paused | Scene + HUD PNG · 2400×1350, figure mode on (detail card shows the risk/selection) |
 | 5 | Same figure, dark UI | Minimal room | bundled Demo | none | paused | Scene + HUD PNG · 2400×1350, figure mode **off** |
-| 6 | Synthetic timeline | Minimal room | bundled Demo, full 39-event fixture | — | relative offset chosen via Demo/scrub or `at=` | Synthetic timeline SVG (fixed filename; filters not applied; pending coordinator hook) |
+| 6 | Synthetic timeline | Minimal room | bundled Demo, full 39-event fixture | — | relative offset chosen via Demo/scrub or `at=` | Synthetic timeline SVG (fixed filename; filters not applied) |
 | — | Reproduction data | any | any | the asset shown | — | State JSON, next to every figure above |
 
 The generic **Timeline SVG** row remains pending the `getTimelineSvg`/replay integration in
@@ -184,7 +182,7 @@ and a verified Demo playhead, and is available only while the bundled Demo timel
   absolute timestamps. `syntheticTimelineFigure.test.ts` checks these purely in Node.
 - **State file:** the JSON schema is `threatscope.figure-state/1`; it records `figure_mode`,
   `viewport`, `settings`, `camera`, `api_state`, `selected_asset`, `replay` and `errors`. In Demo
-  with the coordinator hook wired, `replay` is only
+  with a verified Demo snapshot, `replay` is only
   `{ source: "demo", position_ms, duration_ms, playing }`; it is `null` in Live/History. It never
   adds history/real identifiers. **Existing legacy fields** (`space`, `selected_asset`,
   `api_state`, etc.) remain as before and are not claimed to be privacy-safe by this synthetic
@@ -195,11 +193,9 @@ name it is 800×500 px. It is a UI decision screenshot, not a 2400×1350 export.
 
 ## Current limits (checked in code)
 
-- **Synthetic export is not on deployed main yet.** The code and tests exist in the frontend
-  branch, but `main.ts` on `31be9d5` does not pass `getSyntheticTimelineFigure`; until the
-  coordinator adds the one-line hook and the change is merged/deployed, the Settings button and
-  synthetic `replay` metadata are absent on the deployed app. This document makes no claim that
-  the feature is live.
+- **Release verification:** the 0.9.0 candidate includes the room snapshot accessor, Settings
+  button and synthetic-only replay metadata. Older releases do not have these. Live deployment
+  is verified separately; confirm the current Settings version before using the feature.
 - **Generic Timeline SVG is still pending.** `getTimelineSvg` is not wired; the existing button
   remains hidden. It is a DOM serializer of the live/history timeline (not standalone safe
   fixture data), so it must not be presented as privacy-safe or used for the demo timeline
