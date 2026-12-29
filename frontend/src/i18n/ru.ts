@@ -98,6 +98,24 @@ export const ru: Record<MessageKey, Message> = {
     'Это пространство больше не существует на сервере. Возможно, его удалили в другом месте.',
   'workspace.deviceDetailsError': 'Не удалось загрузить сведения об устройстве.',
   'workspace.mapError': 'Не удалось загрузить карту сети.',
+  'workspace.roomDevicesError': 'Не удалось загрузить устройства комнаты.',
+  'workspace.spaceUnavailable': 'Это пространство недоступно. Вернитесь в рабочее пространство.',
+  'room.riskStale': '{status} Оценки риска могут быть устаревшими.',
+  'room.exportEmpty': 'Нет событий для экспорта.',
+  'room.exportTruncated': {
+    one: 'Прочитано только самые новые события: {count}.',
+    few: 'Прочитано только самые новые события: {count}.',
+    many: 'Прочитано только самые новые события: {count}.',
+    other: 'Прочитано только самые новые события: {count}.',
+  },
+  'room.exportOfflineNote': 'Сервер недоступен, поэтому это только события на экране.',
+  'room.exportSaved': {
+    one: 'Сохранено {count} событие в {filename}.',
+    few: 'Сохранено {count} события в {filename}.',
+    many: 'Сохранено {count} событий в {filename}.',
+    other: 'Сохранено {count} события в {filename}.',
+  },
+  'room.viewRestored': '3D-вид восстановлен.',
 
   // ----- Settings -----
   'settings.title': 'Настройки',

@@ -163,10 +163,12 @@ async function refreshActiveRisk(): Promise<boolean> {
   } catch (error) {
     if (!riskRequests.isCurrent(request) || !ownsRoom(owner)) return false;
     if (error instanceof ApiError && error.status === 404) {
-      showNotice('This space no longer exists on the server. It may have been deleted elsewhere.');
+      showNotice(t('workspace.roomMissing'));
     } else if (error instanceof ApiError) {
       // The server answered with an error: the numbers on screen may be stale. No answer at all is the banner's job.
-      showNoticeOnce('risk', `${describeStatus(error.status, error.message, 'load risk scores')} Risk numbers may be out of date.`);
+      showNoticeOnce('risk', t('room.riskStale', {
+        status: describeStatus(error.status, error.message, 'load risk scores'),
+      }));
     }
     return false;
   }
@@ -231,7 +233,7 @@ function openDevice(assetId: string, onChanged?: () => void, ws?: RoomWorkspaceM
     },
     () => {
       if (seq !== routeSeq || currentRoute?.name !== 'space' || currentRoute.id !== spaceId) return;
-      showNotice('Device details could not be loaded.');
+      showNotice(t('workspace.deviceDetailsError'));
     },
   );
 }
@@ -257,7 +259,7 @@ function openMap(options: { event?: SecurityEvent; assetId?: string } = {}, ws?:
       if (seq !== routeSeq || currentRoute?.name !== 'space') return;
       show(mod);
     },
-    () => showNotice('The network map could not be loaded.'),
+    () => showNotice(t('workspace.mapError')),
   );
 }
 
@@ -298,7 +300,7 @@ function openRoomDirectoryModal(): void {
       show(mod);
     },
     () => {
-      if (seq === routeSeq && ownsRoom(owner)) showNotice('Room devices could not be loaded.');
+      if (seq === routeSeq && ownsRoom(owner)) showNotice(t('workspace.roomDevicesError'));
     },
   );
 }
@@ -379,18 +381,19 @@ async function exportEvents(format: 'csv' | 'json'): Promise<void> {
       );
       if (!stored || !ownsExport(owner)) return;
       events = stored.events;
-      if (stored.truncated) note = ` Only the newest ${events.length} events were read.`;
+      if (stored.truncated) note = t('room.exportTruncated', { count: events.length });
     } catch {
       if (!ownsExport(owner)) return;
       events = onScreen;
-      note = ' The server could not be reached, so these are only the events on screen.';
+      note = t('room.exportOfflineNote');
     }
   }
   if (!ownsExport(owner)) return;
   const chosen = events.filter((event) => severities.has(severityBucket(event.severity)));
   if (chosen.length === 0) {
     if (!ownsExport(owner)) return;
-    showNotice(`No events to export.${note}`);
+    const empty = t('room.exportEmpty');
+    showNotice(note ? `${empty} ${note}` : empty);
     return;
   }
   const body = format === 'csv'
@@ -400,7 +403,8 @@ async function exportEvents(format: 'csv' | 'json'): Promise<void> {
   if (!ownsExport(owner)) return;
   ws.downloadBlob(new Blob([body], { type: format === 'csv' ? 'text/csv' : 'application/json' }), fileName);
   if (!ownsExport(owner)) return;
-  showNotice(`Saved ${chosen.length} events to ${fileName}.${note}`);
+  const saved = t('room.exportSaved', { count: chosen.length, filename: fileName });
+  showNotice(note ? `${saved} ${note}` : saved);
 }
 
 let activeReplay: ReplayUi | null = null;
@@ -560,7 +564,7 @@ function showMenu(options: { pending?: boolean } = {}): void {
 async function openSpace(spaceId: string): Promise<void> {
   const space = findSpace(spaceId);
   if (!space || !space.available || space.template !== 'room') {
-    showNotice('That space is not available. Back to the workspace.');
+    showNotice(t('workspace.spaceUnavailable'));
     if (window.location.hash !== '#/') window.location.hash = '#/';
     else showMenu();
     return;
@@ -816,7 +820,7 @@ async function openSpace(spaceId: string): Promise<void> {
         if (currentRoute) syncConnectionScope(currentRoute);
         startRoomFeed();
         header.roomDirBtn.hidden = document.body.classList.contains('figure-mode');
-        showNotice('3D view restored.');
+        showNotice(t('room.viewRestored'));
       };
       canvas.addEventListener('webglcontextlost', onContextLost);
       canvas.addEventListener('webglcontextrestored', onContextRestored);

@@ -11,9 +11,11 @@ import {
   roomConnectionCopy,
   roomEmptyEventsText,
   roomEventTypeLabel,
+  roomRiskStateLabel,
   roomSeverityLabel,
   roomStageLabel,
   roomT,
+  roomTopTypesLabel,
   type RoomMessageKey,
 } from './roomUiMessages';
 
@@ -425,12 +427,12 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
     } else if (risk) {
       if (risk.risk > 0) {
         body.appendChild(detailRow(roomT('hud.row.risk'), `${risk.risk.toFixed(1)} / 100`));
-        body.appendChild(detailRow(roomT('hud.row.state'), risk.state));
+        body.appendChild(detailRow(roomT('hud.row.state'), roomRiskStateLabel(risk.state)));
       } else {
         body.appendChild(detailRow(roomT('hud.row.risk'), roomT('hud.scorePending')));
       }
       body.appendChild(detailRow(roomT('hud.row.events24h'), String(risk.events_24h)));
-      body.appendChild(detailRow(roomT('hud.row.topTypes'), risk.top_types.join(', ') || MISSING));
+      body.appendChild(detailRow(roomT('hud.row.topTypes'), roomTopTypesLabel(risk.top_types)));
     } else {
       body.appendChild(detailRow(roomT('hud.noRiskData'), MISSING));
     }
@@ -488,12 +490,31 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
     });
     const kc = state.kill_chain;
     const stages = ['reconnaissance', 'initial_access', 'c2', 'exploitation', 'lateral_movement', 'impact'];
+    const progressOf = (raw: number | undefined): number =>
+      typeof raw === 'number' && Number.isFinite(raw) ? Math.min(1, Math.max(0, raw)) : 0;
     killEl.replaceChildren(
       ...stages.map((stage) => {
+        const progress = progressOf(kc[stage]);
+        const percent = Math.round(progress * 100);
         const item = document.createElement('span');
         item.className = 'hud-kill';
-        item.style.opacity = (kc[stage] ?? 0).toFixed(2);
-        item.textContent = roomStageLabel(stage);
+        item.setAttribute('role', 'meter');
+        item.setAttribute('aria-label', roomStageLabel(stage));
+        item.setAttribute('aria-valuemin', '0');
+        item.setAttribute('aria-valuemax', '100');
+        item.setAttribute('aria-valuenow', String(percent));
+        item.setAttribute('aria-valuetext', `${percent}%`);
+        const meter = document.createElement('span');
+        meter.className = 'hud-kill-meter';
+        meter.setAttribute('aria-hidden', 'true');
+        const fill = document.createElement('span');
+        fill.className = 'hud-kill-fill';
+        fill.style.width = `${progress * 100}%`;
+        meter.append(fill);
+        const label = document.createElement('span');
+        label.className = 'hud-kill-label';
+        label.textContent = roomStageLabel(stage);
+        item.append(meter, label);
         return item;
       }),
     );

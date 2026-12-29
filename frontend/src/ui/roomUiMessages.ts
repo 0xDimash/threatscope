@@ -8,7 +8,7 @@
  */
 import { formatNumber, getLocale, translate, type Locale, type MessageKey } from '../i18n';
 import type { Message, MessageParams, PluralCategory, PluralMessage } from '../i18n/types';
-import { textOrDash } from './assetInfo';
+import { MISSING, textOrDash } from './assetInfo';
 
 export const roomEn = {
   'hud.events': 'Events',
@@ -41,6 +41,10 @@ export const roomEn = {
   'hud.row.state': 'state',
   'hud.row.events24h': 'events 24h',
   'hud.row.topTypes': 'top types',
+  'hud.riskState.ok': 'ok',
+  'hud.riskState.elevated': 'elevated',
+  'hud.riskState.critical': 'critical',
+  'hud.riskState.compromised': 'compromised',
   'hud.threat': 'Threat: {level}',
   'hud.threatNone': 'Threat: —',
   'hud.noBackendState': 'No backend state',
@@ -242,7 +246,7 @@ const ru: Record<RoomMessageKey, Message> = {
   'hud.exportEventsAs': 'Экспортировать события в формате {format}',
   'hud.noMatchFilters': 'Нет событий, подходящих под эти фильтры серьёзности. Включите серьёзность снова, чтобы увидеть остальные.',
   'hud.showAllSeverities': 'Показать все уровни серьёзности',
-  'hud.shownTitle': '{visible} из {total} событий показано',
+  'hud.shownTitle': 'Показано событий: {visible} из {total}',
   'hud.selectedAsset': 'Выбранный актив',
   'hud.assetDetailsAria': 'Сведения об активе: {name}',
   'hud.closeAssetCard': 'Закрыть карточку актива',
@@ -267,6 +271,10 @@ const ru: Record<RoomMessageKey, Message> = {
   'hud.row.state': 'состояние',
   'hud.row.events24h': 'события за 24 ч',
   'hud.row.topTypes': 'частые типы',
+  'hud.riskState.ok': 'в норме',
+  'hud.riskState.elevated': 'повышенный',
+  'hud.riskState.critical': 'критический',
+  'hud.riskState.compromised': 'скомпрометирован',
   'hud.threat': 'Угроза: {level}',
   'hud.threatNone': 'Угроза: —',
   'hud.noBackendState': 'Нет состояния бэкенда',
@@ -327,7 +335,7 @@ const ru: Record<RoomMessageKey, Message> = {
   'replay.scrubAria': 'Перемотка повтора',
   'replay.noEventsLoaded': 'События не загружены',
   'replay.scrubValue': '{position} из {duration}, событие {index} из {total}',
-  'replay.progress': '{index} / {total} событий',
+  'replay.progress': 'Событие {index} из {total}',
   'replay.liveShowing': 'Показан прямой эфир',
   'replay.demoNote': 'Смоделированный сценарий · без реального трафика',
   'replay.loading': 'Загрузка событий…',
@@ -374,9 +382,9 @@ const ru: Record<RoomMessageKey, Message> = {
     many: '{count} событий по этапам цепочки атак',
     other: '{count} события по этапам цепочки атак',
   },
-  'timeline.emptyFiltered': 'В этом окне нет событий для {scope}.',
+  'timeline.emptyFiltered': 'В этом окне нет событий ({scope}).',
   'timeline.empty': 'В этом окне нет событий.',
-  'timeline.capped': 'Ограничение: показаны последние {shown} из {total} событий.',
+  'timeline.capped': 'Ограничение: показаны последние события ({shown} из {total}).',
   'timeline.windowCapped': {
     one: 'Окно ограничено: показано последнее {count} событие.',
     few: 'Окно ограничено: показаны последние {count} события.',
@@ -427,7 +435,7 @@ const ru: Record<RoomMessageKey, Message> = {
     many: '{matches} из {count} устройств',
     other: '{matches} из {count} устройств',
   },
-  'directory.limit': 'Показаны первые {shown} из {matches} подходящих устройств. Уточните поиск, чтобы сузить список.',
+  'directory.limit': 'Показаны первые {shown}. Всего подходящих: {matches}. Уточните поиск, чтобы сузить список.',
   'directory.emptyLayout': 'В этой компоновке комнаты нет размещённых устройств.',
   'directory.noMatch': 'Нет устройств по запросу «{query}».',
   'directory.showAll': 'Показать все устройства',
@@ -468,8 +476,8 @@ const ru: Record<RoomMessageKey, Message> = {
   'device.mentionSummary': 'Упоминаний этой модели: {total}. Версия не подтверждена, поэтому некоторые могут не подходить. Проверено {checked}.',
   'device.checkNvd': 'Проверить NVD сейчас',
   'device.checking': 'Проверка, до минуты…',
-  'device.showMostSevere': 'Показать {count} самых серьёзных',
-  'device.othersLessSevere': 'Остальные {count} менее серьёзны. Они всё равно учитываются, если событие использует одну из них.',
+  'device.showMostSevere': 'Показать самые серьёзные: {count}',
+  'device.othersLessSevere': 'Ещё менее серьёзные: {count}. Они всё равно учитываются, если событие использует одну из них.',
   'device.knownVulns': 'Известные уязвимости',
   'device.cveNote': 'Записи CVE берутся из NVD. Инвентарь устройств — демо-данные.',
 
@@ -507,6 +515,10 @@ const kk: Record<RoomMessageKey, Message> = {
   'hud.row.state': 'күй',
   'hud.row.events24h': '24 сағаттағы оқиғалар',
   'hud.row.topTypes': 'жиі түрлер',
+  'hud.riskState.ok': 'қалыпты',
+  'hud.riskState.elevated': 'жоғарылатылған',
+  'hud.riskState.critical': 'сыни',
+  'hud.riskState.compromised': 'бұзылған',
   'hud.threat': 'Қауіп: {level}',
   'hud.threatNone': 'Қауіп: —',
   'hud.noBackendState': 'Бэкенд күйі жоқ',
@@ -772,6 +784,26 @@ export function roomEventTypeLabel(type: unknown, locale: Locale = getLocale()):
   const raw = textOrDash(type);
   const key = EVENT_TYPE_KEYS[raw];
   return key ? roomT(key, undefined, locale) : raw;
+}
+
+const RISK_STATE_KEYS: Record<string, RoomMessageKey> = {
+  ok: 'hud.riskState.ok',
+  elevated: 'hud.riskState.elevated',
+  critical: 'hud.riskState.critical',
+  compromised: 'hud.riskState.compromised',
+};
+
+/** Known RiskState values are localized with risk-state semantics; unknown values stay raw. */
+export function roomRiskStateLabel(state: unknown, locale: Locale = getLocale()): string {
+  const raw = textOrDash(state);
+  const key = RISK_STATE_KEYS[raw];
+  return key ? roomT(key, undefined, locale) : raw;
+}
+
+/** Known event-type entries in risk top_types are localized; unknown entries stay raw. */
+export function roomTopTypesLabel(types: readonly unknown[] | null | undefined, locale: Locale = getLocale()): string {
+  const labels = (types ?? []).map((type) => roomEventTypeLabel(type, locale)).filter((label) => label && label !== MISSING);
+  return labels.length > 0 ? labels.join(', ') : MISSING;
 }
 
 export function roomStageLabel(stage: string, short = false, locale: Locale = getLocale()): string {

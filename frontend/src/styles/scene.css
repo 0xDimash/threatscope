@@ -76,7 +76,9 @@ body {
 .hud-banner-kill {
   margin-left: auto;
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px 8px;
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
@@ -89,9 +91,35 @@ body {
 }
 
 .hud-kill {
+  position: relative;
+  display: inline-block;
   font-size: 10px;
   letter-spacing: 0.06em;
   color: #ffffff;
+}
+
+.hud-kill-meter {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -3px;
+  height: 4px;
+  border: 1px solid currentColor;
+  background: transparent;
+}
+
+.hud-kill-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  background: currentColor;
+}
+
+/* The connection chip carries the stale-feed warning; stage labels stay at full contrast. */
+#hud .hud-banner[data-link='reconnecting'] .hud-banner-kill,
+#hud .hud-banner[data-link='offline'] .hud-banner-kill {
+  opacity: 1;
 }
 
 .hud-panel {

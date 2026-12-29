@@ -94,6 +94,14 @@ export const kk: Record<MessageKey, Message> = {
     'Бұл кеңістік серверде енді жоқ. Ол басқа жерде жойылған болуы мүмкін.',
   'workspace.deviceDetailsError': 'Құрылғы мәліметтері жүктелмеді.',
   'workspace.mapError': 'Желі картасы жүктелмеді.',
+  'workspace.roomDevicesError': 'Бөлме құрылғыларын жүктеу мүмкін болмады.',
+  'workspace.spaceUnavailable': 'Бұл кеңістік қолжетімсіз. Жұмыс кеңістігіне оралыңыз.',
+  'room.riskStale': '{status} Тәуекел бағалары ескірген болуы мүмкін.',
+  'room.exportEmpty': 'Экспорттайтын оқиғалар жоқ.',
+  'room.exportTruncated': { other: 'Тек ең жаңа {count} оқиға оқылды.' },
+  'room.exportOfflineNote': 'Серверге қосылу мүмкін болмады, сондықтан бұл тек экрандағы оқиғалар.',
+  'room.exportSaved': { other: '{count} оқиға {filename} файлына сақталды.' },
+  'room.viewRestored': '3D көрінісі қалпына келтірілді.',
 
   // ----- Settings -----
   'settings.title': 'Параметрлер',
