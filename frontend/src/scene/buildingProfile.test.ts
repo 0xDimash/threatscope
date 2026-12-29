@@ -38,7 +38,7 @@ function check(name: string, ok: boolean, detail = ''): void {
     overview.model === TOWER_MODEL &&
       overview.demoEvents === TOWER_DEMO_EVENTS &&
       overview.overviewStyle === 'tower' &&
-      TOWER_MODEL.floors.length === 10 &&
+      TOWER_MODEL.floors.length === 40 &&
       /fictional/i.test(TOWER_MODEL.note),
   );
   check('tower overview default starts on whole-building view', resolveInitialView(overview.model, overview.initialView).kind === 'building');
@@ -50,7 +50,7 @@ function check(name: string, ok: boolean, detail = ''): void {
     initial.kind === 'floor' && initial.floorId === TOWER_MODEL.floors[0].id && focused.model.floors[0].shortName === 'L0',
   );
   check('tower focused initial view remains deterministic', JSON.stringify(resolveInitialView(focused.model, focused.initialView)) === JSON.stringify(initial));
-  check('tower catalog has four frozen synthetic fixtures', overview.demoEvents.length === 4 && Object.isFrozen(overview.demoEvents) && overview.demoEvents.every((event) => Object.isFrozen(event) && event.source === 'demo' && event.id.startsWith('demo-building-tower-')));
+  check('tower catalog has six frozen synthetic fixtures', overview.demoEvents.length === 6 && Object.isFrozen(overview.demoEvents) && overview.demoEvents.every((event) => Object.isFrozen(event) && event.source === 'demo' && event.id.startsWith('demo-building-tower-')));
 }
 
 // Unknown/imported variants never select arbitrary data; the static Meridian profile is the fallback.

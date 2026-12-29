@@ -330,5 +330,68 @@ function syntheticTowerModel(floors = 10, width = 18, depth = 14, floorSpacing =
   check('keyboard zoom-out clamps at the model-scaled orbit limit', zoomRadius <= tallLimits.maxDistance + 1e-6);
 }
 
+// Real 40-floor Aster Tower: 160 m roof, overview fit at desktop/phone aspects, L0/L19/L39 floor fits.
+{
+  const tower = TOWER_MODEL;
+  const limits = { ...BUILDING_CAMERA_LIMITS, maxDistance: buildingCameraMaxDistance(tower) };
+  check(
+    '40-floor tower storey heights follow 4 m spacing up to the 160 m roof',
+    tower.floors.every((_, index) => Math.abs(towerStoreyHeight(tower, index) - 4) < 1e-9) &&
+      Math.abs(towerTopElevation(tower) - 160) < 1e-9,
+    `top=${towerTopElevation(tower)}`,
+  );
+  check(
+    '40-floor orbit bounds and clamp allow the top floor and reject extreme pan',
+    buildingOrbitBounds(tower, 'tower').maxY === 162 &&
+      clampOrbitTargetPoint(tower, [0, 158, 0], 'tower')[1] === 158 &&
+      clampOrbitTargetPoint(tower, [0, 1000, 0], 'tower')[1] === 162 &&
+      clampOrbitTargetPoint(tower, [1000, 0, 0], 'tower')[0] === buildingOrbitBounds(tower, 'tower').maxX,
+  );
+  check(
+    '40-floor camera zoom limit and far plane scale for the 160 m silhouette',
+    limits.maxDistance > 450 && Math.max(400, limits.maxDistance * 2) > 900,
+    `maxDistance=${limits.maxDistance.toFixed(1)}`,
+  );
+  const points = towerOverviewFitPoints(tower);
+  check(
+    '40-floor overview fit points span ground, roof silhouette and top caption',
+    points.length >= 49 && points.some((p) => p.y > 162) && points.some((p) => p.y < 0),
+  );
+  for (const aspect of [0.32, 0.36, 0.46, 0.75, 1440 / 900]) {
+    const pose = fitPoseToPoints(points, aspect, BUILDING_FOV, towerCameraDirection(aspect), buildingMargins(aspect), limits);
+    const radius = Math.hypot(pose.position[0] - pose.target[0], pose.position[1] - pose.target[1], pose.position[2] - pose.target[2]);
+    const camera = new PerspectiveCamera(BUILDING_FOV, aspect, 0.1, Math.max(400, limits.maxDistance * 2));
+    camera.position.set(...pose.position);
+    camera.lookAt(new Vector3(...pose.target));
+    camera.updateMatrixWorld();
+    camera.updateProjectionMatrix();
+    const margins = buildingMargins(aspect);
+    const allInside = points.every((pt) => {
+      const q = pt.clone().project(camera);
+      return Math.abs(q.x) <= margins.x + 1e-6 && Math.abs(q.y) <= margins.y + 1e-6 && q.z > -1 && q.z < 1;
+    });
+    check(`40-floor tower overview fits whole silhouette at aspect ${aspect.toFixed(2)}`, allInside && radius <= limits.maxDistance + 1e-6, `${radius.toFixed(1)} <= ${limits.maxDistance.toFixed(1)}`);
+  }
+  for (const level of [0, 19, 39]) {
+    const floor = tower.floors[level];
+    const box = buildingFloorFitBox(floor, tower);
+    for (const [aspect, label] of [[390 / 388, '390'], [1440 / 900, '1440']] as Array<[number, string]>) {
+      const pose = fitPose(box, aspect, BUILDING_FOV, floorCameraDirection(aspect), focusMargins(aspect), limits);
+      const camera = new PerspectiveCamera(BUILDING_FOV, aspect, 0.1, Math.max(400, limits.maxDistance * 2));
+      camera.position.set(...pose.position);
+      camera.lookAt(new Vector3(...pose.target));
+      camera.updateMatrixWorld();
+      camera.updateProjectionMatrix();
+      const margins = focusMargins(aspect);
+      const radius = Math.hypot(pose.position[0] - pose.target[0], pose.position[1] - pose.target[1], pose.position[2] - pose.target[2]);
+      const inside = boxCorners(box).every((corner) => {
+        const q = corner.clone().project(camera);
+        return Math.abs(q.x) <= margins.x + 1e-6 && Math.abs(q.y) <= margins.y + 1e-6 && q.z > -1 && q.z < 1;
+      });
+      check(`L${level} floor at ${label}: fits inside focus margins and camera limits`, inside && radius <= limits.maxDistance + 1e-6 && Math.abs(box.minY - (floor.elevation - tower.bounds.slabThickness - 0.02)) < 1e-6, `${radius.toFixed(1)}`);
+    }
+  }
+}
+
 if (failures > 0) throw new Error(`${failures} building camera test(s) failed`);
 console.log('all building camera checks passed');

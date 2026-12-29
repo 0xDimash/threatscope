@@ -1,7 +1,7 @@
 /**
  * Deterministic, fictional high-rise model for the ThreatScope building visualization.
  *
- * "Aster Tower" is a synthetic 10-floor office tower prototype, not a real building, not a real
+ * "Aster Tower" is a synthetic 40-floor office tower prototype, not a real building, not a real
  * floor plan, and not derived from any observed network. Every id is prefixed
  * `demo-building-tower-`. The model is pure data (no DOM, no Three.js) and conforms to the
  * shared BuildingModel shape used by the existing generic building renderer.
@@ -23,7 +23,7 @@ import {
 } from './buildingModel';
 
 export const TOWER_ID_PREFIX = 'demo-building-tower-';
-export const TOWER_FLOOR_COUNT = 10;
+export const TOWER_FLOOR_COUNT = 40;
 export const TOWER_WIDTH = 14;
 export const TOWER_DEPTH = 12;
 export const TOWER_FLOOR_SPACING = 4.0;
@@ -115,6 +115,118 @@ type RoomSpec = {
   kind: BuildingRoomKind;
   devices: DeviceSeed[];
 };
+
+type UpperDeviceKind = 'workstation' | 'display' | 'ap' | 'printer' | 'nas';
+
+type ProgramRoomSpec = {
+  name: string;
+  kind: BuildingRoomKind;
+  devices: UpperDeviceKind[];
+};
+
+type FloorProgram = {
+  theme: string;
+  rooms: Record<SlotKey, ProgramRoomSpec>;
+};
+
+const UPPER_DEVICE_LABEL: Record<UpperDeviceKind, string> = {
+  workstation: 'Workstation',
+  display: 'Display',
+  ap: 'AP',
+  printer: 'Printer',
+  nas: 'NAS',
+};
+
+const UPPER_DEVICE_SUFFIX: Record<UpperDeviceKind, string> = {
+  workstation: 'ws',
+  display: 'display',
+  ap: 'ap',
+  printer: 'printer',
+  nas: 'nas',
+};
+
+/** Safe wall-side spot for archive NAS appliances in generated upper-floor rooms. */
+const NAS_PLACEMENT: Partial<Record<SlotKey, { x: number; z: number }>> = {
+  se: { x: 4.8, z: -4.4 },
+  nw: { x: -1.6, z: 4.4 },
+  ne: { x: 4.8, z: 4.4 },
+};
+
+/** Rotating fictional office programmes for the upper tower; not a real tenant or floor plan. */
+const UPPER_FLOOR_PROGRAMS: readonly FloorProgram[] = [
+  {
+    theme: 'Design & Studio',
+    rooms: {
+      sw: { name: 'Design Studio', kind: 'workspace', devices: ['workstation', 'ap', 'display'] },
+      se: { name: 'Critique Room', kind: 'meeting', devices: ['display', 'ap'] },
+      nw: { name: 'Design Office', kind: 'office', devices: ['workstation', 'printer'] },
+      ne: { name: 'Studio Support', kind: 'support', devices: ['workstation'] },
+    },
+  },
+  {
+    theme: 'Engineering & Research',
+    rooms: {
+      sw: { name: 'Engineering Office', kind: 'office', devices: ['workstation', 'display'] },
+      se: { name: 'Lab Review Room', kind: 'meeting', devices: ['display', 'ap'] },
+      nw: { name: 'Research Office', kind: 'office', devices: ['workstation', 'ap'] },
+      ne: { name: 'Prototype Lab', kind: 'workspace', devices: ['workstation', 'printer'] },
+    },
+  },
+  {
+    theme: 'Operations & Planning',
+    rooms: {
+      sw: { name: 'Operations Office', kind: 'office', devices: ['workstation', 'display', 'ap'] },
+      se: { name: 'Planning Room', kind: 'meeting', devices: ['display'] },
+      nw: { name: 'Planning Office', kind: 'office', devices: ['workstation', 'printer'] },
+      ne: { name: 'Operations Support', kind: 'support', devices: ['workstation'] },
+    },
+  },
+  {
+    theme: 'Finance & Records',
+    rooms: {
+      sw: { name: 'Finance Office', kind: 'office', devices: ['workstation', 'printer'] },
+      se: { name: 'Boardroom', kind: 'meeting', devices: ['display', 'ap'] },
+      nw: { name: 'Records Store', kind: 'storage', devices: ['nas'] },
+      ne: { name: 'Finance Support', kind: 'support', devices: ['workstation'] },
+    },
+  },
+  {
+    theme: 'Client Projects',
+    rooms: {
+      sw: { name: 'Client Studio', kind: 'workspace', devices: ['workstation', 'ap'] },
+      se: { name: 'Client Room', kind: 'meeting', devices: ['display', 'ap'] },
+      nw: { name: 'Project Office', kind: 'office', devices: ['workstation', 'printer'] },
+      ne: { name: 'Project Desk', kind: 'support', devices: ['workstation'] },
+    },
+  },
+  {
+    theme: 'People & Workplace',
+    rooms: {
+      sw: { name: 'People Desk', kind: 'support', devices: ['workstation', 'printer'] },
+      se: { name: 'Interview Room', kind: 'meeting', devices: ['display', 'ap'] },
+      nw: { name: 'Workplace Office', kind: 'office', devices: ['workstation'] },
+      ne: { name: 'Team Studio', kind: 'workspace', devices: ['workstation', 'ap', 'display'] },
+    },
+  },
+  {
+    theme: 'Research & Data',
+    rooms: {
+      sw: { name: 'Research Lab', kind: 'office', devices: ['workstation', 'display'] },
+      se: { name: 'Seminar Room', kind: 'meeting', devices: ['display', 'ap'] },
+      nw: { name: 'Data Office', kind: 'office', devices: ['workstation', 'ap'] },
+      ne: { name: 'Data Archive', kind: 'storage', devices: ['nas'] },
+    },
+  },
+  {
+    theme: 'Product & Delivery',
+    rooms: {
+      sw: { name: 'Product Studio', kind: 'workspace', devices: ['workstation', 'ap', 'display'] },
+      se: { name: 'Delivery Room', kind: 'meeting', devices: ['display'] },
+      nw: { name: 'Product Office', kind: 'office', devices: ['workstation', 'printer'] },
+      ne: { name: 'Release Desk', kind: 'support', devices: ['workstation'] },
+    },
+  },
+];
 
 function id(suffix: string): string {
   return `${TOWER_ID_PREFIX}${suffix}`;
@@ -235,8 +347,34 @@ function makeFloor(level: number, shortName: string, name: string, specs: Record
   };
 }
 
+function makeProgramFloor(level: number, program: FloorProgram): BuildingFloor {
+  const specs = (Object.keys(program.rooms) as SlotKey[]).reduce<Record<SlotKey, RoomSpec>>((acc, slot) => {
+    const spec = program.rooms[slot];
+    const roomName = `L${level} ${spec.name}`;
+    acc[slot] = {
+      name: roomName,
+      kind: spec.kind,
+      devices: spec.devices.map((kind) => {
+        const suffix = `l${level}-${slot}-${UPPER_DEVICE_SUFFIX[kind]}`;
+        const label = UPPER_DEVICE_LABEL[kind];
+        const override = kind === 'nas' ? NAS_PLACEMENT[slot] : undefined;
+        return dev(
+          slot,
+          suffix,
+          `${roomName} ${label}`,
+          kind,
+          `Synthetic ${roomName} ${label.toLowerCase()}.`,
+          override,
+        );
+      }),
+    };
+    return acc;
+  }, {} as Record<SlotKey, RoomSpec>);
+  return makeFloor(level, `L${level}`, `L${level} · ${program.theme}`, specs);
+}
+
 function makeFloors(): BuildingFloor[] {
-  return [
+  const floors: BuildingFloor[] = [
     makeFloor(0, 'L0', 'L0 · Reception & Meeting', {
       sw: {
         name: 'L0 Reception',
@@ -555,6 +693,47 @@ function makeFloors(): BuildingFloor[] {
       },
     }),
   ];
+  for (let level = 10; level < TOWER_FLOOR_COUNT - 1; level += 1) {
+    floors.push(makeProgramFloor(level, UPPER_FLOOR_PROGRAMS[(level - 10) % UPPER_FLOOR_PROGRAMS.length]));
+  }
+  floors.push(
+    makeFloor(TOWER_FLOOR_COUNT - 1, `L${TOWER_FLOOR_COUNT - 1}`, 'L39 · Sky Commons & Leadership', {
+      sw: {
+        name: 'L39 Strategy Studio',
+        kind: 'workspace',
+        devices: [
+          dev('sw', 'l39-strategy-ws', 'L39 Strategy Studio Workstation', 'workstation', 'Synthetic strategy-studio workstation.'),
+          dev('sw', 'l39-strategy-display', 'L39 Strategy Studio Display', 'display', 'Synthetic wall display for the strategy studio.'),
+          dev('sw', 'l39-strategy-ap', 'L39 Strategy Studio AP', 'ap', 'Synthetic wireless access point for the strategy studio.'),
+        ],
+      },
+      se: {
+        name: 'L39 Sky Boardroom',
+        kind: 'meeting',
+        devices: [
+          dev('se', 'l39-boardroom-display', 'L39 Sky Boardroom Display', 'display', 'Synthetic wall display for the sky boardroom.'),
+          dev('se', 'l39-boardroom-ap', 'L39 Sky Boardroom AP', 'ap', 'Synthetic wireless access point for the sky boardroom.'),
+        ],
+      },
+      nw: {
+        name: 'L39 Leadership Office',
+        kind: 'office',
+        devices: [
+          dev('nw', 'l39-leadership-ws', 'L39 Leadership Workstation', 'workstation', 'Synthetic leadership-office workstation.'),
+          dev('nw', 'l39-leadership-printer', 'L39 Leadership Printer', 'printer', 'Synthetic leadership-office printer.'),
+        ],
+      },
+      ne: {
+        name: 'L39 Sky Lounge',
+        kind: 'support',
+        devices: [
+          dev('ne', 'l39-lounge-display', 'L39 Sky Lounge Display', 'display', 'Synthetic wall display for the sky lounge.'),
+          dev('ne', 'l39-lounge-ap', 'L39 Sky Lounge AP', 'ap', 'Synthetic wireless access point for the sky lounge.'),
+        ],
+      },
+    }),
+  );
+  return floors;
 }
 
 function deviceAnchorOf(floor: BuildingFloor, device: BuildingDevice): BuildingPoint {
@@ -640,11 +819,12 @@ function makeLinks(floors: readonly BuildingFloor[]): BuildingLink[] {
     }
   }
 
-  // Top-floor equipment links: router → core switch → L9 IDF, plus each device → L9 IDF above.
+  // L9 equipment-room hub links: router → core switch → L9 IDF. L9 is a mid-tower hub in the
+  // 40-floor stack; use its own elevation rather than the top floor's.
   const router = id('dev-l9-core-router');
   const coreSwitch = id('dev-l9-core-switch');
-  const top = floors[floors.length - 1];
-  const topElevation = top.elevation;
+  const equipmentFloor = entryById.get(router)?.floor ?? floors[floors.length - 1];
+  const topElevation = equipmentFloor.elevation;
   addLink(
     'l9-core-router-to-core-switch',
     'L9 Core Router → L9 Core Switch',
@@ -706,7 +886,7 @@ export function buildTowerModel(): BuildingModel {
     id: id('aster-tower'),
     name: 'Aster Tower',
     title: 'Aster Tower — Fictional High-Rise Demonstration',
-    note: 'Fictional 10-floor office tower and synthetic inventory for visualization. Not a real building, not a real site, and not an actual floor plan or network.',
+    note: 'Fictional 40-floor office tower and synthetic inventory for visualization. Not a real building, not a real site, and not an actual floor plan or network.',
     bounds: {
       width: TOWER_WIDTH,
       depth: TOWER_DEPTH,

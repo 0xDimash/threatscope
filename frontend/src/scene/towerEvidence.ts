@@ -37,7 +37,7 @@ const RAW_TOWER_DEMO_EVENTS: BuildingEvidenceEvent[] = [
     sourceDeviceId: dev('l9-file-server'),
     targetDeviceId: dev('idf-0'),
     summary:
-      'Simulated fixture: the top-floor file server is illustrated descending the service riser through every intermediate floor switch to the L0 riser switch. Illustrative path only — not observed telemetry and not proof of causation.',
+      'Simulated fixture: the L9 equipment-room file server is illustrated descending the service riser through every intermediate floor switch to the L0 riser switch. Illustrative path only — not observed telemetry and not proof of causation.',
     severity: 'high',
     route: {
       routeId: routeId('server-to-ground-riser'),
@@ -94,12 +94,51 @@ const RAW_TOWER_DEMO_EVENTS: BuildingEvidenceEvent[] = [
     sourceDeviceId: dev('l9-core-router'),
     targetDeviceId: dev('idf-9'),
     summary:
-      'Simulated fixture: the top-floor core router is illustrated along its equipment-room cable to the core switch and L9 riser switch. Illustrative path only — not observed telemetry and not proof of causation.',
+      'Simulated fixture: the L9 equipment-room core router is illustrated along its equipment-room cable to the core switch and L9 riser switch. Illustrative path only — not observed telemetry and not proof of causation.',
     severity: 'critical',
     route: {
       routeId: routeId('core-router-uplink'),
       linkIds: [link('l9-core-router-to-core-switch'), link('l9-core-switch-to-idf-9')],
       hopDeviceIds: [dev('l9-core-router'), dev('l9-core-switch'), dev('idf-9')],
+    },
+  },
+  {
+    id: eventId('l39-strategy-to-l19-riser'),
+    title: 'Synthetic demo · L39 strategy workstation to L19 riser switch',
+    source: 'demo',
+    sourceDeviceId: dev('l39-strategy-ws'),
+    targetDeviceId: dev('idf-19'),
+    summary:
+      'Simulated fixture: the L39 strategy-studio workstation is illustrated along its floor cable and twenty descending service-riser segments to the L19 riser switch. Illustrative path only — not observed telemetry and not proof of causation.',
+    severity: 'medium',
+    route: {
+      routeId: routeId('l39-strategy-to-l19-riser'),
+      linkIds: [
+        link('l39-strategy-ws-to-idf-39'),
+        ...Array.from({ length: 20 }, (_, index) => {
+          const level = 39 - index;
+          return link(`idf-${level}-to-idf-${level - 1}`);
+        }),
+      ],
+      hopDeviceIds: [
+        dev('l39-strategy-ws'),
+        ...Array.from({ length: 21 }, (_, index) => dev(`idf-${39 - index}`)),
+      ],
+    },
+  },
+  {
+    id: eventId('l19-lab-display-to-idf'),
+    title: 'Synthetic demo · L19 lab review display to riser switch',
+    source: 'demo',
+    sourceDeviceId: dev('l19-se-display'),
+    targetDeviceId: dev('idf-19'),
+    summary:
+      'Simulated fixture: the L19 lab review room display is illustrated along its single floor cable to the L19 riser switch. Illustrative path only — not observed telemetry and not proof of causation.',
+    severity: 'low',
+    route: {
+      routeId: routeId('l19-lab-display-to-idf'),
+      linkIds: [link('l19-se-display-to-idf-19')],
+      hopDeviceIds: [dev('l19-se-display'), dev('idf-19')],
     },
   },
 ];
