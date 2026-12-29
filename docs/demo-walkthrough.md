@@ -1,19 +1,20 @@
-# Diploma demo walkthrough — ThreatScope 3D (verified v0.13.0)
+# Diploma demo walkthrough — ThreatScope 3D (verified v0.18.0)
 
-A 5–8 minute, read-only walkthrough for a diploma audience using only the bundled synthetic
+A 6–9 minute, read-only walkthrough for a diploma audience using only the bundled synthetic
 fixtures and browser previews. It requires no **local backend setup**, local install, simulator,
-real log file or external AI service. Bundled Demo, Building, Logs and the AI guide render
+real log file or external AI service. Bundled Demo, City, Building, Logs and the AI guide render
 without a local setup; the hosted Room may issue normal read-only demo API/WebSocket requests,
-and no zero-network claim is made. Verified against public release **v0.13.0** — check
-**Settings → What's new** and `CHANGELOG.md` for newer releases.
+and no zero-network claim is made. Public demo walkthrough verified against **v0.18.0** — check
+the version, **Settings → What's new** and `CHANGELOG.md` for newer patches.
 
 ## Public entry points
 
 - Landing site: <https://threatscope.dpdns.org>
-- App: <https://app.threatscope.dpdns.org> — verified public release **v0.13.0** (check
-  **Settings → What's new** for newer releases)
+- App: <https://app.threatscope.dpdns.org> — public demo walkthrough verified against **v0.18.0**
+  (check the version and **Settings → What's new** for newer patches)
 - Routes:
   - Workspace: <https://app.threatscope.dpdns.org/#/>
+  - City: <https://app.threatscope.dpdns.org/#/city>
   - Recorded Room Demo: <https://app.threatscope.dpdns.org/?replay=demo#/space/room>
   - Demo paused at 0:40: <https://app.threatscope.dpdns.org/?replay=demo&at=40#/space/room>
   - Office building: <https://app.threatscope.dpdns.org/#/building>
@@ -29,27 +30,62 @@ synthetic fixtures, recorded replay or local previews as live telemetry or confi
 
 Open the app home and point out:
 
-- **Workspace**, the sidebar version **v0.13.0**, and **Settings → What's new** showing
-  **ThreatScope 3D v0.13.0**.
+- **Workspace**, the sidebar version **v0.18.0**, and **Settings → What's new** showing
+  **ThreatScope 3D v0.18.0** (check for newer patches).
 - The connection chip (`CONNECTED`, `CONNECTING`/`RECONNECTING`, or `OFFLINE · MOCK`) describes
   the feed link only, not whether events are real telemetry.
 - **Spaces** lists the built-in **Room** plus any custom spaces; leave custom-space edit and
   delete actions untouched.
-- **Tools** has **Building** (tag **Synthetic**), **Logs** (“Local log preview and redacted
-  counts”) and **AI** (“Guide to external skills and MCP setup”). **Data provenance** states the
-  Rooms / Building / Logs & AI boundaries.
+- Navigation includes **City** (fictional campus) alongside Rooms, Building, Logs, AI and
+  Settings. **Tools** lists **Building** (tag **Synthetic**), **Logs** (“Local log preview and
+  redacted counts”) and **AI** (“Guide to external skills and MCP setup”). **Data provenance**
+  states the Rooms / Building / Logs & AI boundaries.
+- **Settings → Language** offers **English, Русский and Қазақша**, saved only as a browser UI
+  preference. Workspace/navigation, City, Building, Room controls, map, replay, directory, Logs,
+  AI, Guide, room editor and connection messages are translated. Raw records, names, server
+  error text and changelog stay unchanged; switching language does not reset active work.
 - The optional **Guide** button opens the inline, non-modal **Guided investigation** panel. It
-  is closed by default and the guide itself makes no network, storage, telemetry or AI calls.
+  is closed by default, uses no app data and makes no network, storage, telemetry or AI calls.
   **Tab** reaches it, **Enter/Space** opens it, and **Escape** or the close button returns
-  focus.
+  focus. Inside are short replayable animated micro-demos for **Workspace, Building, City, Logs**
+  and **Replay**, loaded only when requested. They start **paused** on the first step — there is
+  **no autoplay** — with manual step controls, **Play/Pause** and **Restart**; with reduced
+  motion the step frames are static.
 
-**Say:** this is a student diploma prototype and public demo at verified release v0.13.0, not a
-production detection service. The app UI is English-only; the landing site has English, Russian
-and Kazakh pages.
+**Say:** this is a student diploma prototype and public demo, with the walkthrough verified
+against v0.18.0, not a production detection service. The browser UI is available in English,
+Russian and Kazakh (the landing site too, also English/Russian/Kazakh).
 
 Screenshot: [Workspace desktop](images/releases/0.6.1/workspace-desktop.png).
 
-## 2. Recorded Room Demo (`?replay=demo&at=40#/space/room`) — about 1.5 minutes
+## 2. City (`#/city`) — about 1 minute
+
+Open the City route. It reads **Northspar after hours**, **Fictional campus. Authored events are
+shown as logical links, not live routes.**, with the chip **Synthetic · not live telemetry** and
+metadata **08 buildings · 23 synthetic events · 20:00–05:30 window**. It is a standalone fictional
+campus with no backend, live feed or city data requests.
+
+- Set **Event category** to **Probe** and **Time window** to **02:00–05:30**. The map and
+  **Synthetic event ledger** show **2 of 23 synthetic events shown**; **Reset view** restores the
+  full ledger. On a phone these filters appear as two compact native selectors and the map
+  appears first.
+- Select **SIM-022** in the ledger. The arc from **02 Signal L02** to **08 Aster · 40F** shows
+  directional flow, and the inspector opens **Aster Tower** at **Jump to floor · L39 · Sky
+  Commons & Leadership** (the 40th floor, **L0–L39**).
+- Click **Open office model**. It opens the whole tower at `#/building`; no floor or event is
+  selected or transferred. The verified live test then chose **L39** manually through the
+  Building floor picker; the link does not deep-link a floor.
+- Press browser **Back**. City restores the chosen relationship, **Probe** / **02:00–05:30**
+  filter and **L39** floor from browser-session memory only.
+
+**Say:** Northspar's 8 buildings and 23 authored events are invented. Arcs are logical links, not
+live routes, physical paths or proof of cause; the map compresses Aster Tower's height. City
+state lives only in this browser session.
+
+Screenshot: [City → Aster L39](images/releases/0.18.0/city-to-aster-L39.png)
+(English UI, fictional synthetic model).
+
+## 3. Recorded Room Demo (`?replay=demo&at=40#/space/room`) — about 1.5 minutes
 
 Open the paused deep link so the moment is repeatable. Point out:
 
@@ -102,24 +138,26 @@ backend setup.
 Screenshot: [Room devices mobile](images/releases/0.13.0/room-device-directory-mobile.png)
 (wholly fictional local Custom Synthetic Room fixture, English UI).
 
-## 3. Synthetic office building (`#/building`) — about 1.75 minutes
+## 4. Synthetic office building (`#/building`) — about 1.5 minutes
 
 Open the office route. The header reads **Synthetic demo / Office building / Simulated fixtures ·
 not live telemetry**, with the chip **Synthetic · not live telemetry**. The page is a standalone
 local synthetic model — never the API event stream or loaded real topology — and states that no
 backend, workspace or live feed is connected.
 
-- **Aster Tower** is the default fictional model: **10 floors, 60 rooms, 67 devices, 66 modeled
-  cable links** and four synthetic fixture events. The **Synthetic model** selector also offers
-  **Meridian House · 3 floors** (62 devices, its own four fixtures). Both models are fictional;
-  neither uses real facility plans, real inventory or telemetry.
+- **Aster Tower** is the default fictional model: **40 floors (L0–L39), 240 rooms, 316 devices,
+  315 modeled links** and six explicitly synthetic fixture events. The **Synthetic model**
+  selector also offers **Meridian House · 3 floors** (62 devices, its own four fixtures,
+  unchanged). Both models are fictional; neither uses real facility plans, real inventory or
+  telemetry.
 - Use the **3D / Floor plan** switch. Both views share the same fictional model, selection and
   explicit synthetic evidence fixture. If WebGL is unavailable or the 3D view fails, the floor
   plan opens without WebGL and shows a notice; a failed 3D download can offer **Retry 3D view**.
-- The elevator-style floor bar offers **Overview**, previous/next floor and direct floor choices;
-  the **View** tree switches whole building → floor → room. Building search covers floors, rooms
-  and devices with type/floor filters and keyboard result selection. Clicking a floor, room or
-  device fills **Selected target**.
+- Above the scene, a single native floor selector jumps directly to any floor; **Overview,
+  previous/next floor** controls stay beside it. To show the top floor, choose **L39 · Sky
+  Commons & Leadership** (40th floor, **L0–L39**). The **View** tree switches whole building →
+  floor → room. Building search covers floors, rooms and devices with type/floor filters and
+  keyboard result selection. Clicking a floor, room or device fills **Selected target**.
 - Under **Synthetic events**, select one explicit fixture to highlight its illustrative modeled
   cable route; **Clear evidence** removes it. Paths are fictional modeled topology, not observed
   telemetry or proof of cause.
@@ -137,11 +175,13 @@ plan, depicted/logical segments are modeled rather than real observed telemetry,
 proof of causation. Imported logs remain separate and do not establish physical incident
 movement.
 
-Screenshots: [Aster Tower overview](images/releases/0.7.0/aster-tower-overview.png) ·
+Screenshots (historical release captures unless noted): [Aster Tower overview](images/releases/0.7.0/aster-tower-overview.png) ·
 [2D floor mobile](images/releases/0.10.0/aster-2d-floor-mobile.png) ·
-[Synthetic floor SVG preview](images/releases/0.11.0/synthetic-aster-floor-preview.png).
+[Synthetic floor SVG preview](images/releases/0.11.0/synthetic-aster-floor-preview.png) ·
+[Aster L39 3D](images/releases/0.16.0/aster-L39-3d.png) ·
+[Aster L39 floor plan mobile](images/releases/0.16.0/aster-L39-floor-plan-mobile.png).
 
-## 4. Local Logs (`#/logs`) — about 1.5 minutes
+## 5. Local Logs (`#/logs`) — about 1.5 minutes
 
 Open the Logs route. The header reads **Logs / Log import / Local preview · nothing sent**, with
 the chip **Local tool · no live feed**.
@@ -171,7 +211,7 @@ risk scoring.
 
 Screenshot: [Redacted synthetic summary](images/releases/0.6.0/redacted-synthetic-summary.png).
 
-## 5. AI workspace and synthetic figures (`#/ai`, then Room Settings) — about 1.5 minutes
+## 6. AI workspace and synthetic figures (`#/ai`, then Room Settings) — about 1.5 minutes
 
 Open the AI workspace. The header reads **AI / AI workspace / External skills & MCP setup
 guide**, with the chip **Local tool · no live feed** and status **Not connected in this browser
@@ -216,17 +256,18 @@ Building **floor SVG** are standalone synthetic fixture exports.
 
 Screenshot: [Synthetic timeline preview](images/releases/0.9.0/synthetic-timeline-preview.png).
 
-## 6. Close and known limits — about 1 minute
+## 7. Close and known limits — about 1 minute
 
-- **Status:** verified public release **v0.13.0** (check **Settings → What's new** and
-  `CHANGELOG.md` for newer releases); diploma prototype, not production. No claim of production
-  auth hardening, real telemetry or universal detection. The v0.12.1 fixes cover route-scoped
-  Room dialog cleanup, stale response/export ownership, Building renderer intent and keyboard map
-  focus.
-- **Provenance:** Room Demo is a recorded synthetic fixture; Building is a standalone local
-  synthetic Aster Tower / Meridian House model with explicit fixtures, never the API event stream
-  or real topology; Logs is a local browser preview; AI is a local setup guide. None is live
-  evidence, and no synthetic or model-based route proves cause.
+- **Status:** public demo walkthrough verified against **v0.18.0** (check the version,
+  **Settings → What's new** and `CHANGELOG.md` for newer patches); diploma prototype, not
+  production. No claim of production auth hardening, real telemetry or universal detection. The
+  v0.12.1 fixes cover route-scoped Room dialog cleanup, stale response/export ownership, Building
+  renderer intent and keyboard map focus.
+- **Provenance:** Room Demo is a recorded synthetic fixture; City is a standalone fictional
+  Northspar campus with authored synthetic events and logical links only; Building is a standalone
+  local synthetic Aster Tower / Meridian House model with explicit fixtures, never the API event
+  stream or real topology; Logs is a local browser preview; AI is a local setup guide. None is
+  live evidence, and no synthetic or model-based route proves cause.
 - **Backend:** Live/History, saved-space writes, device/CVE changes and ingest require a
   configured backend connection. The public hosted app uses its demo backend (this walkthrough
   stays read-only); local developer checks should use a separate synthetic loopback backend,
@@ -236,15 +277,17 @@ Screenshot: [Synthetic timeline preview](images/releases/0.9.0/synthetic-timelin
 - **Assessment:** do not fabricate an assessment. Analysis uses built-in rules by default;
   optional backend AI analysis is off in this setup and external client policies are separate.
   Missing data is shown as missing/pending, never invented.
-- **Limits:** the browser UI is English-only; the landing site is English/Russian/Kazakh. No
-  real logs, credentials, real attack execution instructions or weapon details are needed for
-  this demo.
+- **Limits:** the browser UI offers English, Russian and Kazakh (raw records, names, server error
+  text and changelog stay unchanged); the landing site is English/Russian/Kazakh. No real logs,
+  credentials, real attack execution instructions or weapon details are needed for this demo.
 
 ## Keyboard quick reference
 
 | Context | Keys / controls |
 |---|---|
-| Workspace / Guide | **Tab** to **Guide**, **Enter/Space** opens, **Escape** or close returns focus |
+| Workspace / Guide | **Tab** to **Guide**, **Enter/Space** opens, **Escape** or close returns focus; micro-demos start paused with **Play/Pause**, **Restart** and manual steps |
+| Settings | **Language** native selector: English / Русский / Қазақша; switching keeps active work |
+| City | Native filter selectors (**Event category**, **Time window**); **SIM-022** in ledger; **Open office model**; **Reset view**; browser **Back** restores session state |
 | Room HUD | **H** hides panels; **H** again or **Show panels · H** restores focus |
 | Events | Header collapse; focus separator with **←/→** (16 px steps) / **Home**; double-click resets |
 | Replay | Native buttons and range input; play/pause, speed, scrub |
@@ -260,12 +303,15 @@ Screenshot: [Synthetic timeline preview](images/releases/0.9.0/synthetic-timelin
 
 These are existing release captures from synthetic data. Older release numbers are historical
 captures, not pixel-for-pixel current UI; the 0.13.0 Room devices capture uses a wholly fictional
-local Custom Synthetic Room fixture with English UI.
+local Custom Synthetic Room fixture with English UI. The 0.18.0 City and 0.16.0 Aster L39
+captures are synthetic-release captures with English UI.
 
 | Topic | Screenshot |
 |---|---|
 | Workspace | [Desktop](images/releases/0.6.1/workspace-desktop.png) · [Mobile](images/releases/0.6.1/workspace-mobile.png) |
+| City to Aster L39 | [Desktop](images/releases/0.18.0/city-to-aster-L39.png) |
 | Aster Tower | [Overview](images/releases/0.7.0/aster-tower-overview.png) · [Mobile](images/releases/0.9.0/aster-tower-mobile-refined.png) |
+| Aster L39 | [3D](images/releases/0.16.0/aster-L39-3d.png) · [Floor plan mobile](images/releases/0.16.0/aster-L39-floor-plan-mobile.png) |
 | Room devices | [Mobile](images/releases/0.13.0/room-device-directory-mobile.png) |
 | Floor plan and search | [2D floor mobile](images/releases/0.10.0/aster-2d-floor-mobile.png) · [Network search mobile](images/releases/0.10.0/synthetic-network-search-mobile.png) |
 | Synthetic floor export | [SVG preview](images/releases/0.11.0/synthetic-aster-floor-preview.png) |

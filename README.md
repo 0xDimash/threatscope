@@ -6,35 +6,61 @@
 [App](https://app.threatscope.dpdns.org) ·
 [Recorded Room Demo](https://app.threatscope.dpdns.org/?replay=demo#/space/room)
 
-**Verified public release: v0.13.0** (check the app sidebar and **Settings → What's new**, plus
-[`CHANGELOG.md`](CHANGELOG.md), for the newest app version).
+**Verified public release: v0.18.0** — public demo walkthrough verified against v0.18.0;
+check the app sidebar, **Settings → What's new**, version and [`CHANGELOG.md`](CHANGELOG.md)
+for newer patches.
 
 ThreatScope 3D is a student diploma prototype and public demo, not a production detection
-service. It combines a browser workspace, a recorded synthetic Room replay, a fictional synthetic
-office building, local browser-only log review, and a local setup guide for the repository's
-MCP server and skills. The FastAPI backend, SQLite store, parsers, risk engine and network map
-support configured backends. The hosted app connects to a demo backend for Room modes and may
-issue normal read-only demo API/WebSocket requests; **Live/History** and write actions require a
-configured backend connection. The public walkthrough is read-only, and local developer work
-uses a separate synthetic loopback backend. Bundled Demo, Building, Logs and the AI guide can
-render without a local backend setup. No real telemetry, production auth hardening, universal
-detection or zero-network claim is made.
+service. It combines a browser workspace, a fictional City campus, a recorded synthetic Room
+replay, a fictional synthetic office building, local browser-only log review, and a local setup
+guide for the repository's MCP server and skills. The FastAPI backend, SQLite store, parsers,
+risk engine and network map support configured backends. The hosted app connects to a demo
+backend for Room modes and may issue normal read-only demo API/WebSocket requests;
+**Live/History** and write actions require a configured backend connection. The public
+walkthrough is read-only, and local developer work uses a separate synthetic loopback backend.
+Bundled Demo, City, Building, Logs and the AI guide can render without a local backend setup.
+No real telemetry, production auth hardening, universal detection or zero-network claim is
+made.
 
 ## Public routes
 
 | Address | Page | What it is |
 |---|---|---|
 | <https://app.threatscope.dpdns.org/#/> | Workspace | Saved spaces, backend status, optional **Guide**, tool cards, Settings |
+| <https://app.threatscope.dpdns.org/#/city> | City | Fictional **Northspar** campus (8 buildings, 23 authored synthetic events), filters, logical links and building inspector |
 | <https://app.threatscope.dpdns.org/?replay=demo#/space/room> | Recorded Room Demo | Bundled synthetic replay, HUD, timeline, asset card, placed-device directory, network map; hosted Room may use read-only demo API/WS |
 | <https://app.threatscope.dpdns.org/?replay=demo&at=40#/space/room> | Recorded Room Demo (paused) | Opens paused at the relative offset of 40 s (`&at=<seconds>`) |
 | <https://app.threatscope.dpdns.org/#/building> | Office building | Fictional **Aster Tower** (default) or **Meridian House**, 3D and Floor plan views |
 | <https://app.threatscope.dpdns.org/#/logs> | Logs | Local browser-memory preview of supported log files and the synthetic sample |
 | <https://app.threatscope.dpdns.org/#/ai> | AI workspace | Read-only setup guide for the local stdio MCP server and skills |
 
-A 5–8 minute read-only diploma walkthrough, verified for v0.13.0, with v0.13.0 UI labels,
-keyboard options and warnings is in [`docs/demo-walkthrough.md`](docs/demo-walkthrough.md).
+A 6–9 minute read-only diploma walkthrough, public demo walkthrough verified against v0.18.0,
+with v0.18.0 UI labels, keyboard options and warnings, is in
+[`docs/demo-walkthrough.md`](docs/demo-walkthrough.md). Check the version or `CHANGELOG.md` for
+newer patches.
 
-## What the app includes (verified v0.13.0)
+## What the app includes (verified v0.18.0)
+
+### City workspace (`#/city`)
+
+**Northspar after hours** is a standalone fictional campus of **8 buildings and 23 authored
+synthetic events** in a synthetic evening window (20:00–05:30). It loads only when opened and
+makes no city data requests or live feed calls. **Event category** and **Time window** filters
+reduce the map and the **Synthetic event ledger**; on narrow screens the filters become two
+compact native selectors and the map appears first. Arcs show authored logical links, not live
+routes, physical paths or proof of cause.
+
+Selecting **SIM-022** with category **Probe** and time window **02:00–05:30** links Signal L02
+to **Aster Tower L39** (40th floor, L0–L39). The inspector shows the destination building, its
+floor groups and a **Jump to floor** selector; the City's **Open office model** link opens the
+whole tower at `#/building` and transfers no floor or event. City keeps the selected
+relationship, filter and floor in browser-session memory, so leaving and returning (or browser
+**Back**) restores them in this session only.
+
+Screenshots: [City to Aster L39](docs/images/releases/0.18.0/city-to-aster-L39.png) ·
+[Aster L39 3D](docs/images/releases/0.16.0/aster-L39-3d.png) ·
+[Aster L39 floor plan mobile](docs/images/releases/0.16.0/aster-L39-floor-plan-mobile.png)
+(fictional synthetic models, English UI).
 
 ### Recorded Room Demo
 
@@ -77,10 +103,10 @@ selection; see [`CHANGELOG.md`](CHANGELOG.md) for the full list.
 The **Building** route is explicitly tagged **Synthetic · not live telemetry**. It is a
 standalone local synthetic model in the browser — never the API event stream or loaded real
 topology — and makes no backend or live-feed calls. The default fictional model is **Aster
-Tower**: **10 floors, 60 rooms, 67 devices, 66 modeled cable links** and four synthetic fixture
-events. The original fictional **Meridian House** (3 floors, 62 devices, four fixtures) remains
-selectable as the **Synthetic model** alternative. Both are invented; no real facility plans,
-real inventory or telemetry are used.
+Tower**: **40 floors (L0–L39), 240 rooms, 316 devices, 315 modeled links** and six explicitly
+synthetic fixture events. The original fictional **Meridian House** (3 floors, 62 devices, four
+fixtures) remains selectable as the **Synthetic model** alternative. Both are invented; no real
+facility plans, real inventory or telemetry are used.
 
 The **3D / Floor plan** switch shows the same fictional model, selection and explicit synthetic
 evidence fixture in both views. If WebGL is unavailable or the 3D view fails, the floor plan
@@ -96,6 +122,19 @@ over those links — illustrative, not observed — and “reachable” does not
 Building, highlighted fixture routes are explicit fictional modeled cable paths; neither view
 is real observed telemetry or proof of causation. Imported logs remain separate and do not
 establish physical incident movement.
+
+### Settings, languages and Guide
+
+**Settings → Language** offers **English, Русский and Қазақша**, saved as a browser UI
+preference. Translations cover workspace and navigation, City, Building, Room controls, network
+map, replay controls, device directory, Logs, AI, Guide, the room editor and connection messages.
+Raw records, room/device names, server error text and release notes stay in their original
+wording; switching language does not reset active work. The optional **Guide** (opened from
+Workspace) includes short replayable animated micro-demos for Workspace, Building, City, Logs and
+Replay. They start paused on the first step with no autoplay, offer manual stepping,
+Play/Pause and Restart, respect reduced motion with static step frames, load only on request and
+involve no app data, AI calls, uploads or storage. Older detailed help remains in closed
+disclosures.
 
 ### Local Logs (`#/logs`)
 
@@ -262,7 +301,7 @@ npm test
 npm run build
 ```
 
-These routes render without a local backend setup: `#/building`, `#/logs`, `#/ai` and
+These routes render without a local backend setup: `#/city`, `#/building`, `#/logs`, `#/ai` and
 `?replay=demo#/space/room`. Room Live/History and saved-space/device writes require a configured
 backend connection; for local development use the separate synthetic loopback backend below.
 The public hosted demo needs no simulator.
@@ -405,14 +444,15 @@ teammates may merge their own PRs once the checks are green.
 
 ## Status and boundaries
 
-- **Verified public release:** **v0.13.0**, with shipped features listed in
-  [`CHANGELOG.md`](CHANGELOG.md); check the app sidebar, **Settings → What's new** and the
-  changelog for the newest app version, since later releases may be merged.
+- **Verified public release:** **v0.18.0** — public demo walkthrough verified against v0.18.0;
+  check the app sidebar, **Settings → What's new**, version and [`CHANGELOG.md`](CHANGELOG.md)
+  for newer patches, as later patches may be merged.
 - **Student prototype:** the public app is a diploma demo, not a production service. No
   production auth-hardening, real-telemetry or universal-detection claims are made.
 - **Provenance:** recorded Room Demo, Building fixtures, local Logs previews and the AI guide are
   not live evidence, not confirmed detections and not proof of cause. The API has no per-event
   synthetic/real flag, so do not present a live feed row as proof of real telemetry.
-- **Platform:** browser UI is English-only; the landing site has English, Russian and Kazakh
-  pages. The backend defaults to loopback CORS origins and local SQLite; optional backend AI
-  analysis is off by default and falls back to built-in rules.
+- **Platform:** the browser UI offers English, Russian and Kazakh (raw records, names, server
+  error text and changelog stay unchanged); the landing site also has English, Russian and
+  Kazakh pages. The backend defaults to loopback CORS origins and local SQLite; optional backend
+  AI analysis is off by default and falls back to built-in rules.
