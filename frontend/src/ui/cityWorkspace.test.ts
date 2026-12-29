@@ -260,17 +260,19 @@ equal('Aster top-floor group follows the probe + dawn filter', [buildingEventCou
 equal('Aster group counts are zero when no visible event touches it', asterGroupEventCounts(policyVisible), { ground: 0, 'cycle-1': 0, 'cycle-2': 0, 'cycle-3': 0, 'cycle-4': 0, top: 0 });
 
 // ---- bounded module-memory state -------------------------------------------
+const validCamera = { zoom: 2, centerX: 620, centerY: 220 } as const;
 const validJourney = {
   category: 'probe' as const,
   windowId: 'dawn' as const,
   selectedBuildingId: 'aster' as const,
   activeEventId: 'SIM-022',
   asterFloor: 'L39',
+  camera: validCamera,
 };
 equal('a valid selected-incident journey restores exactly', sanitizeCityMemory(validJourney), validJourney);
 check('the journey is non-default and therefore rememberable', !isDefaultCityMemory(validJourney));
-equal('building + floor state without an active event restores exactly', sanitizeCityMemory({ category: 'transfer', windowId: 'all', selectedBuildingId: 'aster', activeEventId: null, asterFloor: 'L28' }), { category: 'transfer', windowId: 'all', selectedBuildingId: 'aster', activeEventId: null, asterFloor: 'L28' });
-equal('a valid non-Aster incident restores exactly', sanitizeCityMemory({ category: 'transfer', windowId: 'late', selectedBuildingId: 'transit', activeEventId: 'SIM-012', asterFloor: 'L12' }), { category: 'transfer', windowId: 'late', selectedBuildingId: 'transit', activeEventId: 'SIM-012', asterFloor: 'L12' });
+equal('building + floor state without an active event restores exactly', sanitizeCityMemory({ category: 'transfer', windowId: 'all', selectedBuildingId: 'aster', activeEventId: null, asterFloor: 'L28', camera: validCamera }), { category: 'transfer', windowId: 'all', selectedBuildingId: 'aster', activeEventId: null, asterFloor: 'L28', camera: validCamera });
+equal('a valid non-Aster incident restores exactly', sanitizeCityMemory({ category: 'transfer', windowId: 'late', selectedBuildingId: 'transit', activeEventId: 'SIM-012', asterFloor: 'L12', camera: null }), { category: 'transfer', windowId: 'late', selectedBuildingId: 'transit', activeEventId: 'SIM-012', asterFloor: 'L12', camera: null });
 equal('empty or wrong-shaped memory falls back to defaults', [sanitizeCityMemory(undefined), sanitizeCityMemory(null), sanitizeCityMemory('bad'), sanitizeCityMemory([])], [CITY_DEFAULT_MEMORY, CITY_DEFAULT_MEMORY, CITY_DEFAULT_MEMORY, CITY_DEFAULT_MEMORY]);
 equal('invalid fields reset individually', sanitizeCityMemory({ category: 'bogus', windowId: 'noon', selectedBuildingId: 'mall', activeEventId: 'SIM-999', asterFloor: 'L99' }), CITY_DEFAULT_MEMORY);
 equal('legacy L01-L40 floor values are rejected in favour of L0', [sanitizeCityMemory({ ...CITY_DEFAULT_MEMORY, asterFloor: 'L01' }).asterFloor, sanitizeCityMemory({ ...CITY_DEFAULT_MEMORY, asterFloor: 'L40' }).asterFloor, sanitizeCityMemory({ ...CITY_DEFAULT_MEMORY, asterFloor: 'L39' }).asterFloor], ['L0', 'L0', 'L39']);
@@ -279,7 +281,20 @@ equal('an event hidden by the restored category filter is dropped', [sanitizeCit
 equal('an event hidden by the restored time window is dropped', [sanitizeCityMemory({ ...validJourney, windowId: 'evening' }).activeEventId, sanitizeCityMemory({ ...validJourney, windowId: 'evening' }).selectedBuildingId], [null, 'aster']);
 equal('an active event without a selected destination is dropped', sanitizeCityMemory({ ...validJourney, selectedBuildingId: null }).activeEventId, null);
 equal('unknown active event ids are dropped without losing valid filters or floor', sanitizeCityMemory({ ...validJourney, activeEventId: 'SIM-999' }), { ...validJourney, activeEventId: null });
-check('default memory is recognised and every meaningful field breaks default', isDefaultCityMemory(CITY_DEFAULT_MEMORY) && !isDefaultCityMemory({ ...CITY_DEFAULT_MEMORY, category: 'probe' }) && !isDefaultCityMemory({ ...CITY_DEFAULT_MEMORY, windowId: 'dawn' }) && !isDefaultCityMemory({ ...CITY_DEFAULT_MEMORY, selectedBuildingId: 'aster' }) && !isDefaultCityMemory({ ...CITY_DEFAULT_MEMORY, activeEventId: 'SIM-022' }) && !isDefaultCityMemory({ ...CITY_DEFAULT_MEMORY, asterFloor: 'L39' }));
+equal('remembered camera survives alongside the journey and invalid cameras fall back to fit', [
+  sanitizeCityMemory({ ...validJourney, camera: { zoom: 2.5, centerX: 700, centerY: 190 } }).camera,
+  sanitizeCityMemory({ ...validJourney, camera: { zoom: 1, centerX: 500, centerY: 290 } }).camera,
+  sanitizeCityMemory({ ...validJourney, camera: { zoom: 99, centerX: 9999, centerY: -50 } }).camera,
+  sanitizeCityMemory({ ...validJourney, camera: { zoom: 'bad', centerX: 500, centerY: 290 } }).camera,
+  sanitizeCityMemory({ category: 'all', windowId: 'all', selectedBuildingId: 'aster', activeEventId: null, asterFloor: 'L0' }).camera,
+], [
+  { zoom: 2.5, centerX: 700, centerY: 190 },
+  null,
+  { zoom: 2.5, centerX: 800, centerY: 116 },
+  null,
+  null,
+]);
+check('default memory is recognised and every meaningful field breaks default', isDefaultCityMemory(CITY_DEFAULT_MEMORY) && !isDefaultCityMemory({ ...CITY_DEFAULT_MEMORY, category: 'probe' }) && !isDefaultCityMemory({ ...CITY_DEFAULT_MEMORY, windowId: 'dawn' }) && !isDefaultCityMemory({ ...CITY_DEFAULT_MEMORY, selectedBuildingId: 'aster' }) && !isDefaultCityMemory({ ...CITY_DEFAULT_MEMORY, activeEventId: 'SIM-022' }) && !isDefaultCityMemory({ ...CITY_DEFAULT_MEMORY, asterFloor: 'L39' }) && !isDefaultCityMemory({ ...CITY_DEFAULT_MEMORY, camera: validCamera }) && isDefaultCityMemory({ ...CITY_DEFAULT_MEMORY, camera: null }));
 
 // ---- scene geometry stays inside both authored viewBoxes --------------------
 function inBox(point: { x: number; y: number }, box: { x: number; y: number; width: number; height: number }): boolean {
@@ -361,6 +376,12 @@ check('every stylesheet rule is scoped under the module prefix', (() => {
   const selectors = [...stripped.matchAll(/([^{}]+)\{/g)].map((match) => match[1].trim()).filter(Boolean);
   return selectors.length > 30 && selectors.every((selector) => selector.split(',').every((part) => part.trim().startsWith('.city-')));
 })());
+check('zoom controls, pan controls and map hint are wired from localized names', /cityT\('city\.zoomGroupAria'\)/.test(workspaceSource) && /cityT\('city\.zoomInAria'\)/.test(workspaceSource) && /cityT\('city\.zoomOutAria'\)/.test(workspaceSource) && /cityT\('city\.fitAria'\)/.test(workspaceSource) && /cityT\('city\.panGroupAria'\)/.test(workspaceSource) && /cityT\('city\.panUpAria'\)/.test(workspaceSource) && /cityT\('city\.panDownAria'\)/.test(workspaceSource) && /cityT\('city\.panLeftAria'\)/.test(workspaceSource) && /cityT\('city\.panRightAria'\)/.test(workspaceSource) && /cityT\('city\.mapHint'\)/.test(workspaceSource) && /'city\.fitShort'/.test(workspaceSource));
+check('map controls meet the 44px touch target and pan stays hidden at fit', /\.city-map-btn\s*\{[^}]*min-width:\s*44px;[^}]*min-height:\s*44px/.test(cssSource) && /\.city-pan-tools\[hidden\]\s*\{[^}]*display:\s*none/.test(cssSource) && /panTools\.hidden = fit/.test(workspaceSource));
+check('camera drives the single viewBox used by both SVG geometry and HTML labels', /const vb = cityCameraViewBox\(baseViewBox\(\), camera\);/.test(workspaceSource) && /map\.setAttribute\('viewBox', `\$\{vb\.x\} \$\{vb\.y\} \$\{vb\.width\} \$\{vb\.height\}`\)/.test(workspaceSource) && /label\.style\.left = `\$\{\(\(building\.label\.x - vb\.x\) \/ vb\.width\) \* 100\}%`/.test(workspaceSource) && /label\.style\.top = `\$\{\(\(building\.label\.y - vb\.y\) \/ vb\.height\) \* 100\}%`/.test(workspaceSource));
+check('fit keeps filters, selection and Aster floor; camera is part of the bounded memory snapshot', /function currentMemory\(\): CityMemoryState \{[\s\S]*?asterFloor: asterSelectedFloor,[\s\S]*?camera,/.test(workspaceSource) && /function fitMap\(\): void \{\s*if \(applyCamera\(null\)\)/.test(workspaceSource) && /asterSelectedFloor = 'L0';[\s\S]*?camera = null;[\s\S]*?rememberedCity\.delete\(host\);/.test(workspaceSource));
+check('zoom does not hijack wheel, pinch or touch page scrolling', !/addEventListener\(\s*'wheel'|gesturestart|gesturechange|touchstart|touchmove|touch-action:\s*none|user-scalable/.test(workspaceSource) && !/touch-action:\s*none/.test(cssSource) && /event\.pointerType === 'touch'/.test(workspaceSource) && /event\.target\.closest\('\.city-bld'\)/.test(workspaceSource));
+check('map is deliberately focusable and arrows pan only when the map itself is focused and zoomed', /role: 'group',\s*tabindex: 0/.test(workspaceSource) && /if \(event\.target !== map \|\| !camera\) return;/.test(workspaceSource) && /group\.addEventListener\(\s*'focus',\s*\(\) => \{\s*if \(!buildingPointerDown\) revealBuilding\(building\.id\);/.test(workspaceSource) && /if \(!camera\) return;\s*const box = buildingBoxes\.get\(id\);/.test(workspaceSource));
 
 // ---- measured contrast for scene marks and labels ---------------------------
 function luminance(hex: string): number {

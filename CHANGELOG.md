@@ -39,6 +39,16 @@ commits after merge, not retroactively assigned.
 
 ---
 
+## 0.21.0 — 2026-12-29
+
+**Explore City with a bounded map camera**
+
+### Added
+
+- **City zoom, pan and Fit.** Explore the fictional campus at up to 2.5× with accessible 44px controls, keyboard arrows when the map is focused, mouse/pen background drag and explicit touch pan buttons. Fit restores the full map without changing the event filters, selection or Aster floor. Returning from the selected floor also restores the in-memory map camera. Ordinary page scrolling and browser zoom remain available.
+
+---
+
 ## 0.20.1 — 2026-12-29
 
 **Preserve open Workspace help during loading**

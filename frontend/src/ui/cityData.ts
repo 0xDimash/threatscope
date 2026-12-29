@@ -7,6 +7,10 @@
  * describe logical relationships in that synthetic record, never observed traffic, real places,
  * network topology, ingress details or operational techniques.
  */
+import {
+  sanitizeCityCamera,
+  type CityCameraState,
+} from './cityCamera';
 
 export type CityCategoryId = 'probe' | 'access' | 'transfer' | 'disruption' | 'policy';
 export type CityBuildingId = 'archive' | 'signal' | 'relay' | 'grid' | 'clinic' | 'transit' | 'permit' | 'aster';
@@ -491,6 +495,7 @@ export interface CityMemoryState {
   selectedBuildingId: CityBuildingId | null;
   activeEventId: string | null;
   asterFloor: string;
+  camera: CityCameraState | null;
 }
 
 export const CITY_DEFAULT_MEMORY: Readonly<CityMemoryState> = {
@@ -499,6 +504,7 @@ export const CITY_DEFAULT_MEMORY: Readonly<CityMemoryState> = {
   selectedBuildingId: null,
   activeEventId: null,
   asterFloor: 'L0',
+  camera: null,
 };
 
 function hasOwn(record: object, key: string): boolean {
@@ -541,7 +547,9 @@ export function sanitizeCityMemory(raw: unknown): CityMemoryState {
     }
   }
 
-  return { category, windowId, selectedBuildingId, activeEventId, asterFloor };
+  const camera = sanitizeCityCamera(data.camera, CITY_VIEWBOX);
+
+  return { category, windowId, selectedBuildingId, activeEventId, asterFloor, camera };
 }
 
 export function isDefaultCityMemory(state: CityMemoryState): boolean {
@@ -550,6 +558,7 @@ export function isDefaultCityMemory(state: CityMemoryState): boolean {
     state.windowId === CITY_DEFAULT_MEMORY.windowId &&
     state.selectedBuildingId === CITY_DEFAULT_MEMORY.selectedBuildingId &&
     state.activeEventId === CITY_DEFAULT_MEMORY.activeEventId &&
-    state.asterFloor === CITY_DEFAULT_MEMORY.asterFloor
+    state.asterFloor === CITY_DEFAULT_MEMORY.asterFloor &&
+    state.camera === null
   );
 }

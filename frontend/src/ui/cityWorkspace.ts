@@ -17,6 +17,22 @@
 import './cityWorkspace.css';
 import { getLocale, subscribeLocale } from '../i18n';
 import {
+  CITY_CAMERA_DRAG_SLOP_PX,
+  CITY_CAMERA_MAX_ZOOM,
+  CITY_CAMERA_PAN_FRACTION,
+  CITY_CAMERA_ZOOM_STEP,
+  cityCameraPointsBox,
+  cityCameraViewBox,
+  isCityCameraFit,
+  panCityCamera,
+  revealCityCamera,
+  sameCityCamera,
+  zoomCityCamera,
+  type CityCameraBox,
+  type CityCameraPoint,
+  type CityCameraState,
+} from './cityCamera';
+import {
   cityAllCategoriesLabel,
   cityBuildingKind,
   cityBuildingSummary,
@@ -69,9 +85,9 @@ const SHORT_LANDSCAPE_QUERY =
   '(max-width: 1080px) and (max-height: 500px) and (orientation: landscape)';
 let instanceCount = 0;
 /**
- * Bounded route memory: at most one small, validated snapshot per host element. It stays in
- * module memory only, is never written to browser storage or sent over the network, and is gone
- * on a browser reload.
+ * Bounded route memory: at most one small, validated snapshot per host element (filters,
+ * selection, Aster floor and optional map camera). It stays in module memory only, is never
+ * written to browser storage or sent over the network, and is gone on a browser reload.
  */
 const rememberedCity = new WeakMap<HTMLElement, CityMemoryState>();
 
@@ -107,6 +123,14 @@ type InspectorFocus =
   | { kind: 'overview-building'; id: CityBuildingId }
   | null;
 type SelectionSource = 'map' | 'list' | 'back';
+interface MapDrag {
+  pointerId: number;
+  startX: number;
+  startY: number;
+  startCamera: CityCameraState;
+  rect: { width: number; height: number };
+  moved: boolean;
+}
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -130,6 +154,18 @@ function svgEl<K extends keyof SVGElementTagNameMap>(
   }
   if (text !== undefined) node.textContent = text;
   return node;
+}
+
+function mapToolButton(action: string, text: string, label: string): HTMLButtonElement {
+  const button = el('button', 'city-map-btn');
+  button.type = 'button';
+  button.dataset.cameraAction = action;
+  button.setAttribute('aria-label', label);
+  button.title = label;
+  const glyph = el('span', 'city-map-btn-glyph', text);
+  glyph.setAttribute('aria-hidden', 'true');
+  button.append(glyph);
+  return button;
 }
 
 function pad2(value: number): string {
@@ -379,7 +415,7 @@ function drawRoofDetails(parent: Element, building: CityBuilding): void {
   }
 }
 
-function drawBuilding(g: SVGGElement, building: CityBuilding): void {
+function drawBuilding(g: SVGGElement, building: CityBuilding): CityCameraBox {
   const { gx, gy } = building;
   const base = cityIso(gx, gy, 0);
   const extent = (building.width + building.depth) / 2;
@@ -455,6 +491,7 @@ function drawBuilding(g: SVGGElement, building: CityBuilding): void {
       rx: 8,
     }),
   );
+  return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
 }
 
 function glyphShape(category: CityCategory): SVGGElement {
@@ -532,6 +569,7 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
   let activeEventId: string | null = restored.activeEventId;
   let hotEventId: string | null = null;
   let asterSelectedFloor = restored.asterFloor;
+  let camera: CityCameraState | null = restored.camera;
   let visibleIds = new Set<string>(CITY_EVENTS.map((event) => event.id));
   const visibleBuildingCounts = new Map<CityBuildingId, number>(
     CITY_BUILDINGS.map((building) => [building.id, buildingEventCount(building.id, CITY_EVENTS)]),
@@ -574,6 +612,7 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
       selectedBuildingId,
       activeEventId,
       asterFloor: asterSelectedFloor,
+      camera,
     };
   }
 
@@ -598,6 +637,10 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
   const titleId = `city-ws-${instance}-title`;
   const categoryLabelId = `city-ws-${instance}-category-label`;
   const windowLabelId = `city-ws-${instance}-window-label`;
+  const mapHintId = `city-ws-${instance}-map-hint`;
+  let drag: MapDrag | null = null;
+  let buildingPointerDown = false;
+  const buildingBoxes = new Map<CityBuildingId, CityCameraBox>();
   root.setAttribute('aria-labelledby', titleId);
 
   const shell = el('div', 'city-shell');
@@ -759,7 +802,9 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
     viewBox: `${CITY_VIEWBOX.x} ${CITY_VIEWBOX.y} ${CITY_VIEWBOX.width} ${CITY_VIEWBOX.height}`,
     preserveAspectRatio: 'xMidYMid meet',
     role: 'group',
+    tabindex: 0,
     'aria-label': cityT('city.mapAria', { buildings: totalBuildings }),
+    'aria-describedby': mapHintId,
   });
 
   const defs = svgEl('defs');
@@ -804,6 +849,10 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
 
   const buildingsLayer = svgEl('g', { class: 'city-buildings' });
   map.append(buildingsLayer);
+  // Pointer focus must not pan before the click lands; keyboard/programmatic focus still reveals.
+  buildingsLayer.addEventListener('pointerdown', () => { buildingPointerDown = true; }, { capture: true, signal });
+  window.addEventListener('pointerup', () => { buildingPointerDown = false; }, { signal });
+  window.addEventListener('pointercancel', () => { buildingPointerDown = false; }, { signal });
   const drawOrder = [...CITY_BUILDINGS].sort((a, b) => a.gx + a.gy - (b.gx + b.gy));
 
   function handleBuildingKey(event: KeyboardEvent, building: CityBuilding): void {
@@ -839,9 +888,16 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
       'aria-pressed': 'false',
       'data-building-id': building.id,
     });
-    drawBuilding(group, building);
+    buildingBoxes.set(building.id, drawBuilding(group, building));
     group.addEventListener('click', () => selectBuilding(building.id, 'map'), { signal });
     group.addEventListener('keydown', (event) => handleBuildingKey(event, building), { signal });
+    group.addEventListener(
+      'focus',
+      () => {
+        if (!buildingPointerDown) revealBuilding(building.id);
+      },
+      { signal },
+    );
     buildingsLayer.append(group);
     buildingEls.set(building.id, group);
   }
@@ -921,8 +977,37 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
   resetButton.addEventListener('click', () => resetView(), { signal });
   const stageStatusWrap = el('div', 'city-stage-status-wrap');
   stageStatusWrap.append(stageStatus, resetButton);
+
+  const zoomTools = el('div', 'city-zoom-tools');
+  zoomTools.setAttribute('role', 'group');
+  zoomTools.setAttribute('aria-label', cityT('city.zoomGroupAria'));
+  const zoomOutButton = mapToolButton('zoom-out', '−', cityT('city.zoomOutAria'));
+  const zoomInButton = mapToolButton('zoom-in', '+', cityT('city.zoomInAria'));
+  const fitButton = mapToolButton('fit', cityT('city.fitShort'), cityT('city.fitAria'));
+  zoomOutButton.addEventListener('click', () => stepZoom(-1), { signal });
+  zoomInButton.addEventListener('click', () => stepZoom(1), { signal });
+  fitButton.addEventListener('click', () => fitMap(), { signal });
+  zoomTools.append(zoomOutButton, zoomInButton, fitButton);
+
+  const panTools = el('div', 'city-pan-tools');
+  panTools.setAttribute('role', 'group');
+  panTools.setAttribute('aria-label', cityT('city.panGroupAria'));
+  panTools.hidden = true;
+  const panLeftButton = mapToolButton('pan-left', '←', cityT('city.panLeftAria'));
+  const panUpButton = mapToolButton('pan-up', '↑', cityT('city.panUpAria'));
+  const panDownButton = mapToolButton('pan-down', '↓', cityT('city.panDownAria'));
+  const panRightButton = mapToolButton('pan-right', '→', cityT('city.panRightAria'));
+  panLeftButton.addEventListener('click', () => panBy(-CITY_CAMERA_PAN_FRACTION, 0), { signal });
+  panUpButton.addEventListener('click', () => panBy(0, -CITY_CAMERA_PAN_FRACTION), { signal });
+  panDownButton.addEventListener('click', () => panBy(0, CITY_CAMERA_PAN_FRACTION), { signal });
+  panRightButton.addEventListener('click', () => panBy(CITY_CAMERA_PAN_FRACTION, 0), { signal });
+  panTools.append(panLeftButton, panUpButton, panDownButton, panRightButton);
+
+  const mapTools = el('div', 'city-map-tools');
+  mapTools.append(zoomTools, panTools);
+
   const stageHint = el('p', 'city-stage-hint', cityT('city.stageHint'));
-  stageMeta.append(stageStatusWrap, stageHint);
+  stageMeta.append(stageStatusWrap, mapTools, stageHint);
 
   const legend = el('div', 'city-legend');
   legend.setAttribute('role', 'group');
@@ -972,12 +1057,14 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
   rail.append(inspector, ledger);
   main.append(mapCol, rail);
 
+  const mapHint = el('p', 'city-visually-hidden', cityT('city.mapHint'));
+  mapHint.id = mapHintId;
   const announcer = el('p', 'city-visually-hidden');
   announcer.setAttribute('role', 'status');
   announcer.setAttribute('aria-live', 'polite');
   announcer.setAttribute('aria-atomic', 'true');
 
-  shell.append(header, controls, main, announcer);
+  shell.append(header, controls, main, mapHint, announcer);
   root.append(shell);
   host.replaceChildren(root);
 
@@ -986,9 +1073,12 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
     announcer.textContent = message;
   }
 
+  function baseViewBox(): CityCameraBox {
+    return window.matchMedia(COMPACT_QUERY).matches ? CITY_COMPACT_VIEWBOX : CITY_VIEWBOX;
+  }
+
   function applyViewBox(): void {
-    const compact = window.matchMedia(COMPACT_QUERY).matches;
-    const vb = compact ? CITY_COMPACT_VIEWBOX : CITY_VIEWBOX;
+    const vb = cityCameraViewBox(baseViewBox(), camera);
     map.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.width} ${vb.height}`);
     for (const building of CITY_BUILDINGS) {
       const label = labelEls.get(building.id);
@@ -996,6 +1086,78 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
       label.style.left = `${((building.label.x - vb.x) / vb.width) * 100}%`;
       label.style.top = `${((building.label.y - vb.y) / vb.height) * 100}%`;
     }
+    updateCameraControls();
+  }
+
+  function updateCameraControls(): void {
+    const fit = isCityCameraFit(camera);
+    const zoom = fit || !camera ? 1 : camera.zoom;
+    zoomOutButton.disabled = fit;
+    fitButton.disabled = fit;
+    zoomInButton.disabled = zoom >= CITY_CAMERA_MAX_ZOOM - 1e-6;
+    panTools.hidden = fit;
+    stage.classList.toggle('is-zoomed', !fit);
+    updateResetControl();
+  }
+
+  function selectedCameraAnchor(): CityCameraPoint | null {
+    if (activeEventId) {
+      const event = eventsById.get(activeEventId);
+      if (event) {
+        const from = cityAnchor(event.sourceId);
+        const to = cityAnchor(event.targetId);
+        return { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
+      }
+    }
+    if (selectedBuildingId) return cityAnchor(selectedBuildingId);
+    return null;
+  }
+
+  function applyCamera(next: CityCameraState | null): boolean {
+    if (sameCityCamera(camera, next)) return false;
+    camera = next;
+    applyViewBox();
+    return true;
+  }
+
+  function stepZoom(direction: 1 | -1): void {
+    const currentZoom = isCityCameraFit(camera) || !camera ? 1 : camera.zoom;
+    const next = zoomCityCamera(
+      baseViewBox(),
+      camera,
+      currentZoom + direction * CITY_CAMERA_ZOOM_STEP,
+      selectedCameraAnchor(),
+    );
+    if (!applyCamera(next)) return;
+    if (next) announce(cityT('city.announce.zoom', { percent: Math.round(next.zoom * 100) }));
+    else announce(cityT('city.announce.fit'));
+  }
+
+  function fitMap(): void {
+    if (applyCamera(null)) announce(cityT('city.announce.fit'));
+  }
+
+  function panBy(dxFraction: number, dyFraction: number): void {
+    if (!camera) return;
+    applyCamera(panCityCamera(baseViewBox(), camera, dxFraction, dyFraction));
+  }
+
+  function revealBox(target: CityCameraBox, margin: number): void {
+    if (!camera) return;
+    applyCamera(revealCityCamera(baseViewBox(), camera, target, margin));
+  }
+
+  function revealBuilding(id: CityBuildingId): void {
+    if (!camera) return;
+    const box = buildingBoxes.get(id);
+    if (box) revealBox(box, 22);
+  }
+
+  function revealEvent(event: CityEvent): void {
+    if (!camera) return;
+    const from = cityAnchor(event.sourceId);
+    const to = cityAnchor(event.targetId);
+    revealBox(cityCameraPointsBox([from, to], 42), 22);
   }
 
   function updateBuildingAria(building: CityBuilding): void {
@@ -1398,8 +1560,10 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
     activeEventId = null;
     hotEventId = null;
     asterSelectedFloor = 'L0';
+    camera = null;
     rememberedCity.delete(host);
     applyFilters(false);
+    applyViewBox();
     const nativeFilters =
       window.matchMedia(COMPACT_QUERY).matches ||
       window.matchMedia(SHORT_LANDSCAPE_QUERY).matches;
@@ -1438,6 +1602,7 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
     const visible = currentVisible();
     renderInspector(visible, source === 'list' ? { kind: 'detail-back' } : null);
     applyEmphasis();
+    revealBuilding(id);
     const building = CITY_BUILDINGS_BY_ID[id];
     const count = visibleBuildingCounts.get(id) ?? 0;
     announce(
@@ -1462,6 +1627,7 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
     if (event.targetId === 'aster') asterSelectedFloor = event.targetFloor;
     renderInspector(currentVisible());
     applyEmphasis();
+    revealEvent(event);
     const source = CITY_BUILDINGS_BY_ID[event.sourceId];
     const target = CITY_BUILDINGS_BY_ID[event.targetId];
     announce(
@@ -1527,6 +1693,92 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
     (event) => {
       const row = eventRowFromTarget(event.target);
       if (row && hotEventId === row.dataset.eventId) setHotEvent(null);
+    },
+    { signal },
+  );
+
+  map.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.target !== map || !camera) return;
+      let dx = 0;
+      let dy = 0;
+      if (event.key === 'ArrowLeft') dx = -CITY_CAMERA_PAN_FRACTION;
+      else if (event.key === 'ArrowRight') dx = CITY_CAMERA_PAN_FRACTION;
+      else if (event.key === 'ArrowUp') dy = -CITY_CAMERA_PAN_FRACTION;
+      else if (event.key === 'ArrowDown') dy = CITY_CAMERA_PAN_FRACTION;
+      else return;
+      event.preventDefault();
+      panBy(dx, dy);
+    },
+    { signal },
+  );
+
+  // Mouse/pen drag pans only on zoomed background; touch keeps native page scrolling and uses
+  // the explicit pan buttons instead, so vertical swipes on the map never get trapped.
+  map.addEventListener(
+    'pointerdown',
+    (event) => {
+      if (event.button !== 0 || event.pointerType === 'touch' || event.isPrimary === false) return;
+      if (!(event.target instanceof Element) || event.target.closest('.city-bld')) return;
+      const rect = map.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      map.focus({ preventScroll: true });
+      if (!camera) return;
+      drag = {
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        startCamera: camera,
+        rect: { width: rect.width, height: rect.height },
+        moved: false,
+      };
+      try {
+        map.setPointerCapture(event.pointerId);
+      } catch {
+        /* pointer ended before capture */
+      }
+    },
+    { signal },
+  );
+  map.addEventListener(
+    'pointermove',
+    (event) => {
+      if (!drag || event.pointerId !== drag.pointerId) return;
+      const dx = event.clientX - drag.startX;
+      const dy = event.clientY - drag.startY;
+      if (!drag.moved) {
+        if (Math.hypot(dx, dy) < CITY_CAMERA_DRAG_SLOP_PX) return;
+        drag.moved = true;
+        stage.classList.add('is-dragging');
+      }
+      if (!camera) return;
+      applyCamera(
+        panCityCamera(
+          baseViewBox(),
+          drag.startCamera,
+          -dx / drag.rect.width,
+          -dy / drag.rect.height,
+        ),
+      );
+    },
+    { signal },
+  );
+  const endDrag = (event: PointerEvent): void => {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    const id = drag.pointerId;
+    drag = null;
+    stage.classList.remove('is-dragging');
+    if (map.hasPointerCapture(id)) map.releasePointerCapture(id);
+  };
+  map.addEventListener('pointerup', endDrag, { signal });
+  map.addEventListener('pointercancel', endDrag, { signal });
+  map.addEventListener(
+    'lostpointercapture',
+    (event) => {
+      if (!drag || event.pointerId !== drag.pointerId) return;
+      drag = null;
+      stage.classList.remove('is-dragging');
     },
     { signal },
   );
