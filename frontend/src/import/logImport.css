@@ -842,6 +842,15 @@ body .ts-import .ts-import-badge.is-synthetic {
   font-size: 11px;
 }
 
+.ts-import-shared {
+  margin: 0;
+  padding: 0 2px;
+  color: var(--tsi-muted);
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
 /* ---------- record table ---------- */
 
 .ts-import-tablewrap {
@@ -1153,8 +1162,28 @@ body .ts-import .ts-import-badge.is-synthetic {
     font-size: 13px;
   }
 
+  .ts-import-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+  }
+
   .ts-import-filter {
-    flex-basis: 100%;
+    min-width: 0;
+  }
+
+  .ts-import-filter .ts-import-select {
+    min-width: 0;
+    font-size: 12px;
+  }
+
+  .ts-import-filter-meta,
+  .ts-import-clear {
+    grid-column: 1 / -1;
+  }
+
+  .ts-import-clear {
+    justify-self: start;
   }
 
   .ts-import-breakdown {

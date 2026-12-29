@@ -5,8 +5,8 @@ export {};
  * Run from `frontend/`: npm test -- logImportPolish
  */
 import type { ImportedRecord } from './types';
-import { countByLinkStatus, countBySeverity, countByType } from './logImport';
-import { logEn } from './logUiMessages';
+import { countByLinkStatus, countBySeverity, countByType, sharedRowContext } from './logImport';
+import { logEn, logRu } from './logUiMessages';
 import { translate } from '../i18n';
 
 type Fs = {
@@ -77,6 +77,42 @@ check(
   countBySeverity([]).length === 0 && countByType([]).length === 0 && countByLinkStatus([]).length === 0,
 );
 
+const contractType = 'Contract event type · source-reported';
+const contractSeverity = 'Contract severity · source-reported';
+const uniform = [
+  record({ row: 1, type: 'port_scan', severity: 'low', typeBasis: contractType, severityBasis: contractSeverity, dst: { status: 'unmapped', reason: 'no-match' } }),
+  record({ row: 2, type: 'c2_beacon', severity: 'high', typeBasis: contractType, severityBasis: contractSeverity, dst: { status: 'unmapped', reason: 'no-match' } }),
+];
+const shared = sharedRowContext(uniform, 'en');
+check(
+  'uniform basis copy is shared once in the same order and wording',
+  shared.typeBasis === logEn['log.typeBasisContract'] &&
+    shared.severityBasis === logEn['log.sevBasisContract'] &&
+    shared.assetDetail === logEn['log.noExactMatch'],
+);
+const sharedRu = sharedRowContext(uniform, 'ru');
+check(
+  'shared basis copy localizes in RU with identical semantics',
+  sharedRu.typeBasis === logRu['log.typeBasisContract'] &&
+    sharedRu.severityBasis === logRu['log.sevBasisContract'] &&
+    sharedRu.assetDetail === logRu['log.noExactMatch'],
+);
+const mixed = [
+  record({ row: 1, type: 'port_scan', severity: 'low', typeBasis: contractType, severityBasis: contractSeverity }),
+  record({ row: 2, type: 'other', severity: 'low', typeBasis: 'Unlisted event type — shown as Other', severityBasis: contractSeverity }),
+  record({ row: 3, type: 'port_scan', severity: 'low', typeBasis: contractType, severityBasis: contractSeverity, dst: { status: 'unmapped', reason: 'not-stated' } }),
+];
+const mixedShared = sharedRowContext(mixed, 'en');
+check(
+  'mixed rows keep per-row exceptions instead of sharing copy',
+  mixedShared.typeBasis === null && mixedShared.assetDetail === null && mixedShared.severityBasis === logEn['log.sevBasisContract'],
+);
+const matchedShared = sharedRowContext(
+  [record({ row: 1, type: 'port_scan', severity: 'low', typeBasis: contractType, severityBasis: contractSeverity, src: { status: 'matched', assetId: 'a1', name: 'Portal', bases: ['ip'] } })],
+  'en',
+);
+check('matched rows never get an unmapped shared note', matchedShared.assetDetail === null);
+
 const logTs = read('src/import/logImport.ts');
 const logMessagesTs = read('src/import/logUiMessages.ts');
 const logCss = read('src/import/logImport.css');
@@ -120,6 +156,12 @@ check(
   'export privacy copy is preserved',
   logEn['log.exportCopy'].includes('Counts cover all unique imported records, regardless of current filters or page.') &&
     logEn['log.exportCopy'].includes('It contains no raw records, hosts, IPs, asset names, filenames, paths or times.'),
+);
+check(
+  'shared row context is rendered once from the shown records',
+  logTs.includes('sharedRowContext(filtered, locale)') &&
+    logTs.includes("translateLog(locale, 'log.sharedContext', { items: sharedItems.join(' · ') })") &&
+    logTs.includes('recordRow(record, locale, shared)'),
 );
 check(
   'breakdown is derived from unique records, not fabricated',
