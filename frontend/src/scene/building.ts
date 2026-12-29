@@ -557,13 +557,17 @@ export function createBuildingSceneWithProfile(
   const pickMaterial = new MeshBasicMaterial({ visible: false });
   const roomPlates: Mesh[] = [];
 
+  interface RoomMeta {
+    room: BuildingRoom;
+    floor: BuildingFloor;
+    labelAnchor: Vector3;
+    frontLabelAnchor: Vector3;
+  }
   interface RoomVisual {
     room: BuildingRoom;
     floor: BuildingFloor;
     floorMat: MeshStandardMaterial;
     devicesMat: MeshStandardMaterial;
-    labelAnchor: Vector3;
-    frontLabelAnchor: Vector3;
   }
   interface FloorVisual {
     floor: BuildingFloor;
@@ -573,6 +577,10 @@ export function createBuildingSceneWithProfile(
     wallMat: MeshStandardMaterial;
     wallTrimMat: MeshStandardMaterial;
     rooms: Map<string, RoomVisual>;
+    ownedGeometries: BufferGeometry[];
+    ownedMaterials: Array<Material & { color: Color }>;
+    plates: Mesh[];
+    deviceIds: string[];
   }
   interface DeviceVisual {
     device: BuildingDevice;
@@ -581,18 +589,35 @@ export function createBuildingSceneWithProfile(
     anchor: Vector3;
     center: Vector3;
     size: Vector3;
-    pick: Mesh;
+    pick: Mesh | null;
   }
 
   const floorVisuals = new Map<string, FloorVisual>();
   const roomVisuals = new Map<string, RoomVisual>();
+  const roomMeta = new Map<string, RoomMeta>();
   const deviceVisuals = new Map<string, DeviceVisual>();
   const devicePickByRoom = new Map<string, Mesh[]>();
   const devicePickByFloor = new Map<string, Mesh[]>();
   const roomLinks = new Map<string, Set<string>>();
+  const floorDetailOrder: string[] = [];
+  // Only the focused floor(s) get detailed geometry; the tower overview builds none.
+  const MAX_DETAILED_FLOORS = 3;
+  let staticLinksRoomId: string | null = null;
 
+  let totalDevices = 0;
   for (const floor of model.floors) {
     for (const room of floor.rooms) {
+      const r = room.bounds;
+      roomMeta.set(room.id, {
+        room,
+        floor,
+        labelAnchor: new Vector3(r.x, floor.elevation + model.bounds.wallHeight + 0.82, r.z),
+        frontLabelAnchor: new Vector3(
+          r.x,
+          floor.elevation + model.bounds.wallHeight + 0.24,
+          r.z + r.depth / 2 - 0.35,
+        ),
+      });
       const ids = new Set<string>();
       const deviceIds = new Set(room.devices.map((d) => d.id));
       for (const link of model.links) {
@@ -601,91 +626,7 @@ export function createBuildingSceneWithProfile(
         ids.add(link.id);
       }
       roomLinks.set(room.id, ids);
-    }
-  }
-
-  const riserMat = themedMaterial(
-    new MeshStandardMaterial({ color: 0x506b84, roughness: 0.78, metalness: 0.2, transparent: true, opacity: 0.7 }),
-    0xa9a398,
-  );
-  const riserX = model.riser.x + model.riser.width / 2 - 0.6;
-
-  let totalDevices = 0;
-  for (const floor of model.floors) {
-    const group = new Group();
-    group.name = floor.id;
-    group.position.y = floor.elevation;
-    scene.add(group);
-
-    const slabMat = themedMaterial(
-      new MeshStandardMaterial({ color: 0x212d3a, roughness: 0.94, metalness: 0.05, transparent: true }),
-      0xe4e1da,
-    );
-    const slabEdgeMat = themedMaterial(
-      new LineBasicMaterial({ color: 0x62798f, transparent: true, opacity: 0.8 }),
-      0x8d877c,
-    );
-    const wallMat = themedMaterial(
-      new MeshStandardMaterial({ color: 0x62798f, roughness: 0.9, metalness: 0.04, transparent: true }),
-      0xb8b2a5,
-    );
-    const wallTrimMat = themedMaterial(
-      new MeshStandardMaterial({ color: 0x8fa5ba, roughness: 0.85, metalness: 0.06, transparent: true }),
-      0x938c80,
-    );
-
-    const b = floor.bounds;
-    addUnitBox(group, slabMat, b.width, model.bounds.slabThickness, b.depth, b.x, -model.bounds.slabThickness / 2, b.z);
-    const slabEdges = new LineSegments(unitEdges, slabEdgeMat);
-    slabEdges.scale.set(b.width, model.bounds.slabThickness, b.depth);
-    slabEdges.position.set(b.x, -model.bounds.slabThickness / 2, b.z);
-    group.add(slabEdges);
-
-    const wallBatch = new GeometryBatch();
-    const trimBatch = new GeometryBatch();
-    buildWalls(floor, wallBatch, trimBatch, model.bounds.wallHeight);
-    const wallGeometry = wallBatch.build();
-    if (wallGeometry) group.add(new Mesh(wallGeometry, wallMat));
-    const trimGeometry = trimBatch.build();
-    if (trimGeometry) group.add(new Mesh(trimGeometry, wallTrimMat));
-
-    // Riser shaft segment belonging to this floor (kept inside the floor group so hidden floors hide it).
-    const riserH = model.bounds.wallHeight + 0.3;
-    addUnitBox(group, riserMat, 0.11, riserH, 0.11, riserX, riserH / 2, model.riser.z);
-    addUnitBox(group, riserMat, 0.3, 0.05, 0.3, riserX, 0.03, model.riser.z);
-
-    const rooms = new Map<string, RoomVisual>();
-    for (const room of floor.rooms) {
-      const colors = ROOM_COLORS[room.kind];
-      const floorMat = themedMaterial(
-        new MeshStandardMaterial({ color: colors.dark, roughness: 0.96, metalness: 0.02, transparent: true }),
-        colors.light,
-      );
-      const devicesMat = themedMaterial(
-        new MeshStandardMaterial({ vertexColors: true, color: 0xffffff, roughness: 0.74, metalness: 0.12, transparent: true }),
-        0xbfc6cd,
-      );
-
-      const r = room.bounds;
-      const plate = addUnitBox(group, floorMat, r.width - 0.06, 0.05, r.depth - 0.06, r.x, 0.026, r.z);
-      plate.userData.floorId = floor.id;
-      plate.userData.roomId = room.id;
-      roomPlates.push(plate);
-
-      const deviceBatch = new GeometryBatch();
-      const devicePicks: Mesh[] = [];
       for (const device of room.devices) {
-        addDeviceGeometry(deviceBatch, device);
-        const pick = new Mesh(unitBox, pickMaterial);
-        pick.visible = false;
-        pick.scale.set(device.size.x + 0.1, device.size.y + 0.1, device.size.z + 0.1);
-        pick.position.set(device.position.x, device.position.y + device.size.y / 2, device.position.z);
-        pick.userData.deviceId = device.id;
-        pick.userData.floorId = floor.id;
-        pick.userData.roomId = room.id;
-        group.add(pick);
-        devicePicks.push(pick);
-
         const anchor = new Vector3(
           device.position.x,
           floor.elevation + device.position.y + device.size.y + 0.28,
@@ -703,36 +644,195 @@ export function createBuildingSceneWithProfile(
           anchor,
           center,
           size: new Vector3(device.size.x, device.size.y, device.size.z),
-          pick,
+          pick: null,
         });
         totalDevices += 1;
       }
-      const deviceGeometry = deviceBatch.build();
-      if (deviceGeometry) group.add(new Mesh(deviceGeometry, devicesMat));
+    }
+  }
 
-      const roomVisual: RoomVisual = {
-        room,
-        floor,
-        floorMat,
-        devicesMat,
-        labelAnchor: new Vector3(r.x, floor.elevation + model.bounds.wallHeight + 0.82, r.z),
-        frontLabelAnchor: new Vector3(
-          r.x,
-          floor.elevation + model.bounds.wallHeight + 0.24,
-          r.z + r.depth / 2 - 0.35,
-        ),
-      };
+  const riserMat = themedMaterial(
+    new MeshStandardMaterial({ color: 0x506b84, roughness: 0.78, metalness: 0.2, transparent: true, opacity: 0.7 }),
+    0xa9a398,
+  );
+  const riserX = model.riser.x + model.riser.width / 2 - 0.6;
+
+  function disposeFloorDetail(floorId: string): void {
+    const detail = floorVisuals.get(floorId);
+    if (!detail) return;
+    detail.group.removeFromParent();
+    for (const roomId of detail.rooms.keys()) {
+      roomVisuals.delete(roomId);
+      devicePickByRoom.delete(roomId);
+    }
+    devicePickByFloor.delete(floorId);
+    for (const deviceId of detail.deviceIds) {
+      const visual = deviceVisuals.get(deviceId);
+      if (visual) visual.pick = null;
+    }
+    for (const plate of detail.plates) {
+      const index = roomPlates.indexOf(plate);
+      if (index >= 0) roomPlates.splice(index, 1);
+    }
+    for (const geometry of detail.ownedGeometries) geometry.dispose();
+    const owned = new Set<Material>(detail.ownedMaterials);
+    for (const material of detail.ownedMaterials) material.dispose();
+    for (let i = themed.length - 1; i >= 0; i -= 1) {
+      if (owned.has(themed[i].material)) themed.splice(i, 1);
+    }
+    detail.group.clear();
+    floorVisuals.delete(floorId);
+    const orderIndex = floorDetailOrder.indexOf(floorId);
+    if (orderIndex >= 0) floorDetailOrder.splice(orderIndex, 1);
+  }
+
+  function buildFloorDetail(floor: BuildingFloor): FloorVisual {
+    const group = new Group();
+    group.name = floor.id;
+    group.position.y = floor.elevation;
+    const ownedMaterials: Array<Material & { color: Color }> = [];
+    const ownedGeometries: BufferGeometry[] = [];
+    const plates: Mesh[] = [];
+    const deviceIds: string[] = [];
+    const mat = <T extends Material & { color: Color }>(material: T, lightHex: number): T => {
+      const themedMat = themedMaterial(material, lightHex);
+      ownedMaterials.push(themedMat);
+      if (figureMode) themedMat.color.setHex(lightHex);
+      return themedMat;
+    };
+
+    const slabMat = mat(
+      new MeshStandardMaterial({ color: 0x212d3a, roughness: 0.94, metalness: 0.05, transparent: true }),
+      0xe4e1da,
+    );
+    const slabEdgeMat = mat(
+      new LineBasicMaterial({ color: 0x62798f, transparent: true, opacity: 0.8 }),
+      0x8d877c,
+    );
+    const wallMat = mat(
+      new MeshStandardMaterial({ color: 0x62798f, roughness: 0.9, metalness: 0.04, transparent: true }),
+      0xb8b2a5,
+    );
+    const wallTrimMat = mat(
+      new MeshStandardMaterial({ color: 0x8fa5ba, roughness: 0.85, metalness: 0.06, transparent: true }),
+      0x938c80,
+    );
+
+    const b = floor.bounds;
+    addUnitBox(group, slabMat, b.width, model.bounds.slabThickness, b.depth, b.x, -model.bounds.slabThickness / 2, b.z);
+    const slabEdges = new LineSegments(unitEdges, slabEdgeMat);
+    slabEdges.scale.set(b.width, model.bounds.slabThickness, b.depth);
+    slabEdges.position.set(b.x, -model.bounds.slabThickness / 2, b.z);
+    group.add(slabEdges);
+
+    const wallBatch = new GeometryBatch();
+    const trimBatch = new GeometryBatch();
+    buildWalls(floor, wallBatch, trimBatch, model.bounds.wallHeight);
+    const wallGeometry = wallBatch.build();
+    if (wallGeometry) {
+      ownedGeometries.push(wallGeometry);
+      group.add(new Mesh(wallGeometry, wallMat));
+    }
+    const trimGeometry = trimBatch.build();
+    if (trimGeometry) {
+      ownedGeometries.push(trimGeometry);
+      group.add(new Mesh(trimGeometry, wallTrimMat));
+    }
+
+    // Riser shaft segment belonging to this floor (kept inside the floor group so hidden floors hide it).
+    const riserH = model.bounds.wallHeight + 0.3;
+    addUnitBox(group, riserMat, 0.11, riserH, 0.11, riserX, riserH / 2, model.riser.z);
+    addUnitBox(group, riserMat, 0.3, 0.05, 0.3, riserX, 0.03, model.riser.z);
+
+    const rooms = new Map<string, RoomVisual>();
+    const floorPicks: Mesh[] = [];
+    devicePickByFloor.set(floor.id, floorPicks);
+    for (const room of floor.rooms) {
+      const colors = ROOM_COLORS[room.kind];
+      const floorMat = mat(
+        new MeshStandardMaterial({ color: colors.dark, roughness: 0.96, metalness: 0.02, transparent: true }),
+        colors.light,
+      );
+      const devicesMat = mat(
+        new MeshStandardMaterial({ vertexColors: true, color: 0xffffff, roughness: 0.74, metalness: 0.12, transparent: true }),
+        0xbfc6cd,
+      );
+
+      const r = room.bounds;
+      const plate = addUnitBox(group, floorMat, r.width - 0.06, 0.05, r.depth - 0.06, r.x, 0.026, r.z);
+      plate.userData.floorId = floor.id;
+      plate.userData.roomId = room.id;
+      plates.push(plate);
+      roomPlates.push(plate);
+
+      const deviceBatch = new GeometryBatch();
+      const devicePicks: Mesh[] = [];
+      for (const device of room.devices) {
+        addDeviceGeometry(deviceBatch, device);
+        const pick = new Mesh(unitBox, pickMaterial);
+        pick.visible = false;
+        pick.scale.set(device.size.x + 0.1, device.size.y + 0.1, device.size.z + 0.1);
+        pick.position.set(device.position.x, device.position.y + device.size.y / 2, device.position.z);
+        pick.userData.deviceId = device.id;
+        pick.userData.floorId = floor.id;
+        pick.userData.roomId = room.id;
+        group.add(pick);
+        devicePicks.push(pick);
+        const visual = deviceVisuals.get(device.id);
+        if (visual) visual.pick = pick;
+        deviceIds.push(device.id);
+      }
+      const deviceGeometry = deviceBatch.build();
+      if (deviceGeometry) {
+        ownedGeometries.push(deviceGeometry);
+        group.add(new Mesh(deviceGeometry, devicesMat));
+      }
+
+      const roomVisual: RoomVisual = { room, floor, floorMat, devicesMat };
       rooms.set(room.id, roomVisual);
       roomVisuals.set(room.id, roomVisual);
       devicePickByRoom.set(room.id, devicePicks);
-      const floorPicks = devicePickByFloor.get(floor.id) ?? [];
       floorPicks.push(...devicePicks);
-      devicePickByFloor.set(floor.id, floorPicks);
     }
-    floorVisuals.set(floor.id, { floor, group, slabMat, slabEdgeMat, wallMat, wallTrimMat, rooms });
+    group.visible = false;
+    scene.add(group);
+    const detail: FloorVisual = {
+      floor,
+      group,
+      slabMat,
+      slabEdgeMat,
+      wallMat,
+      wallTrimMat,
+      rooms,
+      ownedGeometries,
+      ownedMaterials,
+      plates,
+      deviceIds,
+    };
+    floorVisuals.set(floor.id, detail);
+    floorDetailOrder.push(floor.id);
+    return detail;
   }
 
-  routes.setStaticLinks(model.links.map((link) => ({ id: link.id, points: link.path })));
+  function ensureFloorDetail(floorId: string, protectedFloorId: string | null = floorId): FloorVisual | null {
+    const existing = floorVisuals.get(floorId);
+    if (existing) {
+      const orderIndex = floorDetailOrder.indexOf(floorId);
+      if (orderIndex >= 0) {
+        floorDetailOrder.splice(orderIndex, 1);
+        floorDetailOrder.push(floorId);
+      }
+      return existing;
+    }
+    const floor = findFloor(model, floorId);
+    if (!floor) return null;
+    while (floorVisuals.size >= MAX_DETAILED_FLOORS) {
+      const victim = floorDetailOrder.find((candidate) => candidate !== protectedFloorId) ?? floorDetailOrder[0];
+      if (!victim) break;
+      disposeFloorDetail(victim);
+    }
+    return buildFloorDetail(floor);
+  }
 
   interface TowerVisual {
     group: Group;
@@ -998,7 +1098,7 @@ export function createBuildingSceneWithProfile(
           kind: 'room',
           floorId: floor.id,
           roomId: room.id,
-          anchor: roomVisuals.get(room.id)?.labelAnchor ?? new Vector3(room.bounds.x, floor.elevation + 1.5, room.bounds.z),
+          anchor: roomMeta.get(room.id)?.labelAnchor ?? new Vector3(room.bounds.x, floor.elevation + 1.5, room.bounds.z),
           px: 17,
         },
         compactRoomName(floor, room),
@@ -1293,15 +1393,24 @@ export function createBuildingSceneWithProfile(
     const towerOverview = overviewStyle === 'tower' && view.kind === 'building';
     if (tower) tower.group.visible = towerOverview;
     if (towerOverview && tower) {
-      // Tower overview draws one merged facade massing; detailed floor groups are hidden so
-      // offices/devices cost no draw calls until a floor or room is focused.
+      // Tower overview draws one merged facade massing; detailed floor groups are dropped so
+      // offices/devices cost no draw calls or retained GPU memory until a floor/room is focused.
       applyTowerOverviewMaterials();
-      for (const fv of floorVisuals.values()) fv.group.visible = false;
+      for (const floorId of [...floorVisuals.keys()]) disposeFloorDetail(floorId);
       riserMat.opacity = 0.55;
       riserMat.transparent = true;
+      if (staticLinksRoomId !== null) {
+        routes.setStaticLinks([]);
+        staticLinksRoomId = null;
+      }
       routes.setStaticVisible(new Set());
       updateFocusFrame();
       return;
+    }
+    if (view.kind === 'building') {
+      for (const floor of model.floors) ensureFloorDetail(floor.id, null);
+    } else {
+      ensureFloorDetail(view.floorId, view.floorId);
     }
     const hopFloorIds = new Set(evidenceHopFloors().keys());
     const sourceFloorLevel = evidence
@@ -1354,8 +1463,21 @@ export function createBuildingSceneWithProfile(
     riserMat.opacity = view.kind === 'building' ? 0.7 : 0.55;
     riserMat.transparent = true;
     if (view.kind === 'room') {
-      routes.setStaticVisible(roomLinks.get(view.roomId) ?? new Set());
+      const ids = roomLinks.get(view.roomId) ?? new Set<string>();
+      if (staticLinksRoomId !== view.roomId) {
+        routes.setStaticLinks(
+          model.links
+            .filter((link) => ids.has(link.id))
+            .map((link) => ({ id: link.id, points: link.path })),
+        );
+        staticLinksRoomId = view.roomId;
+      }
+      routes.setStaticVisible(ids);
     } else {
+      if (staticLinksRoomId !== null) {
+        routes.setStaticLinks([]);
+        staticLinksRoomId = null;
+      }
       routes.setStaticVisible(new Set());
     }
     updateFocusFrame();
@@ -1657,8 +1779,8 @@ export function createBuildingSceneWithProfile(
         return new Vector3(floor.bounds.x, floor.elevation + model.bounds.wallHeight + 1.7, floor.bounds.z);
       }
       if (currentView.kind === 'room') {
-        const rv = roomVisuals.get(currentView.roomId);
-        if (rv) return rv.frontLabelAnchor.clone().add(new Vector3(0, 1.45, 0));
+        const meta = roomMeta.get(currentView.roomId);
+        if (meta) return meta.frontLabelAnchor.clone().add(new Vector3(0, 1.45, 0));
       }
       return null;
     }
@@ -1693,7 +1815,7 @@ export function createBuildingSceneWithProfile(
       }
     }
     const items: Array<{ key: string; pill: BuildingPill; anchor: Vector3; px: number; priority: number }> = [];
-    const roomFront = view.kind === 'room' ? roomVisuals.get(view.roomId)?.frontLabelAnchor : undefined;
+    const roomFront = view.kind === 'room' ? roomMeta.get(view.roomId)?.frontLabelAnchor : undefined;
     const towerRelevant = overviewStyle === 'tower' && view.kind === 'building' ? towerRelevantFloorIds() : null;
 
     for (const entry of labelEntries) {
@@ -2137,7 +2259,10 @@ export function createBuildingSceneWithProfile(
       devicePickByRoom.clear();
       devicePickByFloor.clear();
       roomVisuals.clear();
+      roomMeta.clear();
       floorVisuals.clear();
+      floorDetailOrder.length = 0;
+      staticLinksRoomId = null;
       roomLinks.clear();
       if (tower) {
         tower.group.clear();
