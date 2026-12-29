@@ -1642,3 +1642,21 @@ body .ai-ws .ai-ws-tag {
     display: none;
   }
 }
+
+/* City's long RU/KK context copy must yield before the localized page title: let the meta shrink
+   first and drop the decorative kind label while the rail is tight. */
+@media (min-width: 900px) {
+  body[data-route='city'] .topbar-title {
+    flex-shrink: 0;
+  }
+
+  body[data-route='city'] .topbar-meta {
+    flex-shrink: 999;
+  }
+}
+
+@media (min-width: 900px) and (max-width: 1150px) {
+  body[data-route='city'] .topbar-kind {
+    display: none;
+  }
+}

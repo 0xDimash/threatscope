@@ -83,6 +83,13 @@ check('modulePages mounts City through a persistent host for module-memory resto
 check('main routes City and keeps feed scope restricted to workspace/space', main.includes("route.name === 'city'") && main.includes('mountCityPage(pageRoot)') && main.includes("const wantsFeed = next.name === 'workspace' || next.name === 'space';"));
 check('City route uses synthetic header context, not connection provenance', routesModule.includes("case 'city':\n      return {\n        kind: t('context.kindSynthetic')") && routesModule.includes("meta: t('context.cityMeta')") && routesModule.includes("provenance: 'synthetic'"));
 check('workspace keeps five compact equal nav items and city entry visual', cssWorkspace.includes('flex: 1 1 0;') && cssWorkspace.includes('@media (max-width: 399px)') && read('src/ui/menu.ts').includes('renderCityThumb()'));
+const shellCss = read('src/styles/shell.css');
+check(
+  'City desktop rail lets meta shrink and hides the kind label while narrow so RU/KK title stays readable',
+  shellCss.includes("body[data-route='city'] .topbar-title {\n    flex-shrink: 0;") &&
+    shellCss.includes("body[data-route='city'] .topbar-meta {\n    flex-shrink: 999;") &&
+    shellCss.includes("body[data-route='city'] .topbar-kind {\n    display: none;"),
+);
 check('Guide City topic links to the real route with illustrative badge', guidedModel.includes("href: '#/city'") && /city: \{[\s\S]*?badgeKey: 'gd\.badge\.illustrative'/.test(guidedModel));
 
 if (failures > 0) throw new Error(`${failures} shell localization check(s) failed`);
