@@ -45,6 +45,8 @@ for (const state of ['graphics-interrupted', 'graphics-lost'] as const) {
   ok(/go back to the workspace/i.test(copy.note), `${state} offers an explicit back`);
   ok(!/frontend\/|\.ts\b|https?:\/\/|Error:|raw stack/i.test(text), `${state} leaks no path, URL or raw error`);
 }
+const interruptedCopy = roomRecoveryCopy('graphics-interrupted');
+ok(/replay/i.test(interruptedCopy.body) && /paused/i.test(interruptedCopy.body) && /resume/i.test(interruptedCopy.body), 'interrupted copy explains a paused replay');
 
 // Module copy distinguishes unavailable, failed download, invalid export and mount failure.
 for (const kind of ['logs', 'ai'] as ModuleKind[]) {

@@ -62,7 +62,7 @@ export function roomRecoveryCopy(state: RoomRecoveryState): RecoveryCopy {
       return {
         eyebrow: 'Room · 3D rendering',
         title: '3D view interrupted',
-        body: "The browser paused the room's 3D graphics, so the scene is hidden while it waits to come back. Your room and route stay where they were.",
+        body: "The browser paused the room's 3D graphics, so the scene is hidden while it waits to come back. Any replay that was playing is paused; resume it after the view returns. Your room and route stay where they were.",
         note: 'If the view does not return on its own, reload the page or go back to the workspace. Nothing was changed.',
         source: 'No room data was changed',
       };

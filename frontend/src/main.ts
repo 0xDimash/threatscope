@@ -582,6 +582,9 @@ async function openSpace(spaceId: string): Promise<void> {
         event.preventDefault();
         if (graphicsInterrupted || active !== scene || currentRoute?.name !== 'space' || currentRoute.id !== spaceId) return;
         graphicsInterrupted = true;
+        // A replay playing behind the interruption would keep advancing invisibly; pause it
+        // before stopping the renderer and let the user resume explicitly after restore.
+        if (activeReplay && !activeReplay.isLive()) activeReplay.pause();
         scene.stop();
         stopFeed?.();
         stopFeed = null;
