@@ -39,6 +39,20 @@ commits after merge, not retroactively assigned.
 
 ---
 
+## 0.19.0 — 2026-12-29
+
+**Clearer Workspace previews and navigation**
+
+### Changed
+
+- **Workspace illustrations.** The local schematic previews distinguish known placed device kinds with restrained, high-contrast details, frame dense or boundary layouts safely, and show generic geometry for unknown types. They use existing layout data only and do not indicate connection status. The Building tool thumbnail now depicts a stylized fictional high-rise.
+
+### Fixed
+
+- **Compact navigation.** The five destinations retain readable, unbroken localized labels, visible icons and 44px touch targets, with keyboard focus and horizontal scrolling when necessary.
+
+---
+
 ## 0.18.2 — 2026-12-29
 
 **More map space in landscape**
