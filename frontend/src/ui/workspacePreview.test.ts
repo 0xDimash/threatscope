@@ -203,9 +203,12 @@ check(
 check('contains no hard-coded colours', !/#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/.test(css));
 check('uses the shared compact query', css.includes('@media (max-width: 899px), (max-height: 500px) and (max-width: 950px)'));
 check(
-  'compact phones hide the duplicate tools ledger while the top nav keeps every destination',
-  /@media \(max-width: 899px\), \(max-height: 500px\) and \(max-width: 950px\) \{[\s\S]*?#menu \.wsh-tools \{\s*display:\s*none;/.test(css) &&
-    menu.includes("navLink('city', false, jobs)"),
+  'secondary strip keeps only the City/Building preview tiles; Logs and AI stay in the shared nav',
+  menu.includes("list.append(toolLink('city', jobs), toolLink('building', jobs))") &&
+    !menu.includes("toolLink('logs'") &&
+    !menu.includes("toolLink('ai'") &&
+    menu.includes("navLink('city', false, jobs)") &&
+    /@media \(max-width: 899px\), \(max-height: 500px\) and \(max-width: 950px\) \{[\s\S]*?#menu \.wsh-tool-list \{\s*gap:\s*10px;/.test(css),
 );
 check('compact controls keep 44px targets', /--wsh-tap:\s*44px/.test(css) && /min-height:\s*var\(--wsh-tap\)/.test(css) && /width:\s*var\(--wsh-tap\)/.test(css));
 check('respects reduced motion', css.includes('@media (prefers-reduced-motion: reduce)'));

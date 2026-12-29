@@ -110,10 +110,15 @@ check(
   workspaceTranslate('xx' as Locale, 'previewDevicesAria', { count: 2 }).includes('2 devices'),
 );
 
-// City tool copy is localized and describes the fictional synthetic campus.
-eq(workspaceTranslate('en', 'toolCityDesc'), 'Fictional campus with synthetic events', 'EN city tool desc');
-eq(workspaceTranslate('ru', 'toolCityDesc'), 'Вымышленный кампус с синтетическими событиями', 'RU city tool desc');
-eq(workspaceTranslate('kk', 'toolCityDesc'), 'Синтетикалық оқиғалары бар ойдан шығарылған кампус', 'KK city tool desc');
+// City/Building tile copy is localized, short and does not repeat the synthetic badge.
+eq(workspaceTranslate('en', 'toolCityDesc'), 'Fictional campus', 'EN city tool desc');
+eq(workspaceTranslate('ru', 'toolCityDesc'), 'Вымышленный кампус', 'RU city tool desc');
+eq(workspaceTranslate('kk', 'toolCityDesc'), 'Ойдан шығарылған кампус', 'KK city tool desc');
+eq(workspaceTranslate('en', 'toolBuildingDesc'), '40-floor office', 'EN building tool desc');
+check(
+  'provenance brief keeps the backend-offline and NVD distinction in every locale',
+  ['en', 'ru', 'kk'].every((locale) => /NVD/.test(workspaceTranslate(locale as Locale, 'provenanceBrief')) && workspaceTranslate(locale as Locale, 'provenanceBrief').length > 0),
+);
 
 // Shared dictionary plural counts used by the workspace
 eq(spaceCountLabel(1, 'en'), '1 space', 'EN space count one');

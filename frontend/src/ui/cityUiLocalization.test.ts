@@ -121,7 +121,10 @@ eq(
   'RU building-selected announcement is grammar-safe',
 );
 eq(cityT('city.noMatches', undefined, 'ru'), 'Нет синтетических событий по этому фильтру', 'RU no-matches copy uses filter case');
-eq(cityT('city.provenance', undefined, 'ru'), 'Синтетика · не наблюдение', 'RU provenance keeps synthetic/not-observed wording');
+eq(cityT('city.title', undefined, 'ru'), 'Кампус Northspar', 'RU title names Northspar campus');
+eq(cityT('city.subtitle', undefined, 'ru'), 'Вымышленный кампус', 'RU subtitle keeps the fictional campus wording');
+eq(cityT('city.factEvents', { count: 23 }, 'ru'), 'события', 'RU counts line uses plain events plural');
+eq(cityT('city.factEvents', { count: 25 }, 'ru'), 'событий', 'RU counts line many-events plural');
 
 // Category, window, building and event presentation helpers
 for (const locale of ['en', 'ru', 'kk'] as const) {

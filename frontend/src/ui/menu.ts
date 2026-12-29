@@ -33,8 +33,6 @@ export interface MenuCallbacks {
 const TOOL_COPY: Partial<Record<NavKey, WorkspaceKey>> = {
   city: 'toolCityDesc',
   building: 'toolBuildingDesc',
-  logs: 'toolLogsDesc',
-  ai: 'toolAiDesc',
 };
 
 const NAV_LABELS: Record<NavKey, MessageKey> = {
@@ -112,29 +110,19 @@ function toolLink(key: NavKey, jobs: LocaleJob[]): HTMLAnchorElement {
   link.title = t(NAV_DESCS[key]);
   const toolDescription = TOOL_COPY[key];
   const description = (): string => (toolDescription ? workspaceT(toolDescription) : t(NAV_DESCS[key]));
-  const thumb = key === 'city' ? renderCityThumb() : key === 'building' ? renderBuildingThumb() : null;
+  const thumb = key === 'city' ? renderCityThumb() : renderBuildingThumb();
 
-  link.className = `wsh-tool wsh-tool-row wsh-tool-${key}${thumb ? ' wsh-tool-visual' : ''}`;
-  link.innerHTML = thumb
-    ? `
-      <span class="wsh-tool-body">
-        <span class="wsh-tool-head">
-          <span class="wsh-tool-title"></span>
-          <span class="wsh-tool-note"></span>
-        </span>
-        <span class="wsh-tool-desc"></span>
-      </span>
-      <span class="wsh-building-frame" aria-hidden="true">${thumb}</span>
-      <span class="wsh-tool-arrow" aria-hidden="true">${icon('arrowRight', 16)}</span>
-    `
-    : `
-      <span class="wsh-tool-icon" aria-hidden="true">${icon(item.key, 18)}</span>
-      <span class="wsh-tool-body">
+  link.className = `wsh-tool wsh-tool-tile wsh-tool-${key}`;
+  link.innerHTML = `
+    <span class="wsh-building-frame" aria-hidden="true">${thumb}</span>
+    <span class="wsh-tool-body">
+      <span class="wsh-tool-head">
         <span class="wsh-tool-title"></span>
-        <span class="wsh-tool-desc"></span>
+        <span class="wsh-tool-arrow" aria-hidden="true">${icon('arrowRight', 16)}</span>
       </span>
-      <span class="wsh-tool-arrow" aria-hidden="true">${icon('arrowRight', 16)}</span>
-    `;
+      <span class="wsh-tool-desc"></span>
+    </span>
+  `;
   const title = link.querySelector<HTMLElement>('.wsh-tool-title')!;
   const desc = link.querySelector<HTMLElement>('.wsh-tool-desc')!;
   title.textContent = t(NAV_LABELS[key]);
@@ -142,11 +130,6 @@ function toolLink(key: NavKey, jobs: LocaleJob[]): HTMLAnchorElement {
   trackLocale(jobs, link, 'title', () => t(NAV_DESCS[key]));
   trackLocale(jobs, title, null, () => t(NAV_LABELS[key]));
   trackLocale(jobs, desc, null, description);
-  const note = link.querySelector<HTMLElement>('.wsh-tool-note');
-  if (note) {
-    note.textContent = t('context.kindSynthetic');
-    trackLocale(jobs, note, null, () => t('context.kindSynthetic'));
-  }
   return link;
 }
 
@@ -154,15 +137,22 @@ function buildToolsSection(jobs: LocaleJob[]): HTMLElement {
   const section = document.createElement('section');
   section.className = 'wsh-tools';
   section.setAttribute('aria-labelledby', 'wk-tools-heading');
+  const head = document.createElement('div');
+  head.className = 'wsh-sec-head';
   const title = document.createElement('h2');
-  title.className = 'wsh-sr-only';
+  title.className = 'wsh-sec-title';
   title.id = 'wk-tools-heading';
   title.textContent = t('workspace.tools');
   trackLocale(jobs, title, null, () => t('workspace.tools'));
+  const note = document.createElement('span');
+  note.className = 'wsh-tool-note';
+  note.textContent = t('provenance.syntheticTag');
+  trackLocale(jobs, note, null, () => t('provenance.syntheticTag'));
+  head.append(title, note);
   const list = document.createElement('div');
   list.className = 'wsh-tool-list';
-  list.append(toolLink('city', jobs), toolLink('building', jobs), toolLink('logs', jobs), toolLink('ai', jobs));
-  section.append(title, list);
+  list.append(toolLink('city', jobs), toolLink('building', jobs));
+  section.append(head, list);
   return section;
 }
 
@@ -248,9 +238,9 @@ function featuredRoom(
     <span class="wsh-room-info">
       <span class="wsh-room-top">
         <span class="menu-row-name wsh-room-name"></span>
-        <span class="wsh-open-cue" aria-hidden="true"><span class="wsh-open-cue-label"></span>${icon('arrowRight', 15)}</span>
       </span>
       <span class="menu-row-meta wsh-room-meta"></span>
+      <span class="wsh-open-cue" aria-hidden="true"><span class="wsh-open-cue-label"></span>${icon('arrowRight', 15)}</span>
     </span>
   `;
   const cue = open.querySelector<HTMLElement>('.wsh-open-cue-label')!;
@@ -476,7 +466,7 @@ export function renderMenu(
     trackLocale(jobs, sub, null, () => t('workspace.loading'));
     const loading = document.createElement('div');
     loading.className = 'wsh-loading';
-    loading.innerHTML = `<span class="wsh-preview wsh-preview-feature">${localizedRoomPreview(undefined)}</span>`;
+    loading.setAttribute('role', 'status');
     const loadingText = document.createElement('p');
     loadingText.className = 'wsh-empty-text';
     loadingText.textContent = t('workspace.loadingSpaces');
@@ -499,7 +489,6 @@ export function renderMenu(
   if (spaces.length === 0) {
     const empty = document.createElement('div');
     empty.className = 'wsh-empty';
-    empty.innerHTML = `<span class="wsh-preview wsh-preview-feature">${localizedRoomPreview(undefined)}</span>`;
     const emptyText = document.createElement('p');
     emptyText.className = 'wsh-empty-text';
     emptyText.textContent = t('workspace.empty');
@@ -528,21 +517,28 @@ export function renderMenu(
 
   const provenanceSection = document.createElement('section');
   provenanceSection.className = 'wsh-prov';
-  provenanceSection.setAttribute('aria-labelledby', 'wk-provenance-heading');
-  const provenanceTitle = document.createElement('h2');
-  provenanceTitle.className = 'wsh-prov-title';
-  provenanceTitle.id = 'wk-provenance-heading';
-  provenanceTitle.textContent = t('provenance.dataTitle');
-  trackLocale(jobs, provenanceTitle, null, () => t('provenance.dataTitle'));
+  provenanceSection.setAttribute('aria-label', t('provenance.dataTitle'));
+  trackLocale(jobs, provenanceSection, 'aria-label', () => t('provenance.dataTitle'));
+  const provenanceBrief = document.createElement('p');
+  provenanceBrief.className = 'wsh-prov-brief';
+  provenanceBrief.textContent = workspaceT('provenanceBrief');
+  trackLocale(jobs, provenanceBrief, null, () => workspaceT('provenanceBrief'));
+  const provenanceDetails = document.createElement('details');
+  provenanceDetails.className = 'wsh-prov-details';
+  const provenanceSummary = document.createElement('summary');
+  provenanceSummary.className = 'wsh-prov-summary';
+  provenanceSummary.textContent = t('provenance.dataTitle');
+  trackLocale(jobs, provenanceSummary, null, () => t('provenance.dataTitle'));
   const provenanceDemo = document.createElement('p');
   provenanceDemo.className = 'wsh-prov-text';
   provenanceDemo.textContent = t('provenance.demoInventory');
   trackLocale(jobs, provenanceDemo, null, () => t('provenance.demoInventory'));
-  const provenanceSummary = document.createElement('p');
-  provenanceSummary.className = 'wsh-prov-text';
-  provenanceSummary.textContent = workspaceT('provenanceSummary');
-  trackLocale(jobs, provenanceSummary, null, () => workspaceT('provenanceSummary'));
-  provenanceSection.append(provenanceTitle, provenanceDemo, provenanceSummary);
+  const provenanceRooms = document.createElement('p');
+  provenanceRooms.className = 'wsh-prov-text';
+  provenanceRooms.textContent = workspaceT('provenanceSummary');
+  trackLocale(jobs, provenanceRooms, null, () => workspaceT('provenanceSummary'));
+  provenanceDetails.append(provenanceSummary, provenanceDemo, provenanceRooms);
+  provenanceSection.append(provenanceBrief, provenanceDetails);
 
   main.append(head, guidePanelHost, roomsSection, toolsSection, provenanceSection);
   layout.append(side, main);

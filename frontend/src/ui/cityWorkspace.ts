@@ -54,7 +54,6 @@ import {
   CITY_ISO,
   CITY_VIEWBOX,
   CITY_WINDOWS,
-  CITY_WINDOW_LABEL,
   asterFloorRange,
   asterGroupEventCounts,
   buildingEventCount,
@@ -645,36 +644,23 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
 
   const shell = el('div', 'city-shell');
 
-  // ---------- Header ----------
+  // ---------- Header: compact title, tiny subtitle and one derived counts line ----------
   const header = el('header', 'city-head');
   const headMain = el('div', 'city-head-main');
+  const titleRow = el('div', 'city-title-row');
   const title = el('h1', 'city-title', cityT('city.title'));
   title.id = titleId;
-  const lead = el('p', 'city-lead', cityT('city.lead'));
-  headMain.append(title, lead);
-
-  const headMeta = el('aside', 'city-head-meta');
-  headMeta.setAttribute('aria-label', cityT('city.metaAria'));
-  const provenance = el('p', 'city-provenance', cityT('city.provenance'));
-  const facts = el('ul', 'city-facts');
-  const factBuildings = el('li');
-  factBuildings.append(
-    el('strong', '', pad2(totalBuildings)),
-    document.createTextNode(` ${cityT('city.factBuildings', { count: totalBuildings })}`),
+  const subtitle = el('p', 'city-sub', cityT('city.subtitle'));
+  titleRow.append(title, subtitle);
+  const timedWindows = CITY_WINDOWS.filter((window) => window.id !== 'all');
+  const windowSpan = `${cityWindowLabel(timedWindows[0].id).slice(0, 5)}–${cityWindowLabel(timedWindows[timedWindows.length - 1].id).slice(-5)}`;
+  const counts = el(
+    'p',
+    'city-counts',
+    `${totalBuildings} ${cityT('city.factBuildings', { count: totalBuildings })} · ${totalEvents} ${cityT('city.factEvents', { count: totalEvents })} · ${windowSpan}`,
   );
-  const factEvents = el('li');
-  factEvents.append(
-    el('strong', '', pad2(totalEvents)),
-    document.createTextNode(` ${cityT('city.factEvents', { count: totalEvents })}`),
-  );
-  const factWindow = el('li');
-  factWindow.append(
-    el('strong', '', CITY_WINDOW_LABEL),
-    document.createTextNode(` ${cityT('city.factWindow')}`),
-  );
-  facts.append(factBuildings, factEvents, factWindow);
-  headMeta.append(provenance, facts);
-  header.append(headMain, headMeta);
+  headMain.append(titleRow, counts);
+  header.append(headMain);
 
   // ---------- Controls ----------
   const controls = el('section', 'city-controls');
@@ -1036,13 +1022,7 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
   const ledgerTitle = el('h2', 'city-ledger-title', cityT('city.ledgerTitle'));
   ledgerTitle.id = `city-ws-${instance}-ledger-title`;
   ledgerHeadText.append(ledgerTitle);
-  const ledgerCount = el(
-    'span',
-    'city-ledger-count',
-    cityT('city.ledgerCount', { shown: pad2(totalEvents), total: totalEvents }),
-  );
-  ledgerHead.append(ledgerHeadText, ledgerCount);
-  const ledgerNote = el('p', 'city-ledger-note', cityT('city.ledgerNote'));
+  ledgerHead.append(ledgerHeadText);
   const eventList = el('ol', 'city-event-list');
   eventList.setAttribute('aria-label', cityT('city.eventListAria'));
   const emptyState = el('div', 'city-ledger-empty');
@@ -1052,7 +1032,7 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
   emptyReset.type = 'button';
   emptyReset.addEventListener('click', () => resetView(), { signal });
   emptyState.append(emptyText, emptyReset);
-  ledger.append(ledgerHead, ledgerNote, emptyState, eventList);
+  ledger.append(ledgerHead, emptyState, eventList);
 
   rail.append(inspector, ledger);
   main.append(mapCol, rail);
@@ -1198,7 +1178,6 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
       visible.length === 0
         ? cityT('city.noMatches')
         : cityT('city.shownEvents', { visible: visible.length, total: totalEvents });
-    ledgerCount.textContent = cityT('city.ledgerCount', { shown: pad2(visible.length), total: totalEvents });
   }
 
   function updateSceneVisibility(visible: readonly CityEvent[]): void {
@@ -1292,7 +1271,6 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
 
     if (!building) {
       const heading = el('h2', 'city-inspector-title', cityT('city.campusIndex'));
-      const summary = el('p', 'city-inspector-summary', cityT('city.campusIndexSummary'));
       const list = el('ul', 'city-building-list');
       for (const item of CITY_BUILDINGS) {
         const count = buildingEventCount(item.id, visible);
@@ -1325,7 +1303,7 @@ export function mountCityWorkspace(host: HTMLElement): () => void {
         li.append(button);
         list.append(li);
       }
-      inspectorBody.append(heading, summary, list);
+      inspectorBody.append(heading, list);
       if (focusAfter?.kind === 'overview-building') {
         inspectorBody
           .querySelector<HTMLButtonElement>(`.city-building-btn[data-building-id="${focusAfter.id}"]`)
