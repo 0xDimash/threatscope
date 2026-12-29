@@ -95,7 +95,11 @@ for (const { name, model } of MODELS) {
   let wallsOk = true;
   let doorsOk = true;
   let calloutsBounded = true;
+  let markersBounded = true;
+  let markersClear = true;
+  let markerNumbers = true;
   let labelCount = 0;
+  let markerCount = 0;
   let doorCount = 0;
   let wallSegments = 0;
 
@@ -189,6 +193,25 @@ for (const { name, model } of MODELS) {
         labelsBounded &&= rect.width < 110 || rect.height < 40;
       }
 
+      // Compact room marker: deterministic 1-based number, inside the room and clear of devices.
+      markerCount += 1;
+      const expectedNumber = layout.rooms.findIndex((item) => item.roomId === room.roomId) + 1;
+      markerNumbers &&= room.marker.number === expectedNumber && room.number === expectedNumber;
+      const markerRect: Rect = {
+        x: room.marker.x - room.marker.radius,
+        y: room.marker.y - room.marker.radius,
+        width: room.marker.radius * 2,
+        height: room.marker.radius * 2,
+      };
+      markersBounded &&= rectInside(markerRect, rect, 1e-2) && room.marker.fontSize >= 23 && room.marker.radius >= 16;
+      for (const device of layout.devices) {
+        if (device.roomId !== room.roomId) continue;
+        // A riser closet is smaller than marker + IDF symbol, so its marker sits above the symbol;
+        // every normal room keeps its numbered marker completely clear of devices.
+        if (room.kind === 'riser') continue;
+        markersClear &&= Math.hypot(room.marker.x - device.center.x, room.marker.y - device.center.y) >= room.marker.radius + device.markerRadius - 1e-2;
+      }
+
       // Devices in this room: exact footprint from model size.x × size.z.
       for (const device of layout.devices) {
         if (device.roomId !== room.roomId) continue;
@@ -215,6 +238,8 @@ for (const { name, model } of MODELS) {
   check(`${name}: door openings have accurate width and leave real wall gaps`, doorsOk && doorCount > 0);
   check(`${name}: room labels stay inside their room`, labelsBounded);
   check(`${name}: room labels never collide with device symbols`, labelsClear);
+  check(`${name}: compact room markers are numbered sequentially and inside their room`, markersBounded && markerNumbers && markerCount > 0);
+  check(`${name}: compact room markers (outside tiny riser closets) never collide with device symbols`, markersClear);
   check(`${name}: both models get readable room labels`, labelCount >= 20, `labels=${labelCount}`);
   check(`${name}: device callouts stay inside the viewBox`, calloutsBounded);
 }
@@ -371,13 +396,28 @@ for (const { name, model } of MODELS) {
   check('Meridian session rejects tower fixture', meridian.showEvidence(good).status === 'unmapped' && meridian.getSnapshot()?.evidence === null);
   check('Meridian session resolves its own fixture and overview lists 3 floors', meridian.showEvidence(DEMO_BUILDING_EVENTS[2]).status === 'shown' && meridian.getSnapshot()?.overview?.length === 3);
 
-  // Dispose stops all state changes and clears evidence/handlers.
-  const lastView = session.getView();
+  // Dispose stops all state changes and clears view, selection, evidence and handlers.
+  const disposeSession = createSchematicSession(schematicProfile('tower'));
+  const freshDevicePick = disposeSession.pickDevice('demo-building-tower-dev-l9-core-router');
+  check(
+    'fresh device pick before dispose populates non-building view and selection',
+    freshDevicePick?.deviceId === 'demo-building-tower-dev-l9-core-router' &&
+      disposeSession.getSelected()?.deviceId === 'demo-building-tower-dev-l9-core-router' &&
+      JSON.stringify(disposeSession.getView()) === JSON.stringify({ kind: 'room', floorId: 'demo-building-tower-floor-9', roomId: 'demo-building-tower-room-9-sw' }) &&
+      disposeSession.getSnapshot()?.floor?.floorId === 'demo-building-tower-floor-9',
+  );
+  disposeSession.dispose();
+  check(
+    'dispose from a fresh room/device selection clears selection and resets view to whole building',
+    JSON.stringify(disposeSession.getView()) === JSON.stringify({ kind: 'building' }) &&
+      disposeSession.getSelected() === null &&
+      disposeSession.getSnapshot() === null,
+  );
+  disposeSession.dispose();
+  check('dispose is idempotent and reported', disposeSession.isDisposed() === true);
+  check('disposed session rejects views, focus, picks and evidence', disposeSession.setView({ kind: 'room', floorId: 'demo-building-tower-floor-9', roomId: 'demo-building-tower-room-9-sw' }) === false && disposeSession.focusAsset('demo-building-tower-dev-l9-core-router') === false && disposeSession.pickFloor('demo-building-tower-floor-9') === null && disposeSession.pickRoom('demo-building-tower-floor-9', 'demo-building-tower-room-9-sw') === null && disposeSession.pickDevice('demo-building-tower-dev-l9-core-router') === null && disposeSession.showEvidence(good).status === 'unmapped' && disposeSession.getSelected() === null && disposeSession.getView().kind === 'building');
   session.dispose();
-  session.dispose();
-  check('dispose is idempotent and reported', session.isDisposed() === true);
-  check('disposed session returns no snapshot', session.getSnapshot() === null);
-  check('disposed session rejects views, focus, picks and evidence', session.setView(lastView) === false && session.focusAsset('demo-building-tower-dev-l9-core-router') === false && session.pickFloor('demo-building-tower-floor-9') === null && session.pickRoom('demo-building-tower-floor-9', 'demo-building-tower-room-9-sw') === null && session.pickDevice('demo-building-tower-dev-l9-core-router') === null && session.showEvidence(good).status === 'unmapped' && session.getSelected() === null && session.getView().kind === 'building');
+  check('overview session also disposes to building view with no selection', session.getSelected() === null && JSON.stringify(session.getView()) === JSON.stringify({ kind: 'building' }));
 }
 
 if (failures > 0) throw new Error(`${failures} schematic layout/session test(s) failed`);

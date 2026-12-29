@@ -164,6 +164,15 @@ function svgMarkup(snapshot: SchematicSnapshot): string {
     );
   }
 
+  // Compact numbered room markers, drawn above symbols so tiny riser closets stay legible on
+  // narrow phones. CSS shows them only at ≤599 px; desktop keeps full room labels.
+  for (const room of layout.rooms) {
+    const marker = room.marker;
+    parts.push(
+      `<g class="bs-room-marker" data-room-number="${marker.number}" data-room-id="${esc(room.roomId)}" pointer-events="none"><circle cx="${marker.x}" cy="${marker.y}" r="${marker.radius}"/><text x="${marker.x}" y="${marker.y}" font-size="${marker.fontSize}" dy="0.35em" text-anchor="middle">${marker.number}</text></g>`,
+    );
+  }
+
   // Selected device callout, clamped inside the viewBox.
   if (selectedDeviceId) {
     const device = layout.devices.find((item) => item.deviceId === selectedDeviceId);
@@ -213,7 +222,7 @@ function floorMarkup(snapshot: SchematicSnapshot): string {
     .map((item) => {
       const count = layout.devices.filter((device) => device.roomId === item.roomId).length;
       const pressed = snapshot.roomId === item.roomId || (selected?.kind === 'room' && selected.roomId === item.roomId);
-      return `<button type="button" class="bs-chip${item.roomId === highlightRoomId ? ' is-current' : ''}" data-bs-kind="room" data-bs-key="room:${esc(item.roomId)}" data-room-id="${esc(item.roomId)}" aria-pressed="${pressed}"><span class="bs-chip-name">${esc(item.name)}</span><span class="bs-chip-meta">${count}</span></button>`;
+      return `<button type="button" class="bs-chip${item.roomId === highlightRoomId ? ' is-current' : ''}" data-bs-kind="room" data-bs-key="room:${esc(item.roomId)}" data-room-id="${esc(item.roomId)}" aria-pressed="${pressed}"><span class="bs-chip-num" aria-hidden="true">${item.number}</span><span class="bs-chip-name">${esc(item.name)}</span><span class="bs-chip-meta">${count}</span></button>`;
     })
     .join('');
 

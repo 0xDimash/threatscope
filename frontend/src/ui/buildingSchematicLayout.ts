@@ -35,6 +35,8 @@ const LABEL_PAD = 6;
 const LABEL_DEVICE_CLEARANCE = 3;
 const CALLOUT_FONT = 12;
 const CALLOUT_HEIGHT = 18;
+const ROOM_MARKER_RADIUS = 16;
+const ROOM_MARKER_FONT = 23;
 
 export interface Point2 {
   readonly x: number;
@@ -59,14 +61,26 @@ export interface DoorLayout {
   readonly length: number;
 }
 
+export interface RoomMarkerLayout {
+  /** Deterministic 1-based room number in floor order, mirrored by the HTML room chips. */
+  readonly number: number;
+  readonly x: number;
+  readonly y: number;
+  readonly radius: number;
+  readonly fontSize: number;
+}
+
 export interface RoomLayout {
   readonly roomId: string;
   readonly name: string;
   readonly kind: BuildingRoomKind;
+  readonly number: number;
   readonly rect: Rect;
   readonly walls: readonly WallSegment[];
   readonly door: DoorLayout | null;
   readonly label: RoomLabelLayout | null;
+  /** Compact numbered marker shown on narrow phones instead of tiny text labels. */
+  readonly marker: RoomMarkerLayout;
 }
 
 export interface WallSegment {
@@ -397,6 +411,45 @@ function placeRoomLabel(room: BuildingRoom, roomRect: Rect, devices: readonly De
   return null;
 }
 
+/**
+ * Compact numbered marker for narrow phones: a legible circle with the room number inside the
+ * room, avoiding every device symbol in that room when possible (bounded fallback at top-left).
+ */
+export function placeRoomMarker(
+  roomId: string,
+  number: number,
+  roomRect: Rect,
+  devices: readonly DeviceLayout[],
+): RoomMarkerLayout {
+  const radius = ROOM_MARKER_RADIUS;
+  const inset = 5;
+  const candidates: Point2[] = [
+    { x: roomRect.x + inset + radius, y: roomRect.y + inset + radius },
+    { x: roomRect.x + roomRect.width - inset - radius, y: roomRect.y + inset + radius },
+    { x: roomRect.x + roomRect.width - inset - radius, y: roomRect.y + roomRect.height - inset - radius },
+    { x: roomRect.x + inset + radius, y: roomRect.y + roomRect.height - inset - radius },
+    { x: roomRect.x + roomRect.width / 2, y: roomRect.y + roomRect.height / 2 },
+  ];
+  const roomDevices = devices.filter((device) => device.roomId === roomId);
+  const fits = (candidate: Point2, pad: number): boolean =>
+    candidate.x - radius >= roomRect.x + pad &&
+    candidate.x + radius <= roomRect.x + roomRect.width - pad &&
+    candidate.y - radius >= roomRect.y + pad &&
+    candidate.y + radius <= roomRect.y + roomRect.height - pad;
+  const clearOfDevices = (candidate: Point2): boolean =>
+    roomDevices.every(
+      (device) => Math.hypot(candidate.x - device.center.x, candidate.y - device.center.y) >= radius + device.markerRadius + 3,
+    );
+  for (const candidate of candidates) {
+    if (fits(candidate, 3) && clearOfDevices(candidate)) {
+      return { number, x: round(candidate.x, 4), y: round(candidate.y, 4), radius, fontSize: ROOM_MARKER_FONT };
+    }
+  }
+  const safeX = roomRect.width >= radius * 2 + 10 ? clamp(roomRect.x + inset + radius, roomRect.x + 3 + radius, roomRect.x + roomRect.width - 3 - radius) : roomRect.x + roomRect.width / 2;
+  const safeY = roomRect.height >= radius * 2 + 10 ? clamp(roomRect.y + inset + radius, roomRect.y + 3 + radius, roomRect.y + roomRect.height - 3 - radius) : roomRect.y + roomRect.height / 2;
+  return { number, x: round(safeX, 4), y: round(safeY, 4), radius, fontSize: ROOM_MARKER_FONT };
+}
+
 /** Lays out one floor exactly from the model; deterministic and free of DOM/Three dependencies. */
 export function layoutFloor(model: BuildingModel, floorOrId: BuildingFloor | string): FloorLayout {
   const floor = typeof floorOrId === 'string' ? findFloor(model, floorOrId) : floorOrId;
@@ -404,17 +457,20 @@ export function layoutFloor(model: BuildingModel, floorOrId: BuildingFloor | str
   const transform = createFloorTransform(floor);
   const floorRect = transform.toRect(floor.bounds);
   const devices = deviceLayoutsFor(floor, transform);
-  const rooms: RoomLayout[] = floor.rooms.map((room) => {
+  const rooms: RoomLayout[] = floor.rooms.map((room, index) => {
     const rect = transform.toRect(room.bounds);
     const { walls, door } = buildWallsAndDoor(room, rect, transform);
+    const number = index + 1;
     return {
       roomId: room.id,
       name: room.name,
       kind: room.kind,
+      number,
       rect,
       walls,
       door,
       label: placeRoomLabel(room, rect, devices),
+      marker: placeRoomMarker(room.id, number, rect, devices),
     };
   });
   return {
