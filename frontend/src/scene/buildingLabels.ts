@@ -20,6 +20,41 @@ const PADDING_X = 32;
 /** Keeps each lazy label canvas bounded even for long captions. */
 export const MAX_LABEL_TEXTURE_WIDTH = 2048;
 
+export interface ControlAvoidOptions {
+  /** Selected/active/evidence labels may move; ordinary labels under the control hide. */
+  critical: boolean;
+  controlWidth?: number;
+  controlHeight?: number;
+  edge?: number;
+  gap?: number;
+}
+
+/**
+ * Keeps a screen-space pill clear of the top-right 3D/Floor plan switch overlay. Critical
+ * labels slide left or below the control; ordinary labels return null so they are hidden.
+ */
+export function avoidTopRightControl(
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  viewport: { width: number; height: number },
+  options: ControlAvoidOptions,
+): { x: number; y: number } | null {
+  const edge = options.edge ?? 4;
+  const gap = options.gap ?? 4;
+  const controlLeft = viewport.width - (options.controlWidth ?? 152);
+  const controlBottom = options.controlHeight ?? 64;
+  const covers = x + width / 2 > controlLeft && y - height / 2 < controlBottom;
+  if (!covers) return { x, y };
+  if (!options.critical) return null;
+  const leftX = Math.min(x, controlLeft - gap - width / 2);
+  if (leftX - width / 2 >= edge) return { x: leftX, y };
+  const belowY = Math.max(y, controlBottom + gap + height / 2);
+  if (belowY + height / 2 <= viewport.height - edge) return { x, y: belowY };
+  return null;
+}
+
 /** Logical pill metrics scaled down only when a long caption would exceed the texture width cap. */
 export function labelTextureSize(textWidth: number): { width: number; height: number; scale: number; logicalWidth: number } {
   const logicalWidth = Math.max(TEXTURE_HEIGHT, Math.ceil(Math.max(0, textWidth) + PADDING_X * 2));

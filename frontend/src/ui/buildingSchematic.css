@@ -308,16 +308,16 @@
   overflow-wrap: anywhere;
 }
 
-.bs-overview-export {
-  display: none;
-}
-
 .bs-export-status {
   margin: 0;
   font-size: 11px;
   line-height: 1.4;
   color: var(--bs-ink-2);
   overflow-wrap: anywhere;
+}
+
+.bs-export-status:empty {
+  display: none;
 }
 
 .bs-export-status[data-state='ok'] {

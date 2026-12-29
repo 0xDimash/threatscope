@@ -29,7 +29,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { createRenderer, createRenderContext, type RenderContext } from './renderer';
 import { disposeObjectTree } from './dispose';
 import { layoutLabels, labelSpriteHeight, type LabelCandidate } from './labels';
-import { BuildingLabelFactory, type BuildingPill } from './buildingLabels';
+import { BuildingLabelFactory, avoidTopRightControl, type BuildingPill } from './buildingLabels';
 import {
   BUILDING_MODEL,
   findFloor,
@@ -161,7 +161,7 @@ const XRAY_CAPTION_TEXT = 'ILLUSTRATIVE X-RAY CABLE PATH · SYNTHETIC DEMO';
 const NARROW_CAPTION_TEXT = 'ILLUSTRATIVE SYNTHETIC PATH';
 const NARROW_XRAY_CAPTION_TEXT = 'SYNTHETIC X-RAY PATH';
 const NOTE_TEXT = 'ILLUSTRATIVE ROUTE OUTSIDE THIS VIEW · SEE BUILDING OVERVIEW';
-const NARROW_NOTE_TEXT = 'ROUTE OUTSIDE THIS VIEW · BUILDING OVERVIEW';
+const NARROW_NOTE_TEXT = 'ROUTE OUTSIDE THIS VIEW · OVERVIEW';
 /** Below this CSS width, pill labels use compact wording and drop intermediate hop labels. */
 const NARROW_LABEL_WIDTH = 600;
 
@@ -1332,6 +1332,24 @@ export function createBuildingSceneWithProfile(
     return floors;
   }
 
+  /** Compact tower-overview floor tags: route endpoints (not every hop) and the active floor. */
+  function towerOverviewLabelFloorIds(): Set<string> {
+    const floors = new Set<string>();
+    if (currentView.kind !== 'building') return floors;
+    if (evidence) {
+      for (const id of [evidence.hopDeviceIds[0], evidence.hopDeviceIds[evidence.hopDeviceIds.length - 1]]) {
+        const visual = id ? deviceVisuals.get(id) : undefined;
+        if (visual) floors.add(visual.floor.id);
+      }
+    }
+    for (const id of [figureMode ? highlightedId : activeDeviceId(), highlightedId, focusedDeviceId]) {
+      if (!id) continue;
+      const visual = deviceVisuals.get(id);
+      if (visual) floors.add(visual.floor.id);
+    }
+    return floors;
+  }
+
   function updateTowerMarkers(): void {
     if (!tower) return;
     const relevant = towerRelevantFloorIds();
@@ -1807,16 +1825,16 @@ export function createBuildingSceneWithProfile(
     const hopSet = evidence?.hopSet ?? new Set<string>();
     const sourceHopId = evidence?.hopDeviceIds[0] ?? null;
     const targetHopId = evidence?.hopDeviceIds[evidence.hopDeviceIds.length - 1] ?? null;
-    const hopFloorIds = new Set<string>();
-    if (evidence) {
-      for (const id of evidence.hopDeviceIds) {
-        const visual = deviceVisuals.get(id);
-        if (visual) hopFloorIds.add(visual.floor.id);
-      }
-    }
     const items: Array<{ key: string; pill: BuildingPill; anchor: Vector3; px: number; priority: number }> = [];
     const roomFront = view.kind === 'room' ? roomMeta.get(view.roomId)?.frontLabelAnchor : undefined;
-    const towerRelevant = overviewStyle === 'tower' && view.kind === 'building' ? towerRelevantFloorIds() : null;
+    const towerLabelFloors = overviewStyle === 'tower' && view.kind === 'building' ? towerOverviewLabelFloorIds() : null;
+    const evidenceEndpointFloorIds = new Set<string>();
+    if (evidence) {
+      for (const id of [evidence.hopDeviceIds[0], evidence.hopDeviceIds[evidence.hopDeviceIds.length - 1]]) {
+        const visual = id ? deviceVisuals.get(id) : undefined;
+        if (visual) evidenceEndpointFloorIds.add(visual.floor.id);
+      }
+    }
 
     for (const entry of labelEntries) {
       if (entry.kind === 'caption' || entry.kind === 'note') continue;
@@ -1834,9 +1852,9 @@ export function createBuildingSceneWithProfile(
           px = 19;
         }
       } else if (entry.kind === 'floorTag') {
-        if (view.kind === 'building' && entry.floorId && (!towerRelevant || towerRelevant.has(entry.floorId))) {
+        if (view.kind === 'building' && entry.floorId && (!towerLabelFloors || towerLabelFloors.has(entry.floorId))) {
           visible = true;
-          useActive = Boolean(evidence && hopFloorIds.has(entry.floorId));
+          useActive = Boolean(evidence && evidenceEndpointFloorIds.has(entry.floorId));
           priority = useActive ? 1.02 : 2;
           px = narrow ? 17 : 19;
         }
@@ -1953,13 +1971,20 @@ export function createBuildingSceneWithProfile(
       // viewport at their own depth; ordinary labels are hidden instead of being cut off.
       const pixelWorld = (2 * depth * Math.tan((camera.fov * Math.PI) / 360)) / Math.max(1, viewHeight);
       const overflow = x - width / 2 < edge || x + width / 2 > viewWidth - edge || y - height / 2 < edge || y + height / 2 > viewHeight - edge;
+      const critical = item.priority <= 1.25;
       let drawX = x;
       let drawY = y;
       if (overflow) {
-        const critical = item.priority <= 1.25;
         if (!critical || width > viewWidth - edge * 2 || height > viewHeight - edge * 2) continue;
         drawX = Math.min(viewWidth - edge - width / 2, Math.max(edge + width / 2, x));
         drawY = Math.min(viewHeight - edge - height / 2, Math.max(edge + height / 2, y));
+      }
+      // Keep the top-right 3D/Floor plan switch clear of captions and labels.
+      const clear = avoidTopRightControl(drawX, drawY, width, height, { width: viewWidth, height: viewHeight }, { critical });
+      if (!clear) continue;
+      drawX = clear.x;
+      drawY = clear.y;
+      if (drawX !== x || drawY !== y) {
         item.pill.sprite.position
           .addScaledVector(camRight, (drawX - x) * pixelWorld)
           .addScaledVector(camUp, -(drawY - y) * pixelWorld);

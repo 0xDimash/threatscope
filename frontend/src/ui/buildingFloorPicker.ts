@@ -6,11 +6,11 @@
  * persistence itself and never touches a search query or evidence state; the shell hook decides
  * how to switch the view. All model text is inserted with textContent.
  *
- * Desktop: a narrow vertical elevator-style rail (Overview, current floor + previous/next,
- * direct floor list). Mobile / coarse pointers: the same DOM reflows into a compact near-canvas
- * bar (Overview, previous, current floor + room, next, native floor select). The rail positions
- * itself against its nearest positioned ancestor (the building stage) and can be overridden by
- * the host. Keep it mounted with a fixed model; cleanup before switching models.
+ * Compact toolbar: Overview, previous/next, and one native floor select for direct keyboard
+ * jumps (40 floors must not become 40 tab stops). The current floor/room is read from the same
+ * select and announced through a polite live region. On the building page the host lays it out
+ * in the slim top toolbar above the canvas; the standalone default rail can be overridden.
+ * Keep it mounted with a fixed model; cleanup before switching models.
  */
 import './buildingFloorPicker.css';
 import { parseBuildingView, viewKey, type BuildingModel, type BuildingView } from './buildingData';
@@ -62,7 +62,6 @@ export function mountBuildingFloorPicker(host: HTMLElement, options: BuildingFlo
   overviewBtn.type = 'button';
   overviewBtn.innerHTML = `${icon('building', 14)}<span class="bfp-overview-text">Overview</span>`;
 
-  const elevator = make('div', 'bfp-elevator');
   const prevBtn = make('button', 'bfp-step bfp-prev');
   prevBtn.type = 'button';
   prevBtn.innerHTML = CHEVRON_DOWN;
@@ -74,7 +73,6 @@ export function mountBuildingFloorPicker(host: HTMLElement, options: BuildingFlo
   const currentFloor = make('span', 'bfp-current-floor');
   const currentContext = make('span', 'bfp-current-context');
   current.append(currentFloor, currentContext);
-  elevator.append(prevBtn, current, nextBtn);
 
   const selectWrap = make('div', 'bfp-select-wrap');
   const selectLabel = make('label', 'bfp-sr', 'Go to floor');
@@ -87,20 +85,19 @@ export function mountBuildingFloorPicker(host: HTMLElement, options: BuildingFlo
   select.setAttribute('aria-describedby', compactContext.id);
   selectWrap.append(selectLabel, select, compactContext);
 
-  // Desktop direct selection; top floor first like an elevator panel.
-  const list = make('div', 'bfp-list');
-  list.setAttribute('role', 'group');
-  list.setAttribute('aria-label', 'Floors');
-
   const live = make('p', 'bfp-sr');
   live.setAttribute('role', 'status');
   live.setAttribute('aria-live', 'polite');
   live.setAttribute('aria-atomic', 'true');
 
-  root.append(overviewBtn, elevator, selectWrap, list, live);
+  // DOM order matches the visual toolbar order (Overview, previous, floor select, next) so
+  // keyboard Tab order and touch/screen-reader order stay aligned.
+  root.append(overviewBtn, prevBtn, selectWrap, nextBtn, current, live);
   host.append(root);
 
   // ---------- static floor choices (model is fixed per mount) ----------
+  // One native select keeps the whole model reachable with a single tab stop and supports
+  // type-ahead/arrow jumps, including a 40-floor tower.
   const floors = deriveFloorState(options.model, null, null).floors;
   const allOption = make('option', '', 'Whole building');
   allOption.value = '';
@@ -110,15 +107,6 @@ export function mountBuildingFloorPicker(host: HTMLElement, options: BuildingFlo
     option.value = floor.id;
     select.append(option);
   }
-  for (const floor of [...floors].reverse()) {
-    const button = make('button', 'bfp-floor', floor.name);
-    button.type = 'button';
-    button.dataset.floorId = floor.id;
-    button.title = floor.name;
-    button.addEventListener('click', () => runAction({ type: 'floor', floorId: floor.id }), { signal });
-    list.append(button);
-  }
-  list.hidden = floors.length === 0;
 
   // ---------- helpers ----------
   function readView(): BuildingView | null {
@@ -143,14 +131,6 @@ export function mountBuildingFloorPicker(host: HTMLElement, options: BuildingFlo
   function setDisabled(button: HTMLButtonElement, disabled: boolean): void {
     // aria-disabled keeps keyboard focus on the button when a step reaches the first/last floor.
     button.setAttribute('aria-disabled', String(disabled));
-  }
-
-  function revealActiveFloor(active: HTMLButtonElement | undefined): void {
-    if (!active || list.hidden || list.scrollHeight <= list.clientHeight) return;
-    const top = active.offsetTop;
-    const bottom = top + active.offsetHeight;
-    if (top < list.scrollTop) list.scrollTop = top;
-    else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
   }
 
   function paintControls(state: FloorPickerState): void {
@@ -187,15 +167,7 @@ export function mountBuildingFloorPicker(host: HTMLElement, options: BuildingFlo
     compactContext.hidden = !compactRoom;
 
     select.value = state.floorId ?? '';
-
-    let active: HTMLButtonElement | undefined;
-    list.querySelectorAll<HTMLButtonElement>('button.bfp-floor').forEach((button) => {
-      const isActive = button.dataset.floorId === state.floorId && state.mode === 'floor';
-      button.classList.toggle('is-active', isActive);
-      button.setAttribute('aria-pressed', String(isActive));
-      if (isActive) active = button;
-    });
-    revealActiveFloor(active);
+    select.title = state.mode === 'floor' ? state.contextLabel : state.mode === 'empty' ? 'No floors listed' : 'Whole building';
   }
 
   function paint(announceChange: boolean): void {
@@ -236,13 +208,18 @@ export function mountBuildingFloorPicker(host: HTMLElement, options: BuildingFlo
     paint(true);
   }
 
-  function focusCurrent(): void {
-    const active = list.querySelector<HTMLButtonElement>('button.bfp-floor.is-active');
-    (active ?? overviewBtn).focus();
-  }
-
   // ---------- events ----------
-  overviewBtn.addEventListener('click', () => runAction({ type: 'overview' }), { signal });
+  overviewBtn.addEventListener(
+    'click',
+    () => {
+      const target = floorActionTarget(options.model, readView(), lastFloorId, { type: 'overview' });
+      runAction({ type: 'overview' });
+      // Leaving overview lands on the remembered floor: keep keyboard focus on the selected
+      // floor control instead of stranding it on the toggle.
+      if (target?.kind === 'floor' && document.activeElement === overviewBtn) select.focus();
+    },
+    { signal },
+  );
   prevBtn.addEventListener('click', () => runAction({ type: 'previous' }), { signal });
   nextBtn.addEventListener('click', () => runAction({ type: 'next' }), { signal });
   select.addEventListener(
@@ -250,19 +227,6 @@ export function mountBuildingFloorPicker(host: HTMLElement, options: BuildingFlo
     () => {
       const value = select.value;
       runAction(value ? { type: 'floor', floorId: value } : { type: 'overview' });
-    },
-    { signal },
-  );
-  // Escape returns focus to the current floor button; it is not a modal and does not stop
-  // propagation, so global Escape handlers still see the key. Arrow keys stay native.
-  list.addEventListener(
-    'keydown',
-    (event) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return;
-      const target = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('button.bfp-floor') : null;
-      if (!target) return;
-      event.preventDefault();
-      focusCurrent();
     },
     { signal },
   );

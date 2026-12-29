@@ -244,6 +244,10 @@ const VARIANT_COPY: Record<BuildingVariant, { name: string }> = {
   meridian: { name: 'Meridian House' },
 };
 
+// Initial/fallback copy only; once a scene is ready the exact counts come from its model
+// (Aster Tower ships TOWER_FLOOR_COUNT = 40 floors, Meridian House 3).
+const DEFAULT_FLOOR_COUNTS: Record<BuildingVariant, number> = { tower: 40, meridian: 3 };
+
 /** Compact/coarse layouts start the tower on its ground floor instead of the full silhouette. */
 function startsFocused(): boolean {
   try {
@@ -284,6 +288,7 @@ function startBuilding(
   let sidebarSignal: AbortSignal = signal;
   let sceneGeneration = 0;
   let selectedVariant: BuildingVariant = 'tower';
+  const floorCounts: Record<BuildingVariant, number> = { ...DEFAULT_FLOOR_COUNTS };
   let model: BuildingModel = { floors: [] };
   let events: unknown[] = [];
   let currentView: BuildingView = { kind: 'building' };
@@ -303,7 +308,7 @@ function startBuilding(
         <div class="bld-intro">
           <p class="bld-eyebrow">Synthetic demo</p>
           <h2 class="bld-heading">Office building</h2>
-          <p class="bld-model" id="bld-model-label">Aster Tower · 10 floors · fictional synthetic model</p>
+          <p class="bld-model" id="bld-model-label">Aster Tower · 40 floors · fictional synthetic model</p>
           <p class="bld-callout" role="note">${icon('info', 14)}<span><strong>Synthetic fixture — not live or observed.</strong> Illustrative only, not proof of cause or real activity.</span></p>
         </div>
         <p class="bld-status" id="bld-status" role="status" aria-live="polite"></p>
@@ -359,7 +364,7 @@ function startBuilding(
               <span class="bld-variant-badge">Fictional</span>
             </div>
             <select id="bld-model-select" class="bld-variant-select" aria-describedby="bld-variant-note">
-              <option value="tower">Aster Tower · 10 floors</option>
+              <option value="tower">Aster Tower · 40 floors</option>
               <option value="meridian">Meridian House · 3 floors</option>
             </select>
             <p class="bld-variant-note" id="bld-variant-note">Both models are fictional; fixtures are illustrative.</p>
@@ -499,16 +504,18 @@ function startBuilding(
       button.classList.toggle('is-active', active);
       button.setAttribute('aria-pressed', String(active));
     });
-    // Tower variant collapses room lists to the current floor so the sidebar stays short.
-    // Only visibility toggles here, so keyboard focus on a floor button is never rebuilt away.
+    // The 40-floor tower keeps the sidebar to the current floor only (the floor bar above the
+    // canvas is the long-range navigator), so the tree stays short and avoids 40 floor tab stops.
     const collapseRooms = selectedVariant === 'tower';
     const hint = treeEl.querySelector<HTMLElement>('.bld-tree-hint');
     if (hint) hint.hidden = !(collapseRooms && currentView.kind === 'building');
     if (collapseRooms) {
       const activeFloorId = currentView.kind === 'building' ? null : currentView.floorId;
       treeEl.querySelectorAll<HTMLElement>('.bld-floor').forEach((group) => {
+        const active = activeFloorId !== null && group.dataset.floorId === activeFloorId;
+        group.hidden = !active;
         const rooms = group.querySelector<HTMLElement>('.bld-rooms');
-        if (rooms) rooms.hidden = activeFloorId === null || group.dataset.floorId !== activeFloorId;
+        if (rooms) rooms.hidden = !active;
       });
     }
     discovery?.refreshView();
@@ -640,9 +647,16 @@ function startBuilding(
     return [ev.time, ev.severity].filter(Boolean).join(' · ');
   }
 
+  function eventEndpoint(value: string | null): string | null {
+    // `source: 'demo'` on bundled fixtures is provenance, not an endpoint.
+    return value && value !== 'demo' && value !== 'imported' ? value : null;
+  }
+
   function eventTarget(ev: EvidenceDescription): string {
-    if (ev.source && ev.target) return `${ev.source} → ${ev.target}`;
-    return ev.source ?? ev.target ?? '';
+    const source = eventEndpoint(ev.source);
+    const target = eventEndpoint(ev.target);
+    if (source && target) return `${source} → ${target}`;
+    return source ?? target ?? '';
   }
 
   function paintEventButtons(): void {
@@ -825,10 +839,16 @@ function startBuilding(
 
   function updateModelChrome(variant: BuildingVariant, parsed: BuildingModel): void {
     const copy = VARIANT_COPY[variant];
-    const fallbackFloors = variant === 'tower' ? 10 : 3;
-    const floorCount = parsed.floors.length || fallbackFloors;
+    const floorCount = parsed.floors.length || floorCounts[variant] || DEFAULT_FLOOR_COUNTS[variant];
+    floorCounts[variant] = floorCount;
     const floors = `${floorCount} ${floorCount === 1 ? 'floor' : 'floors'}`;
     modelSelect.value = variant;
+    for (const option of Array.from(modelSelect.options)) {
+      const key = option.value === 'tower' || option.value === 'meridian' ? option.value : null;
+      if (!key) continue;
+      const count = floorCounts[key];
+      option.textContent = `${VARIANT_COPY[key].name} · ${count} ${count === 1 ? 'floor' : 'floors'}`;
+    }
     modelLabel.textContent = `${copy.name} · ${floors} · fictional synthetic model`;
     stageTag.textContent =
       mode === '2d' ? `Schematic ${copy.name} · synthetic demo` : `Synthetic ${copy.name} · demo fixtures`;
