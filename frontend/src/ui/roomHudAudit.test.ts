@@ -59,6 +59,11 @@ check(
   /#hud \.hud-banner\[data-link='reconnecting'\] \.hud-banner-kill,\s*#hud \.hud-banner\[data-link='offline'\] \.hud-banner-kill\s*\{[^}]*opacity:\s*1/s.test(sceneCss),
 );
 check('mobile compact keeps the banner kill-chain hidden', /\.hud-banner-counts,\s*\.hud-banner-kill,\s*\.hud-kill\s*\{\s*display:\s*none;/s.test(mobileCss) && /\.hud-banner-kill\s*\{\s*display:\s*none;/s.test(sceneCss));
+check(
+  'mobile compact banner wraps the threat level instead of overflowing narrow locales',
+  /\.hud-banner\s*\{[^}]*flex-wrap:\s*wrap;/s.test(mobileCss) &&
+    /\.hud-banner-level\s*\{[^}]*min-width:\s*0;[^}]*max-width:\s*100%;[^}]*white-space:\s*normal;[^}]*overflow-wrap:\s*anywhere;/s.test(mobileCss),
+);
 
 // Measured token contrast: dark (#c9c5ba on hud-strong over black) and figure-mode light (#000 on white).
 function rgba(value: string): [number, number, number, number] {
