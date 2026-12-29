@@ -6,49 +6,57 @@
 [App](https://app.threatscope.dpdns.org) ·
 [Recorded Room Demo](https://app.threatscope.dpdns.org/?replay=demo#/space/room)
 
-**Current app release: v0.12.1** (also shown in the app sidebar and **Settings → What's new**;
-full history in [`CHANGELOG.md`](CHANGELOG.md)).
+**Verified public release: v0.12.1** (check the app sidebar and **Settings → What's new**, plus
+[`CHANGELOG.md`](CHANGELOG.md), for the newest app version).
 
 ThreatScope 3D is a student diploma prototype and public demo, not a production detection
 service. It combines a browser workspace, a recorded synthetic Room replay, a fictional synthetic
 office building, local browser-only log review, and a local setup guide for the repository's
 MCP server and skills. The FastAPI backend, SQLite store, parsers, risk engine and network map
-support local synthetic development; Live/History modes and write actions need that local
-backend. No real telemetry, production auth hardening or universal detection is claimed.
+support configured backends. The hosted app connects to a demo backend for Room modes and may
+issue normal read-only demo API/WebSocket requests; **Live/History** and write actions require a
+configured backend connection. The public walkthrough is read-only, and local developer work
+uses a separate synthetic loopback backend. Bundled Demo, Building, Logs and the AI guide can
+render without a local backend setup. No real telemetry, production auth hardening, universal
+detection or zero-network claim is made.
 
 ## Public routes
 
 | Address | Page | What it is |
 |---|---|---|
 | <https://app.threatscope.dpdns.org/#/> | Workspace | Saved spaces, backend status, optional **Guide**, tool cards, Settings |
-| <https://app.threatscope.dpdns.org/?replay=demo#/space/room> | Recorded Room Demo | Bundled offline synthetic replay, HUD, timeline, asset card, network map |
+| <https://app.threatscope.dpdns.org/?replay=demo#/space/room> | Recorded Room Demo | Bundled synthetic replay, HUD, timeline, asset card, network map; hosted Room may use read-only demo API/WS |
 | <https://app.threatscope.dpdns.org/?replay=demo&at=40#/space/room> | Recorded Room Demo (paused) | Opens paused at the relative offset of 40 s (`&at=<seconds>`) |
 | <https://app.threatscope.dpdns.org/#/building> | Office building | Fictional **Aster Tower** (default) or **Meridian House**, 3D and Floor plan views |
 | <https://app.threatscope.dpdns.org/#/logs> | Logs | Local browser-memory preview of supported log files and the synthetic sample |
 | <https://app.threatscope.dpdns.org/#/ai> | AI workspace | Read-only setup guide for the local stdio MCP server and skills |
 
-A 5–8 minute read-only diploma walkthrough with current UI labels, keyboard options and warnings
-is in [`docs/demo-walkthrough.md`](docs/demo-walkthrough.md).
+A 5–8 minute read-only diploma walkthrough, verified for v0.12.1, with v0.12.1 UI labels,
+keyboard options and warnings is in [`docs/demo-walkthrough.md`](docs/demo-walkthrough.md).
 
-## What the current app includes
+## What the app includes (verified v0.12.1)
 
 ### Recorded Room Demo
 
 The Room's **Demo** mode (or `?replay=demo#/space/room`) plays the bundled `defence-demo` fixture:
 **39 events** from 2026-03-12 09:00:01–09:01:00 UTC, sensor `demo-scenario`, covered by the
-**SIMULATED · DEMO** badge. It runs offline, is not stored in the backend and cannot be looked up
-by MCP. It is a recorded synthetic fixture, not live detection; it is separate from the Building
-fixtures and from the separate `ransomware-municipal` simulator scenario. **History** windows
-(5m/15m/1h/24h) and **Live** need a local backend.
+**SIMULATED · DEMO** badge. The bundled replay renders without a local backend setup; the hosted
+Room may still make normal read-only demo API/WebSocket requests. It is not stored in the
+backend and cannot be looked up by MCP. It is a recorded synthetic fixture, not live detection;
+it is separate from the Building fixtures and from the separate `ransomware-municipal` simulator
+scenario. **History** windows (5m/15m/1h/24h) and **Live** require a configured backend
+connection (the hosted app uses its demo backend; local development uses a separate synthetic
+backend).
 
 ### Synthetic office building
 
-The **Building** route is explicitly tagged **Synthetic · not live telemetry** and makes no
-backend or live-feed calls. The default fictional model is **Aster Tower**: **10 floors, 60
-rooms, 67 devices, 66 modeled cable links** and four synthetic fixture events. The original
-fictional **Meridian House** (3 floors, 62 devices, four fixtures) remains selectable as the
-**Synthetic model** alternative. Both are invented; no real facility plans, real inventory or
-telemetry are used.
+The **Building** route is explicitly tagged **Synthetic · not live telemetry**. It is a
+standalone local synthetic model in the browser — never the API event stream or loaded real
+topology — and makes no backend or live-feed calls. The default fictional model is **Aster
+Tower**: **10 floors, 60 rooms, 67 devices, 66 modeled cable links** and four synthetic fixture
+events. The original fictional **Meridian House** (3 floors, 62 devices, four fixtures) remains
+selectable as the **Synthetic model** alternative. Both are invented; no real facility plans,
+real inventory or telemetry are used.
 
 The **3D / Floor plan** switch shows the same fictional model, selection and explicit synthetic
 evidence fixture in both views. If WebGL is unavailable or the 3D view fails, the floor plan
@@ -57,11 +65,13 @@ focused floor or room) is a canonical synthetic export: fictional geometry, gene
 symbols, only depicted floor-level modeled segments and text-only cross-floor continuation,
 with no network or storage call and no raw records, internal IDs or real telemetry.
 
-In the Room's network map, **Physical** lines show recorded cables and **Logical** lines show
-recorded conversations; an event's highlighted path is a **calculated likely path** over those
-recorded links, not an observed path. In Building, highlighted fixture routes are explicit
-fictional modeled cable paths. Neither is real observed telemetry, and neither is proof of
-causation. Imported logs remain separate and do not establish physical incident movement.
+In the Room's network map, **Physical** lines and **Logical** lines depict configured/recorded
+inventory fixture links (cables / conversations respectively), not directly observed real
+cabling or traffic. An event's highlighted path is a **calculated, model-based likely path**
+over those links — illustrative, not observed — and “reachable” does not mean attacked. In
+Building, highlighted fixture routes are explicit fictional modeled cable paths; neither view
+is real observed telemetry or proof of causation. Imported logs remain separate and do not
+establish physical incident movement.
 
 ### Local Logs (`#/logs`)
 
@@ -71,7 +81,9 @@ Syslog RFC 5424 (not RFC 3164, CSV, Zeek conn/dns or Zeek JSON), up to **2 MiB**
 records** and **16,384 characters per line**. Files and records are never uploaded, stored,
 sent to the scene or database, or used to change risk scores; leaving the page or **Discard
 results** clears them. Asset matching uses only inventory already cached in the session by an
-opened Room, and opening `#/logs` directly makes no backend request.
+opened Room, and opening `#/logs` directly triggers no backend request from the preview. The
+hosted page may still load static assets and hosting-platform page performance metrics; those
+are not part of log processing or an import destination.
 
 Review offers filters (source severity, event type, source format, asset link) and a fixed
 **200-row** page with **Previous / Next** controls above and below the list. The explicit
@@ -94,10 +106,11 @@ event IDs, hosts or real telemetry.
 ### AI / Skills / MCP workspace (`#/ai`)
 
 The AI workspace is a **local setup guide and clipboard helper only** — it is not connected to
-an AI service or MCP server, cannot start the local stdio server, makes no network request, runs
-no commands, and stores no settings. It documents the repository's local Python stdio MCP
-package in [`mcp-server/`](mcp-server/) and four Agent Skills (`threatscope-triage`,
-`threatscope-investigate`, `threatscope-report`, `threatscope-record-fix`).
+an AI service or MCP server, cannot start the local stdio server, the workspace itself makes no
+network request, runs no commands, and stores no settings. It documents the repository's local
+Python stdio MCP package in [`mcp-server/`](mcp-server/) and four Agent Skills
+(`threatscope-triage`, `threatscope-investigate`, `threatscope-report`,
+`threatscope-record-fix`).
 
 Setup snippets target an external client on the same computer with the loopback API
 `http://127.0.0.1:8000` and `THREATSCOPE_ALLOW_CHANGES=false`. Use a privately configured local
@@ -153,10 +166,12 @@ Browser (Vite + TypeScript + Three.js) ⇄ REST + WebSocket ⇄ FastAPI backend 
 file). A parser layer normalises heterogeneous security feeds (Zeek, Suricata, syslog, Windows
 Event, CSV/JSON) into a single **`SecurityEvent`** contract; a service layer enriches it
 (severity, MITRE ATT&CK technique, asset mapping, risk score); the API streams events to the
-frontend, which renders them in the Room 3D/network-map/timeline views and the synthetic office.
-The browser can also run the bundled recorded Demo, fictional office, local Logs preview and AI
-guide without a backend; Live/History, saved-space writes, device/CVE changes and ingest need a
-local backend.
+frontend, which renders them in the Room 3D/network-map/timeline views. The fictional
+**Building** page is a separate standalone local synthetic model — it is never fed by the API
+event stream and never loads real topology. The browser can also run the bundled recorded Demo,
+Building, local Logs preview and AI guide without a local backend setup; Live/History,
+saved-space writes, device/CVE changes and ingest require a configured backend connection (the
+hosted app uses its demo backend; local development uses a separate synthetic loopback backend).
 
 ```
  ┌────────────┐   REST/WS    ┌──────────────┐   SQL   ┌───────────────────┐
@@ -203,14 +218,16 @@ threatscope/
 ## Getting started (local development)
 
 No local setup is needed to view the public app, landing site or bundled synthetic walkthrough.
-Use the live links at the top. The commands below are for running and checking the code locally;
-they do not deploy anything.
+Use the live links at the top. The hosted app connects to its demo backend for Room requests and
+may make normal read-only demo API/WebSocket requests; the public walkthrough stays read-only.
+“Without a local backend setup” does not mean the hosted site makes zero network requests. The
+commands below are for running and checking the code locally; they do not deploy anything.
 
 Toolchain used in this repo: **Node 20+** (CI and static sites) and **Python 3.11+** for the
 backend/MCP workflows (CI uses 3.11; local MCP and integration smoke docs use 3.12; the backend
 package metadata still allows 3.9).
 
-### Frontend (works without a backend for the bundled Demo, Building, Logs and AI routes)
+### Frontend (Demo, Building, Logs and AI guide render without a local backend setup)
 
 ```bash
 cd frontend
@@ -221,15 +238,17 @@ npm test
 npm run build
 ```
 
-The offline routes are `#/building`, `#/logs`, `#/ai` and `?replay=demo#/space/room`. Live,
-History and saved-space/device writes need the optional local backend below.
+These routes render without a local backend setup: `#/building`, `#/logs`, `#/ai` and
+`?replay=demo#/space/room`. Room Live/History and saved-space/device writes require a configured
+backend connection; for local development use the separate synthetic loopback backend below.
+The public hosted demo needs no simulator.
 
 ### Optional local backend (local synthetic data, auth required)
 
-Keep any local backend loopback-only, on a separate local synthetic/disposable database, and
-never pointed at production, shared or real data. `INGEST_TOKEN` is required by startup and for
-`POST /api/ingest` and `POST /api/ingest/batch`; never commit token values or enable
-unauthenticated ingest/demo bypass flags.
+For local development, keep the backend loopback-only, on a separate local
+synthetic/disposable database, and never pointed at production, shared or real data.
+`INGEST_TOKEN` is required by startup and for `POST /api/ingest` and `POST /api/ingest/batch`;
+never commit token values or enable unauthenticated ingest/demo bypass flags.
 
 ```bash
 cd backend
@@ -241,16 +260,23 @@ pip install -e ".[dev]"
 Create an untracked local env file from [`.env.example`](.env.example) and fill in your own
 private values: set `INGEST_TOKEN` to a secret you generate, set `DATABASE_URL` to a separate
 local synthetic SQLite file, and keep `AI_ANALYSIS=false`. For `make backend` (run from the repo
-root), Pydantic reads `backend/.env`; Docker Compose (`make up`) reads the repo-root `.env` via
-`--env-file ../.env` and also requires `INGEST_TOKEN` there.
+root), Pydantic reads `backend/.env` and Uvicorn's default bind is loopback (`127.0.0.1`).
+
+`make up` / `infra/docker-compose.yml` reads the repo-root `.env` via `--env-file ../.env` and
+requires `INGEST_TOKEN` there, but it currently publishes host ports **8000:8000** and
+**5173:5173** on all host interfaces, **not loopback-only**. Do not run those default Compose
+bindings on an untrusted/shared network or use Compose as production. Do not weaken ingest auth.
 
 From the repo root:
 
 ```bash
-make backend     # FastAPI on :8000, interactive API docs at /docs
+make backend     # FastAPI on loopback :8000, interactive API docs at /docs
 # In another shell, export the same private INGEST_TOKEN, then:
-make simulate    # stream synthetic events into the local backend
+make simulate    # optional local synthetic simulator (defaults to loopback :8000)
 ```
+
+The simulator is optional and synthetic-only; it is not needed for the public demo, which uses
+its hosted demo backend and bundled fixtures.
 
 Backend startup applies Alembic migrations and ensures the built-in **Room** space exists. On a
 brand-new disposable synthetic database, `make seed` can populate the demo inventory and shipped
@@ -355,8 +381,9 @@ teammates may merge their own PRs once the checks are green.
 
 ## Status and boundaries
 
-- **Public release:** app **v0.12.1**, with shipped features listed in [`CHANGELOG.md`](CHANGELOG.md);
-  the app's **Settings → What's new** reads the same changelog.
+- **Verified public release:** **v0.12.1**, with shipped features listed in
+  [`CHANGELOG.md`](CHANGELOG.md); check the app sidebar, **Settings → What's new** and the
+  changelog for the newest app version, since later releases may be merged.
 - **Student prototype:** the public app is a diploma demo, not a production service. No
   production auth-hardening, real-telemetry or universal-detection claims are made.
 - **Provenance:** recorded Room Demo, Building fixtures, local Logs previews and the AI guide are

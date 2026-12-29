@@ -1,14 +1,17 @@
-# Diploma demo walkthrough — ThreatScope 3D v0.12.1
+# Diploma demo walkthrough — ThreatScope 3D (verified v0.12.1)
 
 A 5–8 minute, read-only walkthrough for a diploma audience using only the bundled synthetic
-fixtures and local browser previews. It needs no backend, local install, simulator, real log
-file or external AI service.
+fixtures and browser previews. It requires no **local backend setup**, local install, simulator,
+real log file or external AI service. Bundled Demo, Building, Logs and the AI guide render
+without a local setup; the hosted Room may issue normal read-only demo API/WebSocket requests,
+and no zero-network claim is made. Verified against public release **v0.12.1** — check
+**Settings → What's new** and `CHANGELOG.md` for newer releases.
 
 ## Public entry points
 
 - Landing site: <https://threatscope.dpdns.org>
-- App: <https://app.threatscope.dpdns.org> — current release **v0.12.1** (check
-  **Settings → What's new**)
+- App: <https://app.threatscope.dpdns.org> — verified public release **v0.12.1** (check
+  **Settings → What's new** for newer releases)
 - Routes:
   - Workspace: <https://app.threatscope.dpdns.org/#/>
   - Recorded Room Demo: <https://app.threatscope.dpdns.org/?replay=demo#/space/room>
@@ -36,10 +39,11 @@ Open the app home and point out:
   counts”) and **AI** (“Guide to external skills and MCP setup”). **Data provenance** states the
   Rooms / Building / Logs & AI boundaries.
 - The optional **Guide** button opens the inline, non-modal **Guided investigation** panel. It
-  is closed by default and makes no network, storage, telemetry or AI calls. **Tab** reaches it,
-  **Enter/Space** opens it, and **Escape** or the close button returns focus.
+  is closed by default and the guide itself makes no network, storage, telemetry or AI calls.
+  **Tab** reaches it, **Enter/Space** opens it, and **Escape** or the close button returns
+  focus.
 
-**Say:** this is a student diploma prototype and public demo at release v0.12.1, not a
+**Say:** this is a student diploma prototype and public demo at verified release v0.12.1, not a
 production detection service. The app UI is English-only; the landing site has English, Russian
 and Kazakh pages.
 
@@ -55,34 +59,38 @@ Open the paused deep link so the moment is repeatable. Point out:
 - The HUD banner (threat level, severity counts, kill-chain stages, connection chip) and the
   **Events** panel. Click an event row to select its target and open the asset card; missing
   values show `—`, and risk is shown only when backend data is available. Leave **Investigate
-  event**, **Details and CVEs** and **Show on map** alone in the offline demo if no local backend
-  is running.
+  event**, **Details and CVEs**, **Show on map** and other backend-dependent or write actions
+  untouched in this read-only walkthrough.
 - **H** hides all HUD panels for a clean scene; **Show panels · H** restores them. Severity
   filters have a **Show all severities** recovery. Collapse or resize Events; focus the separator
   and use **←/→** or **Home**, or double-click to reset.
 - The **Timeline** under the room has one row per kill-chain stage. **Tab** to a mark,
   **Enter/Space** selects it (highlighting the device, arc and detail), **←/→** steps between
   events and **Escape** clears. Clicking an asset filters the timeline; **All assets** clears it.
-- In the room header, **Map** opens the network map. **Physical** lines show recorded cables and
-  **Logical** lines show recorded conversations; a redundant pair counts as one router.
+- In the room header, **Map** opens the network map. **Physical** and **Logical** lines depict
+  configured/recorded inventory fixture links (cables / conversations respectively), not
+  directly observed real cabling or traffic; a redundant pair counts as one router.
   **Search devices** matches only already-loaded names and types, not IDs, IPs, interfaces or
   tags, and makes no extra API request; **↑/↓** moves results, **Enter** selects/reveals and
   **Escape** clears the query before closing. With an event, the highlighted path is a
-  **calculated likely path** over recorded links — not observed — and “reachable” does not mean
-  attacked.
+  **calculated, model-based likely path** over those links — illustrative, not observed — and
+  “reachable” does not mean attacked.
 - On compact screens the bottom dock has **Replay**, **Timeline** and **Events**; Easy mode is
   the compact default and removes History/speed/filter controls.
 
 **Say:** the bundled recorded fixture is `defence-demo`: **39 events** from 2026-03-12
-09:00:01–09:01:00 UTC, sensor `demo-scenario`, playing offline and never stored in the backend
-or available to MCP lookup. It is **not live detection**, and it is separate from the Building
+09:00:01–09:01:00 UTC, sensor `demo-scenario`, rendering without a local backend setup (the
+hosted Room may make normal read-only demo API/WS requests) and never stored in the backend or
+available to MCP lookup. It is **not live detection**, and it is separate from the Building
 fixtures and from the separate `ransomware-municipal` simulator scenario. **History** windows
-(5m / 15m / 1h / 24h) need a backend; **Demo** plays without one.
+(5m / 15m / 1h / 24h) require a configured backend connection; **Demo** renders without a local
+backend setup.
 
 ## 3. Synthetic office building (`#/building`) — about 1.75 minutes
 
 Open the office route. The header reads **Synthetic demo / Office building / Simulated fixtures ·
-not live telemetry**, with the chip **Synthetic · not live telemetry**. The page states that no
+not live telemetry**, with the chip **Synthetic · not live telemetry**. The page is a standalone
+local synthetic model — never the API event stream or loaded real topology — and states that no
 backend, workspace or live feed is connected.
 
 - **Aster Tower** is the default fictional model: **10 floors, 60 rooms, 67 devices, 66 modeled
@@ -132,9 +140,9 @@ the chip **Local tool · no live feed**.
 - Filters cover **Source severity**, **Event type**, **Source format** and **Asset link**, with
   **Clear filters**. The review shows a fixed **200-row** page with **Previous** / **Next**
   controls above and below the records. Asset matching uses only inventory already cached in
-  the current session by an opened Room; opening `#/logs` directly makes no backend request.
-  **Discard results** cancels an in-progress read and clears the review; leaving the page also
-  clears it.
+  the current session by an opened Room; opening `#/logs` directly triggers no backend request
+  from the preview. **Discard results** cancels an in-progress read and clears the review;
+  leaving the page also clears it.
 - The **Redacted aggregate summary** section has **Download redacted summary (JSON)**. On an
   explicit click it creates `threatscope-log-summary.json` locally: fixed categories and
   aggregate counts for all unique imported records regardless of filters or page, with no raw
@@ -158,20 +166,19 @@ guide**, with the chip **Local tool · no live feed** and status **Not connected
   skills: `threatscope-triage`, `threatscope-investigate`, `threatscope-report` and
   `threatscope-record-fix`. `record-fix` is documented only; write tools are off by default.
 - Copyable setup snippets for Claude Code, Codex, OpenCode and Cursor pin the loopback API
-  `http://127.0.0.1:8000` and `THREATSCOPE_ALLOW_CHANGES=false`. Prerequisites include a
-  privately configured local `INGEST_TOKEN`, a separate local synthetic `DATABASE_URL` and the
-  local command `AI_ANALYSIS=false make backend`. Five read tools are documented; the three
-  write tools stay off and the page never enables them. No token values are shown.
+  `http://127.0.0.1:8000` and `THREATSCOPE_ALLOW_CHANGES=false`. Prerequisites include a private
+  local `INGEST_TOKEN`, a separate synthetic `DATABASE_URL` and `AI_ANALYSIS=false make
+  backend`. Write tools stay off; no token values are shown.
 - **Example** is a deterministic local preview from the bundled 39-event fixture (17 high, 12
   critical), not AI output, live history or a calculated path. Recorded Demo events are not
   stored, so the MCP server cannot look them up.
 
 **Say:** this page is a setup guide, not a browser-connected AI or MCP client — the browser
-cannot start or connect to the local stdio server, and the page makes no network request, runs
-no commands and stores no settings. An external AI client may receive data such as device names,
-addresses, CVEs and log text under its own pricing and data policies; use demo data and get
-permission before pointing it at a real network. Keep writes off and make no universal detection
-claim. Do not run setup snippets during the read-only demo.
+cannot start or connect to the local stdio server, and the workspace itself makes no network
+request, runs no commands and stores no settings. An external AI client may receive data such as
+device names, addresses, CVEs and log text under its own pricing and data policies; use demo
+data and get permission before pointing it at a real network. Keep writes off, make no universal
+detection claim, and do not run snippets during the read-only demo.
 
 Then show the two safe synthetic vector exports:
 
@@ -195,15 +202,19 @@ Screenshot: [Synthetic timeline preview](images/releases/0.9.0/synthetic-timelin
 
 ## 6. Close and known limits — about 1 minute
 
-- **Status:** current public app release **v0.12.1**; diploma prototype, not production. No
-  claim of production auth hardening, real telemetry or universal detection.
-- **Provenance:** Room Demo is a recorded synthetic fixture; Building is fictional Aster Tower /
-  Meridian House geometry with explicit fixtures; Logs is a local browser preview; AI is a local
-  setup guide. None is live evidence, and no synthetic route is proof of cause.
-- **Backend:** Live/History, saved-space writes, device/CVE changes and ingest need a local
-  backend. For any local developer check, keep it loopback, auth-required with a privately
-  configured `INGEST_TOKEN`, on a separate local synthetic database, never production/shared
-  data, and leave optional backend AI analysis off (`AI_ANALYSIS=false`).
+- **Status:** verified public release **v0.12.1** (check **Settings → What's new** and
+  `CHANGELOG.md` for newer releases); diploma prototype, not production. No claim of production
+  auth hardening, real telemetry or universal detection.
+- **Provenance:** Room Demo is a recorded synthetic fixture; Building is a standalone local
+  synthetic Aster Tower / Meridian House model with explicit fixtures, never the API event stream
+  or real topology; Logs is a local browser preview; AI is a local setup guide. None is live
+  evidence, and no synthetic or model-based route proves cause.
+- **Backend:** Live/History, saved-space writes, device/CVE changes and ingest require a
+  configured backend connection. The public hosted app uses its demo backend (this walkthrough
+  stays read-only); local developer checks should use a separate synthetic loopback backend,
+  auth-required with a privately configured `INGEST_TOKEN`, on a separate local synthetic
+  database, never production/shared data, with optional backend AI analysis off
+  (`AI_ANALYSIS=false`). The public demo needs no simulator.
 - **Assessment:** do not fabricate an assessment. Analysis uses built-in rules by default;
   optional backend AI analysis is off in this setup and external client policies are separate.
   Missing data is shown as missing/pending, never invented.
