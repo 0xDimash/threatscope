@@ -89,6 +89,54 @@ accessor was wired in v0.9.1 and remains wired in the v0.10.0 source.
 metadata in Demo and writes `replay: null` in Live/History, and the generic on-screen Timeline
 SVG button remains hidden.
 
+### Safe synthetic floor-plan SVG (Building → Floor plan)
+
+The accessible 2D floor plan on `#/building` has its own local vector export. It is available
+only in a focused floor or room view, directly below the schematic title; in the whole-building
+floor directory the panel says **Choose a floor to export** instead of offering a button.
+
+1. Open `#/building`, switch to **Floor plan**, choose a model (Aster Tower or Meridian House)
+   and open a floor (or a room/device on that floor). Selecting a synthetic event, room or device
+   is optional and only affects the highlighted context, never the exported geometry.
+2. Press **Download floor SVG**. The status line announces
+   `Saved threatscope-synthetic-floor.svg — local file only.` The filename is fixed; no file
+   is downloaded automatically, and no route, selection or view mode changes.
+3. Check the result: a white, print-friendly 1000-unit-wide vector with the exact fictional model
+   name, floor purpose, relative floor index (for example `Relative floor 10 of 10`), clear room
+   labels (tiny rooms are numbered and listed in a room key), generic device symbols, a legend,
+   and the exact phrases
+   `Fictional synthetic model · not observed telemetry · not a real facility plan` and
+   `illustrative modeled links, not proof of causation`.
+
+What the exported floor vector contains, and what it deliberately does not:
+
+- The helper (`frontend/src/ui/syntheticFloorFigure.ts`) accepts only a strictly allowlisted
+  variant (`tower` or `meridian`), an exact canonical floor ID, and optional exact room/device
+  IDs on that floor plus an optional active canonical fixture route ID. It rebuilds everything
+  from `schematicProfile`, the static model/evidence catalog, `layoutFloor`, `resolveEvidence`
+  and `routeViewForFloor`. Caller snapshots, display text, severity, routes or geometry are never
+  trusted; unknown, malformed, wrong-floor or cross-model input fails closed with no download.
+- Only canonical physically depicted model cable segments on the exported floor are drawn. An
+  active cross-floor fixture with no floor-level segment (for example an arrival or intermediate
+  floor) shows truthful text-only continuation wording from the canonical layout helper and never
+  invents a cable or connection across floors. A route that does not visit the floor says so and
+  draws nothing.
+- Selected rooms are highlighted with an outline and fill; selected devices use a generic symbol
+  ring plus the generic device kind, never a device name. Room names, floor names and the model
+  name are canonical display text, XML-escaped. No device/file/floor/route/event IDs, asset IDs,
+  hosts, addresses, absolute timestamps, raw records, user input or filenames appear in the SVG
+  bytes.
+- The SVG is built as markup from the pure layout, not cloned from the interactive DOM. It uses
+  only the standard SVG namespace, allowlisted tags and presentation attributes, a plain white
+  background and embedded generic font stack (`Helvetica, Arial, sans-serif`); there are no
+  scripts, images, links, `foreignObject`, `href`/`xlink`, `style`/CSS URLs, data attributes,
+  classes or external references. `<title>` and `<desc>` give plain-language accessibility text.
+- The download uses a small local Blob URL helper in `buildingSchematic.ts` (not the room figure
+  tools, so no Three.js/data client is pulled into the schematic chunk), revokes the URL after
+  10 s, and makes no network, API, WebSocket or storage call. The native button is 44 px high,
+  works with keyboard Enter/Space and touch, keeps focus, and announces success/failure in a
+  polite live region. A disposed, stale or unavailable schematic never downloads.
+
 ### Other figure exports in the bundled Demo
 
 1. Open the Demo room as above (backend optional).
@@ -167,6 +215,7 @@ Camera: orbit with the mouse, or click a device to fly to it. The pose is saved 
 | 4 | Asset drill-down | Minimal room | bundled Demo | click a device in the scene | paused | Scene + HUD PNG · 2400×1350, figure mode on (detail card shows the risk/selection) |
 | 5 | Same figure, dark UI | Minimal room | bundled Demo | none | paused | Scene + HUD PNG · 2400×1350, figure mode **off** |
 | 6 | Synthetic timeline | Minimal room | bundled Demo, full 39-event fixture | — | relative offset chosen via Demo/scrub or `at=` | Synthetic timeline SVG (fixed filename; filters not applied) |
+| 7 | Synthetic floor plan | `#/building` Floor plan | Aster Tower or Meridian House, any floor | optional room/device + active synthetic event | — | **Download floor SVG** in the focused floor/room view (fixed filename `threatscope-synthetic-floor.svg`) |
 | — | Reproduction data | any | any | the asset shown | — | State JSON (non-redacted warning + explicit confirmation), next to every figure above |
 
 The generic **Timeline SVG** button remains hidden in the v0.10.0 source/current release
