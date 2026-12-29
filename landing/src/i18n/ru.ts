@@ -71,7 +71,7 @@ export const ru: Record<string, string> = {
   'Replay the demo in the app': 'Повторить демо в приложении',
 
   'Inside ThreatScope': 'Внутри ThreatScope',
-  'Actual app screenshots with synthetic data. Interface in English.': 'Настоящие снимки приложения с синтетическими данными. Интерфейс на английском.',
+  'Synthetic app screenshots in English. UI: EN · RU · KK.': 'Снимки приложения с синтетическими данными на английском. Интерфейс: EN · RU · KK.',
   'Actual app screenshot: ThreatScope City view with the fictional Northspar campus, eight buildings and authored event links.': 'Настоящий снимок приложения: город ThreatScope с вымышленным кампусом Northspar, восемью зданиями и авторскими линиями событий.',
   City: 'Город',
   'Northspar fictional campus: 8 buildings, 23 authored events.': 'Вымышленный кампус Northspar: 8 зданий, 23 авторских события.',
@@ -104,7 +104,7 @@ export const ru: Record<string, string> = {
   'Follow one fictional incident from first email to lockdown, with no real network at risk.': 'Можно пройти вымышленный инцидент от первого письма до блокировки, не рискуя реальной сетью.',
   'What it is made of': 'Из чего это сделано',
   'TypeScript, Three.js and Vite in the browser; Python, FastAPI, SQLAlchemy and SQLite on the server; one Linux server with Nginx and a Cloudflare tunnel. This page is static and makes no API calls.': 'TypeScript, Three.js и Vite в браузере; Python, FastAPI, SQLAlchemy и SQLite на сервере; один Linux-сервер с Nginx и туннелем Cloudflare. Эта страница статична и не обращается к API.',
-  'Current release: v0.21.2 · 29 December 2026': 'Текущий релиз: v0.21.2 · 29 декабря 2026',
+  'Screenshots captured in v0.21.2 · 29 December 2026': 'Снимки версии v0.21.2 · 29 декабря 2026',
   'Release notes': 'Что нового',
   '29 December 2026': '29 декабря 2026',
   '0.21.2 · Calmer Room replay controls': '0.21.2 · Спокойнее управление повтором комнаты',

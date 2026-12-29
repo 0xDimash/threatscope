@@ -79,13 +79,14 @@ for (const caption of [...inside.matchAll(/<span class="tile-caption">([\s\S]*?)
   check(count >= 5 && count <= 12, `strip caption has 5–12 words, found ${count}: ${caption}`);
 }
 
-// Current, truthful content: Aster Tower has 40 floors and the release is not the old v0.13.0.
+// Truthful capture provenance: static screenshots describe their captured release, not the current app.
 for (const statement of [
   'Aster Tower: 40 floors, 240 rooms, one fictional office.',
   'Aster Tower is a 40-floor model',
   'Northspar fictional campus: 8 buildings, 23 authored events.',
   'A 39-event synthetic demo, replayed second by second.',
-  'Current release: v0.21.2 · 29 December 2026',
+  'Screenshots captured in v0.21.2 · 29 December 2026',
+  'Synthetic app screenshots in English. UI: EN · RU · KK.',
   '0.21.2 · Calmer Room replay controls',
   '0.21.0 · Explore City with a bounded map camera',
   'Who it helps',
@@ -107,7 +108,7 @@ for (const stale of [
   'prototype', 'candidate', '0.8.0', '0.7.0', '0.6.1', '0.6.0', 'v0.13.0', '0.13.0',
   'ten-floor', '10 floors', '10-floor', '60 rooms', '67 devices', '66 modeled links',
   'evidence navigator', 'live incident detection', 'real causal paths', 'loads without WebGL',
-  'Product overview', 'Inside the app', 'Current release: v0.12.0', 'Current release: v0.11.0',
+  'Product overview', 'Inside the app', 'Current release:', 'Interface in English.',
 ]) {
   check(!html.toLowerCase().includes(stale.toLowerCase()), `index.html omits stale or unverified wording: ${stale}`);
 }

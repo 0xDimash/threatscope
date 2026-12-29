@@ -71,7 +71,7 @@ export const kk: Record<string, string> = {
   'Replay the demo in the app': 'Демоны қосымшада қайталау',
 
   'Inside ThreatScope': 'ThreatScope ішінде',
-  'Actual app screenshots with synthetic data. Interface in English.': 'Қосымшаның синтетикалық деректермен алынған нақты суреттері. Интерфейс ағылшын тілінде.',
+  'Synthetic app screenshots in English. UI: EN · RU · KK.': 'Қосымшаның ағылшын тіліндегі синтетикалық деректерінің скриншоттары. Интерфейс: EN · RU · KK.',
   'Actual app screenshot: ThreatScope City view with the fictional Northspar campus, eight buildings and authored event links.': 'Қосымшаның нақты суреті: ThreatScope City көрінісі, ойдан шығарылған Northspar кампусы, сегіз ғимарат және авторлық оқиға сызықтары.',
   City: 'Қала',
   'Northspar fictional campus: 8 buildings, 23 authored events.': 'Ойдан шығарылған Northspar кампусы: 8 ғимарат, 23 авторлық оқиға.',
@@ -104,7 +104,7 @@ export const kk: Record<string, string> = {
   'Follow one fictional incident from first email to lockdown, with no real network at risk.': 'Нақты желіге қауіп төндірмей, ойдан шығарылған инцидентті алғашқы хаттан бұғаттауға дейін бақылауға болады.',
   'What it is made of': 'Неден жасалған',
   'TypeScript, Three.js and Vite in the browser; Python, FastAPI, SQLAlchemy and SQLite on the server; one Linux server with Nginx and a Cloudflare tunnel. This page is static and makes no API calls.': 'Браузерде TypeScript, Three.js және Vite; серверде Python, FastAPI, SQLAlchemy және SQLite; Nginx орнатылған бір Linux сервері және Cloudflare туннелі. Бұл бет статикалық және API-ге сұрау жібермейді.',
-  'Current release: v0.21.2 · 29 December 2026': 'Ағымдағы релиз: v0.21.2 · 29 желтоқсан 2026',
+  'Screenshots captured in v0.21.2 · 29 December 2026': 'v0.21.2 нұсқасының скриншоттары · 29 желтоқсан 2026',
   'Release notes': 'Жаңалықтар',
   '29 December 2026': '29 желтоқсан 2026',
   '0.21.2 · Calmer Room replay controls': '0.21.2 · Бөлме қайталауының байсалдырақ басқаруы',
