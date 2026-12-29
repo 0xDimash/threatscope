@@ -215,7 +215,20 @@ check(
     ].every((needle) => menu.includes(needle)),
 );
 
-check('compact workspace nav gives five equal-width items and narrow phone labels room', css.includes('flex: 1 1 0;') && css.includes('@media (max-width: 399px)') && css.includes('#menu .wsh-nav .wk-nav-item'));
+const mobileCss = fs.readFileSync(`${cwd}/src/styles/mobile.css`, 'utf8');
+check(
+  'compact workspace nav scrolls horizontally with intact single-line labels and 44px targets',
+  css.includes('overflow-x: auto;') &&
+    css.includes('flex: 0 0 auto;') &&
+    css.includes('min-width: var(--wsh-tap);') &&
+    css.includes('white-space: nowrap;') &&
+    css.includes('overflow-wrap: normal;') &&
+    !css.includes('overflow-wrap: anywhere;'),
+);
+check(
+  'narrow phones keep workspace nav icons visible',
+  !/\.wk-nav-item\s+\.icon\s*\{[^}]*display:\s*none;/.test(mobileCss),
+);
 check('workspace still uses the actual room preview for room cards', menu.includes('localizedRoomPreview(space.components)'));
 
 if (failures > 0) throw new Error(`${failures} workspace preview check(s) failed`);
