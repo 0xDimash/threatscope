@@ -6,7 +6,7 @@
 [App](https://app.threatscope.dpdns.org) ·
 [Recorded Room Demo](https://app.threatscope.dpdns.org/?replay=demo#/space/room)
 
-**Verified public release: v0.18.0** — public demo walkthrough verified against v0.18.0;
+**Verified public release: v0.20.0** — public demo walkthrough verified against v0.20.0;
 check the app sidebar, **Settings → What's new**, version and [`CHANGELOG.md`](CHANGELOG.md)
 for newer patches.
 
@@ -34,12 +34,12 @@ made.
 | <https://app.threatscope.dpdns.org/#/logs> | Logs | Local browser-memory preview of supported log files and the synthetic sample |
 | <https://app.threatscope.dpdns.org/#/ai> | AI workspace | Read-only setup guide for the local stdio MCP server and skills |
 
-A 6–9 minute read-only diploma walkthrough, public demo walkthrough verified against v0.18.0,
-with v0.18.0 UI labels, keyboard options and warnings, is in
+A 6–9 minute read-only diploma walkthrough, public demo walkthrough verified against v0.20.0,
+with v0.20.0 UI labels, keyboard options and warnings, is in
 [`docs/demo-walkthrough.md`](docs/demo-walkthrough.md). Check the version or `CHANGELOG.md` for
 newer patches.
 
-## What the app includes (verified v0.18.0)
+## What the app includes (verified v0.20.0)
 
 ### City workspace (`#/city`)
 
@@ -445,7 +445,7 @@ teammates may merge their own PRs once the checks are green.
 
 ## Status and boundaries
 
-- **Verified public release:** **v0.18.0** — public demo walkthrough verified against v0.18.0;
+- **Verified public release:** **v0.20.0** — public demo walkthrough verified against v0.20.0;
   check the app sidebar, **Settings → What's new**, version and [`CHANGELOG.md`](CHANGELOG.md)
   for newer patches, as later patches may be merged.
 - **Student prototype:** the public app is a diploma demo, not a production service. No

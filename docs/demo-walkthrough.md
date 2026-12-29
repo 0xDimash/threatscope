@@ -1,16 +1,16 @@
-# Diploma demo walkthrough — ThreatScope 3D (verified v0.18.0)
+# Diploma demo walkthrough — ThreatScope 3D (verified v0.20.0)
 
 A 6–9 minute, read-only walkthrough for a diploma audience using only the bundled synthetic
 fixtures and browser previews. It requires no **local backend setup**, local install, simulator,
 real log file or external AI service. Bundled Demo, City, Building, Logs and the AI guide render
 without a local setup; the hosted Room may issue normal read-only demo API/WebSocket requests,
-and no zero-network claim is made. Public demo walkthrough verified against **v0.18.0** — check
+and no zero-network claim is made. Public demo walkthrough verified against **v0.20.0** — check
 the version, **Settings → What's new** and `CHANGELOG.md` for newer patches.
 
 ## Public entry points
 
 - Landing site: <https://threatscope.dpdns.org>
-- App: <https://app.threatscope.dpdns.org> — public demo walkthrough verified against **v0.18.0**
+- App: <https://app.threatscope.dpdns.org> — public demo walkthrough verified against **v0.20.0**
   (check the version and **Settings → What's new** for newer patches)
 - Routes:
   - Workspace: <https://app.threatscope.dpdns.org/#/>
@@ -31,8 +31,8 @@ synthetic fixtures, recorded replay or local previews as live telemetry or confi
 
 Open the app home and point out:
 
-- **Workspace**, the sidebar version **v0.18.0**, and **Settings → What's new** showing
-  **ThreatScope 3D v0.18.0** (check for newer patches).
+- **Workspace**, the sidebar version **v0.20.0**, and **Settings → What's new** showing
+  **ThreatScope 3D v0.20.0** (check for newer patches).
 - The connection chip (`CONNECTED`, `CONNECTING`/`RECONNECTING`, or `OFFLINE · MOCK`) describes
   the feed link only, not whether events are real telemetry.
 - **Spaces** lists the built-in **Room** plus any custom spaces; leave custom-space edit and
@@ -54,7 +54,7 @@ Open the app home and point out:
   motion the step frames are static.
 
 **Say:** this is a student diploma prototype and public demo, with the walkthrough verified
-against v0.18.0, not a production detection service. The browser UI is available in English,
+against v0.20.0, not a production detection service. The browser UI is available in English,
 Russian and Kazakh (the landing site too, also English/Russian/Kazakh).
 
 Screenshot: [Workspace desktop](images/releases/0.6.1/workspace-desktop.png).
@@ -260,7 +260,7 @@ Screenshot: [Synthetic timeline preview](images/releases/0.9.0/synthetic-timelin
 
 ## 7. Close and known limits — about 1 minute
 
-- **Status:** public demo walkthrough verified against **v0.18.0** (check the version,
+- **Status:** public demo walkthrough verified against **v0.20.0** (check the version,
   **Settings → What's new** and `CHANGELOG.md` for newer patches); diploma prototype, not
   production. No claim of production auth hardening, real telemetry or universal detection. The
   v0.12.1 fixes cover route-scoped Room dialog cleanup, stale response/export ownership, Building
