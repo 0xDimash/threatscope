@@ -10,8 +10,10 @@
  * All text is set with textContent.
  */
 import './connection.css';
+import { subscribeLocale, t } from '../i18n';
 import { ApiError, fetchState } from '../data';
 import { PROBE_MS, linkFor, type FeedState, type Link } from './connectionState';
+import { editorT } from './editorUiMessages';
 import { showNotice } from './notice';
 
 export interface ConnectionSnapshot {
@@ -149,20 +151,26 @@ export function mountConnectionBanner(monitor: ConnectionMonitor = connection): 
   root.hidden = true;
   const text = document.createElement('span');
   text.className = 'conn-banner-text';
-  text.textContent = 'The API is unreachable. Showing the offline mock: live events, risk scores and saved spaces are not available.';
   const retry = document.createElement('button');
   retry.type = 'button';
   retry.className = 'conn-banner-retry';
-  retry.textContent = 'Retry';
+  let retrying = false;
+  const paintCopy = (): void => {
+    text.textContent = editorT('conn.bannerOffline');
+    retry.textContent = retrying ? editorT('conn.retrying') : t('button.retry');
+  };
+  paintCopy();
   root.append(text, retry);
   document.body.appendChild(root);
 
   retry.addEventListener('click', () => {
     retry.disabled = true;
-    retry.textContent = 'Retrying…';
+    retrying = true;
+    retry.textContent = editorT('conn.retrying');
     void monitor.retry().then(() => {
+      retrying = false;
       retry.disabled = false;
-      retry.textContent = 'Retry';
+      retry.textContent = t('button.retry');
     });
   });
 
@@ -170,11 +178,13 @@ export function mountConnectionBanner(monitor: ConnectionMonitor = connection): 
   const stop = monitor.subscribe(({ link }) => {
     root.hidden = link !== 'offline';
     if (link === 'live' && previous !== 'live' && monitor.snapshot().connectedBefore && previous === 'offline') {
-      showNotice('Reconnected. Live data is back.');
+      showNotice(editorT('conn.reconnected'));
     }
     previous = link;
   });
+  const stopLocale = subscribeLocale(() => paintCopy());
   return () => {
+    stopLocale();
     stop();
     root.remove();
   };
