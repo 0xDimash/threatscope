@@ -1,0 +1,534 @@
+/* Optional guided micro-demos. Every selector is scoped under .gd and uses the shell's warm
+   neutral tokens (with standalone fallbacks) so the module can be mounted in the Guide panel or
+   rendered on its own harness page without leaking styles into the app. */
+
+.gd {
+  --gd-bg-deep: var(--bg-deep, #0f0f0e);
+  --gd-surface-1: var(--surface-1, #1c1c1a);
+  --gd-surface-2: var(--surface-2, #242320);
+  --gd-border: var(--border, #34332f);
+  --gd-border-strong: var(--border-strong, #7a756b);
+  --gd-text: var(--text, #f3f1e9);
+  --gd-text-2: var(--text-2, #c9c5ba);
+  --gd-text-3: var(--text-3, #a6a195);
+  --gd-action: var(--action, #efece3);
+  --gd-action-ink: var(--action-ink, #171715);
+  --gd-focus: var(--focus, #f3f1e9);
+  --gd-accent: var(--accent, #7cd9bd);
+  --gd-accent-strong: var(--accent-strong, #a6ecd8);
+  --gd-accent-wash: var(--accent-wash, rgba(124, 217, 189, 0.1));
+  --gd-synthetic: var(--synthetic, #e9b45c);
+  --gd-font-ui: var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif);
+  --gd-font-mono: var(--font-mono, 'SF Mono', ui-monospace, 'JetBrains Mono', Consolas, Menlo, monospace);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  max-width: 640px;
+  color: var(--gd-text);
+  font-family: var(--gd-font-ui);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.gd,
+.gd *,
+.gd *::before,
+.gd *::after {
+  box-sizing: border-box;
+}
+
+.gd :focus-visible {
+  outline: 2px solid var(--gd-focus);
+  outline-offset: 2px;
+}
+
+.gd-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  border: 0;
+  white-space: nowrap;
+}
+
+/* ---------- header + topic tabs ---------- */
+
+.gd-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+
+.gd-eyebrow {
+  margin: 0;
+  font-family: var(--gd-font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gd-text-3);
+}
+
+.gd-badge {
+  padding: 2px 6px;
+  border: 1px solid var(--gd-border-strong);
+  border-radius: var(--radius-sm, 4px);
+  color: var(--gd-text-2);
+  font-family: var(--gd-font-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+
+.gd[data-topic='city'] .gd-badge {
+  border-style: dashed;
+  border-color: var(--gd-synthetic);
+  color: var(--gd-synthetic);
+}
+
+.gd-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  border-bottom: 1px solid var(--gd-border);
+}
+
+.gd-tab {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-sm, 4px) var(--radius-sm, 4px) 0 0;
+  background: transparent;
+  color: var(--gd-text-2);
+  font-family: var(--gd-font-ui);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.gd-tab:hover {
+  background: var(--gd-surface-1);
+  color: var(--gd-text);
+}
+
+.gd-tab[aria-selected='true'] {
+  background: var(--gd-surface-2);
+  color: var(--gd-text);
+  box-shadow: inset 0 -2px 0 var(--gd-accent);
+}
+
+/* ---------- panel: frame, caption, controls, note, route link ---------- */
+
+.gd-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.gd-frame {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--gd-border);
+  border-radius: var(--radius, 6px);
+  background: var(--gd-bg-deep);
+}
+
+.gd-stage {
+  display: block;
+  min-width: 0;
+}
+
+.gd-caption {
+  min-height: 2.9em;
+  margin: 0;
+  color: var(--gd-text);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.gd-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.gd-btn {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--gd-border-strong);
+  border-radius: var(--radius, 6px);
+  background: var(--gd-surface-1);
+  color: var(--gd-text);
+  font-family: var(--gd-font-ui);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.gd-btn:hover {
+  border-color: var(--gd-accent);
+  background: var(--gd-surface-2);
+}
+
+.gd-btn[aria-disabled='true'] {
+  border-color: var(--gd-border);
+  color: var(--gd-text-3);
+  cursor: default;
+}
+
+.gd-btn[aria-disabled='true']:hover {
+  border-color: var(--gd-border);
+  background: var(--gd-surface-1);
+}
+
+.gd-play[data-playing='true'] {
+  border-color: var(--gd-action);
+  background: var(--gd-action);
+  color: var(--gd-action-ink);
+}
+
+.gd-play[data-playing='true']:hover {
+  border-color: var(--gd-accent-strong);
+  background: var(--gd-action);
+}
+
+.gd-count {
+  margin-left: auto;
+  color: var(--gd-text-3);
+  font-family: var(--gd-font-mono);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.gd-note {
+  margin: 0;
+  color: var(--gd-text-3);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.gd-link-row:empty {
+  display: none;
+}
+
+.gd-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--gd-border-strong);
+  border-radius: var(--radius, 6px);
+  background: var(--gd-surface-1);
+  color: var(--gd-text);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.gd-link:hover {
+  border-color: var(--gd-accent);
+  background: var(--gd-surface-2);
+  color: var(--gd-accent-strong);
+}
+
+/* ---------- SVG illustration primitives (all inside .gd-svg) ---------- */
+
+.gd-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--gd-bg-deep);
+  user-select: none;
+}
+
+.gd-s-panel {
+  fill: var(--gd-surface-1);
+  stroke: var(--gd-border);
+  stroke-width: 1;
+}
+
+.gd-s-panel-2 {
+  fill: var(--gd-surface-2);
+  stroke: var(--gd-border);
+  stroke-width: 1;
+}
+
+.gd-s-row {
+  fill: none;
+  stroke: var(--gd-border);
+  stroke-width: 1;
+}
+
+.gd-s-ghost {
+  fill: var(--gd-surface-2);
+  stroke: var(--gd-border-strong);
+  stroke-width: 1;
+}
+
+.gd-s-sel {
+  fill: var(--gd-accent-wash);
+  stroke: var(--gd-accent);
+  stroke-width: 1.5;
+}
+
+.gd-s-btn {
+  fill: var(--gd-action);
+}
+
+.gd-s-btn-text {
+  fill: var(--gd-action-ink);
+  font-family: var(--gd-font-ui);
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.gd-s-dash {
+  fill: none;
+  stroke: var(--gd-text-3);
+  stroke-width: 1.25;
+  stroke-dasharray: 4 4;
+}
+
+.gd-s-accent-dash {
+  fill: none;
+  stroke: var(--gd-accent);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+
+.gd-s-line {
+  fill: none;
+  stroke: var(--gd-border-strong);
+  stroke-width: 1.25;
+  stroke-linecap: round;
+}
+
+.gd-s-track {
+  fill: none;
+  stroke: var(--gd-border-strong);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.gd-s-accent {
+  fill: var(--gd-accent);
+}
+
+.gd-s-accent-line {
+  fill: none;
+  stroke: var(--gd-accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.gd-s-progress {
+  fill: none;
+  stroke: var(--gd-accent);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.gd-s-window {
+  fill: var(--gd-border-strong);
+}
+
+.gd-s-window-on {
+  fill: var(--gd-accent);
+}
+
+.gd-s-marker {
+  fill: var(--gd-accent);
+}
+
+.gd-s-marker-muted {
+  fill: var(--gd-text-3);
+}
+
+.gd-s-ring {
+  fill: none;
+  stroke: var(--gd-accent);
+  stroke-width: 1.5;
+  opacity: 0.75;
+}
+
+.gd-s-cursor {
+  fill: var(--gd-text);
+  stroke: var(--gd-bg-deep);
+  stroke-width: 1;
+  paint-order: stroke;
+}
+
+.gd-t {
+  fill: var(--gd-text);
+  font-family: var(--gd-font-ui);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.gd-t-2 {
+  fill: var(--gd-text-2);
+  font-family: var(--gd-font-ui);
+  font-size: 9.5px;
+  font-weight: 500;
+}
+
+.gd-t-3 {
+  fill: var(--gd-text-3);
+  font-family: var(--gd-font-ui);
+  font-size: 8.5px;
+  font-weight: 500;
+}
+
+.gd-t-accent {
+  fill: var(--gd-accent);
+  font-family: var(--gd-font-ui);
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.gd-mono {
+  fill: var(--gd-text-3);
+  font-family: var(--gd-font-mono);
+  font-size: 7.5px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+.gd-mono-2 {
+  fill: var(--gd-text-2);
+  font-family: var(--gd-font-mono);
+  font-size: 8px;
+  font-weight: 500;
+}
+
+.gd-mono-accent {
+  fill: var(--gd-accent);
+  font-family: var(--gd-font-mono);
+  font-size: 8px;
+  font-weight: 600;
+}
+
+/* ---------- finite, step-entry motion only (opt-in via Play or manual step) ---------- */
+
+@media (prefers-reduced-motion: no-preference) {
+  .gd-tab,
+  .gd-btn,
+  .gd-link {
+    transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+  }
+
+  .gd-anim-pointer {
+    animation: gd-pointer-in 360ms ease-out both;
+  }
+
+  .gd-anim-ring {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: gd-ring-once 650ms ease-out both;
+  }
+
+  .gd-anim-draw {
+    stroke-dasharray: 160;
+    animation: gd-draw 650ms ease-out both;
+  }
+
+  .gd-anim-rise {
+    animation: gd-rise 280ms ease-out both;
+  }
+
+  .gd-anim-slide {
+    animation: gd-slide 700ms ease-out both;
+  }
+}
+
+@keyframes gd-pointer-in {
+  from {
+    transform: translate(-10px, 8px);
+    opacity: 0;
+  }
+}
+
+@keyframes gd-ring-once {
+  from {
+    transform: scale(0.72);
+    opacity: 0;
+  }
+}
+
+@keyframes gd-draw {
+  from {
+    stroke-dashoffset: 160;
+  }
+}
+
+@keyframes gd-rise {
+  from {
+    transform: translateY(6px);
+    opacity: 0;
+  }
+}
+
+@keyframes gd-slide {
+  from {
+    transform: translateX(-24px);
+    opacity: 0.35;
+  }
+}
+
+/* Static equivalent: every frame already shows its final state, so motion is simply removed. */
+@media (prefers-reduced-motion: reduce) {
+  .gd *,
+  .gd *::before,
+  .gd *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ---------- narrow phones (320 / 390) ---------- */
+
+@media (max-width: 520px) {
+  .gd {
+    gap: 8px;
+  }
+
+  .gd-tab {
+    flex: 1 1 auto;
+    padding: 0 9px;
+    font-size: 12px;
+  }
+
+  .gd-btn {
+    flex: 1 1 auto;
+    padding: 0 10px;
+  }
+
+  .gd-count {
+    flex: 1 1 100%;
+    margin-left: 0;
+    text-align: right;
+  }
+
+  .gd-link {
+    justify-content: center;
+    width: 100%;
+  }
+}
