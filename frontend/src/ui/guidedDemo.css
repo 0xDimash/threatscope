@@ -170,6 +170,7 @@
 .gd-btn {
   min-height: 44px;
   padding: 0 12px;
+  overflow-wrap: anywhere;
   border: 1px solid var(--gd-border-strong);
   border-radius: var(--radius, 6px);
   background: var(--gd-surface-1);
@@ -231,7 +232,9 @@
 .gd-link {
   display: inline-flex;
   align-items: center;
+  max-width: 100%;
   min-height: 44px;
+  overflow-wrap: anywhere;
   padding: 0 12px;
   border: 1px solid var(--gd-border-strong);
   border-radius: var(--radius, 6px);
@@ -395,6 +398,10 @@
   font-family: var(--gd-font-ui);
   font-size: 8.5px;
   font-weight: 500;
+}
+
+.gd-s-lock {
+  font-size: 8.5px;
 }
 
 .gd-t-accent {

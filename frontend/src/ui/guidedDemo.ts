@@ -1,13 +1,19 @@
 /**
  * Optional guided micro-demos: short, replayable step-by-step illustrations for Workspace,
- * Building, City (concept only), Logs and Replay. Mounts into any host element and returns a
+ * Building, City, Logs and Replay. Mounts into any host element and returns a
  * cleanup function; starts paused, makes no network, storage, telemetry or AI calls, and touches
  * no real workspace state.
+ *
+ * Copy follows the shell's active locale via `getLocale()` / `subscribeLocale()`: a locale change
+ * updates labels, captions and the SVG frame in place while preserving the current topic, step,
+ * play state and timer. Raw example record fields stay verbatim.
  *
  *   const stop = mountGuidedDemo(host, { initialTopic: 'logs' });
  *   stop();
  */
 import './guidedDemo.css';
+import { getLocale, subscribeLocale, type Locale } from '../i18n';
+import { guideText, type GuideMessageKey, type GuideParams } from './guideMessages';
 import {
   GUIDED_DEMO_STEP_MS,
   GUIDED_DEMO_TOPICS,
@@ -62,27 +68,28 @@ export function mountGuidedDemo(host: HTMLElement, options: GuidedDemoOptions = 
   const { signal } = controller;
   let disposed = false;
   let timer: ReturnType<typeof setInterval> | null = null;
+  let locale: Locale = getLocale();
   let sceneKey = '';
   let captionKey = '';
   let linkKey = '';
   let state: GuidedDemoState = createState(parseTopic(options?.initialTopic));
 
+  const tr = (key: GuideMessageKey, params?: GuideParams): string => guideText(key, locale, params);
+
   const root = node('section', 'gd');
   root.setAttribute('role', 'group');
-  root.setAttribute('aria-label', 'Guided micro-demo');
 
   const head = node('div', 'gd-head');
-  const eyebrow = node('p', 'gd-eyebrow', 'Guided micro-demo');
+  const eyebrow = node('p', 'gd-eyebrow');
   const badge = node('span', 'gd-badge');
   head.append(eyebrow, badge);
 
   const tablist = node('div', 'gd-tabs');
   tablist.setAttribute('role', 'tablist');
-  tablist.setAttribute('aria-label', 'Micro-demo topics');
   const panelId = `${uid}-panel`;
   const tabs = new Map<GuidedDemoTopic, HTMLButtonElement>();
   for (const topic of GUIDED_DEMO_TOPICS) {
-    const tab = node('button', 'gd-tab', topicDef(topic).label);
+    const tab = node('button', 'gd-tab', topicDef(topic, locale).label);
     tab.type = 'button';
     tab.id = `${uid}-tab-${topic}`;
     tab.dataset.topic = topic;
@@ -107,17 +114,14 @@ export function mountGuidedDemo(host: HTMLElement, options: GuidedDemoOptions = 
   caption.setAttribute('aria-atomic', 'true');
 
   const controls = node('div', 'gd-controls');
-  const playBtn = node('button', 'gd-btn gd-play', 'Play');
+  const playBtn = node('button', 'gd-btn gd-play');
   playBtn.type = 'button';
-  const prevBtn = node('button', 'gd-btn gd-prev', 'Previous');
+  const prevBtn = node('button', 'gd-btn gd-prev');
   prevBtn.type = 'button';
-  prevBtn.setAttribute('aria-label', 'Previous step');
-  const nextBtn = node('button', 'gd-btn gd-next', 'Next');
+  const nextBtn = node('button', 'gd-btn gd-next');
   nextBtn.type = 'button';
-  nextBtn.setAttribute('aria-label', 'Next step');
-  const restartBtn = node('button', 'gd-btn gd-restart', 'Restart');
+  const restartBtn = node('button', 'gd-btn gd-restart');
   restartBtn.type = 'button';
-  restartBtn.setAttribute('aria-label', 'Restart guided preview');
   const count = node('span', 'gd-count');
   controls.append(playBtn, prevBtn, nextBtn, restartBtn, count);
 
@@ -127,6 +131,22 @@ export function mountGuidedDemo(host: HTMLElement, options: GuidedDemoOptions = 
   panel.append(frame, caption, controls, note, linkRow);
   root.append(head, tablist, panel);
   host.append(root);
+
+  function syncStaticLabels(): void {
+    root.dataset.locale = locale;
+    root.setAttribute('aria-label', tr('gd.rootAria'));
+    eyebrow.textContent = tr('gd.eyebrow');
+    tablist.setAttribute('aria-label', tr('gd.tabsAria'));
+    for (const [topic, tab] of tabs) {
+      tab.textContent = topicDef(topic, locale).label;
+    }
+    prevBtn.textContent = tr('gd.previous');
+    prevBtn.setAttribute('aria-label', tr('gd.previousAria'));
+    nextBtn.textContent = tr('gd.next');
+    nextBtn.setAttribute('aria-label', tr('gd.nextAria'));
+    restartBtn.textContent = tr('gd.restart');
+    restartBtn.setAttribute('aria-label', tr('gd.restartAria'));
+  }
 
   function clearTimer(): void {
     if (timer !== null) {
@@ -151,7 +171,7 @@ export function mountGuidedDemo(host: HTMLElement, options: GuidedDemoOptions = 
   }
 
   function renderLink(def: GuidedDemoTopicDef): void {
-    const key = def.link ? `${def.link.href}\n${def.link.label}` : '';
+    const key = def.link ? `${locale}\n${def.link.href}\n${def.link.label}` : '';
     if (key === linkKey) return;
     linkKey = key;
     linkRow.replaceChildren();
@@ -163,12 +183,13 @@ export function mountGuidedDemo(host: HTMLElement, options: GuidedDemoOptions = 
 
   function render(): void {
     if (disposed) return;
-    const def = topicDef(state.topic);
+    const def = topicDef(state.topic, locale);
     const total = def.steps.length;
     const safeStep = Math.min(total - 1, Math.max(0, state.step));
-    const step = stepAt(state.topic, safeStep);
+    const step = stepAt(state.topic, safeStep, locale);
     const last = isLastStep(state);
 
+    syncStaticLabels();
     root.dataset.topic = state.topic;
     root.dataset.step = String(safeStep);
     badge.textContent = def.badge;
@@ -180,26 +201,29 @@ export function mountGuidedDemo(host: HTMLElement, options: GuidedDemoOptions = 
     }
     panel.setAttribute('aria-labelledby', `${uid}-tab-${state.topic}`);
 
-    const nextSceneKey = `${state.topic}:${safeStep}`;
+    const nextSceneKey = `${locale}:${state.topic}:${safeStep}`;
     if (nextSceneKey !== sceneKey) {
       sceneKey = nextSceneKey;
-      stage.innerHTML = guidedDemoScene(state.topic, safeStep);
+      stage.innerHTML = guidedDemoScene(state.topic, safeStep, locale);
     }
-    stage.setAttribute('aria-label', `${def.badge} preview, step ${safeStep + 1} of ${total}: ${step.visual}`);
+    stage.setAttribute(
+      'aria-label',
+      tr('gd.stageAria', { badge: def.badge, step: safeStep + 1, total, visual: step.visual }),
+    );
 
     if (nextSceneKey !== captionKey) {
       captionKey = nextSceneKey;
-      const sr = node('span', 'gd-sr', `Step ${safeStep + 1} of ${total}: `);
+      const sr = node('span', 'gd-sr', tr('gd.stepPrefix', { step: safeStep + 1, total }));
       caption.replaceChildren(sr, document.createTextNode(step.caption));
     }
 
-    playBtn.textContent = state.playing ? 'Pause' : 'Play';
+    playBtn.textContent = state.playing ? tr('gd.pause') : tr('gd.play');
     playBtn.dataset.playing = String(state.playing);
-    playBtn.setAttribute('aria-label', state.playing ? 'Pause guided preview' : 'Play guided preview');
+    playBtn.setAttribute('aria-label', state.playing ? tr('gd.pauseAria') : tr('gd.playAria'));
     setAriaDisabled(prevBtn, safeStep === 0);
     setAriaDisabled(nextBtn, last);
     setAriaDisabled(restartBtn, !canRestart(state));
-    count.textContent = `Step ${safeStep + 1} of ${total}`;
+    count.textContent = tr('gd.stepCount', { step: safeStep + 1, total });
 
     note.textContent = def.note;
     renderLink(def);
@@ -215,6 +239,12 @@ export function mountGuidedDemo(host: HTMLElement, options: GuidedDemoOptions = 
   function focusTab(topic: GuidedDemoTopic): void {
     tabs.get(topic)?.focus();
   }
+
+  const stopLocale = subscribeLocale((next) => {
+    if (disposed || next === locale) return;
+    locale = next;
+    render();
+  });
 
   tablist.addEventListener(
     'click',
@@ -277,6 +307,7 @@ export function mountGuidedDemo(host: HTMLElement, options: GuidedDemoOptions = 
     if (disposed) return;
     disposed = true;
     clearTimer();
+    stopLocale();
     controller.abort();
     root.remove();
   };

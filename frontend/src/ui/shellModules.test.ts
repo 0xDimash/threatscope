@@ -3,6 +3,7 @@ import {
   asCleanup,
   guardAiWorkspace,
   guardBuildingFactory,
+  guardCityWorkspace,
   guardLogImport,
   loadOptionalModule,
   moduleErrorText,
@@ -17,12 +18,17 @@ function eq(actual: unknown, expected: unknown, label: string): void {
 // Guards accept the contracted export names and nothing else.
 const logMount = (): void => {};
 const aiMount = (): void => {};
+const cityMount = (): void => {};
 const buildingFactory = (): void => {};
 eq(guardLogImport({ mountLogImport: logMount }), logMount, 'log import guard');
 eq(guardLogImport({ mountLogImport: 1 }), null, 'log import rejects non-function');
 eq(guardLogImport(null), null, 'log import rejects null');
 eq(guardAiWorkspace({ mountAiWorkspace: aiMount }), aiMount, 'ai guard');
 eq(guardAiWorkspace({}), null, 'ai rejects missing export');
+eq(guardCityWorkspace({ mountCityWorkspace: cityMount }), cityMount, 'city guard');
+eq(guardCityWorkspace({ mountCityWorkspace: 1 }), null, 'city rejects non-function');
+eq(guardCityWorkspace(null), null, 'city rejects null');
+eq(guardCityWorkspace({}), null, 'city rejects missing export');
 eq(guardBuildingFactory({ createBuildingScene: buildingFactory }), buildingFactory, 'building guard');
 eq(guardBuildingFactory('nope'), null, 'building rejects non-object');
 

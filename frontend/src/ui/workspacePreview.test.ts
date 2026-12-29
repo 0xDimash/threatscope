@@ -3,7 +3,7 @@
  * Plain script, same style as the other source/CSS guards. Run from frontend/: `npm test -- workspacePreview`
  */
 import type { ComponentKind, RoomComponent } from '../scene/componentKinds';
-import { previewDeviceCount, renderBuildingThumb, renderRoomPreview, workspaceSummary } from './workspacePreview';
+import { previewDeviceCount, renderBuildingThumb, renderCityThumb, renderRoomPreview, workspaceSummary } from './workspacePreview';
 import { NAV_ITEMS } from './shellRoutes';
 
 let failures = 0;
@@ -65,6 +65,12 @@ const building = renderBuildingThumb();
 check('building thumbnail is a static original SVG with no numeric claims', building.startsWith('<svg ') && building.includes('aria-hidden="true"') && !/>\s*\d+\s*</.test(building));
 check('building thumbnail contains no external reference or script', !/href=|url\(|<script/i.test(building));
 
+const city = renderCityThumb();
+check('city thumbnail is a static original SVG with no numeric claims', city.startsWith('<svg ') && city.includes('aria-hidden="true"') && !/>\s*\d+\s*</.test(city));
+check('city thumbnail contains no external reference or script', !/href=|url\(|<script/i.test(city));
+check('city thumbnail shows all eight fictional campus buildings', (city.match(/class="wsh-city-bld/g) ?? []).length === 8 && ['archive', 'signal', 'relay', 'grid', 'clinic', 'transit', 'permit', 'aster'].every((id) => city.includes(`data-building="${id}"`)));
+check('city thumbnail gives Aster a tall highrise silhouette and signal a dish', city.includes('wsh-city-aster') && city.includes('wsh-city-highrise') && city.includes('wsh-city-dish') && city.includes('wsh-city-link'));
+
 // ---- scoped stylesheet contract
 type Fs = { readFileSync(path: string, encoding: string): string };
 const fs = (await import('node:' + 'fs')) as Fs;
@@ -88,15 +94,19 @@ check('defaults to the neutral cream primary action and focus token', css.includ
 const hrefs = NAV_ITEMS.map((item) => item.href);
 check(
   'menu keeps the route links, confirmation, guide mount and status hooks',
-  ['#/building', '#/logs', '#/ai'].every((href) => hrefs.includes(href)) &&
+  ['#/city', '#/building', '#/logs', '#/ai'].every((href) => hrefs.includes(href)) &&
     [
       'NAV_ITEMS',
       'window.confirm(',
       'mountProductGuide(triggerHost, panelHost)',
       'startConnectionStatus(status)',
       'disposeMenuGuide()',
+      'renderCityThumb()',
     ].every((needle) => menu.includes(needle)),
 );
+
+check('compact workspace nav gives five equal-width items and narrow phone labels room', css.includes('flex: 1 1 0;') && css.includes('@media (max-width: 399px)') && css.includes('#menu .wsh-nav .wk-nav-item'));
+check('workspace still uses the actual room preview for room cards', menu.includes('localizedRoomPreview(space.components)'));
 
 if (failures > 0) throw new Error(`${failures} workspace preview check(s) failed`);
 console.log('workspacePreview: ok');

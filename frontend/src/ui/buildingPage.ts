@@ -7,11 +7,10 @@
  * the backend or the inventory is mapped into the office; every event shown here is one of the
  * module's own demo fixtures and the page says so.
  */
+import { escapeHtml, subscribeLocale, t } from '../i18n';
 import {
-  buildingFallbackCopy,
   describeEvidence,
   describeEvidenceResult,
-  describePick,
   demoEventsFrom,
   findDevice,
   findFloor,
@@ -21,7 +20,6 @@ import {
   parseBuildingView,
   parsePick,
   viewKey,
-  viewLabel,
   type BuildingFallbackKind,
   type BuildingModel,
   type BuildingPick,
@@ -29,6 +27,14 @@ import {
   type EvidenceDescription,
   type PickDescription,
 } from './buildingData';
+import {
+  buildingCount,
+  buildingEventLabel,
+  buildingFallback,
+  buildingPickCopy,
+  buildingT,
+  buildingViewCopy,
+} from './buildingUiMessages';
 import type { BuildingSchematicHandle } from './buildingSchematic';
 import { mountBuildingDiscovery, type BuildingDiscoveryHandle, type BuildingSearchResult } from './buildingDiscovery';
 import { mountBuildingFloorPicker, type BuildingFloorPickerHandle } from './buildingFloorPicker';
@@ -82,43 +88,31 @@ type NoticeKind = 'webgl' | 'chunk' | 'missing' | 'invalid' | 'still-error';
 
 interface ModeNotice {
   kind: NoticeKind;
-  title: string;
-  text: string;
   retry: boolean;
 }
 
 const MODE_NOTICES: Record<NoticeKind, ModeNotice> = {
-  webgl: {
-    kind: 'webgl',
-    title: '3D view could not start — showing the floor plan',
-    text: 'WebGL is unavailable or disabled in this browser. The 2D schematic does not use WebGL and stays available.',
-    retry: false,
-  },
-  chunk: {
-    kind: 'chunk',
-    title: '3D module could not be loaded — showing the floor plan',
-    text: 'The optional 3D building download failed. The 2D floor plan works independently; retry the 3D download only when you choose.',
-    retry: true,
-  },
-  missing: {
-    kind: 'missing',
-    title: '3D module is not in this build — showing the floor plan',
-    text: 'This build has no optional 3D building module. The 2D floor plan is shown instead.',
-    retry: false,
-  },
-  invalid: {
-    kind: 'invalid',
-    title: '3D module is incompatible — showing the floor plan',
-    text: 'The optional 3D building module did not expose the expected scene interface. The 2D floor plan is shown instead.',
-    retry: false,
-  },
-  'still-error': {
-    kind: 'still-error',
-    title: '3D module still could not be loaded — showing the floor plan',
-    text: 'The optional 3D building download is still unavailable. The 2D floor plan keeps working.',
-    retry: true,
-  },
+  webgl: { kind: 'webgl', retry: false },
+  chunk: { kind: 'chunk', retry: true },
+  missing: { kind: 'missing', retry: false },
+  invalid: { kind: 'invalid', retry: false },
+  'still-error': { kind: 'still-error', retry: true },
 };
+
+function noticeCopy(kind: NoticeKind): { title: string; text: string } {
+  switch (kind) {
+    case 'webgl':
+      return { title: t('building.noticeWebglTitle'), text: t('building.noticeWebglText') };
+    case 'chunk':
+      return { title: t('building.noticeChunkTitle'), text: buildingT('notice.chunkText') };
+    case 'missing':
+      return { title: t('building.noticeMissingTitle'), text: buildingT('notice.missingText') };
+    case 'invalid':
+      return { title: t('building.noticeInvalidTitle'), text: buildingT('notice.invalidText') };
+    default:
+      return { title: t('building.noticeStillErrorTitle'), text: buildingT('notice.stillErrorText') };
+  }
+}
 
 interface RestoreSnapshot {
   view: BuildingView;
@@ -157,15 +151,21 @@ async function loadSchematicFactory(): Promise<SchematicFactory | null> {
   return schematicLoad;
 }
 
-const RENDER_LINKS = `
-  <nav class="page-state-links" aria-label="Available destinations">
-    <a class="page-state-link" href="#/">${icon('workspace', 16)}<span>Workspace</span><span class="page-state-link-desc">Rooms and saved layouts</span></a>
-    <a class="page-state-link" href="#/logs">${icon('logs', 16)}<span>Logs</span><span class="page-state-link-desc">Import local log files</span></a>
-    <a class="page-state-link" href="#/ai">${icon('ai', 16)}<span>AI</span><span class="page-state-link-desc">AI analysis, skills and MCP</span></a>
+function renderLinks(): string {
+  return `
+  <nav class="page-state-links" aria-label="${escapeHtml(buildingT('page.renderLinksAria'))}">
+    <a class="page-state-link" href="#/">${icon('workspace', 16)}<span>${escapeHtml(t('nav.workspace'))}</span><span class="page-state-link-desc">${escapeHtml(t('nav.workspaceDesc'))}</span></a>
+    <a class="page-state-link" href="#/logs">${icon('logs', 16)}<span>${escapeHtml(t('nav.logs'))}</span><span class="page-state-link-desc">${escapeHtml(buildingT('page.renderLinkLogsDesc'))}</span></a>
+    <a class="page-state-link" href="#/ai">${icon('ai', 16)}<span>${escapeHtml(t('nav.ai'))}</span><span class="page-state-link-desc">${escapeHtml(buildingT('page.renderLinkAiDesc'))}</span></a>
   </nav>`;
+}
+
+function loadingView(): HTMLElement {
+  return stateView(`<p class="page-state-text">${escapeHtml(t('building.loading'))}</p>`, 'building-loading');
+}
 
 function fallbackView(kind: BuildingFallbackKind, detail?: string): HTMLElement {
-  const copy = buildingFallbackCopy(kind);
+  const copy = buildingFallback(kind);
   const wrap = stateView(
     `
     <div class="page-state-card">
@@ -176,19 +176,16 @@ function fallbackView(kind: BuildingFallbackKind, detail?: string): HTMLElement 
       <p class="page-state-detail" hidden></p>
       <p class="page-state-note"></p>
       <p class="page-state-source"></p>
-      ${kind === 'render-error' ? RENDER_LINKS : ''}
+      ${kind === 'render-error' ? renderLinks() : ''}
       <div class="page-state-actions">
-        <a class="${kind === 'render-error' ? 'btn-ghost' : 'btn-solid'}" href="#/">Back to workspace</a>
+        <a class="${kind === 'render-error' ? 'btn-ghost' : 'btn-solid'}" href="#/">${escapeHtml(t('nav.backToWorkspace'))}</a>
       </div>
     </div>`,
     FALLBACK_STATE[kind],
   );
   wrap.querySelector<HTMLElement>('.page-state-eyebrow')!.textContent = copy.eyebrow;
   wrap.querySelector<HTMLElement>('.page-state-title')!.textContent = copy.title;
-  wrap.querySelector<HTMLElement>('.page-state-body')!.textContent =
-    kind === 'missing'
-      ? 'The building scene module is not part of this build yet, so the interactive synthetic office is not shown. No telemetry or room data is loaded here.'
-      : copy.body;
+  wrap.querySelector<HTMLElement>('.page-state-body')!.textContent = copy.body;
   wrap.querySelector<HTMLElement>('.page-state-note')!.textContent = copy.note;
   wrap.querySelector<HTMLElement>('.page-state-source')!.textContent = copy.source;
   const detailEl = wrap.querySelector<HTMLElement>('.page-state-detail');
@@ -202,8 +199,18 @@ function fallbackView(kind: BuildingFallbackKind, detail?: string): HTMLElement 
 export function mountBuildingPage(page: HTMLElement, options: BuildingPageOptions): Cleanup {
   let disposed = false;
   let sceneCleanup: Cleanup = () => {};
+  let fallbackState: { kind: BuildingFallbackKind; detail?: string } | null = null;
+  const showFallback = (kind: BuildingFallbackKind, detail?: string): void => {
+    fallbackState = { kind, detail };
+    page.replaceChildren(fallbackView(kind, detail));
+  };
   page.className = 'page page-building';
-  page.replaceChildren(stateView(`<p class="page-state-text">Loading synthetic office…</p>`, 'building-loading'));
+  page.replaceChildren(loadingView());
+  const stopLocale = subscribeLocale(() => {
+    if (disposed) return;
+    if (fallbackState) page.replaceChildren(fallbackView(fallbackState.kind, fallbackState.detail));
+    else if (page.querySelector('[data-module-state="building-loading"]')) page.replaceChildren(loadingView());
+  });
 
   void (async () => {
     const loaded = await loadBuildingScene();
@@ -220,15 +227,16 @@ export function mountBuildingPage(page: HTMLElement, options: BuildingPageOption
     try {
       // 2D works without the optional 3D chunk; startBuilding opens it with an honest notice
       // when 3D is missing/failed and only throws if the bundled 2D schematic itself fails.
-      sceneCleanup = startBuilding(page, loader, options, () => disposed);
+      sceneCleanup = startBuilding(page, loader, options, () => disposed, showFallback);
     } catch {
-      page.replaceChildren(fallbackView('schematic-error'));
+      showFallback('schematic-error');
       sceneCleanup = () => {};
     }
   })();
 
   return () => {
     disposed = true;
+    stopLocale();
     try {
       sceneCleanup();
     } catch {
@@ -272,6 +280,7 @@ function startBuilding(
   loader: BuildingLoader,
   options: BuildingPageOptions,
   isDisposed: () => boolean,
+  showFallback: (kind: BuildingFallbackKind, detail?: string) => void,
 ): Cleanup {
   const abort = new AbortController();
   const signal = abort.signal;
@@ -302,72 +311,85 @@ function startBuilding(
   let movedFocusToPanel = false;
   let focusOrigin: HTMLElement | null = null;
 
+  const initialModelLine = buildingT('page.modelLine', {
+    name: VARIANT_COPY[selectedVariant].name,
+    floors: buildingCount('floor', floorCounts[selectedVariant]),
+  });
+  const towerOption = buildingT('page.modelOption', {
+    name: VARIANT_COPY.tower.name,
+    floors: buildingCount('floor', floorCounts.tower),
+  });
+  const meridianOption = buildingT('page.modelOption', {
+    name: VARIANT_COPY.meridian.name,
+    floors: buildingCount('floor', floorCounts.meridian),
+  });
+
   page.innerHTML = `
     <div class="bld">
-      <aside class="bld-side" aria-label="Synthetic office controls">
+      <aside class="bld-side" aria-label="${escapeHtml(buildingT('page.asideAria'))}">
         <div class="bld-intro">
-          <p class="bld-eyebrow">Synthetic demo</p>
-          <h2 class="bld-heading">Office building</h2>
-          <p class="bld-model" id="bld-model-label">Aster Tower · 40 floors · fictional synthetic model</p>
-          <p class="bld-callout" role="note">${icon('info', 14)}<span><strong>Synthetic fixture — not live or observed.</strong> Illustrative only, not proof of cause or real activity.</span></p>
+          <p class="bld-eyebrow">${escapeHtml(t('building.eyebrow'))}</p>
+          <h2 class="bld-heading">${escapeHtml(t('building.title'))}</h2>
+          <p class="bld-model" id="bld-model-label">${escapeHtml(initialModelLine)}</p>
+          <p class="bld-callout" role="note">${icon('info', 14)}<span><strong id="bld-callout-title">${escapeHtml(t('building.fixtureCallout'))}</strong> <span id="bld-callout-body">${escapeHtml(t('building.fixtureCalloutBody'))}</span></span></p>
         </div>
         <p class="bld-status" id="bld-status" role="status" aria-live="polite"></p>
         <section class="bld-section" aria-labelledby="bld-pick-title">
           <div class="bld-section-head">
-            <h3 id="bld-pick-title">Selected target</h3>
+            <h3 id="bld-pick-title">${escapeHtml(t('building.selectedTarget'))}</h3>
           </div>
-          <p class="bld-pick" id="bld-pick">Click a floor, room or device in the scene to inspect it.</p>
+          <p class="bld-pick" id="bld-pick">${escapeHtml(t('building.selectHint'))}</p>
         </section>
         <div id="bld-discovery"></div>
         <section class="bld-section bld-section--events" aria-labelledby="bld-evidence-title">
           <div class="bld-section-head">
-            <h3 id="bld-evidence-title">Synthetic events</h3>
+            <h3 id="bld-evidence-title">${escapeHtml(t('building.syntheticEvents'))}</h3>
             <span class="bld-count" id="bld-evidence-count"></span>
           </div>
           <div class="bld-events" id="bld-events"></div>
-          <button type="button" class="bld-clear" id="bld-clear-evidence" hidden>Clear evidence</button>
-          <button type="button" class="bld-clear bld-view-scene" id="bld-view-scene">View scene</button>
+          <button type="button" class="bld-clear" id="bld-clear-evidence" hidden>${escapeHtml(t('building.clearEvidence'))}</button>
+          <button type="button" class="bld-clear bld-view-scene" id="bld-view-scene">${escapeHtml(t('building.viewScene'))}</button>
         </section>
         <section class="bld-section bld-section--view" aria-labelledby="bld-view-title">
           <div class="bld-section-head">
-            <h3 id="bld-view-title">View</h3>
-            <span class="bld-current" id="bld-view-current">Whole building</span>
+            <h3 id="bld-view-title">${escapeHtml(t('building.view'))}</h3>
+            <span class="bld-current" id="bld-view-current">${escapeHtml(t('building.wholeBuilding'))}</span>
           </div>
-          <div class="bld-tree" id="bld-tree" role="group" aria-label="Building view"></div>
+          <div class="bld-tree" id="bld-tree" role="group" aria-label="${escapeHtml(buildingT('page.viewAria'))}"></div>
         </section>
       </aside>
       <div class="bld-stage bld-stage--picker">
         <div class="bld-stage-canvas">
-          <div class="bld-mode" role="group" aria-label="View mode">
-            <button type="button" class="bld-mode-btn" id="bld-mode-3d" data-mode="3d" aria-pressed="true" aria-label="3D view">3D</button>
-            <button type="button" class="bld-mode-btn" id="bld-mode-2d" data-mode="2d" aria-pressed="false" aria-label="Floor plan (2D schematic)">Floor plan</button>
+          <div class="bld-mode" role="group" aria-label="${escapeHtml(buildingT('page.modeGroupAria'))}">
+            <button type="button" class="bld-mode-btn" id="bld-mode-3d" data-mode="3d" aria-pressed="true" aria-label="${escapeHtml(t('building.mode3dAria'))}">${escapeHtml(t('building.mode3d'))}</button>
+            <button type="button" class="bld-mode-btn" id="bld-mode-2d" data-mode="2d" aria-pressed="false" aria-label="${escapeHtml(t('building.modeFloorPlanAria'))}">${escapeHtml(t('building.modeFloorPlan'))}</button>
           </div>
           <div class="bld-context-panel" id="bld-context-panel" role="alertdialog" aria-modal="false" aria-labelledby="bld-context-title" aria-describedby="bld-context-body" tabindex="-1" hidden>
             <div class="bld-context-card">
-              <p class="bld-context-eyebrow">3D view · Synthetic office</p>
+              <p class="bld-context-eyebrow">${escapeHtml(buildingT('page.contextEyebrow'))}</p>
               <h2 class="bld-context-title" id="bld-context-title"></h2>
               <p class="bld-context-body" id="bld-context-body"></p>
               <div class="bld-context-actions">
-                <a class="bld-context-action" href="#/">Back to workspace</a>
-                <button type="button" class="bld-context-action" id="bld-context-reload">Reload</button>
-                <button type="button" class="bld-context-action" id="bld-context-schematic">Open floor plan</button>
+                <a class="bld-context-action" href="#/">${escapeHtml(t('nav.backToWorkspace'))}</a>
+                <button type="button" class="bld-context-action" id="bld-context-reload">${escapeHtml(t('button.reload'))}</button>
+                <button type="button" class="bld-context-action" id="bld-context-schematic">${escapeHtml(t('building.openFloorPlan'))}</button>
               </div>
             </div>
           </div>
           <p class="bld-sr" id="bld-context-live" role="status" aria-live="assertive" aria-atomic="true"></p>
-          <div class="bld-stage-tag" aria-hidden="true">Synthetic Aster Tower · demo fixtures</div>
+          <div class="bld-stage-tag" aria-hidden="true">${escapeHtml(buildingT('page.stageTag3d', { name: VARIANT_COPY[selectedVariant].name }))}</div>
         </div>
         <div class="bld-stage-rail">
           <div class="bld-stage-variant">
             <div class="bld-variant-row">
-              <label class="bld-variant-label" for="bld-model-select">Synthetic model</label>
-              <span class="bld-variant-badge">Fictional</span>
+              <label class="bld-variant-label" for="bld-model-select">${escapeHtml(t('building.syntheticModel'))}</label>
+              <span class="bld-variant-badge">${escapeHtml(t('building.fictional'))}</span>
             </div>
             <select id="bld-model-select" class="bld-variant-select" aria-describedby="bld-variant-note">
-              <option value="tower">Aster Tower · 40 floors</option>
-              <option value="meridian">Meridian House · 3 floors</option>
+              <option value="tower">${escapeHtml(towerOption)}</option>
+              <option value="meridian">${escapeHtml(meridianOption)}</option>
             </select>
-            <p class="bld-variant-note" id="bld-variant-note">Both models are fictional; fixtures are illustrative.</p>
+            <p class="bld-variant-note" id="bld-variant-note">${escapeHtml(t('building.variantNote'))}</p>
           </div>
           <div id="bld-floor-picker" class="bld-floor-picker-host"></div>
         </div>
@@ -375,6 +397,20 @@ function startBuilding(
     </div>
   `;
 
+  const sideEl = page.querySelector<HTMLElement>('.bld-side')!;
+  const eyebrowEl = page.querySelector<HTMLElement>('.bld-eyebrow')!;
+  const headingEl = page.querySelector<HTMLElement>('.bld-heading')!;
+  const calloutTitle = page.querySelector<HTMLElement>('#bld-callout-title')!;
+  const calloutBody = page.querySelector<HTMLElement>('#bld-callout-body')!;
+  const pickTitle = page.querySelector<HTMLElement>('#bld-pick-title')!;
+  const evidenceTitle = page.querySelector<HTMLElement>('#bld-evidence-title')!;
+  const viewTitle = page.querySelector<HTMLElement>('#bld-view-title')!;
+  const modeGroup = page.querySelector<HTMLElement>('.bld-mode')!;
+  const contextEyebrow = page.querySelector<HTMLElement>('.bld-context-eyebrow')!;
+  const contextBack = page.querySelector<HTMLAnchorElement>('.bld-context-action[href="#/"]')!;
+  const variantLabel = page.querySelector<HTMLElement>('.bld-variant-label')!;
+  const variantBadge = page.querySelector<HTMLElement>('.bld-variant-badge')!;
+  const variantNote = page.querySelector<HTMLElement>('#bld-variant-note')!;
   const statusEl = page.querySelector<HTMLElement>('#bld-status')!;
   const viewCurrent = page.querySelector<HTMLElement>('#bld-view-current')!;
   const treeEl = page.querySelector<HTMLElement>('#bld-tree')!;
@@ -430,18 +466,22 @@ function startBuilding(
     return !isDisposed() && generation === sceneGeneration && sceneRef === scene && canvas === targetCanvas;
   }
 
+  function paintContextCopy(): void {
+    if (contextState === 'interrupted') {
+      contextTitle.textContent = t('building.graphicsInterruptedTitle');
+      contextBody.textContent = t('building.graphicsInterruptedBody');
+      contextLive.textContent = buildingT('page.contextInterruptedLive');
+    } else if (contextState === 'terminal') {
+      contextTitle.textContent = t('building.graphicsLostTitle');
+      contextBody.textContent = t('building.graphicsLostBody');
+      contextLive.textContent = buildingT('page.contextTerminalLive');
+    }
+  }
+
   function showContextPanel(state: 'interrupted' | 'terminal'): void {
     contextState = state;
     contextPanel.dataset.state = state;
-    if (state === 'interrupted') {
-      contextTitle.textContent = '3D graphics interrupted';
-      contextBody.textContent = 'Waiting for graphics to recover. Your view is preserved.';
-      contextLive.textContent = '3D graphics interrupted. Waiting for graphics to recover. Your view is preserved.';
-    } else {
-      contextTitle.textContent = '3D graphics could not recover';
-      contextBody.textContent = 'The 3D view stopped. Reload to try again, or go back to the workspace.';
-      contextLive.textContent = '3D graphics could not recover. Reload or go back to the workspace.';
-    }
+    paintContextCopy();
     contextPanel.hidden = false;
     canvas?.toggleAttribute('inert', true);
     canvas?.setAttribute('aria-hidden', 'true');
@@ -484,11 +524,11 @@ function startBuilding(
 
   function blockSceneInteraction(): boolean {
     if (contextState === 'interrupted') {
-      announce('3D graphics interrupted. Waiting for graphics to recover. Your view is preserved.');
+      announce(buildingT('page.contextInterruptedLive'));
       return true;
     }
     if (contextState === 'terminal') {
-      announce('3D graphics could not recover. Reload or go back to the workspace.');
+      announce(buildingT('page.contextTerminalLive'));
       return true;
     }
     return false;
@@ -497,7 +537,7 @@ function startBuilding(
   const settings = options.getSettings();
 
   function paintView(): void {
-    viewCurrent.textContent = viewLabel(currentView, model);
+    viewCurrent.textContent = buildingViewCopy(currentView, model);
     const activeKey = viewKey(currentView);
     treeEl.querySelectorAll<HTMLButtonElement>('button[data-view-key]').forEach((button) => {
       const active = button.dataset.viewKey === activeKey;
@@ -525,7 +565,7 @@ function startBuilding(
   function changeView(view: BuildingView): boolean {
     if (isDisposed() || !sceneRef || blockSceneInteraction()) return false;
     if (typeof sceneRef.setView !== 'function') {
-      announce('View switching is not available from this scene build.');
+      announce(buildingT('page.viewUnavailable'));
       return false;
     }
     let ok = false;
@@ -536,12 +576,12 @@ function startBuilding(
     }
     const got = ok ? parseBuildingView(sceneRef.getView?.()) : null;
     if (!ok || (typeof sceneRef.getView === 'function' && (!got || viewKey(got) !== viewKey(view)))) {
-      announce(`Could not switch to ${viewLabel(view, model)}.`);
+      announce(buildingT('page.viewFailed', { view: buildingViewCopy(view, model) }));
       return false;
     }
     currentView = got ?? view;
     paintView();
-    announce(`View: ${viewLabel(currentView, model)}.`);
+    announce(buildingT('page.viewAnnounce', { view: buildingViewCopy(currentView, model) }));
     return true;
   }
 
@@ -564,9 +604,9 @@ function startBuilding(
       currentView = view;
       paintView();
       const devicePick: BuildingPick = { kind: 'device', floorId, roomId, deviceId: entry.deviceId };
-      const desc = describePick(devicePick, model);
+      const desc = buildingPickCopy(devicePick, model);
       selectPick(devicePick);
-      announce(`Selected device: ${desc.title} · ${desc.context}.`);
+      announce(buildingT('page.selectedDevice', { title: desc.title, context: desc.context }));
       return true;
     }
     if (entry.view.kind === 'building') return false;
@@ -597,16 +637,21 @@ function startBuilding(
     return button;
   }
 
-  const countLabel = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`;
-
   function renderTree(): void {
     treeEl.replaceChildren();
-    treeEl.append(viewButton({ kind: 'building' }, 'Whole building', countLabel(model.floors.length, 'floor', 'floors'), 'is-root'));
+    treeEl.append(
+      viewButton(
+        { kind: 'building' },
+        t('building.wholeBuilding'),
+        buildingCount('floor', model.floors.length),
+        'is-root',
+      ),
+    );
     const collapseRooms = selectedVariant === 'tower';
     if (collapseRooms) {
       const hint = document.createElement('p');
       hint.className = 'bld-empty bld-tree-hint';
-      hint.textContent = 'Choose a floor to see its rooms.';
+      hint.textContent = t('building.noFloorsHint');
       treeEl.append(hint);
     }
     for (const floor of model.floors) {
@@ -614,7 +659,12 @@ function startBuilding(
       group.className = 'bld-floor';
       group.dataset.floorId = floor.id;
       group.append(
-        viewButton({ kind: 'floor', floorId: floor.id }, floor.name, countLabel(floorDeviceCount(floor), 'device', 'devices'), 'is-floor'),
+        viewButton(
+          { kind: 'floor', floorId: floor.id },
+          floor.name,
+          buildingCount('device', floorDeviceCount(floor)),
+          'is-floor',
+        ),
       );
       if (floor.rooms.length) {
         const list = document.createElement('div');
@@ -625,7 +675,7 @@ function startBuilding(
             viewButton(
               { kind: 'room', floorId: floor.id, roomId: room.id },
               room.name,
-              room.devices.length ? countLabel(room.devices.length, 'device', 'devices') : 'Room',
+              room.devices.length ? buildingCount('device', room.devices.length) : t('building.kindRoom'),
               'is-room',
             ),
           );
@@ -637,7 +687,7 @@ function startBuilding(
     if (!model.floors.length) {
       const empty = document.createElement('p');
       empty.className = 'bld-empty';
-      empty.textContent = 'The building scene did not list any floors or rooms.';
+      empty.textContent = t('building.noFloorsOrRooms');
       treeEl.append(empty);
     }
     paintView();
@@ -659,6 +709,19 @@ function startBuilding(
     return source ?? target ?? '';
   }
 
+  function evidenceDescription(raw: unknown, index: number): EvidenceDescription {
+    const desc = describeEvidence(raw, index);
+    return { ...desc, label: buildingEventLabel(raw, desc.label, index) };
+  }
+
+  function selectedAnnouncement(desc: PickDescription): string {
+    return buildingT('page.selectedTarget', {
+      kind: desc.kindLabel.toLowerCase(),
+      title: desc.title,
+      context: desc.context ? ` · ${desc.context}` : '',
+    });
+  }
+
   function paintEventButtons(): void {
     eventsEl.querySelectorAll<HTMLButtonElement>('.bld-event').forEach((button, index) => {
       const active = index === activeEvent;
@@ -670,17 +733,19 @@ function startBuilding(
 
   function renderEvents(): void {
     eventsEl.replaceChildren();
-    eventsCount.textContent = events.length ? countLabel(events.length, 'event', 'events') : '';
+    eventsCount.textContent = events.length ? buildingCount('event', events.length) : '';
     if (!events.length) {
       const empty = document.createElement('p');
       empty.className = 'bld-empty';
-      empty.textContent = 'No synthetic events are provided by the building scene.';
+      empty.textContent = t('building.noEvents');
       eventsEl.append(empty);
       clearBtn.hidden = true;
       return;
     }
     events.forEach((raw, index) => {
-      const desc = describeEvidence(raw, index);
+      const desc = evidenceDescription(raw, index);
+      const summary = eventSummary(desc);
+      const target = eventTarget(desc);
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'bld-event';
@@ -693,14 +758,18 @@ function startBuilding(
         </span>
       `;
       button.querySelector<HTMLElement>('.bld-event-label')!.textContent = desc.label;
-      button.querySelector<HTMLElement>('.bld-event-meta')!.textContent = eventSummary(desc) || 'Synthetic fixture';
-      const target = eventTarget(desc);
+      button.querySelector<HTMLElement>('.bld-event-meta')!.textContent =
+        summary || buildingT('page.eventMetaFallback');
       const targetEl = button.querySelector<HTMLElement>('.bld-event-target')!;
       targetEl.textContent = target;
       targetEl.hidden = !target;
       button.setAttribute(
         'aria-label',
-        `Show synthetic event: ${desc.label}${target ? `, ${target}` : ''}${eventSummary(desc) ? `, ${eventSummary(desc)}` : ''}`,
+        buildingT('page.eventAria', {
+          label: desc.label,
+          target: target ? `, ${target}` : '',
+          summary: summary ? `, ${summary}` : '',
+        }),
       );
       button.addEventListener(
         'click',
@@ -723,27 +792,27 @@ function startBuilding(
     const raw = events[index];
     if (raw === undefined) return;
     if (typeof sceneRef?.showEvidence !== 'function') {
-      announce('Evidence highlighting is not available from this scene build.');
+      announce(buildingT('page.evidenceUnavailable'));
       return;
     }
     let result: unknown;
     try {
       result = sceneRef.showEvidence(raw);
     } catch (error) {
-      announce('Could not show the synthetic event in this scene.');
+      announce(buildingT('page.evidenceShowFailed'));
       return;
     }
     const outcome = describeEvidenceResult(result);
-    const summary = describeEvidence(raw, index);
+    const summary = evidenceDescription(raw, index);
     if (!outcome.ok) {
       activeEvent = null;
       paintEventButtons();
-      announce(outcome.message ?? `The scene could not show “${summary.label}”.`);
+      announce(outcome.message ?? buildingT('page.evidenceCouldNotShow', { label: summary.label }));
       return;
     }
     activeEvent = index;
     paintEventButtons();
-    announce(outcome.message ?? `Showing synthetic event: ${summary.label}. Demo fixture only.`);
+    announce(outcome.message ?? buildingT('page.evidenceShowing', { label: summary.label }));
   }
 
   function clearEvidence(): void {
@@ -757,7 +826,7 @@ function startBuilding(
         /* clearing is best-effort */
       }
     }
-    announce('Synthetic evidence cleared.');
+    announce(buildingT('page.evidenceCleared'));
   }
 
   clearBtn.addEventListener('click', clearEvidence, { signal });
@@ -771,21 +840,21 @@ function startBuilding(
     (mode === '2d' ? schematicHost : canvas)?.focus({ preventScroll: true });
     announce(
       mode === '2d'
-        ? `Viewing ${VARIANT_COPY[selectedVariant].name} floor plan.`
-        : `Viewing ${VARIANT_COPY[selectedVariant].name} scene.`,
+        ? buildingT('page.viewingFloorPlan', { name: VARIANT_COPY[selectedVariant].name })
+        : buildingT('page.viewingScene', { name: VARIANT_COPY[selectedVariant].name }),
     );
   }, { signal });
 
   function selectPick(pick: BuildingPick | null): void {
     selectedPick = pick ? { ...pick } : null;
-    paintPick(selectedPick ? describePick(selectedPick, model) : null);
+    paintPick(selectedPick ? buildingPickCopy(selectedPick, model) : null);
   }
 
   function paintPick(desc: PickDescription | null): void {
     pickEl.replaceChildren();
     pickEl.classList.toggle('has-value', Boolean(desc));
     if (!desc) {
-      pickEl.textContent = 'Click a floor, room or device in the scene to inspect it.';
+      pickEl.textContent = t('building.selectHint');
       return;
     }
     const kind = document.createElement('span');
@@ -816,7 +885,7 @@ function startBuilding(
     targetCanvas.addEventListener('click', (event) => {
       if (contextState !== 'active' || !gestures.shouldPick()) return;
       if (typeof sceneRef?.pickTarget !== 'function') {
-        announce('Scene picking is not available from this scene build.');
+        announce(buildingT('page.pickingUnavailable'));
         return;
       }
       let raw: unknown;
@@ -828,12 +897,12 @@ function startBuilding(
       const pick = parsePick(raw);
       if (!pick) {
         selectPick(null);
-        announce('No floor, room or device at that point.');
+        announce(buildingT('page.noPick'));
         return;
       }
-      const desc = describePick(pick, model);
+      const desc = buildingPickCopy(pick, model);
       selectPick(pick);
-      announce(`Selected ${desc.kindLabel.toLowerCase()}: ${desc.title}${desc.context ? ` · ${desc.context}` : ''}.`);
+      announce(selectedAnnouncement(desc));
     }, { signal: controlSignal });
   }
 
@@ -841,18 +910,22 @@ function startBuilding(
     const copy = VARIANT_COPY[variant];
     const floorCount = parsed.floors.length || floorCounts[variant] || DEFAULT_FLOOR_COUNTS[variant];
     floorCounts[variant] = floorCount;
-    const floors = `${floorCount} ${floorCount === 1 ? 'floor' : 'floors'}`;
+    const floors = buildingCount('floor', floorCount);
     modelSelect.value = variant;
     for (const option of Array.from(modelSelect.options)) {
       const key = option.value === 'tower' || option.value === 'meridian' ? option.value : null;
       if (!key) continue;
-      const count = floorCounts[key];
-      option.textContent = `${VARIANT_COPY[key].name} · ${count} ${count === 1 ? 'floor' : 'floors'}`;
+      option.textContent = buildingT('page.modelOption', {
+        name: VARIANT_COPY[key].name,
+        floors: buildingCount('floor', floorCounts[key]),
+      });
     }
-    modelLabel.textContent = `${copy.name} · ${floors} · fictional synthetic model`;
+    modelLabel.textContent = buildingT('page.modelLine', { name: copy.name, floors });
     stageTag.textContent =
-      mode === '2d' ? `Schematic ${copy.name} · synthetic demo` : `Synthetic ${copy.name} · demo fixtures`;
-    if (canvas) canvas.setAttribute('aria-label', `3D synthetic ${copy.name} office building demonstration`);
+      mode === '2d'
+        ? buildingT('page.stageTag2d', { name: copy.name })
+        : buildingT('page.stageTag3d', { name: copy.name });
+    if (canvas) canvas.setAttribute('aria-label', buildingT('page.mode3dAria', { name: copy.name }));
   }
 
   function fixtureIdOf(raw: unknown): string | null {
@@ -878,16 +951,16 @@ function startBuilding(
     else mode2dBtn.removeAttribute('aria-busy');
     mode2dBtn.setAttribute(
       'aria-label',
-      pending2d ? 'Floor plan (2D schematic), loading' : 'Floor plan (2D schematic)',
+      pending2d ? buildingT('page.mode2dLoadingAria') : t('building.modeFloorPlanAria'),
     );
     if (pending2d) page.dataset.buildingModePending = '2d';
     else delete page.dataset.buildingModePending;
     const cannot3d = loaderStatus === 'missing' || loaderStatus === 'invalid';
     mode3dBtn.disabled = cannot3d;
     mode3dBtn.title = cannot3d
-      ? '3D view is not available in this build'
+      ? buildingT('page.mode3dUnavailableTitle')
       : loaderStatus === 'error'
-        ? 'Retry loading the 3D view'
+        ? buildingT('page.mode3dRetryTitle')
         : '';
     stageEl.classList.toggle('bld-stage--schematic', mode === '2d');
     page.dataset.buildingMode = mode;
@@ -905,7 +978,7 @@ function startBuilding(
     eventsCount.textContent = '';
     clearBtn.hidden = true;
     paintPick(null);
-    viewCurrent.textContent = 'Whole building';
+    viewCurrent.textContent = t('building.wholeBuilding');
   }
 
   function disposeActiveRenderer(): void {
@@ -990,7 +1063,7 @@ function startBuilding(
       /* ignore */
     }
     showContextPanel('terminal');
-    announce('3D graphics could not recover. Reload or go back to the workspace.');
+    announce(buildingT('page.contextTerminalLive'));
   }
 
   function mountSidebarForModel(variant: BuildingVariant): void {
@@ -1000,7 +1073,7 @@ function startBuilding(
     updateModelChrome(variant, model);
     renderTree();
     renderEvents();
-    paintPick(selectedPick ? describePick(selectedPick, model) : null);
+    paintPick(selectedPick ? buildingPickCopy(selectedPick, model) : null);
     if (discoveryHost) {
       discovery = mountBuildingDiscovery(discoveryHost, {
         model,
@@ -1057,7 +1130,7 @@ function startBuilding(
     freshCanvas.id = 'building-canvas';
     freshCanvas.className = 'bld-canvas';
     freshCanvas.setAttribute('role', 'img');
-    freshCanvas.setAttribute('aria-label', `3D synthetic ${VARIANT_COPY[variant].name} office building demonstration`);
+    freshCanvas.setAttribute('aria-label', buildingT('page.mode3dAria', { name: VARIANT_COPY[variant].name }));
     stageCanvasEl.prepend(freshCanvas);
     canvas = freshCanvas;
     const canvasAbort = new AbortController();
@@ -1114,7 +1187,7 @@ function startBuilding(
         }
         showContextPanel('interrupted');
         focusPanelForInterruption();
-        announce('3D graphics interrupted. Waiting for graphics to recover. Your view is preserved.');
+        announce(buildingT('page.contextInterruptedLive'));
       },
       onResume: () => {
         if (!isCurrentScene(nextScene, generationCanvas, generation)) return;
@@ -1130,7 +1203,7 @@ function startBuilding(
         }
         hideContextPanel();
         restoreFocusAfterInterruption();
-        announce('3D view restored. Your view is preserved.');
+        announce(buildingT('page.contextRestoredLive'));
       },
       onTimeout: () => {
         enterTerminalForGeneration(nextScene, generationCanvas, generation);
@@ -1171,25 +1244,38 @@ function startBuilding(
 
   function renderNotice(placeholder: { host: HTMLElement; signal: AbortSignal }): void {
     if (!modeNotice) return;
+    const text = noticeCopy(modeNotice.kind);
     const notice = document.createElement('div');
     notice.className = 'bld-mode-notice';
     notice.dataset.notice = modeNotice.kind;
     notice.setAttribute('role', 'status');
     const copy = document.createElement('p');
     const title = document.createElement('strong');
-    title.textContent = modeNotice.title;
+    title.textContent = text.title;
     const body = document.createElement('span');
-    body.textContent = ` ${modeNotice.text}`;
+    body.textContent = ` ${text.text}`;
     copy.append(title, body);
     notice.append(copy);
     if (modeNotice.retry) {
       const retry = document.createElement('button');
       retry.type = 'button';
-      retry.textContent = 'Retry 3D view';
+      retry.textContent = t('building.retry3d');
       retry.addEventListener('click', () => void retry3D(), { signal: placeholder.signal });
       notice.append(retry);
     }
     placeholder.host.prepend(notice);
+  }
+
+  function paintNoticeCopy(): void {
+    const notice = page.querySelector<HTMLElement>('.bld-mode-notice');
+    if (!notice || !modeNotice) return;
+    const text = noticeCopy(modeNotice.kind);
+    const title = notice.querySelector<HTMLElement>('strong');
+    const body = notice.querySelector<HTMLElement>('p > span');
+    const retry = notice.querySelector<HTMLButtonElement>('button');
+    if (title) title.textContent = text.title;
+    if (body) body.textContent = ` ${text.text}`;
+    if (retry) retry.textContent = t('building.retry3d');
   }
 
   function build2DRenderer(
@@ -1220,8 +1306,8 @@ function startBuilding(
         if (isDisposed() || generation !== sceneGeneration || sceneRef !== handle) return;
         if (contextState !== 'active') return;
         selectPick(pick);
-        const desc = describePick(pick, model);
-        announce(`Selected ${desc.kindLabel.toLowerCase()}: ${desc.title}${desc.context ? ` · ${desc.context}` : ''}.`);
+        const desc = buildingPickCopy(pick, model);
+        announce(selectedAnnouncement(desc));
       },
     });
     sceneRef = handle;
@@ -1295,13 +1381,19 @@ function startBuilding(
 
   function announceReady(variant: BuildingVariant): void {
     announce(
-      `Synthetic demo ready: ${VARIANT_COPY[variant].name} · ${countLabel(model.floors.length, 'floor', 'floors')}.`,
+      t('building.ready', {
+        model: VARIANT_COPY[variant].name,
+        floors: buildingCount('floor', model.floors.length),
+      }),
     );
   }
 
   function announceFloorPlan(variant: BuildingVariant): void {
     announce(
-      `Floor plan ready: ${VARIANT_COPY[variant].name} · ${countLabel(model.floors.length, 'floor', 'floors')}. Synthetic demo only.`,
+      buildingT('page.floorPlanReady', {
+        name: VARIANT_COPY[variant].name,
+        floors: buildingCount('floor', model.floors.length),
+      }),
     );
   }
 
@@ -1310,7 +1402,7 @@ function startBuilding(
     clearPending2D();
     disposeActiveRenderer();
     abort.abort();
-    page.replaceChildren(fallbackView('schematic-error'));
+    showFallback('schematic-error');
   }
 
   function loaderNotice(): ModeNotice {
@@ -1330,8 +1422,8 @@ function startBuilding(
         paintModeChrome();
         announce(
           contextState === 'active'
-            ? 'Floor plan loading cancelled. Continuing with the 3D view.'
-            : 'Floor plan loading cancelled.',
+            ? buildingT('page.cancel2d3d')
+            : buildingT('page.cancel2d'),
         );
       }
       return;
@@ -1346,7 +1438,7 @@ function startBuilding(
         document.activeElement === document.body ||
         document.activeElement === null;
       const token = beginPending2D();
-      announce('Loading the 2D floor plan. The 3D view stays available.');
+      announce(buildingT('page.loading2d'));
       void build2DWhenReady(variant, null, token, () => captureSnapshot(), focusWasInPanel).then((outcome) => {
         settlePending2D(token);
         if (outcome === 'stale' || isDisposed()) return;
@@ -1356,7 +1448,7 @@ function startBuilding(
         }
         if (outcome === 'unavailable') {
           // The old renderer was never disposed; keep the current view honest.
-          announce('Floor plan could not be loaded. Continuing with the current view.');
+          announce(buildingT('page.floorPlanFailedKeep'));
           return;
         }
         // 2D UI failed after the lazy chunk loaded: try to return to healthy 3D, else fall back.
@@ -1367,7 +1459,7 @@ function startBuilding(
             mode = '3d';
             modeNotice = null;
             build3DNow(variant, restore);
-            announce('Floor plan could not be shown. Returning to the 3D view.');
+            announce(buildingT('page.floorPlanFailedBack3d'));
             return;
           } catch {
             /* fall through to accessible page fallback */
@@ -1382,7 +1474,7 @@ function startBuilding(
         void retry3D();
         return;
       }
-      announce('3D view is not available in this build. Floor plan shown.');
+      announce(buildingT('page.mode3dUnavailable2d'));
       return;
     }
     const snapshot = captureSnapshot();
@@ -1394,17 +1486,17 @@ function startBuilding(
     modeNotice = null;
     try {
       build3DNow(variant, snapshot);
-      announce(`3D view: ${VARIANT_COPY[variant].name}.`);
+      announce(buildingT('page.mode3dView', { name: VARIANT_COPY[variant].name }));
     } catch {
       disposeActiveRenderer();
       mode = '2d';
       modeNotice = MODE_NOTICES.webgl;
       const token = beginPending2D();
-      announce('3D view could not start. Loading the floor plan.');
+      announce(buildingT('page.mode3dFailedLoading'));
       void build2DWhenReady(variant, MODE_NOTICES.webgl, token, () => snapshot, false).then((outcome) => {
         settlePending2D(token);
         if (outcome === 'stale' || isDisposed()) return;
-        if (outcome === 'ok') announce('3D view could not start. Floor plan shown instead.');
+        if (outcome === 'ok') announce(buildingT('page.mode3dFailed2d'));
         else if (outcome === 'failed' || outcome === 'unavailable') showSchematicFailure();
       });
     }
@@ -1416,7 +1508,7 @@ function startBuilding(
     clearPending2D();
     paintModeChrome();
     const variant = selectedVariant;
-    announce('Trying the 3D view again.');
+    announce(buildingT('page.trying3d'));
     const loaded = await loadBuildingScene();
     if (isDisposed() || token !== retryToken || mode !== '2d' || selectedVariant !== variant) return;
     let nextStatus: BuildingLoader['status'];
@@ -1438,18 +1530,18 @@ function startBuilding(
       modeNotice = null;
       try {
         build3DNow(variant, restore);
-        announce(`3D view: ${VARIANT_COPY[variant].name}.`);
+        announce(buildingT('page.mode3dView', { name: VARIANT_COPY[variant].name }));
         return;
       } catch {
         disposeActiveRenderer();
         mode = '2d';
         modeNotice = MODE_NOTICES.webgl;
         const fallbackToken = beginPending2D();
-        announce('3D view could not start. Loading the floor plan.');
+        announce(buildingT('page.mode3dFailedLoading'));
         const outcome = await build2DWhenReady(variant, MODE_NOTICES.webgl, fallbackToken, () => restore, false);
         settlePending2D(fallbackToken);
         if (outcome === 'stale' || isDisposed()) return;
-        if (outcome === 'ok') announce('3D view could not start. Floor plan shown instead.');
+        if (outcome === 'ok') announce(buildingT('page.mode3dFailed2d'));
         else if (outcome === 'failed' || outcome === 'unavailable') showSchematicFailure();
         return;
       }
@@ -1461,11 +1553,11 @@ function startBuilding(
           ? MODE_NOTICES.missing
           : MODE_NOTICES.invalid;
     const fallbackToken = beginPending2D();
-    announce('Loading the 2D floor plan.');
+    announce(buildingT('page.loading2dShort'));
     const outcome = await build2DWhenReady(variant, notice, fallbackToken, () => captureSnapshot(), false);
     settlePending2D(fallbackToken);
     if (outcome === 'stale' || isDisposed()) return;
-    if (outcome === 'ok') announce(`${notice.title}.`);
+    if (outcome === 'ok') announce(`${noticeCopy(notice.kind).title}.`);
     else if (outcome === 'failed' || outcome === 'unavailable') showSchematicFailure();
   }
 
@@ -1491,7 +1583,7 @@ function startBuilding(
       if (previousMode === '2d') {
         resetPageState();
         const token = beginPending2D();
-        announce(`Loading the ${VARIANT_COPY[value].name} floor plan.`);
+        announce(buildingT('page.loadingModel2d', { name: VARIANT_COPY[value].name }));
         void build2DWhenReady(value, null, token, null, false).then((outcome) => {
           settlePending2D(token);
           if (outcome === 'stale' || isDisposed()) return;
@@ -1515,11 +1607,11 @@ function startBuilding(
           mode = '2d';
           modeNotice = MODE_NOTICES.webgl;
           const token = beginPending2D();
-          announce('3D view could not start. Loading the floor plan.');
+          announce(buildingT('page.mode3dFailedLoading'));
           void build2DWhenReady(value, MODE_NOTICES.webgl, token, null, false).then((outcome) => {
             settlePending2D(token);
             if (outcome === 'stale' || isDisposed()) return;
-            if (outcome === 'ok') announce('3D view could not start. Floor plan shown instead.');
+            if (outcome === 'ok') announce(buildingT('page.mode3dFailed2d'));
             else if (outcome === 'failed' || outcome === 'unavailable') showSchematicFailure();
           });
           return;
@@ -1529,16 +1621,87 @@ function startBuilding(
       mode = '2d';
       modeNotice = notice;
       const token = beginPending2D();
-      announce('Loading the 2D floor plan.');
+      announce(buildingT('page.loading2dShort'));
       void build2DWhenReady(value, notice, token, null, false).then((outcome) => {
         settlePending2D(token);
         if (outcome === 'stale' || isDisposed()) return;
-        if (outcome === 'ok') announce(`${notice.title}.`);
+        if (outcome === 'ok') announce(`${noticeCopy(notice.kind).title}.`);
         else if (outcome === 'failed' || outcome === 'unavailable') showSchematicFailure();
       });
     },
     { signal },
   );
+
+  function applyStaticCopy(): void {
+    sideEl.setAttribute('aria-label', buildingT('page.asideAria'));
+    eyebrowEl.textContent = t('building.eyebrow');
+    headingEl.textContent = t('building.title');
+    calloutTitle.textContent = t('building.fixtureCallout');
+    calloutBody.textContent = t('building.fixtureCalloutBody');
+    pickTitle.textContent = t('building.selectedTarget');
+    evidenceTitle.textContent = t('building.syntheticEvents');
+    clearBtn.textContent = t('building.clearEvidence');
+    viewSceneBtn.textContent = t('building.viewScene');
+    viewTitle.textContent = t('building.view');
+    treeEl.setAttribute('aria-label', buildingT('page.viewAria'));
+    modeGroup.setAttribute('aria-label', buildingT('page.modeGroupAria'));
+    mode3dBtn.textContent = t('building.mode3d');
+    mode3dBtn.setAttribute('aria-label', t('building.mode3dAria'));
+    mode2dBtn.textContent = t('building.modeFloorPlan');
+    contextEyebrow.textContent = buildingT('page.contextEyebrow');
+    contextBack.textContent = t('nav.backToWorkspace');
+    contextReload.textContent = t('button.reload');
+    contextSchematic.textContent = t('building.openFloorPlan');
+    variantLabel.textContent = t('building.syntheticModel');
+    variantBadge.textContent = t('building.fictional');
+    variantNote.textContent = t('building.variantNote');
+  }
+
+  function applyLocale(): void {
+    const active = document.activeElement;
+    let treeKey: string | null = null;
+    let eventIndex: number | null = null;
+    if (active instanceof HTMLElement) {
+      if (treeEl.contains(active)) treeKey = active.dataset.viewKey ?? null;
+      if (eventsEl.contains(active) && active.classList.contains('bld-event')) {
+        const at = Array.from(eventsEl.querySelectorAll<HTMLButtonElement>('.bld-event')).indexOf(
+          active as HTMLButtonElement,
+        );
+        if (at >= 0) eventIndex = at;
+      }
+    }
+    applyStaticCopy();
+    statusEl.textContent = '';
+    updateModelChrome(selectedVariant, model);
+    paintModeChrome();
+    renderTree();
+    if (treeKey) {
+      for (const button of Array.from(treeEl.querySelectorAll<HTMLButtonElement>('button[data-view-key]'))) {
+        if (button.dataset.viewKey === treeKey) {
+          button.focus({ preventScroll: true });
+          break;
+        }
+      }
+    }
+    renderEvents();
+    if (eventIndex !== null) {
+      const button = eventsEl.querySelectorAll<HTMLButtonElement>('.bld-event')[eventIndex];
+      button?.focus({ preventScroll: true });
+    }
+    paintPick(selectedPick ? buildingPickCopy(selectedPick, model) : null);
+    paintContextCopy();
+    paintNoticeCopy();
+    paintView();
+  }
+
+  applyStaticCopy();
+  updateModelChrome(selectedVariant, model);
+  paintModeChrome();
+  const stopLocale = subscribeLocale(() => {
+    if (isDisposed()) return;
+    applyLocale();
+  });
+  signal.addEventListener('abort', () => stopLocale(), { once: true });
 
   try {
     if (loaderStatus === 'ready' && factory) {
@@ -1551,11 +1714,11 @@ function startBuilding(
         mode = '2d';
         modeNotice = MODE_NOTICES.webgl;
         const token = beginPending2D();
-        announce('3D view could not start. Loading the floor plan.');
+        announce(buildingT('page.mode3dFailedLoading'));
         void build2DWhenReady('tower', MODE_NOTICES.webgl, token, null, false).then((outcome) => {
           settlePending2D(token);
           if (outcome === 'stale' || isDisposed()) return;
-          if (outcome === 'ok') announce('3D view could not start. Floor plan shown instead.');
+          if (outcome === 'ok') announce(buildingT('page.mode3dFailed2d'));
           else if (outcome === 'failed' || outcome === 'unavailable') showSchematicFailure();
         });
       }
@@ -1564,11 +1727,11 @@ function startBuilding(
       mode = '2d';
       modeNotice = notice;
       const token = beginPending2D();
-      announce('Loading the 2D floor plan.');
+      announce(buildingT('page.loading2dShort'));
       void build2DWhenReady('tower', notice, token, null, false).then((outcome) => {
         settlePending2D(token);
         if (outcome === 'stale' || isDisposed()) return;
-        if (outcome === 'ok') announce(`${notice.title}.`);
+        if (outcome === 'ok') announce(`${noticeCopy(notice.kind).title}.`);
         else if (outcome === 'failed' || outcome === 'unavailable') showSchematicFailure();
       });
     }

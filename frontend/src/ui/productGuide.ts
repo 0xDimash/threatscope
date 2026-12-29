@@ -1,6 +1,6 @@
 /**
- * Optional first-run investigation guide. Mounts a native "Guide" button into the workspace
- * header and a non-modal inline panel below it, closed until the user opens it.
+ * Optional first-run investigation guide. Mounts a native localized "Guide" button into the
+ * workspace header and a non-modal inline panel below it, closed until the user opens it.
  *
  * The open panel leads with short illustrative micro-demos that are lazy-imported only when the
  * Guide is explicitly opened; closing, Escape, navigation or a re-render disposes the mounted
@@ -8,8 +8,14 @@
  * sections with the real route links and provenance/recovery notes. The guide makes no network,
  * storage, telemetry or AI calls, saves nothing, and its copy never treats synthetic fixtures or
  * local previews as real evidence.
+ *
+ * Copy comes from the isolated EN/RU/KK `guideMessages` dictionaries and follows the shell's
+ * active locale via `getLocale()` / `subscribeLocale()`. A locale change updates text in place
+ * (never remounts the panel or disposes an active demo/timer), and opening re-reads the locale.
  */
 import '../styles/productGuide.css';
+import { getLocale, subscribeLocale, type Locale } from '../i18n';
+import { guideText, type GuideMessageKey, type GuideParams } from './guideMessages';
 
 let mountCount = 0;
 
@@ -24,33 +30,24 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+// Exact code/route snippets stay literal and are never translated or rebuilt per locale.
+const LOG_FORMATS_SNIPPET = 'normalized JSON · suricata eve.json · zeek notice.log · syslog RFC 5424';
+const ALLOW_CHANGES_SNIPPET = 'THREATSCOPE_ALLOW_CHANGES=false';
+const AT_PARAM = '&at=32';
+const PAUSED_DEEP_LINK = '?replay=demo&at=32#/space/room';
+const LOG_SUMMARY_FILE = 'threatscope-log-summary.json';
+const TIMELINE_FILE = 'threatscope-synthetic-timeline.svg';
+const API_STATE_PATH = '/api/state';
+
+const REPLAY_PARAMS: GuideParams = { at: AT_PARAM, deepLink: PAUSED_DEEP_LINK };
+const LOG_EXPORT_PARAMS: GuideParams = { filename: LOG_SUMMARY_FILE };
+const TIMELINE_PARAMS: GuideParams = { filename: TIMELINE_FILE };
+const FIGURES_NOTE_PARAMS: GuideParams = { api: API_STATE_PATH };
+
 interface LinkRow {
   href: string;
-  label: string;
+  labelKey: GuideMessageKey;
   snippet: string;
-}
-
-function linkRow(row: LinkRow, signal: AbortSignal, onNavigate: () => void): HTMLElement {
-  const wrap = el('div', 'pg-actions');
-  const link = el('a', 'pg-link', row.label);
-  link.href = row.href;
-  link.addEventListener('click', onNavigate, { signal });
-  const snippet = el('code', 'pg-snippet', row.snippet);
-  wrap.append(link, snippet);
-  return wrap;
-}
-
-function paragraph(className: string, text: string): HTMLParagraphElement {
-  return el('p', className, text);
-}
-
-function section(title: string): { details: HTMLDetailsElement; body: HTMLDivElement } {
-  const details = el('details', 'pg-section');
-  const summary = el('summary');
-  summary.append(el('span', 'pg-section-title', title));
-  const body = el('div', 'pg-section-body');
-  details.append(summary, body);
-  return { details, body };
 }
 
 export function mountProductGuide(host: HTMLElement, panelHost: HTMLElement = host): () => void {
@@ -64,19 +61,53 @@ export function mountProductGuide(host: HTMLElement, panelHost: HTMLElement = ho
   const { signal } = controller;
   let disposed = false;
   let open = false;
+  let locale: Locale = getLocale();
   let activeDemoStop: (() => void) | null = null;
   let demoToken = 0;
   let demoModule: { mountGuidedDemo: (demoHost: HTMLElement) => () => void } | null = null;
   let demoLoading: Promise<{ mountGuidedDemo: (demoHost: HTMLElement) => () => void }> | null = null;
+  let demoStatusKey: GuideMessageKey | null = null;
+
+  const tr = (key: GuideMessageKey, params?: GuideParams): string => guideText(key, locale, params);
+  const textBindings: Array<{ node: Element; key: GuideMessageKey; params?: GuideParams }> = [];
+
+  function bindText<T extends Element>(node: T, key: GuideMessageKey, params?: GuideParams): T {
+    textBindings.push({ node, key, params });
+    node.textContent = guideText(key, locale, params);
+    return node;
+  }
+
+  function paragraph(className: string, key: GuideMessageKey, params?: GuideParams): HTMLParagraphElement {
+    return bindText(el('p', className), key, params);
+  }
+
+  function section(titleKey: GuideMessageKey): { details: HTMLDetailsElement; body: HTMLDivElement } {
+    const details = el('details', 'pg-section');
+    const summary = el('summary');
+    summary.append(bindText(el('span', 'pg-section-title'), titleKey));
+    const body = el('div', 'pg-section-body');
+    details.append(summary, body);
+    return { details, body };
+  }
+
+  function linkRow(row: LinkRow, onNavigate: () => void): HTMLElement {
+    const wrap = el('div', 'pg-actions');
+    const link = bindText(el('a', 'pg-link'), row.labelKey);
+    link.href = row.href;
+    link.addEventListener('click', onNavigate, { signal });
+    const snippet = el('code', 'pg-snippet', row.snippet);
+    wrap.append(link, snippet);
+    return wrap;
+  }
 
   const root = el('div', 'pg');
 
-  const trigger = el('button', 'pg-trigger', 'Guide');
+  const trigger = el('button', 'pg-trigger');
+  bindText(trigger, 'pg.trigger');
   trigger.type = 'button';
   trigger.setAttribute('aria-expanded', 'false');
   trigger.setAttribute('aria-controls', panelId);
   trigger.setAttribute('aria-haspopup', 'dialog');
-  trigger.setAttribute('aria-label', 'Open investigation guide');
   trigger.dataset.focusKey = 'guide';
 
   const panel = el('section', 'pg-panel');
@@ -90,21 +121,16 @@ export function mountProductGuide(host: HTMLElement, panelHost: HTMLElement = ho
 
   const head = el('header', 'pg-head');
   const headBody = el('div', 'pg-head-body');
-  const eyebrow = el('p', 'pg-eyebrow', 'Optional help · first run');
-  const title = el('h2', 'pg-title', 'Guided investigation');
+  const eyebrow = bindText(el('p', 'pg-eyebrow'), 'pg.eyebrow');
+  const title = bindText(el('h2', 'pg-title'), 'pg.title');
   title.id = titleId;
   headBody.append(eyebrow, title);
   const closeBtn = el('button', 'pg-close', '×');
   closeBtn.type = 'button';
-  closeBtn.setAttribute('aria-label', 'Close investigation guide');
   head.append(headBody, closeBtn);
 
   const body = el('div', 'pg-body');
-  const lead = el(
-    'p',
-    'pg-note',
-    'Illustrative steps first; expand Full guide for details, caveats and links. Nothing runs until you click — nothing is saved, sent or AI-generated.',
-  );
+  const lead = bindText(el('p', 'pg-note'), 'pg.lead');
   lead.id = leadId;
 
   const demo = el('div', 'pg-demo');
@@ -112,8 +138,29 @@ export function mountProductGuide(host: HTMLElement, panelHost: HTMLElement = ho
   const demoStatus = el('p', 'pg-demo-status', '');
   demoStatus.hidden = true;
   demo.append(demoHost, demoStatus);
-  const detailsTitle = el('h3', 'pg-details-title', 'Full guide — expand for details and links');
+  const detailsTitle = bindText(el('h3', 'pg-details-title'), 'pg.detailsTitle');
   body.append(lead, demo, detailsTitle);
+
+  function syncTriggerLabels(): void {
+    trigger.setAttribute('aria-label', tr(open ? 'pg.triggerCloseAria' : 'pg.triggerOpenAria'));
+    closeBtn.setAttribute('aria-label', tr('pg.closeAria'));
+  }
+
+  function setDemoStatus(key: GuideMessageKey | null): void {
+    demoStatusKey = key;
+    demoStatus.hidden = key === null;
+    demoStatus.textContent = key === null ? '' : tr(key);
+  }
+
+  /** Update localized text in place; never remounts the panel or disposes an active demo. */
+  function applyLocale(next: Locale): void {
+    locale = next;
+    for (const binding of textBindings) {
+      binding.node.textContent = guideText(binding.key, locale, binding.params);
+    }
+    syncTriggerLabels();
+    if (demoStatusKey) demoStatus.textContent = tr(demoStatusKey);
+  }
 
   function disposeDemo(): void {
     if (activeDemoStop) {
@@ -126,8 +173,7 @@ export function mountProductGuide(host: HTMLElement, panelHost: HTMLElement = ho
       }
     }
     demoHost.replaceChildren();
-    demoStatus.hidden = true;
-    demoStatus.textContent = '';
+    setDemoStatus(null);
   }
 
   function loadGuidedDemo(): Promise<{ mountGuidedDemo: (demoHost: HTMLElement) => () => void }> {
@@ -147,26 +193,22 @@ export function mountProductGuide(host: HTMLElement, panelHost: HTMLElement = ho
   function startDemo(): void {
     const token = ++demoToken;
     disposeDemo();
-    demoStatus.textContent = 'Loading visual steps…';
-    demoStatus.hidden = false;
+    setDemoStatus('pg.demoLoading');
     void loadGuidedDemo().then(
       (loaded) => {
         if (disposed || !open || token !== demoToken) return;
-        demoStatus.hidden = true;
-        demoStatus.textContent = '';
+        setDemoStatus(null);
         demoHost.replaceChildren();
         try {
           activeDemoStop = loaded.mountGuidedDemo(demoHost);
         } catch {
           activeDemoStop = null;
-          demoStatus.textContent = 'Visual steps could not start — the full guide below still works.';
-          demoStatus.hidden = false;
+          setDemoStatus('pg.demoStartError');
         }
       },
       () => {
         if (disposed || !open || token !== demoToken) return;
-        demoStatus.textContent = 'Visual steps could not load — the full guide below still works.';
-        demoStatus.hidden = false;
+        setDemoStatus('pg.demoLoadError');
       },
     );
   }
@@ -177,9 +219,12 @@ export function mountProductGuide(host: HTMLElement, panelHost: HTMLElement = ho
     open = next;
     panel.hidden = !open;
     trigger.setAttribute('aria-expanded', String(open));
-    trigger.setAttribute('aria-label', open ? 'Close investigation guide' : 'Open investigation guide');
+    syncTriggerLabels();
     if (open) {
-      if (!wasOpen) startDemo();
+      if (!wasOpen) {
+        applyLocale(getLocale());
+        startDemo();
+      }
       if (focus === 'panel') panel.focus();
     } else {
       demoToken += 1;
@@ -193,138 +238,74 @@ export function mountProductGuide(host: HTMLElement, panelHost: HTMLElement = ho
   }
 
   // 1. Synthetic office: model choice, 3D/floor plan, elevator floor toolbar, explicit demo event.
-  const office = section('Synthetic office');
+  const office = section('pg.office.title');
   office.body.append(
-    paragraph(
-      'pg-text',
-      'Open the office and choose a model: Aster Tower (40 floors, default) or Meridian House (3 floors). Use the elevator-style floor bar above the scene (Overview, previous/next, direct floor) or the View tree, then click a floor, room or device. Selected target names what you picked.',
-    ),
-    paragraph(
-      'pg-text',
-      'Use the 3D / Floor plan switch. If WebGL is unavailable or 3D fails, the floor plan opens without WebGL and keeps the same fictional model, selection and synthetic event fixture. It is not a real facility layout; cross-floor continuation is text only and no causal route is inferred.',
-    ),
-    paragraph(
-      'pg-fine',
-      'Synthetic fixtures only — not live telemetry, backend data or real facility evidence.',
-    ),
-    linkRow({ href: '#/building', label: 'Open synthetic office', snippet: '#/building' }, signal, closeForNavigation),
-    paragraph(
-      'pg-text',
-      'Synthetic events: select one explicit event to highlight its illustrative modeled path. Paths are illustrative, not actual evidence or observed traffic; Clear evidence removes the highlight.',
-    ),
+    paragraph('pg-text', 'pg.office.model'),
+    paragraph('pg-text', 'pg.office.fallback'),
+    paragraph('pg-fine', 'pg.office.fixture'),
+    linkRow({ href: '#/building', labelKey: 'pg.office.link', snippet: '#/building' }, closeForNavigation),
+    paragraph('pg-text', 'pg.office.events'),
   );
 
   // 2. Room Network Map search: loaded names/types, active layer, no extra requests.
-  const mapSearch = section('Room network map search');
-  mapSearch.body.append(
-    paragraph(
-      'pg-text',
-      'In a Room, open Map and use Search devices on already-loaded device names and types only — not raw IDs, IP addresses or tags. Selecting a result reveals it on the active Physical or Logical layer; Clear removes the query without changing your selection. Search makes no additional requests.',
-    ),
-  );
+  const mapSearch = section('pg.map.title');
+  mapSearch.body.append(paragraph('pg-text', 'pg.map.body'));
 
   // 3. Recorded Demo replay: relative deep link, transport, and History-only time windows.
-  const replay = section('Recorded Demo replay');
+  const replay = section('pg.replay.title');
   replay.body.append(
-    paragraph(
-      'pg-text',
-      'Open the built-in room in recorded Demo replay. Use play/pause, speed and scrub, plus the Events severity filters. Add &at=32 for a relative paused deep link: ?replay=demo&at=32#/space/room opens paused at 32 s.',
-    ),
-    paragraph(
-      'pg-fine',
-      'Demo plays the bundled 39-event fixture offline — not live traffic, and replay events are not stored. Time windows (5m, 15m, 1h or 24h) belong to History and query the backend, not Demo.',
-    ),
+    paragraph('pg-text', 'pg.replay.body', REPLAY_PARAMS),
+    paragraph('pg-fine', 'pg.replay.note'),
     linkRow(
-      { href: '?replay=demo#/space/room', label: 'Open recorded room replay', snippet: '?replay=demo#/space/room' },
-      signal,
+      { href: '?replay=demo#/space/room', labelKey: 'pg.replay.linkRecorded', snippet: '?replay=demo#/space/room' },
       closeForNavigation,
     ),
     linkRow(
-      { href: '?replay=demo&at=32#/space/room', label: 'Open paused at 32 s', snippet: '?replay=demo&at=32#/space/room' },
-      signal,
+      { href: '?replay=demo&at=32#/space/room', labelKey: 'pg.replay.linkPaused', snippet: '?replay=demo&at=32#/space/room' },
       closeForNavigation,
     ),
   );
 
   // 4. Local log preview: supported formats, local-only boundary, redacted summary caveat.
-  const logs = section('Local log preview');
+  const logs = section('pg.logs.title');
   logs.body.append(
-    paragraph(
-      'pg-text',
-      'In Logs, choose Load synthetic sample (demo), or pick a local log file: Normalized contract JSON, Suricata eve.json, Zeek notice.log TSV or Syslog RFC 5424.',
-    ),
-    paragraph(
-      'pg-fine',
-      'Previewed in browser memory only: nothing is sent or uploaded, records are not saved, and the scene and risk scores stay unchanged. Asset matching uses only the inventory already loaded in this session (open a Room first); opening Logs makes no backend request. Preview records are not live risk or confirmed detections.',
-    ),
-    paragraph(
-      'pg-fine',
-      'Filter by the visible normalized event type, severity, format or match, and use Previous/Next above or below the records. Download redacted summary (JSON) saves fixed counts-only aggregates for all unique records to threatscope-log-summary.json, regardless of filters or page — no raw records, hosts, filenames or times — but counts may still be sensitive; decide before sharing.',
-    ),
-    linkRow({ href: '#/logs', label: 'Open local log preview', snippet: '#/logs' }, signal, closeForNavigation),
-    el('code', 'pg-snippet', 'normalized JSON · suricata eve.json · zeek notice.log · syslog RFC 5424'),
+    paragraph('pg-text', 'pg.logs.body'),
+    paragraph('pg-fine', 'pg.logs.note'),
+    paragraph('pg-fine', 'pg.logs.export', LOG_EXPORT_PARAMS),
+    linkRow({ href: '#/logs', labelKey: 'pg.logs.link', snippet: '#/logs' }, closeForNavigation),
+    el('code', 'pg-snippet', LOG_FORMATS_SNIPPET),
   );
 
   // 5. AI / MCP: external read-only setup, no calls from this guide.
-  const ai = section('External AI & MCP');
+  const ai = section('pg.ai.title');
   ai.body.append(
-    paragraph(
-      'pg-text',
-      'Open the AI workspace for read-only setup guidance. It cannot start the local MCP server or call AI. Use an external client on this computer with the loopback API and changes off.',
-    ),
-    paragraph(
-      'pg-fine',
-      'Keep write tools disabled. An external AI client may have independent pricing and data policies regardless of optional backend analysis, and data it reads can leave this computer. Optional backend analysis only controls calls made by the local backend. Recorded replay events are not stored, so MCP lookups cannot find them.',
-    ),
-    linkRow({ href: '#/ai', label: 'Open AI & MCP guide', snippet: '#/ai' }, signal, closeForNavigation),
-    el('code', 'pg-snippet', 'THREATSCOPE_ALLOW_CHANGES=false'),
+    paragraph('pg-text', 'pg.ai.body'),
+    paragraph('pg-fine', 'pg.ai.note'),
+    linkRow({ href: '#/ai', labelKey: 'pg.ai.link', snippet: '#/ai' }, closeForNavigation),
+    el('code', 'pg-snippet', ALLOW_CHANGES_SNIPPET),
   );
 
   // 6. Figures: safe synthetic vector from bundled Demo only; current-room exports are not redacted.
-  const figures = section('Figures & exports');
+  const figures = section('pg.figures.title');
   figures.body.append(
-    paragraph(
-      'pg-text',
-      'For a synthetic office figure, open Building → Floor plan, choose a floor or room and press Download floor SVG. The local white vector uses fictional model geometry, generic device symbols and only a validated illustrative fixture projection, not real plans or telemetry.',
-    ),
-    paragraph(
-      'pg-text',
-      'Safe diploma vector: open bundled Demo, pause at the moment you want, then Settings → Figures → Synthetic timeline SVG. It appears only while the exact bundled Demo is loaded and saves threatscope-synthetic-timeline.svg: a standalone white vector with full 39-event fixture data, relative times only, and timeline filters not applied.',
-    ),
-    paragraph(
-      'pg-fine',
-      'Other current-room exports (Scene PNG, Scene + HUD PNG, State JSON, and on-screen Timeline SVG only if shown) are not redacted and may contain room identifiers, device names, backend state and visible events — take care. State JSON asks for confirmation first and may call read-only /api/state (plus selected asset risk); Cancel makes no request. Only Synthetic timeline SVG is standalone Demo fixture data.',
-    ),
+    paragraph('pg-text', 'pg.figures.floor'),
+    paragraph('pg-text', 'pg.figures.timeline', TIMELINE_PARAMS),
+    paragraph('pg-fine', 'pg.figures.note', FIGURES_NOTE_PARAMS),
   );
 
   // 7. Provenance, empty states, graphics and offline recovery.
-  const recovery = section('Provenance, empty & offline recovery');
+  const recovery = section('pg.recovery.title');
   const keys = el('dl', 'pg-kv');
-  const rows: ReadonlyArray<readonly [string, string]> = [
-    [
-      'Provenance',
-      'Office = synthetic fixtures. Room Demo = recorded replay. Logs = local browser preview. AI page = local guide, no connection. None is live evidence.',
-    ],
-    [
-      'Empty lists',
-      'History window empty: choose a longer window or Demo. Events filtered out: turn a severity back on or use Show all severities. Log filters hide rows: Clear filters. Empty office: the building module did not provide floors or events in this build.',
-    ],
-    [
-      '3D recovery',
-      'If 3D graphics are interrupted, Room and Building pause and wait to restore. Room pauses any replay and resumes the same scene; Building preserves the same floor, camera and selected evidence and offers Open floor plan. If graphics do not return (about 8 s), use the floor plan (no WebGL), Reload or Back to workspace.',
-    ],
-    [
-      'Offline',
-      'Office, Logs, the AI guide and recorded Demo still play offline; Live and History need the backend. If History errors, stay on Demo or restore the local backend and retry.',
-    ],
-    [
-      'Rule of thumb',
-      'Read provenance before acting: synthetic or previewed records are never confirmed evidence.',
-    ],
+  const rows: ReadonlyArray<readonly [GuideMessageKey, GuideMessageKey]> = [
+    ['pg.recovery.provenance.term', 'pg.recovery.provenance.def'],
+    ['pg.recovery.empty.term', 'pg.recovery.empty.def'],
+    ['pg.recovery.graphics.term', 'pg.recovery.graphics.def'],
+    ['pg.recovery.offline.term', 'pg.recovery.offline.def'],
+    ['pg.recovery.rule.term', 'pg.recovery.rule.def'],
   ];
-  for (const [term, definition] of rows) {
+  for (const [termKey, defKey] of rows) {
     const row = el('div', 'pg-kv-row');
-    row.append(el('dt', '', term), el('dd', '', definition));
+    row.append(bindText(el('dt'), termKey), bindText(el('dd'), defKey));
     keys.append(row);
   }
   recovery.body.append(keys);
@@ -333,6 +314,13 @@ export function mountProductGuide(host: HTMLElement, panelHost: HTMLElement = ho
   panel.append(head, body);
   root.append(trigger);
   panelHost.append(panel);
+
+  applyLocale(locale);
+
+  const stopLocale = subscribeLocale((next) => {
+    if (disposed) return;
+    applyLocale(next);
+  });
 
   trigger.addEventListener(
     'click',
@@ -363,6 +351,7 @@ export function mountProductGuide(host: HTMLElement, panelHost: HTMLElement = ho
     open = false;
     demoToken += 1;
     disposeDemo();
+    stopLocale();
     controller.abort();
     root.remove();
     panel.remove();

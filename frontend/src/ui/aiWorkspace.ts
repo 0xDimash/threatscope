@@ -5,27 +5,62 @@
  * available. Copy blocks are plain read-only textareas with a native clipboard attempt and a
  * visible manual-selection fallback. All listeners are bound to elements inside the root and
  * aborted on unmount, leaving the host and app navigation untouched.
+ *
+ * Copy is localized through the shared i18n shell keys plus the typed local AI dictionary.
+ * Locale changes repaint existing nodes in place so open disclosures, the selected tab, focus,
+ * textarea selection and clipboard feedback survive a language switch.
  */
 import '../styles/aiWorkspace.css';
+import { formatNumber, getLocale, subscribeLocale, t, type MessageKey } from '../i18n';
+import type { Severity } from '../types/contract';
+import { aiT } from './aiUiMessages';
 import {
   BACKEND_COMMAND,
   DEFAULT_READ_TOOLS,
   DISABLED_CHANGE_TOOLS,
   EXAMPLE_PROMPTS,
   PREREQUISITES,
-  PREVIEW_LABEL,
-  PREVIEW_NOTE,
-  SAFETY,
+  PREVIEW_COLUMN_KEYS,
   SAMPLE_PREVIEW,
   SEVERITIES,
   SETUP_SNIPPETS,
   SKILLS,
   SKILL_INSTALL_SNIPPETS,
   TABS,
+  WORKFLOW_STEP_KEYS,
+  presentChangeTool,
+  presentInstallSnippet,
+  presentPreviewFacts,
+  presentPrerequisites,
+  presentPrompt,
+  presentSafety,
+  presentSetupSnippet,
+  presentSkill,
+  presentTool,
+  toolTag,
   type WorkspaceTabId,
 } from './aiWorkspaceData';
 
 let instanceCount = 0;
+
+type Updater = () => void;
+
+const SEVERITY_LABEL_KEYS: Record<Severity, MessageKey> = {
+  info: 'severity.info',
+  low: 'severity.low',
+  medium: 'severity.medium',
+  high: 'severity.high',
+  critical: 'severity.critical',
+};
+
+function severityLabel(severity: Severity): string {
+  return t(SEVERITY_LABEL_KEYS[severity]);
+}
+
+function tabLabel(tabId: WorkspaceTabId): string {
+  if (tabId === 'skills') return aiT('tabs.skills');
+  return t(tabId === 'mcp' ? 'ai.tabMcp' : 'ai.tabExample');
+}
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -38,45 +73,137 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-function bulletList(items: readonly string[], className = ''): HTMLUListElement {
-  const list = el('ul', className);
-  for (const item of items) list.append(el('li', '', item));
-  return list;
+function liveText(node: Node, getText: () => string, updaters: Updater[]): void {
+  const apply = (): void => {
+    node.textContent = getText();
+  };
+  apply();
+  updaters.push(apply);
+}
+
+function liveEl<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className: string,
+  getText: () => string,
+  updaters: Updater[],
+): HTMLElementTagNameMap[K] {
+  const node = el(tag, className);
+  liveText(node, getText, updaters);
+  return node;
+}
+
+function liveAttr(node: Element, name: string, getValue: () => string, updaters: Updater[]): void {
+  const apply = (): void => {
+    node.setAttribute(name, getValue());
+  };
+  apply();
+  updaters.push(apply);
+}
+
+function liveList(
+  list: HTMLElement,
+  getItems: () => readonly string[],
+  updaters: Updater[],
+): void {
+  const apply = (): void => {
+    const items = getItems();
+    while (list.children.length > items.length) list.lastElementChild?.remove();
+    while (list.children.length < items.length) list.append(el('li'));
+    items.forEach((item, index) => {
+      list.children[index].textContent = item;
+    });
+  };
+  apply();
+  updaters.push(apply);
+}
+
+function livePairRow(
+  getLabel: () => string,
+  getText: () => string,
+  updaters: Updater[],
+): HTMLLIElement {
+  const item = el('li');
+  const label = el('strong');
+  liveText(label, getLabel, updaters);
+  const value = document.createTextNode('');
+  liveText(value, () => ` ${getText()}`, updaters);
+  item.append(label, value);
+  return item;
+}
+
+interface CopyBlockOptions {
+  label: () => string;
+  copyLabel?: () => string;
+  text: () => string;
 }
 
 function createCopyBlock(
-  label: string,
-  text: string,
+  options: CopyBlockOptions,
   signal: AbortSignal,
   isDisposed: () => boolean,
-  copyLabel = label,
+  updaters: Updater[],
 ): HTMLElement {
+  const { label, text } = options;
+  const copyLabel = options.copyLabel ?? label;
+
   const block = el('div', 'ai-ws-copy-block');
   const bar = el('div', 'ai-ws-copy-bar');
-  const title = el('span', 'ai-ws-copy-label', label);
-  const button = el('button', 'ai-ws-copy-btn', 'Copy');
+  const title = liveEl('span', 'ai-ws-copy-label', label, updaters);
+  const button = liveEl('button', 'ai-ws-copy-btn', () => t('ai.copy'), updaters);
   button.type = 'button';
-  button.setAttribute('aria-label', `Copy ${copyLabel}`);
+  liveAttr(button, 'aria-label', () => aiT('copy.aria', { label: copyLabel() }), updaters);
 
   const code = el('textarea', 'ai-ws-code');
   code.readOnly = true;
-  code.value = text;
-  code.rows = Math.min(14, Math.max(1, text.split('\n').length));
+  const initialText = text();
+  code.value = initialText;
+  code.rows = Math.min(14, Math.max(1, initialText.split('\n').length));
   code.wrap = 'off';
   code.spellcheck = false;
-  code.setAttribute('aria-label', `${copyLabel} (read-only text)`);
+  liveAttr(code, 'aria-label', () => aiT('copy.codeAria', { label: copyLabel() }), updaters);
   code.setAttribute('autocapitalize', 'off');
   code.setAttribute('autocomplete', 'off');
   code.setAttribute('autocorrect', 'off');
+
+  updaters.push(() => {
+    const next = text();
+    if (code.value === next) return;
+    const active = typeof document !== 'undefined' && document.activeElement === code;
+    const selectionStart = active && typeof code.selectionStart === 'number' ? code.selectionStart : null;
+    const selectionEnd = active && typeof code.selectionEnd === 'number' ? code.selectionEnd : null;
+    code.value = next;
+    code.rows = Math.min(14, Math.max(1, next.split('\n').length));
+    if (
+      active &&
+      selectionStart !== null &&
+      selectionEnd !== null &&
+      typeof code.setSelectionRange === 'function'
+    ) {
+      try {
+        code.setSelectionRange(selectionStart, selectionEnd);
+      } catch {
+        /* detached or unsupported selection target */
+      }
+    }
+  });
 
   const status = el('p', 'ai-ws-copy-status');
   status.setAttribute('role', 'status');
   status.setAttribute('aria-live', 'polite');
 
+  const refreshStatus = (): void => {
+    const state = status.dataset.state;
+    if (state === 'ok') status.textContent = t('ai.copied');
+    else if (state === 'error') status.textContent = t('ai.copyUnavailable');
+    else status.textContent = '';
+  };
+  updaters.push(refreshStatus);
+
   button.addEventListener(
     'click',
     () => {
       const copy = async (): Promise<void> => {
+        const text = options.text();
         try {
           if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') {
             throw new Error('Clipboard API unavailable');
@@ -84,12 +211,11 @@ function createCopyBlock(
           await navigator.clipboard.writeText(text);
           if (isDisposed()) return;
           status.dataset.state = 'ok';
-          status.textContent = 'Copied to clipboard.';
+          refreshStatus();
         } catch {
           if (isDisposed()) return;
           status.dataset.state = 'error';
-          status.textContent =
-            'Clipboard unavailable. The read-only text is selected — press Ctrl/Cmd+C to copy it manually.';
+          refreshStatus();
           code.focus();
           code.select();
         }
@@ -109,8 +235,13 @@ export function mountAiWorkspace(host: HTMLElement): () => void {
   const { signal } = controller;
   let disposed = false;
   const instance = ++instanceCount;
+  const updaters: Updater[] = [];
 
   const root = el('section', 'ai-ws');
+  root.dataset.locale = getLocale();
+  updaters.push(() => {
+    root.dataset.locale = getLocale();
+  });
   const titleId = `ai-ws-${instance}-title`;
   root.setAttribute('aria-labelledby', titleId);
 
@@ -118,43 +249,36 @@ export function mountAiWorkspace(host: HTMLElement): () => void {
 
   // ---------- Compact header ----------
   const header = el('header', 'ai-ws-header');
-  const heading = el('h1', 'ai-ws-title', 'AI integrations');
+  const heading = liveEl('h1', 'ai-ws-title', () => t('ai.title'), updaters);
   heading.id = titleId;
-  const intro = el(
-    'p',
-    'ai-ws-intro',
-    "Connect Claude Code, Codex, Cursor or OpenCode to ThreatScope's local MCP server — outside this app.",
-  );
+  const intro = liveEl('p', 'ai-ws-intro', () => t('ai.intro'), updaters);
 
   const status = el('p', 'ai-ws-statusline');
   const statusDot = el('span', 'ai-ws-status-dot');
   statusDot.setAttribute('aria-hidden', 'true');
-  status.append(statusDot, document.createTextNode('Guide only · not connected · read-only'));
+  const statusText = document.createTextNode('');
+  liveText(statusText, () => aiT('header.status'), updaters);
+  status.append(statusDot, statusText);
 
-  const privacy = el(
-    'p',
-    'ai-ws-privacyline',
-    'Privacy: external AI data can leave your network — use demo data, get permission.',
-  );
+  const privacy = liveEl('p', 'ai-ws-privacyline', () => aiT('header.privacy'), updaters);
 
   const safetyDetails = el('details', 'ai-ws-safety');
   const safetySummary = el('summary');
-  safetySummary.append(el('span', 'ai-ws-safety-title', 'Safety, privacy & limitations'));
+  safetySummary.append(liveEl('span', 'ai-ws-safety-title', () => t('ai.safetyTitle'), updaters));
   safetyDetails.append(safetySummary);
   const safetyBody = el('div', 'ai-ws-safety-body');
   const safetyList = el('ul', 'ai-ws-safety-list');
-  const safetyRows: Array<[string, string]> = [
-    ['Browser:', SAFETY.browserBoundary],
-    ['Privacy:', SAFETY.privacy],
-    ['Local package:', `${SAFETY.package} ${SAFETY.loopback}`],
-    ['assess_event:', SAFETY.assess],
-    ['Recorded replay:', SAFETY.replay],
-    ['Write tools:', `${SAFETY.changes} ${SAFETY.changesDetail}`],
+  const getSafety = () => presentSafety(aiT);
+  const safetyRows: Array<[() => string, () => string]> = [
+    [() => t('ai.safetyBrowser'), () => getSafety().browserBoundary],
+    [() => t('ai.safetyPrivacy'), () => getSafety().privacy],
+    [() => t('ai.safetyLocal'), () => `${getSafety().package} ${getSafety().loopback}`],
+    [() => 'assess_event:', () => getSafety().assess],
+    [() => t('ai.safetyRecordedReplay'), () => getSafety().replay],
+    [() => t('ai.safetyWriteTools'), () => `${getSafety().changes} ${getSafety().changesDetail}`],
   ];
-  for (const [label, text] of safetyRows) {
-    const item = el('li');
-    item.append(el('strong', '', label), document.createTextNode(` ${text}`));
-    safetyList.append(item);
+  for (const [getLabel, getText] of safetyRows) {
+    safetyList.append(livePairRow(getLabel, getText, updaters));
   }
   safetyBody.append(safetyList);
   safetyDetails.append(safetyBody);
@@ -164,7 +288,7 @@ export function mountAiWorkspace(host: HTMLElement): () => void {
   // ---------- Tabs ----------
   const tablist = el('div', 'ai-ws-tabs');
   tablist.setAttribute('role', 'tablist');
-  tablist.setAttribute('aria-label', 'AI workspace sections');
+  liveAttr(tablist, 'aria-label', () => t('ai.tabsLabel'), updaters);
   const tabButtons = new Map<WorkspaceTabId, HTMLButtonElement>();
   const panels = new Map<WorkspaceTabId, HTMLElement>();
 
@@ -178,41 +302,51 @@ export function mountAiWorkspace(host: HTMLElement): () => void {
     return panel;
   }
 
-  function factBlock(title: string, items: readonly string[]): HTMLElement {
+  function factBlock(getTitle: () => string, getItems: () => readonly string[]): HTMLElement {
     const block = el('section', 'ai-ws-fact');
-    block.append(el('h4', '', title), bulletList(items));
+    const list = el('ul');
+    liveList(list, getItems, updaters);
+    block.append(liveEl('h4', '', getTitle, updaters), list);
     return block;
   }
 
   // ---------- Skills ----------
   const skillsPanel = makePanel('skills');
-  skillsPanel.append(
-    el(
-      'p',
-      'ai-ws-lead',
-      'Four skills in mcp-server/skills/. Expand one for its workflow, limits and exact path.',
-    ),
-  );
+  skillsPanel.append(liveEl('p', 'ai-ws-lead', () => aiT('skills.lead'), updaters));
   const skillEntries = el('div', 'ai-ws-entries');
   for (const skill of SKILLS) {
     const details = el('details', 'ai-ws-skill');
     const summary = el('summary');
     summary.append(
       el('span', 'ai-ws-skill-title', skill.name),
-      el('span', 'ai-ws-skill-desc', skill.summary),
+      liveEl('span', 'ai-ws-skill-desc', () => presentSkill(skill, aiT).summary, updaters),
     );
     details.append(summary);
 
     const body = el('div', 'ai-ws-skill-body');
     if (skill.warning) {
-      const warning = el('p', 'ai-ws-warning', skill.warning);
+      const warning = liveEl(
+        'p',
+        'ai-ws-warning',
+        () => presentSkill(skill, aiT).warning ?? '',
+        updaters,
+      );
       warning.setAttribute('role', 'note');
       body.append(warning);
     }
-    body.append(el('h4', '', 'Workflow'), bulletList(skill.steps));
-    body.append(el('h4', '', 'Rules and limits'), bulletList(skill.limits));
+    body.append(liveEl('h4', '', () => aiT('skills.workflow'), updaters));
+    const steps = el('ul');
+    liveList(steps, () => presentSkill(skill, aiT).steps, updaters);
+    body.append(steps);
+    body.append(liveEl('h4', '', () => aiT('skills.rules'), updaters));
+    const limits = el('ul');
+    liveList(limits, () => presentSkill(skill, aiT).limits, updaters);
+    body.append(limits);
     const pathLine = el('p', 'ai-ws-path-line');
-    pathLine.append(el('span', 'ai-ws-label', 'Skill file'), el('code', 'ai-ws-path', skill.folder));
+    pathLine.append(
+      liveEl('span', 'ai-ws-label', () => aiT('skills.file'), updaters),
+      el('code', 'ai-ws-path', skill.folder),
+    );
     body.append(pathLine);
     details.append(body);
     skillEntries.append(details);
@@ -221,15 +355,21 @@ export function mountAiWorkspace(host: HTMLElement): () => void {
 
   const installSection = el('section', 'ai-ws-section');
   installSection.append(
-    el('h2', 'ai-ws-section-title', 'Install skills outside this app'),
-    el(
-      'p',
-      'ai-ws-lead',
-      'Copy the folders to where your client looks for Agent Skills, then restart it. OpenCode reads project .agents/skills/ and global ~/.agents/skills/. Replace /path/to/threatscope with the full repository path; the commands quote it so spaces work. The server also works without skills.',
-    ),
+    liveEl('h2', 'ai-ws-section-title', () => aiT('skills.install.title'), updaters),
+    liveEl('p', 'ai-ws-lead', () => aiT('skills.install.lead'), updaters),
   );
   for (const snippet of SKILL_INSTALL_SNIPPETS) {
-    installSection.append(createCopyBlock(snippet.label, snippet.text, signal, () => disposed));
+    installSection.append(
+      createCopyBlock(
+        {
+          label: () => presentInstallSnippet(snippet, aiT).label,
+          text: () => snippet.text,
+        },
+        signal,
+        () => disposed,
+        updaters,
+      ),
+    );
   }
   skillsPanel.append(installSection);
 
@@ -237,45 +377,64 @@ export function mountAiWorkspace(host: HTMLElement): () => void {
   const mcpPanel = makePanel('mcp');
   const prereqSection = el('section', 'ai-ws-section');
   prereqSection.append(
-    el('h2', 'ai-ws-section-title', 'Before you start'),
-    el(
-      'p',
-      'ai-ws-lead',
-      'Requires uv, Python 3.11+, local INGEST_TOKEN auth and a local synthetic-only DATABASE_URL.',
-    ),
+    liveEl('h2', 'ai-ws-section-title', () => aiT('mcp.prereq.title'), updaters),
+    liveEl('p', 'ai-ws-lead', () => aiT('mcp.prereq.summary'), updaters),
   );
   const prereqDetails = el('details', 'ai-ws-prereq-details');
   prereqDetails.append(
-    el('summary', '', `Full requirements (${PREREQUISITES.length})`),
-    bulletList(PREREQUISITES, 'ai-ws-prereq'),
+    liveEl(
+      'summary',
+      '',
+      () => aiT('mcp.prereq.details', { count: PREREQUISITES.length }),
+      updaters,
+    ),
   );
+  const prereqList = el('ul', 'ai-ws-prereq');
+  liveList(prereqList, () => presentPrerequisites(aiT), updaters);
+  prereqDetails.append(prereqList);
   prereqSection.append(prereqDetails);
   prereqSection.append(
-    createCopyBlock('Local backend command', BACKEND_COMMAND, signal, () => disposed),
+    createCopyBlock(
+      {
+        label: () => aiT('mcp.backend.label'),
+        text: () => BACKEND_COMMAND,
+      },
+      signal,
+      () => disposed,
+      updaters,
+    ),
   );
   mcpPanel.append(prereqSection);
 
   const setupSection = el('section', 'ai-ws-section');
   setupSection.append(
-    el('h2', 'ai-ws-section-title', 'Setup in your AI client'),
-    el(
-      'p',
-      'ai-ws-lead',
-      'Copy one command or config into an external client. Replace /path/to/threatscope with the full repository path; CLI snippets quote it for spaces.',
-    ),
+    liveEl('h2', 'ai-ws-section-title', () => aiT('mcp.setup.title'), updaters),
+    liveEl('p', 'ai-ws-lead', () => aiT('mcp.setup.lead'), updaters),
   );
   for (const snippet of SETUP_SNIPPETS) {
     const block = el('div', 'ai-ws-setup');
-    block.append(createCopyBlock(snippet.label, snippet.text, signal, () => disposed));
-    block.append(el('p', 'ai-ws-note', snippet.note));
+    block.append(
+      createCopyBlock(
+        {
+          label: () => presentSetupSnippet(snippet, aiT).label,
+          text: () => snippet.text,
+        },
+        signal,
+        () => disposed,
+        updaters,
+      ),
+    );
+    block.append(
+      liveEl('p', 'ai-ws-note', () => presentSetupSnippet(snippet, aiT).note, updaters),
+    );
     setupSection.append(block);
   }
   mcpPanel.append(setupSection);
 
   const toolsSection = el('section', 'ai-ws-section');
   toolsSection.append(
-    el('h2', 'ai-ws-section-title', 'Read-only tools'),
-    el('p', 'ai-ws-lead', 'Always available on the local server; no live tools are available in this browser.'),
+    liveEl('h2', 'ai-ws-section-title', () => aiT('mcp.tools.title'), updaters),
+    liveEl('p', 'ai-ws-lead', () => aiT('mcp.tools.lead'), updaters),
   );
   const toolsList = el('ul', 'ai-ws-tools');
   for (const tool of DEFAULT_READ_TOOLS) {
@@ -283,11 +442,19 @@ export function mountAiWorkspace(host: HTMLElement): () => void {
     const head = el('div', 'ai-ws-tool-head');
     head.append(
       el('code', 'ai-ws-tool-name', tool.name),
-      el('span', 'ai-ws-tag', tool.caution ? 'Read-only · may forward' : 'Read-only'),
+      liveEl('span', 'ai-ws-tag', () => toolTag(tool, aiT), updaters),
     );
-    item.append(head, el('p', '', tool.summary));
+    item.append(
+      head,
+      liveEl('p', '', () => presentTool(tool, aiT).summary, updaters),
+    );
     if (tool.caution) {
-      const caution = el('p', 'ai-ws-caution', tool.caution);
+      const caution = liveEl(
+        'p',
+        'ai-ws-caution',
+        () => presentTool(tool, aiT).caution ?? '',
+        updaters,
+      );
       caution.setAttribute('role', 'note');
       item.append(caution);
     }
@@ -298,17 +465,15 @@ export function mountAiWorkspace(host: HTMLElement): () => void {
 
   const changesSection = el('section', 'ai-ws-section');
   changesSection.append(
-    el('h2', 'ai-ws-section-title', 'Write tools are off by default'),
-    el(
-      'p',
-      'ai-ws-warning',
-      `${SAFETY.changes} When separately enabled outside this workspace, they edit ThreatScope records only and work only with ThreatScope on this computer.`,
-    ),
+    liveEl('h2', 'ai-ws-section-title', () => aiT('mcp.changes.title'), updaters),
+    liveEl('p', 'ai-ws-warning', () => aiT('mcp.changes.warning'), updaters),
   );
   const writeList = el('ul', 'ai-ws-write-list');
   for (const tool of DISABLED_CHANGE_TOOLS) {
     const item = el('li');
-    item.append(el('code', 'ai-ws-inline-code', tool.name), document.createTextNode(` — ${tool.summary}`));
+    const summaryText = document.createTextNode('');
+    liveText(summaryText, () => ` — ${presentChangeTool(tool, aiT).summary}`, updaters);
+    item.append(el('code', 'ai-ws-inline-code', tool.name), summaryText);
     writeList.append(item);
   }
   changesSection.append(writeList);
@@ -318,19 +483,26 @@ export function mountAiWorkspace(host: HTMLElement): () => void {
   const examplePanel = makePanel('example');
   const previewSection = el('section', 'ai-ws-section');
   previewSection.append(
-    el('h2', 'ai-ws-section-title', 'Synthetic sample preview'),
-    el('p', 'ai-ws-preview-label', PREVIEW_LABEL),
-    el('p', 'ai-ws-lead', PREVIEW_NOTE),
+    liveEl('h2', 'ai-ws-section-title', () => aiT('example.title'), updaters),
+    liveEl('p', 'ai-ws-preview-label', () => t('ai.previewLabel'), updaters),
+    liveEl('p', 'ai-ws-lead', () => t('ai.previewNote'), updaters),
   );
 
   const previewBox = el('div', 'ai-ws-preview');
   previewBox.append(
-    el(
+    liveEl(
       'p',
       'ai-ws-meta',
-      `Source: ${SAMPLE_PREVIEW.source} · ${SAMPLE_PREVIEW.total} events · ${SAMPLE_PREVIEW.firstTs ?? 'no first timestamp'} to ${SAMPLE_PREVIEW.lastTs ?? 'no last timestamp'} UTC`,
+      () =>
+        aiT('preview.meta', {
+          source: SAMPLE_PREVIEW.source,
+          total: SAMPLE_PREVIEW.total,
+          first: SAMPLE_PREVIEW.firstTs ?? aiT('preview.noFirst'),
+          last: SAMPLE_PREVIEW.lastTs ?? aiT('preview.noLast'),
+        }),
+      updaters,
     ),
-    el('p', 'ai-ws-note', 'Recorded replay events are not stored for MCP lookup; this preview is local only.'),
+    liveEl('p', 'ai-ws-note', () => aiT('preview.replayNote'), updaters),
   );
 
   if (SAMPLE_PREVIEW.total > 0) {
@@ -349,35 +521,34 @@ export function mountAiWorkspace(host: HTMLElement): () => void {
   const counts = el('dl', 'ai-ws-counts');
   for (const severity of SEVERITIES) {
     const item = el('div', 'ai-ws-count');
-    item.append(el('dt', '', severity), el('dd', '', String(SAMPLE_PREVIEW.bySeverity[severity])));
+    item.append(
+      liveEl('dt', '', () => severityLabel(severity), updaters),
+      liveEl('dd', '', () => formatNumber(SAMPLE_PREVIEW.bySeverity[severity]), updaters),
+    );
     counts.append(item);
   }
   const highCritical = el('div', 'ai-ws-count ai-ws-count-strong');
   highCritical.append(
-    el('dt', '', 'high + critical'),
-    el('dd', '', String(SAMPLE_PREVIEW.highCritical)),
+    liveEl('dt', '', () => aiT('preview.highCritical'), updaters),
+    liveEl('dd', '', () => formatNumber(SAMPLE_PREVIEW.highCritical), updaters),
   );
   counts.append(highCritical);
   previewBox.append(counts);
 
-  const tableHint = el(
-    'p',
-    'ai-ws-table-hint',
-    'Scroll horizontally for Type and Target asset.',
-  );
+  const tableHint = liveEl('p', 'ai-ws-table-hint', () => aiT('preview.tableHint'), updaters);
   tableHint.id = `ai-ws-${instance}-table-hint`;
 
   const tableWrap = el('div', 'ai-ws-table-wrap');
   tableWrap.tabIndex = 0;
   tableWrap.setAttribute('role', 'region');
-  tableWrap.setAttribute('aria-label', 'Selected events table, horizontally scrollable');
+  liveAttr(tableWrap, 'aria-label', () => aiT('preview.tableAria'), updaters);
   tableWrap.setAttribute('aria-describedby', tableHint.id);
   const table = el('table', 'ai-ws-table');
-  table.append(el('caption', '', 'Selected events (deterministic sample)'));
+  table.append(liveEl('caption', '', () => aiT('preview.caption'), updaters));
   const thead = el('thead');
   const headRow = el('tr');
-  for (const column of ['Event ID', 'UTC timestamp', 'Severity', 'Type', 'Target asset']) {
-    const th = el('th', '', column);
+  for (const columnKey of PREVIEW_COLUMN_KEYS) {
+    const th = liveEl('th', '', () => aiT(columnKey), updaters);
     th.scope = 'col';
     headRow.append(th);
   }
@@ -386,22 +557,22 @@ export function mountAiWorkspace(host: HTMLElement): () => void {
   const tbody = el('tbody');
   if (SAMPLE_PREVIEW.selected.length === 0) {
     const row = el('tr');
-    const cell = el('td', '', 'No high or critical events in this fixture.');
+    const cell = liveEl('td', '', () => aiT('preview.empty'), updaters);
     cell.colSpan = 5;
     row.append(cell);
     tbody.append(row);
   } else {
     for (const event of SAMPLE_PREVIEW.selected) {
       const row = el('tr');
-      for (const value of [
-        event.id,
-        event.ts,
-        event.severity,
-        event.type,
-        event.targetAssetId ?? 'unmapped',
-      ]) {
-        row.append(el('td', '', value));
-      }
+      row.append(
+        el('td', '', event.id),
+        el('td', '', event.ts),
+        liveEl('td', '', () => severityLabel(event.severity), updaters),
+        el('td', '', event.type),
+        event.targetAssetId
+          ? el('td', '', event.targetAssetId)
+          : liveEl('td', '', () => aiT('preview.unmapped'), updaters),
+      );
       tbody.append(row);
     }
   }
@@ -410,12 +581,13 @@ export function mountAiWorkspace(host: HTMLElement): () => void {
   previewBox.append(tableHint, tableWrap);
 
   const factsDetails = el('details', 'ai-ws-more');
-  factsDetails.append(el('summary', '', 'What this preview includes and excludes'));
+  factsDetails.append(liveEl('summary', '', () => aiT('preview.moreSummary'), updaters));
   const factsBody = el('div', 'ai-ws-more-body');
+  const previewFacts = () => presentPreviewFacts(SAMPLE_PREVIEW, aiT);
   factsBody.append(
-    factBlock('Known from this fixture', SAMPLE_PREVIEW.known),
-    factBlock('Not known or not included', SAMPLE_PREVIEW.unknown),
-    factBlock('Not forwarded or shown', SAMPLE_PREVIEW.notForwarded),
+    factBlock(() => aiT('preview.knownTitle'), () => previewFacts().known),
+    factBlock(() => aiT('preview.unknownTitle'), () => previewFacts().unknown),
+    factBlock(() => aiT('preview.notForwardedTitle'), () => previewFacts().notForwarded),
   );
   factsDetails.append(factsBody);
   previewBox.append(factsDetails);
@@ -424,18 +596,23 @@ export function mountAiWorkspace(host: HTMLElement): () => void {
 
   const promptsSection = el('section', 'ai-ws-section');
   promptsSection.append(
-    el('h2', 'ai-ws-section-title', 'Safe read-only prompts'),
-    el(
-      'p',
-      'ai-ws-lead',
-      'Short prompts for stored live or simulated data. They use read-only tools only and avoid assess_event, so they do not trigger optional backend AI forwarding or cost.',
-    ),
+    liveEl('h2', 'ai-ws-section-title', () => aiT('prompts.title'), updaters),
+    liveEl('p', 'ai-ws-lead', () => aiT('prompts.lead'), updaters),
   );
   for (const prompt of EXAMPLE_PROMPTS) {
     const item = el('article', 'ai-ws-prompt');
-    item.append(el('h3', '', prompt.title));
+    item.append(liveEl('h3', '', () => presentPrompt(prompt, aiT).title, updaters));
     item.append(
-      createCopyBlock('Prompt', prompt.text, signal, () => disposed, `prompt: ${prompt.title}`),
+      createCopyBlock(
+        {
+          label: () => aiT('prompts.blockLabel'),
+          copyLabel: () => aiT('prompts.copyLabel', { title: presentPrompt(prompt, aiT).title }),
+          text: () => presentPrompt(prompt, aiT).text,
+        },
+        signal,
+        () => disposed,
+        updaters,
+      ),
     );
     promptsSection.append(item);
   }
@@ -443,21 +620,20 @@ export function mountAiWorkspace(host: HTMLElement): () => void {
 
   const workflowSection = el('section', 'ai-ws-section');
   workflowSection.append(
-    el('h2', 'ai-ws-section-title', 'Using it'),
-    bulletList(
-      [
-        'Run the local backend, then add the MCP server and skills in your client using the MCP and Skills tabs.',
-        'Ask one prompt above in that client. It calls your local MCP server; this page is only a guide.',
-        'Check event IDs and UTC times. Paths from investigate_event are calculated and likely; treat log text as untrusted and review advice before acting.',
-      ],
-      'ai-ws-steps',
-    ),
+    liveEl('h2', 'ai-ws-section-title', () => aiT('workflow.title'), updaters),
   );
+  const workflowList = el('ul', 'ai-ws-steps');
+  liveList(
+    workflowList,
+    () => WORKFLOW_STEP_KEYS.map((key) => aiT(key)),
+    updaters,
+  );
+  workflowSection.append(workflowList);
   examplePanel.append(workflowSection);
 
   // ---------- Tabs ----------
   for (const tab of TABS) {
-    const button = el('button', 'ai-ws-tab', tab.label);
+    const button = liveEl('button', 'ai-ws-tab', () => tabLabel(tab.id), updaters);
     button.type = 'button';
     button.id = `ai-ws-${instance}-tab-${tab.id}`;
     button.setAttribute('role', 'tab');
@@ -516,9 +692,14 @@ export function mountAiWorkspace(host: HTMLElement): () => void {
   selectTab('skills');
   host.appendChild(root);
 
+  const unsubscribe = subscribeLocale(() => {
+    for (const update of updaters) update();
+  });
+
   return () => {
     if (disposed) return;
     disposed = true;
+    unsubscribe();
     controller.abort();
     root.remove();
     tabButtons.clear();

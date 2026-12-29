@@ -135,6 +135,7 @@
   font-size: 12px;
   line-height: 1.45;
   color: var(--text-3);
+  overflow-wrap: anywhere;
 }
 
 /* Visual micro-demos lead the open panel; the detailed guide below stays closed until expanded. */
@@ -191,6 +192,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
   min-height: 44px;
   padding: 8px 2px;
   border-radius: var(--radius-sm);
@@ -203,6 +205,11 @@
 
 .pg-section > summary::-webkit-details-marker {
   display: none;
+}
+
+.pg-section-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .pg-section > summary::before {
@@ -249,6 +256,11 @@
   color: var(--text-3);
 }
 
+.pg-text,
+.pg-fine {
+  overflow-wrap: anywhere;
+}
+
 .pg-actions {
   display: flex;
   flex-wrap: wrap;
@@ -259,6 +271,7 @@
 .pg-link {
   display: inline-flex;
   align-items: center;
+  max-width: 100%;
   min-height: 44px;
   padding: 0 12px;
   border: 1px solid var(--border);
@@ -321,6 +334,7 @@
   font-size: 12px;
   line-height: 1.5;
   color: var(--text-2);
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 899px), (max-height: 500px) and (max-width: 950px) {

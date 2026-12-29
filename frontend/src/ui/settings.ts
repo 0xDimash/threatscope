@@ -1,29 +1,38 @@
 /**
  * Settings modal. Values persist in localStorage and are applied when a scene
  * is (re)created — changing one rebuilds the current space, which is cheap.
+ * The language row switches the UI locale live without calling onChange(), so an open
+ * room/building is not rebuilt and unsaved state is left alone.
  */
 import type { FigureTools } from './figures';
-import {
-  FIGURE_EXPORT_NOTICE, FIGURE_STATE_CONFIRM_TEXT, SYNTHETIC_TIMELINE_EXPORT_NOTE,
-} from './figureExportState';
 import { defaultEasy } from './uiMode';
 import { appVersion, renderWhatsNew } from './whatsNew';
 import { focusOpener, restoreFocus, trapFocus } from './dom';
+import { subscribeLocale, t, type MessageKey } from '../i18n';
+import { mountLanguageSwitcher } from './languageSwitcher';
 
 export type SettingsKey = 'bloom' | 'labels' | 'easy';
 
 const PREFIX = 'ts.settings';
 
 export function readSetting(key: SettingsKey, fallback: boolean): boolean {
-  const raw = window.localStorage.getItem(`${PREFIX}.${key}`);
-  if (raw === null) {
+  try {
+    const raw = window.localStorage.getItem(`${PREFIX}.${key}`);
+    if (raw === null) {
+      return fallback;
+    }
+    return raw === 'true';
+  } catch {
     return fallback;
   }
-  return raw === 'true';
 }
 
 function writeSetting(key: SettingsKey, value: boolean): void {
-  window.localStorage.setItem(`${PREFIX}.${key}`, value ? 'true' : 'false');
+  try {
+    window.localStorage.setItem(`${PREFIX}.${key}`, value ? 'true' : 'false');
+  } catch {
+    /* storage can be disabled; the in-memory appearance toggle still applies via onChange */
+  }
 }
 
 export interface SettingsCallbacks {
@@ -31,42 +40,54 @@ export interface SettingsCallbacks {
   onClose(): void;
 }
 
-const ROWS: Array<{ key: SettingsKey; title: string; description: string }> = [
-  { key: 'bloom', title: 'Bloom glow', description: 'Neon glow on emissive devices. Turn off for a flatter, quieter look.' },
-  { key: 'labels', title: 'Device labels', description: 'Show the name above every device in the scene.' },
-  {
-    key: 'easy',
-    title: 'Easy mode',
-    description: 'Fewer buttons: Live and Demo only, no filters or speed controls. Turn off for the full set.',
-  },
+const ROWS: Array<{ key: SettingsKey; titleKey: MessageKey; descKey: MessageKey }> = [
+  { key: 'bloom', titleKey: 'settings.bloom', descKey: 'settings.bloomDesc' },
+  { key: 'labels', titleKey: 'settings.labels', descKey: 'settings.labelsDesc' },
+  { key: 'easy', titleKey: 'settings.easy', descKey: 'settings.easyDesc' },
 ];
 
-function renderFigureSection(modal: HTMLElement, figures: FigureTools): void {
+interface FigureSectionHandle {
+  applyLocale(): void;
+}
+
+type FigureStatus =
+  | { kind: 'idle' }
+  | { kind: 'working' }
+  | { kind: 'saved'; item: string }
+  | { kind: 'error'; message: string }
+  | { kind: 'cancelled' }
+  | { kind: 'confirm' };
+
+function renderFigureSection(modal: HTMLElement, figures: FigureTools): FigureSectionHandle {
   const section = document.createElement('section');
   section.className = 'modal-section';
-  section.innerHTML = `
-    <h3>Figures</h3>
-    <label class="modal-row">
-      <span class="modal-row-text">
-        <strong>Figure mode</strong>
-        <span>Light print look. Hides the cursor, hover highlights and debug controls. Off restores the live view.</span>
-      </span>
-      <input type="checkbox" ${figures.isFigureMode() ? 'checked' : ''} />
-      <span class="modal-switch" aria-hidden="true"></span>
-    </label>
-  `;
-  const toggle = section.querySelector<HTMLInputElement>('input')!;
+
+  const heading = document.createElement('h3');
+  const modeLabel = document.createElement('label');
+  modeLabel.className = 'modal-row';
+  const modeText = document.createElement('span');
+  modeText.className = 'modal-row-text';
+  const modeStrong = document.createElement('strong');
+  const modeDesc = document.createElement('span');
+  modeText.append(modeStrong, modeDesc);
+  const toggle = document.createElement('input');
+  toggle.type = 'checkbox';
+  toggle.checked = figures.isFigureMode();
+  const modeSwitch = document.createElement('span');
+  modeSwitch.className = 'modal-switch';
+  modeSwitch.setAttribute('aria-hidden', 'true');
+  modeLabel.append(modeText, toggle, modeSwitch);
   toggle.addEventListener('change', () => figures.setFigureMode(toggle.checked));
+  section.append(heading, modeLabel);
 
   const note = document.createElement('p');
   note.className = 'export-note';
-  note.textContent = FIGURE_EXPORT_NOTICE;
   section.append(note);
 
+  let syntheticNote: HTMLParagraphElement | null = null;
   if (figures.hasSyntheticTimeline()) {
-    const syntheticNote = document.createElement('p');
+    syntheticNote = document.createElement('p');
     syntheticNote.className = 'export-note export-note-synthetic';
-    syntheticNote.textContent = SYNTHETIC_TIMELINE_EXPORT_NOTE;
     section.append(syntheticNote);
   }
 
@@ -81,10 +102,41 @@ function renderFigureSection(modal: HTMLElement, figures: FigureTools): void {
   section.append(status);
 
   const buttons: HTMLButtonElement[] = [];
+  const actions: Array<{ button: HTMLButtonElement; labelKey: MessageKey }> = [];
   let busy = false;
   let stateButton: HTMLButtonElement | null = null;
   let confirmPanel: HTMLDivElement | null = null;
   let stateAction: (() => Promise<string>) | null = null;
+  let statusState: FigureStatus = { kind: 'idle' };
+
+  let confirmTitle: HTMLParagraphElement | null = null;
+  let confirmBody: HTMLParagraphElement | null = null;
+  let confirmOk: HTMLButtonElement | null = null;
+  let confirmCancel: HTMLButtonElement | null = null;
+
+  function paintStatus(): void {
+    status.classList.toggle('error', statusState.kind === 'error');
+    switch (statusState.kind) {
+      case 'idle':
+        status.textContent = '';
+        break;
+      case 'working':
+        status.textContent = t('status.working');
+        break;
+      case 'saved':
+        status.textContent = t('settings.statusSaved', { item: statusState.item });
+        break;
+      case 'error':
+        status.textContent = statusState.message || t('settings.statusFailed');
+        break;
+      case 'cancelled':
+        status.textContent = t('settings.stateCancelled');
+        break;
+      case 'confirm':
+        status.textContent = t('settings.stateConfirmPrompt');
+        break;
+    }
+  }
 
   function hideStateConfirm(returnFocus: boolean): void {
     if (!confirmPanel || confirmPanel.hidden) return;
@@ -98,13 +150,16 @@ function renderFigureSection(modal: HTMLElement, figures: FigureTools): void {
     busy = true;
     hideStateConfirm(false);
     buttons.forEach((b) => (b.disabled = true));
-    status.classList.remove('error');
-    status.textContent = 'Working…';
+    statusState = { kind: 'working' };
+    paintStatus();
     try {
-      status.textContent = `Saved ${await run()}`;
+      const item = await run();
+      statusState = { kind: 'saved', item };
+      paintStatus();
     } catch (error) {
-      status.classList.add('error');
-      status.textContent = error instanceof Error ? error.message : 'Export failed.';
+      const message = error instanceof Error && error.message ? error.message : t('settings.statusFailed');
+      statusState = { kind: 'error', message };
+      paintStatus();
     } finally {
       busy = false;
       buttons.forEach((b) => (b.disabled = false));
@@ -112,11 +167,14 @@ function renderFigureSection(modal: HTMLElement, figures: FigureTools): void {
     }
   }
 
-  function addAction(label: string, run: () => Promise<string>, kind: 'normal' | 'state' = 'normal'): HTMLButtonElement {
+  function addAction(
+    labelKey: MessageKey,
+    run: () => Promise<string>,
+    kind: 'normal' | 'state' = 'normal',
+  ): HTMLButtonElement {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'export-btn';
-    button.textContent = label;
     button.addEventListener('click', () => {
       if (busy) return;
       if (kind === 'state') {
@@ -126,23 +184,24 @@ function renderFigureSection(modal: HTMLElement, figures: FigureTools): void {
       hideStateConfirm(false);
       void runAction(run, button);
     });
+    actions.push({ button, labelKey });
     buttons.push(button);
     grid.append(button);
     return button;
   }
 
-  addAction('Scene PNG · window', () => figures.exportScene({ hud: false, size: 'viewport' }));
-  addAction('Scene PNG · 2400×1350', () => figures.exportScene({ hud: false, size: 'print' }));
-  addAction('Scene + HUD PNG · window (not redacted)', () => figures.exportScene({ hud: true, size: 'viewport' }));
-  addAction('Scene + HUD PNG · 2400×1350 (not redacted)', () => figures.exportScene({ hud: true, size: 'print' }));
+  addAction('settings.scenePngWindow', () => figures.exportScene({ hud: false, size: 'viewport' }));
+  addAction('settings.scenePngPrint', () => figures.exportScene({ hud: false, size: 'print' }));
+  addAction('settings.sceneHudWindow', () => figures.exportScene({ hud: true, size: 'viewport' }));
+  addAction('settings.sceneHudPrint', () => figures.exportScene({ hud: true, size: 'print' }));
   if (figures.hasTimeline()) {
-    addAction('Timeline SVG (on-screen, not redacted)', () => figures.exportTimelineSvg());
+    addAction('settings.timelineSvg', () => figures.exportTimelineSvg());
   }
   if (figures.hasSyntheticTimeline()) {
-    addAction('Synthetic timeline SVG', () => figures.exportSyntheticTimelineSvg());
+    addAction('settings.syntheticTimelineSvg', () => figures.exportSyntheticTimelineSvg());
   }
   stateAction = () => figures.exportState();
-  stateButton = addAction('State JSON (not redacted)…', stateAction, 'state');
+  stateButton = addAction('settings.stateJson', stateAction, 'state');
   stateButton.setAttribute('aria-expanded', 'false');
   stateButton.setAttribute('aria-controls', 'export-state-confirm');
 
@@ -152,125 +211,179 @@ function renderFigureSection(modal: HTMLElement, figures: FigureTools): void {
   confirmPanel.hidden = true;
   confirmPanel.tabIndex = -1;
   confirmPanel.setAttribute('role', 'group');
-  confirmPanel.setAttribute('aria-label', 'Confirm non-redacted State JSON download');
-  const title = document.createElement('p');
-  title.className = 'export-confirm-title';
-  title.textContent = 'Download non-redacted State JSON?';
-  const body = document.createElement('p');
-  body.className = 'export-confirm-text';
-  body.textContent = FIGURE_STATE_CONFIRM_TEXT;
-  const actions = document.createElement('div');
-  actions.className = 'export-confirm-actions';
-  const confirmButton = document.createElement('button');
-  confirmButton.type = 'button';
-  confirmButton.className = 'btn-solid export-confirm-ok';
-  confirmButton.textContent = 'Download State JSON';
-  const cancelButton = document.createElement('button');
-  cancelButton.type = 'button';
-  cancelButton.className = 'btn-ghost export-confirm-cancel';
-  cancelButton.textContent = 'Cancel';
-  confirmButton.addEventListener('click', () => {
+  confirmTitle = document.createElement('p');
+  confirmTitle.className = 'export-confirm-title';
+  confirmBody = document.createElement('p');
+  confirmBody.className = 'export-confirm-text';
+  const confirmActions = document.createElement('div');
+  confirmActions.className = 'export-confirm-actions';
+  confirmOk = document.createElement('button');
+  confirmOk.type = 'button';
+  confirmOk.className = 'btn-solid export-confirm-ok';
+  confirmCancel = document.createElement('button');
+  confirmCancel.type = 'button';
+  confirmCancel.className = 'btn-ghost export-confirm-cancel';
+  confirmOk.addEventListener('click', () => {
     if (busy || !stateAction) return;
     const focusTarget = stateButton;
     hideStateConfirm(false);
     void runAction(stateAction, focusTarget);
   });
-  cancelButton.addEventListener('click', () => {
+  confirmCancel.addEventListener('click', () => {
     if (busy) return;
     hideStateConfirm(true);
-    status.classList.remove('error');
-    status.textContent = 'State JSON export cancelled. Nothing was downloaded.';
+    statusState = { kind: 'cancelled' };
+    paintStatus();
   });
   confirmPanel.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && confirmPanel && !confirmPanel.hidden) {
       event.preventDefault();
       event.stopPropagation();
       hideStateConfirm(true);
-      status.classList.remove('error');
-      status.textContent = 'State JSON export cancelled. Nothing was downloaded.';
+      statusState = { kind: 'cancelled' };
+      paintStatus();
     }
   });
-  actions.append(confirmButton, cancelButton);
-  confirmPanel.append(title, body, actions);
+  confirmActions.append(confirmOk, confirmCancel);
+  confirmPanel.append(confirmTitle, confirmBody, confirmActions);
   section.append(confirmPanel);
 
   function showStateConfirm(): void {
     if (!confirmPanel || !stateButton) return;
     confirmPanel.hidden = false;
     stateButton.setAttribute('aria-expanded', 'true');
-    status.classList.remove('error');
-    status.textContent = 'Confirm the non-redacted State JSON download below.';
+    statusState = { kind: 'confirm' };
+    paintStatus();
     confirmPanel.focus();
   }
 
   modal.querySelector('.modal-foot')?.before(section);
+
+  return {
+    applyLocale(): void {
+      heading.textContent = t('settings.figures');
+      modeStrong.textContent = t('settings.figureMode');
+      modeDesc.textContent = t('settings.figureModeDesc');
+      note.textContent = t('settings.figureNotice');
+      if (syntheticNote) syntheticNote.textContent = t('settings.syntheticTimelineNote');
+      for (const action of actions) action.button.textContent = t(action.labelKey);
+      confirmPanel?.setAttribute('aria-label', t('settings.stateConfirmAria'));
+      if (confirmTitle) confirmTitle.textContent = t('settings.stateConfirmTitle');
+      if (confirmBody) confirmBody.textContent = t('settings.stateConfirmBody');
+      if (confirmOk) confirmOk.textContent = t('settings.stateConfirmDownload');
+      if (confirmCancel) confirmCancel.textContent = t('button.cancel');
+      paintStatus();
+    },
+  };
 }
 
 export function openSettings(root: HTMLElement, callbacks: SettingsCallbacks, figures?: FigureTools): void {
   const opener = focusOpener();
   const modal = document.createElement('div');
   modal.className = 'modal-backdrop';
+  modal.dataset.settingsModal = 'true';
   modal.innerHTML = `
-    <div class="modal" role="dialog" aria-modal="true" aria-label="Settings">
+    <div class="modal" role="dialog" aria-modal="true">
       <div class="modal-head">
-        <h2>Settings</h2>
-        <button type="button" class="modal-close" aria-label="Close">×</button>
+        <h2></h2>
+        <button type="button" class="modal-close">×</button>
       </div>
-      <p class="modal-note">Applies immediately — the current space reloads with the new look.</p>
+      <p class="modal-note"></p>
       <div class="modal-rows"></div>
       <p class="modal-foot"></p>
     </div>
   `;
-  const foot = modal.querySelector<HTMLElement>('.modal-foot');
-  if (foot) foot.textContent = `ThreatScope 3D ${appVersion()} · diploma prototype`;
+  const panel = modal.querySelector<HTMLElement>('.modal')!;
+  const heading = panel.querySelector<HTMLElement>('.modal-head h2')!;
+  const closeBtn = panel.querySelector<HTMLButtonElement>('.modal-close')!;
+  const note = panel.querySelector<HTMLElement>('.modal-note')!;
+  const rows = panel.querySelector<HTMLElement>('.modal-rows')!;
+  const foot = panel.querySelector<HTMLElement>('.modal-foot')!;
 
-  const rows = modal.querySelector<HTMLElement>('.modal-rows');
-  if (rows) {
-    for (const row of ROWS) {
-      const enabled = readSetting(row.key, row.key === 'easy' ? defaultEasy() : true);
-      const label = document.createElement('label');
-      label.className = 'modal-row';
-      label.innerHTML = `
-        <span class="modal-row-text">
-          <strong>${row.title}</strong>
-          <span>${row.description}</span>
-        </span>
-        <input type="checkbox" ${enabled ? 'checked' : ''} />
-        <span class="modal-switch" aria-hidden="true"></span>
-      `;
-      const input = label.querySelector<HTMLInputElement>('input');
-      input?.addEventListener('change', () => {
-        writeSetting(row.key, input.checked);
-        callbacks.onChange();
-      });
-      rows.append(label);
-    }
+  const rowRefs: Array<{ row: (typeof ROWS)[number]; strong: HTMLElement; desc: HTMLElement }> = [];
+  for (const row of ROWS) {
+    const label = document.createElement('label');
+    label.className = 'modal-row';
+    const text = document.createElement('span');
+    text.className = 'modal-row-text';
+    const strong = document.createElement('strong');
+    const desc = document.createElement('span');
+    text.append(strong, desc);
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.checked = readSetting(row.key, row.key === 'easy' ? defaultEasy() : true);
+    input.addEventListener('change', () => {
+      writeSetting(row.key, input.checked);
+      callbacks.onChange();
+    });
+    const modeSwitch = document.createElement('span');
+    modeSwitch.className = 'modal-switch';
+    modeSwitch.setAttribute('aria-hidden', 'true');
+    label.append(text, input, modeSwitch);
+    rows.append(label);
+    rowRefs.push({ row, strong, desc });
   }
 
-  if (figures) {
-    renderFigureSection(modal, figures);
-  }
+  const languageRow = document.createElement('div');
+  languageRow.className = 'modal-row modal-row-language';
+  const languageText = document.createElement('span');
+  languageText.className = 'modal-row-text';
+  const languageTitle = document.createElement('strong');
+  const languageDesc = document.createElement('span');
+  const languageKeep = document.createElement('span');
+  languageText.append(languageTitle, languageDesc, languageKeep);
+  const languageHost = document.createElement('div');
+  languageHost.className = 'lang-host';
+  languageRow.append(languageText, languageHost);
+  rows.append(languageRow);
+  const languageSwitcher = mountLanguageSwitcher(languageHost, { hideLabel: true });
+
+  const figureSection = figures ? renderFigureSection(panel, figures) : null;
 
   const whatsNew = document.createElement('section');
   whatsNew.className = 'modal-section';
   renderWhatsNew(whatsNew);
-  modal.querySelector('.modal-foot')?.before(whatsNew);
+  const whatsNewHeading = whatsNew.querySelector<HTMLElement>('h3');
+  panel.querySelector('.modal-foot')?.before(whatsNew);
 
+  function applyLocale(): void {
+    panel.setAttribute('aria-label', t('settings.title'));
+    heading.textContent = t('settings.title');
+    closeBtn.setAttribute('aria-label', t('settings.close'));
+    note.textContent = t('settings.note');
+    foot.textContent = t('settings.footer', { version: appVersion() });
+    for (const ref of rowRefs) {
+      ref.strong.textContent = t(ref.row.titleKey);
+      ref.desc.textContent = t(ref.row.descKey);
+    }
+    languageTitle.textContent = t('settings.language');
+    languageDesc.textContent = t('settings.languageDesc');
+    languageKeep.textContent = t('settings.languageKeepNote');
+    if (whatsNewHeading) whatsNewHeading.textContent = t('settings.whatsNew');
+    figureSection?.applyLocale();
+  }
+
+  applyLocale();
+  const stopLocale = subscribeLocale(applyLocale);
   root.append(modal);
-  const panel = modal.querySelector<HTMLElement>('.modal')!;
   const stopTrap = trapFocus(panel, close);
 
+  let closed = false;
   function close(): void {
+    if (closed) return;
+    closed = true;
     stopTrap();
+    stopLocale();
+    languageSwitcher.dispose();
     modal.remove();
     restoreFocus(opener);
     callbacks.onClose();
   }
-  modal.querySelector<HTMLButtonElement>('.modal-close')?.addEventListener('click', close);
+  closeBtn.addEventListener('click', close);
   modal.addEventListener('click', (event) => {
     if (event.target === modal) {
       close();
     }
   });
-  modal.querySelector<HTMLButtonElement>('.modal-close')?.focus();
+  closeBtn.focus();
 }

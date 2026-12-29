@@ -24,6 +24,7 @@ import type { ReplayUi } from './ui/replay';
 import { clearReplayQuery } from './ui/replayLink';
 import type { TimelineApi } from './ui/timeline';
 import { disposeMenuGuide, renderMenu } from './ui/menu';
+import { repaintMenuLocale } from './ui/menu';
 import { openSpaceEditor } from './ui/newSpace';
 import { showNotice, showNoticeOnce } from './ui/notice';
 import { disposeRouteDialogs } from './ui/dom';
@@ -39,9 +40,13 @@ import type { RoomDirectoryHandle } from './ui/roomDirectoryPanel';
 import type { ExposureIndex } from './ui/exposure';
 import { mountUiMode, applyUiMode } from './ui/uiMode';
 import { mountShellHeader } from './ui/shellHeader';
-import { pageContext, parseRoute, routeTitle, type ShellRoute } from './ui/shellRoutes';
+import { pageContext, parseRoute, routeTitle, type RouteContext, type ShellRoute } from './ui/shellRoutes';
+import { deviceCountLabel, spaceStateLabel } from './ui/workspaceI18n';
+import { previewDeviceCount } from './ui/workspacePreview';
+import { initI18n, subscribeLocale, t } from './i18n';
 import {
   mountAiPage,
+  mountCityPage,
   mountLogsPage,
   mountNotFoundPage,
   mountRenderUnavailable,
@@ -55,7 +60,13 @@ import { mountBuildingPage } from './ui/buildingPage';
 import type { Cleanup } from './ui/shellModules';
 import './styles/shell.css';
 import './styles/routeState.css';
+import './ui/languageSwitcher.css';
 import './styles/mobile.css'; // last on purpose: phone overrides must win over every other stylesheet
+
+// Explicit, guarded locale init before any shell/route text is rendered.
+initI18n();
+const bootStatus = document.querySelector<HTMLElement>('#boot .boot-status');
+if (bootStatus) bootStatus.textContent = t('boot.loading');
 
 function requireElement<T extends HTMLElement>(selector: string, name: string): T {
   const element = document.querySelector<T>(selector);
@@ -480,9 +491,10 @@ function disposePage(): void {
   pageRoot.hidden = true;
 }
 
-/** "Built-in · 8 devices" without the shared/local tail; used as header meta. */
-function headerMetaFor(space: SpaceDef): string {
-  return space.meta.replace(/\s*·\s*(shared|local)$/i, '');
+/** Localized room device count for the header meta; the room title itself stays raw. */
+function headerMetaFor(space: SpaceDef): string | undefined {
+  const count = previewDeviceCount(space.components, space.meta);
+  return count === null ? undefined : deviceCountLabel(count);
 }
 
 /** Keep the workspace column scroll positions when the hidden menu is re-rendered on return. */
@@ -561,15 +573,7 @@ async function openSpace(spaceId: string): Promise<void> {
   document.body.dataset.route = 'room-loading';
   menuRoot.hidden = true;
   topbar.hidden = false;
-  header.setRoute(
-    { name: 'space', id: spaceId },
-    {
-      kind: space.badge || 'Room',
-      title: space.title,
-      meta: headerMetaFor(space),
-      provenance: 'connection',
-    },
-  );
+  header.setRoute({ name: 'space', id: spaceId }, headerContextFor({ name: 'space', id: spaceId }));
   document.title = routeTitle({ name: 'space', id: spaceId }, space.title);
   pageRoot.hidden = false;
   pageRoot.scrollTop = 0;
@@ -839,15 +843,7 @@ function showRoomFailure(spaceId: string, space: SpaceDef, kind: 'load-error' | 
   topbar.hidden = false;
   pageRoot.hidden = false;
   pageRoot.scrollTop = 0;
-  header.setRoute(
-    { name: 'space', id: spaceId },
-    {
-      kind: space.badge || 'Room',
-      title: space.title,
-      meta: headerMetaFor(space),
-      provenance: 'connection',
-    },
-  );
+  header.setRoute({ name: 'space', id: spaceId }, headerContextFor({ name: 'space', id: spaceId }));
   document.title = routeTitle({ name: 'space', id: spaceId }, space.title);
   stopPage = kind === 'load-error'
     ? mountRoomLoadError(pageRoot)
@@ -865,12 +861,14 @@ function showPage(route: ShellRoute): void {
   menuRoot.hidden = true;
   topbar.hidden = false;
   pageRoot.hidden = false;
-  header.setRoute(route, pageContext(route));
+  header.setRoute(route, headerContextFor(route));
   document.title = routeTitle(route);
   pageRoot.scrollTop = 0;
   pageRoot.className = '';
   pageRoot.replaceChildren();
-  if (route.name === 'building') {
+  if (route.name === 'city') {
+    stopPage = mountCityPage(pageRoot);
+  } else if (route.name === 'building') {
     stopPage = mountBuildingPage(pageRoot, { getSettings: settingsOptions });
   } else if (route.name === 'logs') {
     // Privacy gate: no backend request here. Asset matching reads only the inventory already
@@ -897,13 +895,67 @@ function openSettingsModal(): void {
         }
       },
       onClose(): void {
-        /* nothing — modal is removed by itself */
+        // A locale switch on the workspace re-renders the menu behind the modal; the old
+        // settings opener is gone, so hand focus to the rebuilt settings control.
+        if (currentRoute?.name === 'workspace') {
+          const activeElement = document.activeElement;
+          const connected = activeElement instanceof HTMLElement && activeElement !== document.body && activeElement.isConnected;
+          if (!connected) menuRoot.querySelector<HTMLElement>('[data-focus-key="settings"]')?.focus({ preventScroll: true });
+        }
       },
     },
     // Figures only make sense with a room on screen, not from the landing page.
     active && document.body.dataset.route === 'room' ? figures ?? undefined : undefined,
   );
 }
+
+/** Fresh localized header context; room titles/badges come from spaces data unchanged. */
+function headerContextFor(route: ShellRoute): RouteContext {
+  if (route.name === 'space') {
+    const space = activeSpace?.id === route.id ? activeSpace : findSpace(route.id);
+    return {
+      kind: space?.badge ? spaceStateLabel(space) : t('status.roomKind'),
+      title: space?.title || route.id,
+      meta: space ? headerMetaFor(space) : undefined,
+      provenance: 'connection',
+    };
+  }
+  return pageContext(route);
+}
+
+function currentRouteTitle(): string {
+  if (currentRoute?.name === 'space') {
+    const space = activeSpace?.id === currentRoute.id ? activeSpace : findSpace(currentRoute.id);
+    return routeTitle(currentRoute, space?.title ?? activeSpace?.title);
+  }
+  return routeTitle(currentRoute ?? { name: 'workspace' });
+}
+
+/**
+ * Workspace can re-render immediately without network or state loss, except while an unsaved
+ * editor/dialog or the open investigation guide is on screen (leave those untouched).
+ */
+function canRerenderWorkspaceForLocale(): boolean {
+  if (currentRoute?.name !== 'workspace') return false;
+  if (document.querySelector('dialog[open]')) return false;
+  if (document.querySelector('.modal-backdrop:not([data-settings-modal])')) return false;
+  if (menuRoot.querySelector('.pg-panel:not([hidden])')) return false;
+  return true;
+}
+
+subscribeLocale(() => {
+  if (currentRoute) {
+    document.title = currentRouteTitle();
+    header.setRoute(currentRoute, headerContextFor(currentRoute));
+  } else {
+    document.title = routeTitle({ name: 'workspace' });
+  }
+  // Active Room/log import/Building/AI state is never reset or remounted here.
+  if (currentRoute?.name === 'workspace') {
+    if (canRerenderWorkspaceForLocale()) showMenu(spacesSettled ? {} : { pending: true });
+    else repaintMenuLocale();
+  }
+});
 
 function removeBoot(): void {
   document.getElementById('boot')?.remove();
@@ -955,7 +1007,7 @@ async function route(): Promise<void> {
     return;
   }
 
-  // building / logs / ai / unknown render immediately; they never wait for the backend list.
+  // city / building / logs / ai / unknown render immediately; they never wait for the backend list.
   clearReplayQuery();
   removeBoot();
   showPage(next);

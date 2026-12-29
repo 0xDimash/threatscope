@@ -39,6 +39,22 @@ commits after merge, not retroactively assigned.
 
 ---
 
+## 0.17.0 — 2026-12-29
+
+**Fictional City view and multilingual app**
+
+### Added
+
+- **City workspace.** Northspar is an invented eight-building campus with 23 authored synthetic event records. Category and time-window filters reveal logical relationships; selecting a record highlights its direction with a static reduced-motion alternative. Pick a fictional site or floor and inspect its recorded context. Aster links to the existing Office model; no floor or event is transferred, and returning to City restores the chosen event, filter and floor in this browser session only. The City has no backend or live telemetry and its logical lines are not physical routes or proof of cause.
+- **English, Russian and Kazakh.** Settings offers a native language selector, saved as a UI preference. Workspace, City, Building, Room controls, Guide, Logs, AI, Network Map and recovery copy are translated; existing room names, record fields, commands/paths, raw identifiers and canonical fictional model labels stay unchanged. Switching language preserves active views, filters and local evidence rather than reloading the app.
+
+### Changed
+
+- **Visual navigation.** Workspace includes a City campus illustration and a fifth navigation destination; the optional Guide's City steps now open the real fictional City route. City loads only when opened, with no city data requests, and small-screen navigation retains accessible targets.
+
+---
+
+
 ## 0.16.0 — 2026-12-29
 
 **Forty-floor fictional high-rise and visual building controls**

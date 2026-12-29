@@ -1,13 +1,25 @@
 import './workspace.css';
+import { t, type MessageKey } from '../i18n';
 import { allSpaces, deleteSpace, type SpaceDef } from './spaces';
 import { showNotice } from './notice';
-import { connection } from './connection';
+import { connection, type ConnectionSnapshot } from './connection';
 import { chipFor } from './connectionState';
 import { appVersion } from './whatsNew';
 import { brandMark, icon } from './icons';
 import { NAV_ITEMS, type NavKey } from './shellRoutes';
 import { mountProductGuide } from './productGuide';
-import { previewDeviceCount, renderBuildingThumb, renderRoomPreview, workspaceSummary } from './workspacePreview';
+import { previewDeviceCount, renderBuildingThumb, renderCityThumb } from './workspacePreview';
+import {
+  connectionChipText,
+  deviceCountLabel,
+  localizedRoomPreview,
+  roomAriaLabel,
+  spaceCountLabel,
+  spaceStateLabel,
+  workspaceSummaryLabel,
+  workspaceT,
+  type WorkspaceKey,
+} from './workspaceI18n';
 
 export interface MenuCallbacks {
   onOpen(spaceId: string): void;
@@ -17,46 +29,114 @@ export interface MenuCallbacks {
 }
 
 /** Short, honest labels for the three tool links; the full description stays in the title/aria. */
-const TOOL_COPY: Partial<Record<NavKey, string>> = {
-  building: 'Simulated office fixtures',
-  logs: 'Local preview & redacted counts',
-  ai: 'Skills & MCP setup guide',
+const TOOL_COPY: Partial<Record<NavKey, WorkspaceKey>> = {
+  city: 'toolCityDesc',
+  building: 'toolBuildingDesc',
+  logs: 'toolLogsDesc',
+  ai: 'toolAiDesc',
+};
+
+const NAV_LABELS: Record<NavKey, MessageKey> = {
+  workspace: 'nav.workspace',
+  city: 'nav.city',
+  building: 'nav.building',
+  logs: 'nav.logs',
+  ai: 'nav.ai',
+};
+
+const NAV_DESCS: Record<NavKey, MessageKey> = {
+  workspace: 'nav.workspaceDesc',
+  city: 'nav.cityDesc',
+  building: 'nav.buildingDesc',
+  logs: 'nav.logsDesc',
+  ai: 'nav.aiDesc',
 };
 
 function roomCountLabel(space: SpaceDef): string | null {
   const count = previewDeviceCount(space.components, space.meta);
   if (count === null) return null;
-  return `${count} ${count === 1 ? 'device' : 'devices'}`;
+  return deviceCountLabel(count);
 }
 
 function roomState(space: SpaceDef): string {
-  return space.badge || (space.custom ? 'Custom' : 'Built-in');
+  return spaceStateLabel(space);
 }
 
 function roomAria(space: SpaceDef): string {
-  const count = roomCountLabel(space);
-  return `Open ${space.title}, ${count ? `${count}, ` : ''}${roomState(space)}`;
+  return roomAriaLabel(space);
 }
 
-function navLink(key: NavKey, active: boolean): HTMLAnchorElement {
+type LocaleJob = () => void;
+
+/** In-place copy repaints for an open Workspace (keeps the Guide, demo timer and focus intact). */
+let menuLocaleJobs: LocaleJob[] = [];
+
+export function repaintMenuLocale(): void {
+  for (const job of menuLocaleJobs) {
+    try {
+      job();
+    } catch {
+      /* one failing label must not stop the rest of the menu from updating */
+    }
+  }
+}
+
+function trackLocale(jobs: LocaleJob[], node: Element, attr: string | null, read: () => string): void {
+  jobs.push(() => {
+    if (attr) node.setAttribute(attr, read());
+    else node.textContent = read();
+  });
+}
+
+function navLink(key: NavKey, active: boolean, jobs: LocaleJob[]): HTMLAnchorElement {
   const item = NAV_ITEMS.find((candidate) => candidate.key === key)!;
   const link = document.createElement('a');
   link.className = `wk-nav-item wsh-nav-item${active ? ' is-active' : ''}`;
   link.dataset.focusKey = `nav-${key}`;
   link.href = item.href;
   if (active) link.setAttribute('aria-current', 'page');
-  link.title = item.description;
+  link.title = t(NAV_DESCS[key]);
   link.innerHTML = `${icon(item.key, 17)}<span class="wk-nav-label wsh-nav-label"></span>`;
-  link.querySelector<HTMLElement>('.wsh-nav-label')!.textContent = item.label;
+  const label = link.querySelector<HTMLElement>('.wsh-nav-label')!;
+  label.textContent = t(NAV_LABELS[key]);
+  trackLocale(jobs, link, 'title', () => t(NAV_DESCS[key]));
+  trackLocale(jobs, label, null, () => t(NAV_LABELS[key]));
   return link;
 }
 
-function toolLink(key: NavKey): HTMLAnchorElement {
+function toolLink(key: NavKey, jobs: LocaleJob[]): HTMLAnchorElement {
   const item = NAV_ITEMS.find((candidate) => candidate.key === key)!;
   const link = document.createElement('a');
   link.href = item.href;
-  link.title = item.description;
-  const description = TOOL_COPY[key] ?? item.description;
+  link.title = t(NAV_DESCS[key]);
+  const toolDescription = TOOL_COPY[key];
+  const description = (): string => (toolDescription ? workspaceT(toolDescription) : t(NAV_DESCS[key]));
+
+  if (key === 'city') {
+    link.className = 'wsh-tool wsh-tool-building wsh-tool-city';
+    link.innerHTML = `
+      <span class="wsh-tool-body">
+        <span class="wsh-tool-head">
+          <span class="wsh-tool-title"></span>
+          <span class="wsh-tool-note"></span>
+        </span>
+        <span class="wsh-tool-desc"></span>
+      </span>
+      <span class="wsh-building-frame wsh-city-frame" aria-hidden="true">${renderCityThumb()}</span>
+      <span class="wsh-tool-arrow" aria-hidden="true">${icon('arrowRight', 16)}</span>
+    `;
+    const title = link.querySelector<HTMLElement>('.wsh-tool-title')!;
+    const note = link.querySelector<HTMLElement>('.wsh-tool-note')!;
+    const desc = link.querySelector<HTMLElement>('.wsh-tool-desc')!;
+    title.textContent = t(NAV_LABELS[key]);
+    note.textContent = t('context.kindSynthetic');
+    desc.textContent = description();
+    trackLocale(jobs, link, 'title', () => t(NAV_DESCS[key]));
+    trackLocale(jobs, title, null, () => t(NAV_LABELS[key]));
+    trackLocale(jobs, note, null, () => t('context.kindSynthetic'));
+    trackLocale(jobs, desc, null, description);
+    return link;
+  }
 
   if (key === 'building') {
     link.className = 'wsh-tool wsh-tool-building';
@@ -64,15 +144,23 @@ function toolLink(key: NavKey): HTMLAnchorElement {
       <span class="wsh-tool-body">
         <span class="wsh-tool-head">
           <span class="wsh-tool-title"></span>
-          <span class="wsh-tool-note">Synthetic demo</span>
+          <span class="wsh-tool-note"></span>
         </span>
         <span class="wsh-tool-desc"></span>
       </span>
       <span class="wsh-building-frame" aria-hidden="true">${renderBuildingThumb()}</span>
       <span class="wsh-tool-arrow" aria-hidden="true">${icon('arrowRight', 16)}</span>
     `;
-    link.querySelector<HTMLElement>('.wsh-tool-title')!.textContent = item.label;
-    link.querySelector<HTMLElement>('.wsh-tool-desc')!.textContent = description;
+    const title = link.querySelector<HTMLElement>('.wsh-tool-title')!;
+    const note = link.querySelector<HTMLElement>('.wsh-tool-note')!;
+    const desc = link.querySelector<HTMLElement>('.wsh-tool-desc')!;
+    title.textContent = t(NAV_LABELS[key]);
+    note.textContent = t('context.kindSynthetic');
+    desc.textContent = description();
+    trackLocale(jobs, link, 'title', () => t(NAV_DESCS[key]));
+    trackLocale(jobs, title, null, () => t(NAV_LABELS[key]));
+    trackLocale(jobs, note, null, () => t('context.kindSynthetic'));
+    trackLocale(jobs, desc, null, description);
     return link;
   }
 
@@ -85,12 +173,17 @@ function toolLink(key: NavKey): HTMLAnchorElement {
     </span>
     <span class="wsh-tool-arrow" aria-hidden="true">${icon('arrowRight', 16)}</span>
   `;
-  link.querySelector<HTMLElement>('.wsh-tool-title')!.textContent = item.label;
-  link.querySelector<HTMLElement>('.wsh-tool-desc')!.textContent = description;
+  const title = link.querySelector<HTMLElement>('.wsh-tool-title')!;
+  const desc = link.querySelector<HTMLElement>('.wsh-tool-desc')!;
+  title.textContent = t(NAV_LABELS[key]);
+  desc.textContent = description();
+  trackLocale(jobs, link, 'title', () => t(NAV_DESCS[key]));
+  trackLocale(jobs, title, null, () => t(NAV_LABELS[key]));
+  trackLocale(jobs, desc, null, description);
   return link;
 }
 
-function buildToolsSection(): HTMLElement {
+function buildToolsSection(jobs: LocaleJob[]): HTMLElement {
   const section = document.createElement('section');
   section.className = 'wsh-tools';
   section.setAttribute('aria-labelledby', 'wk-tools-heading');
@@ -99,11 +192,12 @@ function buildToolsSection(): HTMLElement {
   const title = document.createElement('h2');
   title.className = 'wsh-sec-title';
   title.id = 'wk-tools-heading';
-  title.textContent = 'Tools';
+  title.textContent = t('workspace.tools');
+  trackLocale(jobs, title, null, () => t('workspace.tools'));
   head.append(title);
   const list = document.createElement('div');
   list.className = 'wsh-tool-list';
-  list.append(toolLink('building'), toolLink('logs'), toolLink('ai'));
+  list.append(toolLink('city', jobs), toolLink('building', jobs), toolLink('logs', jobs), toolLink('ai', jobs));
   section.append(head, list);
   return section;
 }
@@ -112,6 +206,7 @@ function roomActions(
   space: SpaceDef,
   onEdit: (id: string) => void,
   onDelete: (id: string) => void,
+  jobs: LocaleJob[],
 ): HTMLElement {
   const actions = document.createElement('div');
   actions.className = 'wsh-room-actions';
@@ -121,9 +216,12 @@ function roomActions(
   edit.type = 'button';
   edit.dataset.focusKey = `edit-${space.id}`;
   edit.innerHTML = icon('pencil', 16);
-  edit.setAttribute('aria-label', `Edit ${space.title}`);
-  edit.title = `Edit ${space.title}`;
+  const editLabel = (): string => t('workspace.editSpaceAria', { name: space.title });
+  edit.setAttribute('aria-label', editLabel());
+  edit.title = editLabel();
   edit.addEventListener('click', () => onEdit(space.id));
+  trackLocale(jobs, edit, 'aria-label', editLabel);
+  trackLocale(jobs, edit, 'title', editLabel);
   actions.append(edit);
 
   const remove = document.createElement('button');
@@ -131,10 +229,13 @@ function roomActions(
   remove.type = 'button';
   remove.dataset.focusKey = `delete-${space.id}`;
   remove.innerHTML = icon('trash', 16);
-  remove.setAttribute('aria-label', `Delete ${space.title}`);
-  remove.title = `Delete ${space.title}`;
+  const deleteLabel = (): string => t('workspace.deleteSpaceAria', { name: space.title });
+  remove.setAttribute('aria-label', deleteLabel());
+  remove.title = deleteLabel();
+  trackLocale(jobs, remove, 'aria-label', deleteLabel);
+  trackLocale(jobs, remove, 'title', deleteLabel);
   remove.addEventListener('click', () => {
-    if (!window.confirm(`Delete “${space.title}”? This cannot be undone.`)) return;
+    if (!window.confirm(t('workspace.deleteConfirm', { name: space.title }))) return;
     onDelete(space.id);
   });
   actions.append(remove);
@@ -166,6 +267,7 @@ function featuredRoom(
   onOpen: (id: string) => void,
   onEdit: (id: string) => void,
   onDelete: (id: string) => void,
+  jobs: LocaleJob[],
 ): HTMLElement {
   const item = document.createElement('article');
   item.className = `menu-item wsh-room wsh-room-feature${space.custom ? ' is-custom' : ''}`;
@@ -178,23 +280,32 @@ function featuredRoom(
   open.setAttribute('aria-label', roomAria(space));
   open.innerHTML = `
     <span class="wsh-preview wsh-preview-feature">
-      ${renderRoomPreview(space.components)}
+      ${localizedRoomPreview(space.components)}
       <span class="wsh-plate" aria-hidden="true"><span class="wsh-plate-no">${String(index + 1).padStart(2, '0')}</span></span>
     </span>
     <span class="wsh-room-info">
       <span class="wsh-room-top">
         <span class="menu-row-name wsh-room-name"></span>
-        <span class="wsh-open-cue" aria-hidden="true">Open room ${icon('arrowRight', 15)}</span>
+        <span class="wsh-open-cue" aria-hidden="true"><span class="wsh-open-cue-label"></span>${icon('arrowRight', 15)}</span>
       </span>
       <span class="menu-row-meta wsh-room-meta"></span>
     </span>
   `;
+  const cue = open.querySelector<HTMLElement>('.wsh-open-cue-label')!;
+  const meta = open.querySelector<HTMLElement>('.wsh-room-meta')!;
   open.querySelector<HTMLElement>('.wsh-room-name')!.textContent = space.title;
-  fillRoomMeta(open.querySelector<HTMLElement>('.wsh-room-meta')!, space);
+  cue.textContent = workspaceT('openRoomCue');
+  fillRoomMeta(meta, space);
+  trackLocale(jobs, open, 'aria-label', () => roomAria(space));
+  trackLocale(jobs, cue, null, () => workspaceT('openRoomCue'));
+  jobs.push(() => {
+    meta.replaceChildren();
+    fillRoomMeta(meta, space);
+  });
   open.addEventListener('click', () => onOpen(space.id));
   item.append(open);
 
-  if (space.custom) item.append(roomActions(space, onEdit, onDelete));
+  if (space.custom) item.append(roomActions(space, onEdit, onDelete, jobs));
   return item;
 }
 
@@ -203,6 +314,7 @@ function rowRoom(
   onOpen: (id: string) => void,
   onEdit: (id: string) => void,
   onDelete: (id: string) => void,
+  jobs: LocaleJob[],
 ): HTMLElement {
   const item = document.createElement('article');
   item.className = `menu-item wsh-room wsh-room-row${space.custom ? ' is-custom' : ''}`;
@@ -214,19 +326,25 @@ function rowRoom(
   open.dataset.focusKey = `room-${space.id}`;
   open.setAttribute('aria-label', roomAria(space));
   open.innerHTML = `
-    <span class="wsh-preview wsh-preview-thumb">${renderRoomPreview(space.components)}</span>
+    <span class="wsh-preview wsh-preview-thumb">${localizedRoomPreview(space.components)}</span>
     <span class="wsh-room-info">
       <span class="menu-row-name wsh-room-name"></span>
       <span class="menu-row-meta wsh-room-meta"></span>
     </span>
     <span class="wsh-room-arrow" aria-hidden="true">${icon('arrowRight', 16)}</span>
   `;
+  const meta = open.querySelector<HTMLElement>('.wsh-room-meta')!;
   open.querySelector<HTMLElement>('.wsh-room-name')!.textContent = space.title;
-  fillRoomMeta(open.querySelector<HTMLElement>('.wsh-room-meta')!, space);
+  fillRoomMeta(meta, space);
+  trackLocale(jobs, open, 'aria-label', () => roomAria(space));
+  jobs.push(() => {
+    meta.replaceChildren();
+    fillRoomMeta(meta, space);
+  });
   open.addEventListener('click', () => onOpen(space.id));
   item.append(open);
 
-  if (space.custom) item.append(roomActions(space, onEdit, onDelete));
+  if (space.custom) item.append(roomActions(space, onEdit, onDelete, jobs));
   return item;
 }
 
@@ -259,6 +377,8 @@ export function renderMenu(root: HTMLElement, callbacks: MenuCallbacks, options:
   const previouslyFocused = document.activeElement instanceof HTMLElement && root.contains(document.activeElement)
     ? document.activeElement.dataset.focusKey ?? null
     : null;
+  const jobs: LocaleJob[] = [];
+  menuLocaleJobs = jobs;
   root.innerHTML = '';
 
   const layout = document.createElement('div');
@@ -267,24 +387,33 @@ export function renderMenu(root: HTMLElement, callbacks: MenuCallbacks, options:
   // ----- sidebar: brand, primary navigation, environment footer -----
   const side = document.createElement('aside');
   side.className = 'menu-side wk-side wsh-side';
-  side.setAttribute('aria-label', 'Workspace navigation');
+  side.setAttribute('aria-label', workspaceT('sideAria'));
+  trackLocale(jobs, side, 'aria-label', () => workspaceT('sideAria'));
 
   const brand = document.createElement('a');
   brand.className = 'wsh-brand';
   brand.href = '#/';
-  brand.setAttribute('aria-label', 'ThreatScope 3D Security workbench, workspace home');
+  brand.setAttribute('aria-label', workspaceT('brandAria'));
+  trackLocale(jobs, brand, 'aria-label', () => workspaceT('brandAria'));
   brand.innerHTML = `
     <span class="wsh-logo" aria-hidden="true">${brandMark(28)}</span>
     <span class="wsh-brandtext">
-      <span class="wsh-wordmark">ThreatScope 3D</span>
-      <span class="wsh-tagline">Security workbench</span>
+      <span class="wsh-wordmark"></span>
+      <span class="wsh-tagline"></span>
     </span>
   `;
+  const wordmark = brand.querySelector<HTMLElement>('.wsh-wordmark')!;
+  const tagline = brand.querySelector<HTMLElement>('.wsh-tagline')!;
+  wordmark.textContent = t('app.name');
+  tagline.textContent = t('app.tagline');
+  trackLocale(jobs, wordmark, null, () => t('app.name'));
+  trackLocale(jobs, tagline, null, () => t('app.tagline'));
 
   const nav = document.createElement('nav');
   nav.className = 'wsh-nav';
-  nav.setAttribute('aria-label', 'Primary');
-  nav.append(navLink('workspace', true), navLink('building', false), navLink('logs', false), navLink('ai', false));
+  nav.setAttribute('aria-label', t('nav.label'));
+  trackLocale(jobs, nav, 'aria-label', () => t('nav.label'));
+  nav.append(navLink('workspace', true, jobs), navLink('city', false, jobs), navLink('building', false, jobs), navLink('logs', false, jobs), navLink('ai', false, jobs));
 
   const foot = document.createElement('div');
   foot.className = 'wsh-side-foot';
@@ -293,7 +422,8 @@ export function renderMenu(root: HTMLElement, callbacks: MenuCallbacks, options:
   status.className = 'menu-status hud-conn hud-conn-reconnecting';
   status.setAttribute('role', 'status');
   foot.append(status);
-  startConnectionStatus(status);
+  const repaintStatus = startConnectionStatus(status);
+  jobs.push(repaintStatus);
 
   const footRow = document.createElement('div');
   footRow.className = 'wsh-foot-row';
@@ -304,7 +434,10 @@ export function renderMenu(root: HTMLElement, callbacks: MenuCallbacks, options:
   settingsButton.className = 'menu-settings-bottom wsh-settings';
   settingsButton.type = 'button';
   settingsButton.dataset.focusKey = 'settings';
-  settingsButton.innerHTML = `${icon('settings', 16)}<span>Settings</span>`;
+  settingsButton.innerHTML = `${icon('settings', 16)}<span></span>`;
+  const settingsLabel = settingsButton.querySelector<HTMLElement>('span')!;
+  settingsLabel.textContent = t('nav.settings');
+  trackLocale(jobs, settingsLabel, null, () => t('nav.settings'));
   settingsButton.addEventListener('click', callbacks.onSettings);
   footRow.append(version, settingsButton);
   foot.append(footRow);
@@ -322,10 +455,13 @@ export function renderMenu(root: HTMLElement, callbacks: MenuCallbacks, options:
   heading.className = 'wsh-head-text';
   const title = document.createElement('h1');
   title.className = 'wsh-title';
-  title.textContent = 'Workspace';
+  title.textContent = t('workspace.title');
+  trackLocale(jobs, title, null, () => t('workspace.title'));
   const sub = document.createElement('p');
   sub.className = 'wsh-sub';
-  sub.textContent = options.pending ? 'Loading…' : workspaceSummary(allSpaces().filter((space) => space.available));
+  sub.textContent = options.pending
+    ? t('workspace.loading')
+    : workspaceSummaryLabel(allSpaces().filter((space) => space.available));
   heading.append(title, sub);
   head.append(heading);
 
@@ -333,7 +469,10 @@ export function renderMenu(root: HTMLElement, callbacks: MenuCallbacks, options:
   newButton.className = 'menu-new wk-new wsh-new';
   newButton.type = 'button';
   newButton.dataset.focusKey = 'new-space';
-  newButton.innerHTML = `${icon('plus', 16)}<span>New space</span>`;
+  newButton.innerHTML = `${icon('plus', 16)}<span></span>`;
+  const newLabel = newButton.querySelector<HTMLElement>('span')!;
+  newLabel.textContent = t('workspace.newSpace');
+  trackLocale(jobs, newLabel, null, () => t('workspace.newSpace'));
   newButton.addEventListener('click', callbacks.onNewSpace);
   const guidePanelHost = mountGuide(head, newButton);
 
@@ -345,7 +484,8 @@ export function renderMenu(root: HTMLElement, callbacks: MenuCallbacks, options:
   const roomsTitle = document.createElement('h2');
   roomsTitle.className = 'wsh-sec-title';
   roomsTitle.id = 'wk-rooms-heading';
-  roomsTitle.textContent = 'Rooms';
+  roomsTitle.textContent = t('provenance.rooms');
+  trackLocale(jobs, roomsTitle, null, () => t('provenance.rooms'));
   const roomsCount = document.createElement('span');
   roomsCount.className = 'menu-side-count wsh-count';
   roomsHead.append(roomsTitle, roomsCount);
@@ -354,7 +494,7 @@ export function renderMenu(root: HTMLElement, callbacks: MenuCallbacks, options:
   list.className = 'menu-list wsh-room-list';
   const removeSpace = (id: string): void => {
     void deleteSpace(id).then((result) => {
-      if (!result.ok) showNotice(result.error ?? 'Could not delete the space.');
+      if (!result.ok) showNotice(result.error ?? t('workspace.deleteFailed'));
       else if (result.notice) showNotice(result.notice);
       // re-render so the plates and the counts stay honest
       renderMenu(root, callbacks);
@@ -363,17 +503,20 @@ export function renderMenu(root: HTMLElement, callbacks: MenuCallbacks, options:
   };
 
   if (options.pending) {
-    roomsCount.textContent = 'Loading…';
+    roomsCount.textContent = t('workspace.loading');
+    trackLocale(jobs, roomsCount, null, () => t('workspace.loading'));
+    trackLocale(jobs, sub, null, () => t('workspace.loading'));
     const loading = document.createElement('div');
     loading.className = 'wsh-loading';
-    loading.innerHTML = `<span class="wsh-preview wsh-preview-feature">${renderRoomPreview(undefined)}</span>`;
+    loading.innerHTML = `<span class="wsh-preview wsh-preview-feature">${localizedRoomPreview(undefined)}</span>`;
     const loadingText = document.createElement('p');
     loadingText.className = 'wsh-empty-text';
-    loadingText.textContent = 'Loading saved rooms…';
+    loadingText.textContent = t('workspace.loadingSpaces');
+    trackLocale(jobs, loadingText, null, () => t('workspace.loadingSpaces'));
     loading.append(loadingText);
     list.append(loading);
     roomsSection.append(roomsHead, list);
-    const toolsPending = buildToolsSection();
+    const toolsPending = buildToolsSection(jobs);
     main.append(head, guidePanelHost, roomsSection, toolsPending);
     layout.append(side, main);
     root.append(layout);
@@ -382,42 +525,56 @@ export function renderMenu(root: HTMLElement, callbacks: MenuCallbacks, options:
   }
 
   const spaces = allSpaces().filter((space) => space.available);
-  roomsCount.textContent = `${spaces.length} ${spaces.length === 1 ? 'space' : 'spaces'}`;
+  roomsCount.textContent = spaceCountLabel(spaces.length);
+  trackLocale(jobs, roomsCount, null, () => spaceCountLabel(spaces.length));
+  trackLocale(jobs, sub, null, () => workspaceSummaryLabel(spaces));
   if (spaces.length === 0) {
     const empty = document.createElement('div');
     empty.className = 'wsh-empty';
-    empty.innerHTML = `<span class="wsh-preview wsh-preview-feature">${renderRoomPreview(undefined)}</span>`;
+    empty.innerHTML = `<span class="wsh-preview wsh-preview-feature">${localizedRoomPreview(undefined)}</span>`;
     const emptyText = document.createElement('p');
     emptyText.className = 'wsh-empty-text';
-    emptyText.textContent = 'No saved spaces yet. Create one to start a room layout.';
+    emptyText.textContent = t('workspace.empty');
+    trackLocale(jobs, emptyText, null, () => t('workspace.empty'));
     empty.append(emptyText);
     list.append(empty);
   } else {
     list.append(
-      featuredRoom(spaces[0], 0, callbacks.onOpen, callbacks.onEditSpace, removeSpace),
+      featuredRoom(spaces[0], 0, callbacks.onOpen, callbacks.onEditSpace, removeSpace, jobs),
     );
     if (spaces.length > 1) {
       const more = document.createElement('div');
       more.className = 'wsh-more';
       more.setAttribute('role', 'group');
-      more.setAttribute('aria-label', 'More rooms');
+      more.setAttribute('aria-label', workspaceT('moreRoomsAria'));
+      trackLocale(jobs, more, 'aria-label', () => workspaceT('moreRoomsAria'));
       spaces.slice(1).forEach((space) => {
-        more.append(rowRoom(space, callbacks.onOpen, callbacks.onEditSpace, removeSpace));
+        more.append(rowRoom(space, callbacks.onOpen, callbacks.onEditSpace, removeSpace, jobs));
       });
       list.append(more);
     }
   }
   roomsSection.append(roomsHead, list);
 
-  const toolsSection = buildToolsSection();
+  const toolsSection = buildToolsSection(jobs);
 
   const provenanceSection = document.createElement('section');
   provenanceSection.className = 'wsh-prov';
   provenanceSection.setAttribute('aria-labelledby', 'wk-provenance-heading');
-  provenanceSection.innerHTML = `
-    <h2 class="wsh-prov-title" id="wk-provenance-heading">Data provenance</h2>
-    <p class="wsh-prov-text">Simulated demo inventory and scenarios; CVE records from NVD. Rooms read backend state (offline: bundled mock). Building is synthetic; Logs stay local; AI is a setup guide.</p>
-  `;
+  const provenanceTitle = document.createElement('h2');
+  provenanceTitle.className = 'wsh-prov-title';
+  provenanceTitle.id = 'wk-provenance-heading';
+  provenanceTitle.textContent = t('provenance.dataTitle');
+  trackLocale(jobs, provenanceTitle, null, () => t('provenance.dataTitle'));
+  const provenanceDemo = document.createElement('p');
+  provenanceDemo.className = 'wsh-prov-text';
+  provenanceDemo.textContent = t('provenance.demoInventory');
+  trackLocale(jobs, provenanceDemo, null, () => t('provenance.demoInventory'));
+  const provenanceSummary = document.createElement('p');
+  provenanceSummary.className = 'wsh-prov-text';
+  provenanceSummary.textContent = workspaceT('provenanceSummary');
+  trackLocale(jobs, provenanceSummary, null, () => workspaceT('provenanceSummary'));
+  provenanceSection.append(provenanceTitle, provenanceDemo, provenanceSummary);
 
   main.append(head, guidePanelHost, roomsSection, toolsSection, provenanceSection);
   layout.append(side, main);
@@ -436,14 +593,17 @@ function restoreMenuFocus(root: HTMLElement, label: string | null): void {
 }
 
 /** Backend status line, driven by the app-wide connection monitor (no polling or fetch of its own). */
-function startConnectionStatus(root: HTMLElement): void {
-  stopMenuStatus = connection.subscribe(({ link, connectedBefore }) => {
+function startConnectionStatus(root: HTMLElement): () => void {
+  const paint = ({ link, connectedBefore }: ConnectionSnapshot): void => {
     const view = chipFor(link, connectedBefore);
+    const copy = connectionChipText(link, connectedBefore);
     // Keep the shared connection-chip classes so the header and the home page read alike.
     root.className = `menu-status wk-status hud-conn hud-conn-${link}`;
-    root.setAttribute('aria-label', `${view.label}. ${view.hint}`);
+    root.setAttribute('aria-label', `${copy.label}. ${copy.hint}`);
     root.innerHTML = '<span class="hud-conn-glyph" aria-hidden="true"></span><span class="hud-conn-label"></span>';
     root.querySelector<HTMLElement>('.hud-conn-glyph')!.textContent = view.glyph;
-    root.querySelector<HTMLElement>('.hud-conn-label')!.textContent = view.label;
-  });
+    root.querySelector<HTMLElement>('.hud-conn-label')!.textContent = copy.label;
+  };
+  stopMenuStatus = connection.subscribe(paint);
+  return () => paint(connection.snapshot());
 }

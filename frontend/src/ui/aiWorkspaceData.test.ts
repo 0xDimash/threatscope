@@ -21,7 +21,17 @@ import {
   TABS,
   buildSamplePreview,
   normalizeSeverity,
+  presentChangeTool,
+  presentInstallSnippet,
+  presentPreviewFacts,
+  presentPrompt,
+  presentSafety,
+  presentSetupSnippet,
+  presentSkill,
+  presentTool,
+  toolTag,
 } from './aiWorkspaceData';
+import { translateAiUi, type AiUiText } from './aiUiMessages';
 
 let failures = 0;
 function check(name: string, ok: boolean, detail?: string): void {
@@ -328,6 +338,70 @@ check(
 check(
   'all workspace copy avoids the write-enabling string',
   !JSON.stringify({ SKILLS, SAFETY, SETUP_SNIPPETS, EXAMPLE_PROMPTS, PREREQUISITES }).includes('THREATSCOPE_ALLOW_CHANGES=true'),
+);
+
+// ---- localized presentation helpers keep raw data but localize prose
+const enText: AiUiText = (key, params) => translateAiUi('en', key, params);
+const ruText: AiUiText = (key, params) => translateAiUi('ru', key, params);
+const kkText: AiUiText = (key, params) => translateAiUi('kk', key, params);
+equal(
+  'localized safety helper matches EN SAFETY and translates RU/KK',
+  [
+    presentSafety(enText).browserBoundary,
+    presentSafety(ruText).browserBoundary !== SAFETY.browserBoundary,
+    presentSafety(kkText).browserBoundary !== SAFETY.browserBoundary,
+  ],
+  [SAFETY.browserBoundary, true, true],
+);
+equal(
+  'localized preview facts keep EN parity and translate RU/KK',
+  [
+    presentPreviewFacts(SAMPLE_PREVIEW, enText),
+    presentPreviewFacts(SAMPLE_PREVIEW, ruText).known[0] !== SAMPLE_PREVIEW.known[0],
+    presentPreviewFacts(SAMPLE_PREVIEW, kkText).known[0] !== SAMPLE_PREVIEW.known[0],
+  ],
+  [{ known: SAMPLE_PREVIEW.known, unknown: SAMPLE_PREVIEW.unknown, notForwarded: SAMPLE_PREVIEW.notForwarded }, true, true],
+);
+const firstSkill = SKILLS[0];
+const presentedSkill = presentSkill(firstSkill, ruText);
+check(
+  'localized skill keeps raw id/name/folder and translates prose',
+  presentedSkill.id === firstSkill.id &&
+    presentedSkill.name === firstSkill.name &&
+    presentedSkill.folder === firstSkill.folder &&
+    presentedSkill.summary !== firstSkill.summary &&
+    presentedSkill.steps.length === firstSkill.steps.length &&
+    presentedSkill.limits.length === firstSkill.limits.length,
+);
+const assessTool = DEFAULT_READ_TOOLS.find((tool) => tool.name === 'assess_event')!;
+check(
+  'localized tool keeps raw name and localized caution/tag',
+  presentTool(assessTool, kkText).name === 'assess_event' &&
+    presentTool(assessTool, kkText).caution !== assessTool.caution &&
+    toolTag(assessTool, enText) === 'Read-only · may forward' &&
+    toolTag(assessTool, ruText) !== 'Read-only · may forward',
+);
+check(
+  'localized setup/install/prompt keep copy bytes and localized labels',
+  SETUP_SNIPPETS.every(
+    (snippet) =>
+      presentSetupSnippet(snippet, ruText).text === snippet.text &&
+      presentSetupSnippet(snippet, ruText).label !== snippet.label,
+  ) &&
+    SKILL_INSTALL_SNIPPETS.every(
+      (snippet) =>
+        presentInstallSnippet(snippet, kkText).text === snippet.text &&
+        presentInstallSnippet(snippet, kkText).label !== snippet.label,
+    ) &&
+    EXAMPLE_PROMPTS.every(
+      (prompt) =>
+        presentPrompt(prompt, ruText).title !== prompt.title &&
+        presentPrompt(prompt, ruText).text !== prompt.text &&
+        presentPrompt(prompt, ruText).id === prompt.id,
+    ) &&
+    DISABLED_CHANGE_TOOLS.every(
+      (tool) => presentChangeTool(tool, kkText).name === tool.name && presentChangeTool(tool, kkText).summary !== tool.summary,
+    ),
 );
 
 if (failures > 0) throw new Error(`${failures} AI workspace check(s) failed`);

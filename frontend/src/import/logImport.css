@@ -1232,10 +1232,10 @@ body .ts-import .ts-import-badge.is-synthetic {
     text-transform: uppercase;
   }
 
-  .ts-import-table td[data-label='Record'],
-  .ts-import-table td[data-label='Time (UTC)'],
-  .ts-import-table td[data-label='Source asset'],
-  .ts-import-table td[data-label='Destination asset'] {
+  .ts-import-table td:nth-child(1),
+  .ts-import-table td:nth-child(2),
+  .ts-import-table td:nth-child(5),
+  .ts-import-table td:nth-child(6) {
     grid-column: 1 / -1;
   }
 

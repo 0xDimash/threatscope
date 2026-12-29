@@ -1,8 +1,11 @@
 /**
- * Pure copy and failure classification for route loading and recovery views.
+ * Copy and failure classification for route loading and recovery views.
  * No DOM access: the shell and optional pages render these strings, and `routeRecovery.test.ts`
  * keeps the user-facing wording concise and free of source paths or raw exception text.
+ * Copy is resolved through the active i18n locale on each call; modulePages subscribes so a
+ * visible recovery/loading view updates in place on locale change without remounting any module.
  */
+import { t } from '../i18n';
 
 export type SceneFailure = 'webgl' | 'scene';
 export type RoomRecoveryState =
@@ -11,7 +14,7 @@ export type RoomRecoveryState =
   | 'scene-start-error'
   | 'graphics-interrupted'
   | 'graphics-lost';
-export type ModuleKind = 'logs' | 'ai';
+export type ModuleKind = 'logs' | 'ai' | 'city';
 export type ModuleFailure = 'missing' | 'load-error' | 'invalid' | 'mount-error';
 
 export interface RecoveryCopy {
@@ -30,13 +33,13 @@ export function classifySceneFailure(error: unknown, webglAvailable: boolean): S
 }
 
 export function roomLoadingCopy(spaceTitle: string): RecoveryCopy {
-  const name = spaceTitle.trim() || 'room';
+  const name = spaceTitle.trim() || t('status.roomFallbackName');
   return {
-    eyebrow: 'Room · Loading',
-    title: `Opening ${name}`,
-    body: 'Loading the 3D room and its controls. The page opens on its own when it is ready.',
-    note: 'You can leave at any time. Escape also returns to the workspace.',
-    source: 'No room data was changed',
+    eyebrow: t('status.roomLoadingEyebrow'),
+    title: t('status.roomLoadingTitle', { name }),
+    body: t('status.roomLoadingBody'),
+    note: t('status.leaveAnytimeNote'),
+    source: t('status.nothingChanged'),
   };
 }
 
@@ -44,89 +47,132 @@ export function roomRecoveryCopy(state: RoomRecoveryState): RecoveryCopy {
   switch (state) {
     case 'room-load-error':
       return {
-        eyebrow: 'Room · Could not load',
-        title: "Room couldn't load",
-        body: "The room page didn't finish downloading, so the 3D view and controls couldn't open. Nothing was changed.",
-        note: 'Check your connection to this app, then reload to try again.',
-        source: 'No room data was changed',
+        eyebrow: t('status.roomLoadErrorEyebrow'),
+        title: t('status.roomLoadErrorTitle'),
+        body: t('status.roomLoadErrorBody'),
+        note: t('status.checkConnection'),
+        source: t('status.nothingChanged'),
       };
     case 'webgl-unavailable':
       return {
-        eyebrow: 'Room · 3D rendering',
-        title: '3D rendering unavailable',
-        body: "This browser couldn't start WebGL, so the 3D room view can't be shown. The workspace, log import and AI tools still work.",
-        note: 'Enable WebGL or hardware acceleration in this browser, then reload to try the room again.',
-        source: 'No room data was changed',
+        eyebrow: t('status.roomRenderEyebrow'),
+        title: t('status.webglUnavailableTitle'),
+        body: t('status.webglUnavailableBody'),
+        note: t('status.webglUnavailableNote'),
+        source: t('status.nothingChanged'),
       };
     case 'graphics-interrupted':
       return {
-        eyebrow: 'Room · 3D rendering',
-        title: '3D view interrupted',
-        body: "The browser paused the room's 3D graphics, so the scene is hidden while it waits to come back. Any replay that was playing is paused; resume it after the view returns. Your room and route stay where they were.",
-        note: 'If the view does not return on its own, reload the page or go back to the workspace. Nothing was changed.',
-        source: 'No room data was changed',
+        eyebrow: t('status.roomRenderEyebrow'),
+        title: t('status.graphicsInterruptedTitle'),
+        body: t('status.graphicsInterruptedBody'),
+        note: t('status.graphicsInterruptedNote'),
+        source: t('status.nothingChanged'),
       };
     case 'graphics-lost':
       return {
-        eyebrow: 'Room · 3D rendering',
-        title: '3D view stopped',
-        body: "The browser lost the room's 3D graphics and did not restore them. The 3D view is hidden until this page reloads.",
-        note: 'Reload to try the room again, or go back to the workspace. Nothing was changed.',
-        source: 'No room data was changed',
+        eyebrow: t('status.roomRenderEyebrow'),
+        title: t('status.graphicsLostTitle'),
+        body: t('status.graphicsLostBody'),
+        note: t('status.graphicsLostNote'),
+        source: t('status.nothingChanged'),
       };
     default:
       return {
-        eyebrow: 'Room · 3D rendering',
-        title: "The 3D room couldn't start",
-        body: "The room page loaded, but the 3D view couldn't start in this browser. Nothing was changed.",
-        note: 'Reload to try again. If it keeps happening, the workspace, log import and AI tools still work.',
-        source: 'No room data was changed',
+        eyebrow: t('status.roomRenderEyebrow'),
+        title: t('status.sceneStartErrorTitle'),
+        body: t('status.sceneStartErrorBody'),
+        note: t('status.sceneStartErrorNote'),
+        source: t('status.nothingChanged'),
       };
   }
 }
 
 export function moduleLoadingCopy(kind: ModuleKind): RecoveryCopy {
+  if (kind === 'city') {
+    return {
+      eyebrow: t('status.cityLoadingEyebrow'),
+      title: t('status.cityLoadingTitle'),
+      body: t('status.cityLoadingBody'),
+      note: t('status.leaveAnytimeNote'),
+      source: t('status.citySource'),
+    };
+  }
   if (kind === 'logs') {
     return {
-      eyebrow: 'Logs · Local only',
-      title: 'Loading log import',
-      body: 'Loading the local log view. Nothing is read, uploaded or saved until you choose a file.',
-      note: 'You can leave at any time. Escape also returns to the workspace.',
-      source: 'Local only · no backend request · nothing uploaded',
+      eyebrow: t('status.logsLoadingEyebrow'),
+      title: t('logs.loading'),
+      body: t('status.logsLoadingBody'),
+      note: t('status.leaveAnytimeNote'),
+      source: t('status.localSource'),
     };
   }
   return {
-    eyebrow: 'AI workspace · Local guide',
-    title: 'Loading AI workspace',
-    body: 'Loading the local guide. No backend or external AI service is contacted.',
-    note: 'You can leave at any time. Escape also returns to the workspace.',
-    source: 'Local guide only · no backend request · no external AI call',
+    eyebrow: t('status.aiLoadingEyebrow'),
+    title: t('ai.loading'),
+    body: t('status.aiLoadingBody'),
+    note: t('status.leaveAnytimeNote'),
+    source: t('ai.sourceLabel'),
+  };
+}
+
+function cityModuleRecoveryCopy(failure: ModuleFailure): RecoveryCopy {
+  const source = t('status.citySource');
+  if (failure === 'missing') {
+    return {
+      eyebrow: t('status.moduleMissingCityEyebrow'),
+      title: t('status.moduleMissingCityTitle'),
+      body: t('status.moduleMissingCityBody'),
+      note: t('status.moduleMissingCityNote'),
+      source,
+    };
+  }
+  if (failure === 'load-error') {
+    return {
+      eyebrow: t('status.moduleFailedCityEyebrow'),
+      title: t('status.moduleFailedCityTitle'),
+      body: t('status.moduleFailedCityBody'),
+      note: t('status.checkConnection'),
+      source,
+    };
+  }
+  if (failure === 'invalid') {
+    return {
+      eyebrow: t('status.moduleInvalidCityEyebrow'),
+      title: t('status.moduleInvalidCityTitle'),
+      body: t('status.moduleInvalidCityBody'),
+      note: t('status.moduleReloadNote'),
+      source,
+    };
+  }
+  return {
+    eyebrow: t('status.moduleOpenCityEyebrow'),
+    title: t('status.moduleOpenCityTitle'),
+    body: t('status.moduleOpenCityBody'),
+    note: t('status.moduleReloadNote'),
+    source,
   };
 }
 
 export function moduleRecoveryCopy(kind: ModuleKind, failure: ModuleFailure): RecoveryCopy {
+  if (kind === 'city') return cityModuleRecoveryCopy(failure);
   const logs = kind === 'logs';
-  const localSource = logs
-    ? 'Local only · no backend request · nothing uploaded'
-    : 'Local guide only · no backend request · no external AI call';
-  const nothingHappened = logs
-    ? 'Nothing was read, uploaded, saved, or sent to a backend.'
-    : 'No backend or external AI service was contacted.';
+  const localSource = logs ? t('status.localSource') : t('ai.sourceLabel');
 
   if (failure === 'missing') {
     return logs
       ? {
-          eyebrow: 'Logs · Not included',
-          title: "Log import isn't included in this copy",
-          body: `This copy of ThreatScope doesn't include the local log import view. ${nothingHappened}`,
-          note: 'Asset matching uses only the inventory already loaded in this session. Open a Room first to load it.',
+          eyebrow: t('status.moduleMissingLogsEyebrow'),
+          title: t('status.moduleMissingLogsTitle'),
+          body: t('status.moduleMissingLogsBody'),
+          note: t('status.moduleMissingLogsNote'),
           source: localSource,
         }
       : {
-          eyebrow: 'AI workspace · Not included',
-          title: "AI workspace isn't included in this copy",
-          body: `This copy of ThreatScope doesn't include the local AI guide. ${nothingHappened}`,
-          note: 'The workspace, local log import and synthetic office are still available.',
+          eyebrow: t('status.moduleMissingAiEyebrow'),
+          title: t('ai.notIncludedTitle'),
+          body: t('status.moduleMissingAiBody'),
+          note: t('status.moduleMissingAiNote'),
           source: localSource,
         };
   }
@@ -134,17 +180,17 @@ export function moduleRecoveryCopy(kind: ModuleKind, failure: ModuleFailure): Re
   if (failure === 'load-error') {
     return logs
       ? {
-          eyebrow: 'Logs · Download failed',
-          title: "Log import couldn't load",
-          body: `The Logs page didn't download. ${nothingHappened}`,
-          note: 'Check your connection to this app, then reload to try again.',
+          eyebrow: t('status.moduleFailedLogsEyebrow'),
+          title: t('status.moduleFailedLogsTitle'),
+          body: t('status.moduleFailedLogsBody'),
+          note: t('status.checkConnection'),
           source: localSource,
         }
       : {
-          eyebrow: 'AI workspace · Download failed',
-          title: "AI workspace couldn't load",
-          body: `The AI page didn't download. ${nothingHappened}`,
-          note: 'Check your connection to this app, then reload to try again.',
+          eyebrow: t('status.moduleFailedAiEyebrow'),
+          title: t('ai.failedTitle'),
+          body: t('status.moduleFailedAiBody'),
+          note: t('status.checkConnection'),
           source: localSource,
         };
   }
@@ -152,34 +198,34 @@ export function moduleRecoveryCopy(kind: ModuleKind, failure: ModuleFailure): Re
   if (failure === 'invalid') {
     return logs
       ? {
-          eyebrow: 'Logs · Could not start',
-          title: "Log import couldn't start",
-          body: `The Logs page loaded but couldn't start in this copy of ThreatScope. ${nothingHappened}`,
-          note: 'Reload to try again. The rest of the workspace still works.',
+          eyebrow: t('status.moduleInvalidLogsEyebrow'),
+          title: t('status.moduleInvalidLogsTitle'),
+          body: t('status.moduleInvalidLogsBody'),
+          note: t('status.moduleReloadNote'),
           source: localSource,
         }
       : {
-          eyebrow: 'AI workspace · Could not start',
-          title: "AI workspace couldn't start",
-          body: `The AI page loaded but couldn't start in this copy of ThreatScope. ${nothingHappened}`,
-          note: 'Reload to try again. The rest of the workspace still works.',
+          eyebrow: t('status.moduleInvalidAiEyebrow'),
+          title: t('status.moduleInvalidAiTitle'),
+          body: t('status.moduleInvalidAiBody'),
+          note: t('status.moduleReloadNote'),
           source: localSource,
         };
   }
 
   return logs
     ? {
-        eyebrow: 'Logs · Could not open',
-        title: "Log import couldn't open",
-        body: `The Logs page loaded but stopped before opening. ${nothingHappened}`,
-        note: 'Reload to try again. The rest of the workspace still works.',
+        eyebrow: t('status.moduleOpenLogsEyebrow'),
+        title: t('status.moduleOpenLogsTitle'),
+        body: t('status.moduleOpenLogsBody'),
+        note: t('status.moduleReloadNote'),
         source: localSource,
       }
     : {
-        eyebrow: 'AI workspace · Could not open',
-        title: "AI workspace couldn't open",
-        body: `The AI page loaded but stopped before opening. ${nothingHappened}`,
-        note: 'Reload to try again. The rest of the workspace still works.',
+        eyebrow: t('status.moduleOpenAiEyebrow'),
+        title: t('status.moduleOpenAiTitle'),
+        body: t('status.moduleOpenAiBody'),
+        note: t('status.moduleReloadNote'),
         source: localSource,
       };
 }

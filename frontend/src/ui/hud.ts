@@ -1,11 +1,21 @@
+import { getLocale, subscribeLocale } from '../i18n';
 import type { Asset, RiskState, SecurityEvent, Severity } from '../types/contract';
-import { MISSING, assetFields, assetTitle, dstLabel, eventRowLabel, eventTypeLabel, indexAssets, severityBucket, severityLabel, type AssetIndex } from './assetInfo';
-import { chipFor, emptyEventsText, type Link } from './connectionState';
+import { MISSING, assetFields, assetTitle, dstLabel, indexAssets, severityBucket, type AssetIndex } from './assetInfo';
+import type { Link } from './connectionState';
 import { attachCardMinimise, attachEventsPanel, mountHideAll } from './panels';
 import { button } from './dom';
 import { eventBadge, type ExposureIndex } from './exposure';
 import './networkMap.css';
 import { addToDock, announceOpen, closeWhenOtherOpens } from './dock';
+import {
+  roomConnectionCopy,
+  roomEmptyEventsText,
+  roomEventTypeLabel,
+  roomSeverityLabel,
+  roomStageLabel,
+  roomT,
+  type RoomMessageKey,
+} from './roomUiMessages';
 
 export interface AggregateState {
   threat_level: 'low' | 'guarded' | 'elevated' | 'high' | 'severe';
@@ -41,14 +51,43 @@ export interface HudApi {
 
 const SEVERITIES: Severity[] = ['critical', 'high', 'medium', 'low', 'info'];
 
+const FIELD_LABEL_KEYS: Record<string, RoomMessageKey> = {
+  name: 'hud.field.name',
+  kind: 'hud.field.kind',
+  criticality: 'hud.field.criticality',
+  district: 'hud.field.district',
+  ip: 'hud.field.ip',
+  model: 'hud.field.model',
+  version: 'hud.field.version',
+  tags: 'hud.field.tags',
+};
+
+const LEVEL_KEYS: Record<string, RoomMessageKey> = {
+  low: 'hud.level.low',
+  guarded: 'hud.level.guarded',
+  elevated: 'hud.level.elevated',
+  high: 'hud.level.high',
+  severe: 'hud.level.severe',
+};
+
+function fieldLabel(label: string): string {
+  const key = FIELD_LABEL_KEYS[label];
+  return key ? roomT(key) : label;
+}
+
+function threatLevelLabel(level: string): string {
+  const key = LEVEL_KEYS[level];
+  return key ? roomT(key) : level;
+}
+
 function timeLabel(ts: string, now: number): string {
   try {
     const d = new Date(ts);
     if (Number.isNaN(d.getTime())) return ts || MISSING;
     const diff = Math.max(0, (now - d.getTime()) / 1000);
-    if (diff < 60) return `${Math.floor(diff)}s ago`;
-    if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
-    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    if (diff < 60) return roomT('hud.agoSeconds', { count: Math.floor(diff) });
+    if (diff < 3600) return roomT('hud.agoMinutes', { count: Math.floor(diff / 60) });
+    return d.toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit' });
   } catch {
     return ts || MISSING;
   }
@@ -92,11 +131,12 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
   panel.className = 'hud-panel';
   panel.innerHTML = `
     <div class="hud-panel-head">
-      <span class="hud-panel-title">Events <span class="hud-panel-count"></span></span>
+      <span class="hud-panel-title"><span class="hud-panel-title-label"></span> <span class="hud-panel-count"></span></span>
       <div class="hud-filters"></div>
     </div>
     <div class="hud-events"></div>
   `;
+  const titleLabelEl = panel.querySelector<HTMLElement>('.hud-panel-title-label')!;
   const countEl = panel.querySelector<HTMLElement>('.hud-panel-count')!;
   host.appendChild(panel);
 
@@ -108,13 +148,15 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
 
   const exportBar = document.createElement('div');
   exportBar.className = 'hud-export';
-  exportBar.append('Export events');
+  const exportLabel = document.createElement('span');
+  exportBar.append(exportLabel);
+  const exportButtons: Array<{ format: string; item: HTMLButtonElement }> = [];
   for (const format of ['csv', 'json'] as const) {
     const item = button('export-btn', format.toUpperCase(), () => {
       item.disabled = true;
       void actions.exportEvents(format).finally(() => (item.disabled = false));
     });
-    item.setAttribute('aria-label', `Export events as ${format.toUpperCase()}`);
+    exportButtons.push({ format: format.toUpperCase(), item });
     exportBar.append(item);
   }
   panel.append(exportBar);
@@ -131,7 +173,6 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
   const toggle = document.createElement('button');
   toggle.className = 'hud-toggle';
   toggle.type = 'button';
-  toggle.textContent = 'Events';
   toggle.setAttribute('aria-expanded', 'false');
   const setEventsOpen = (open: boolean): void => {
     panel.classList.toggle('open', open);
@@ -153,7 +194,6 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
     const btn = document.createElement('button');
     btn.className = 'hud-filter';
     btn.type = 'button';
-    btn.textContent = sev;
     btn.dataset.sev = sev;
     btn.classList.add('active');
     btn.setAttribute('aria-pressed', 'true');
@@ -182,6 +222,8 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
   let lastBound: boolean | null = null;
   let lastLabel: string | null = null;
   let link: Link = 'reconnecting';
+  let connectedBefore = false;
+  let lastState: AggregateState | null = null;
   let emptyHint: string | null = null;
 
   // Empty list: say why it is empty. A frozen feed must never read as "no attacks".
@@ -206,14 +248,14 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
     }
     emptyEl.replaceChildren();
     const text = rows.length > 0
-      ? 'No events match these severity filters. Turn a severity back on to see the rest.'
-      : emptyHint ?? emptyEventsText(link);
+      ? roomT('hud.noMatchFilters')
+      : emptyHint ?? roomEmptyEventsText(link);
     emptyEl.append(document.createTextNode(text));
     if (rows.length > 0) {
       const reset = document.createElement('button');
       reset.type = 'button';
       reset.className = 'hud-empty-reset';
-      reset.textContent = 'Show all severities';
+      reset.textContent = roomT('hud.showAllSeverities');
       reset.addEventListener('click', resetFilters);
       emptyEl.append(reset);
     }
@@ -224,7 +266,7 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
   function paintCount(): void {
     const visible = events.filter((ev) => activeFilters.has(severityBucket(ev.severity))).length;
     countEl.textContent = visible === events.length ? String(events.length) : `${visible}/${events.length}`;
-    countEl.title = `${visible} of ${events.length} events shown`;
+    countEl.title = roomT('hud.shownTitle', { visible, total: events.length });
   }
 
   let selectedRow: HTMLElement | null = null;
@@ -260,13 +302,13 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
     const assetEl = row.querySelector<HTMLElement>('.hud-event-asset')!;
     const sevEl = row.querySelector<HTMLElement>('.hud-event-sev')!;
     const timeEl = row.querySelector<HTMLElement>('.hud-event-time')!;
-    typeEl.textContent = eventTypeLabel(ev.type);
+    typeEl.textContent = roomEventTypeLabel(ev.type);
     assetEl.textContent = dstLabel(ev.dst, inventory);
-    sevEl.textContent = severityLabel(ev.severity);
+    sevEl.textContent = roomSeverityLabel(ev.severity);
     timeEl.textContent = timeLabel(ev.ts, clock ? clock() : Date.now());
     const date = new Date(ev.ts);
-    if (!Number.isNaN(date.getTime())) row.title = date.toLocaleString();
-    row.setAttribute('aria-label', `${eventRowLabel(ev, inventory)} · ${timeEl.textContent}`);
+    if (!Number.isNaN(date.getTime())) row.title = date.toLocaleString(getLocale());
+    row.setAttribute('aria-label', eventRowAria(ev, timeEl.textContent ?? ''));
     paintBadge(row, ev);
     row.addEventListener('click', () => {
       openedEvent = ev;
@@ -296,6 +338,10 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
     row.querySelector('.hud-event-body')!.append(label);
   }
 
+  function eventRowAria(ev: SecurityEvent, time: string): string {
+    return `${roomEventTypeLabel(ev.type)} · ${dstLabel(ev.dst, inventory)} · ${roomSeverityLabel(ev.severity)} · ${time}`;
+  }
+
   function detailRow(label: string, value: string | HTMLElement): HTMLElement {
     const row = document.createElement('div');
     row.className = 'hud-detail-row';
@@ -316,12 +362,12 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
     // Unbound placed components and missing bindings use their human kind/name label, never a raw id.
     const heading = label?.trim() || assetTitle(asset, id);
     detail.setAttribute('role', 'region');
-    detail.setAttribute('aria-label', `Asset details: ${heading}`);
+    detail.setAttribute('aria-label', roomT('hud.assetDetailsAria', { name: heading }));
     const headingWrap = document.createElement('div');
     headingWrap.className = 'hud-detail-heading';
     const kicker = document.createElement('span');
     kicker.className = 'hud-detail-kicker';
-    kicker.textContent = 'Selected asset';
+    kicker.textContent = roomT('hud.selectedAsset');
     const title = document.createElement('strong');
     title.textContent = heading;
     headingWrap.append(kicker, title);
@@ -329,8 +375,8 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
     close.type = 'button';
     close.className = 'hud-detail-close';
     close.textContent = '×';
-    close.setAttribute('aria-label', 'Close asset card');
-    close.title = 'Close asset card';
+    close.setAttribute('aria-label', roomT('hud.closeAssetCard'));
+    close.title = roomT('hud.closeAssetCard');
     close.addEventListener('click', () => {
       detail.hidden = true;
       currentId = null;
@@ -340,16 +386,22 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
     });
     head.append(headingWrap, close);
     const minimise = attachCardMinimise(detail, head);
-    if (detail.classList.contains('is-minimised')) {
-      minimise.textContent = '+';
-      minimise.setAttribute('aria-label', 'Expand the asset card');
-      minimise.setAttribute('aria-expanded', 'false');
-    }
+    const syncMinimise = (): void => {
+      const minimised = detail.classList.contains('is-minimised');
+      const label = roomT(minimised ? 'hud.expandAssetCard' : 'hud.minimiseAssetCard');
+      minimise.textContent = minimised ? '+' : '–';
+      minimise.setAttribute('aria-label', label);
+      minimise.title = label;
+      minimise.setAttribute('aria-expanded', String(!minimised));
+    };
+    minimise.addEventListener('click', syncMinimise);
+    syncMinimise();
 
     const body = document.createElement('div');
     body.className = 'hud-detail-body';
     for (const field of assetFields(asset)) {
       if (asset && field.label === 'name') continue; // already the card heading
+      const rowLabel = fieldLabel(field.label);
       if (field.tags && field.tags.length) {
         const chips = document.createElement('span');
         chips.className = 'hud-tags';
@@ -359,9 +411,9 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
           chip.textContent = tag;
           chips.appendChild(chip);
         }
-        body.appendChild(detailRow(field.label, chips));
+        body.appendChild(detailRow(rowLabel, chips));
       } else {
-        body.appendChild(detailRow(field.label, field.value));
+        body.appendChild(detailRow(rowLabel, field.value));
       }
     }
     const divider = document.createElement('div');
@@ -369,29 +421,29 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
     body.appendChild(divider);
     if (bound === false) {
       // a placed device with no asset binding: say so instead of a misleading "no risk data"
-      body.appendChild(detailRow('asset', 'Not bound to an asset'));
+      body.appendChild(detailRow(roomT('hud.row.asset'), roomT('hud.notBound')));
     } else if (risk) {
       if (risk.risk > 0) {
-        body.appendChild(detailRow('risk', `${risk.risk.toFixed(1)} / 100`));
-        body.appendChild(detailRow('state', risk.state));
+        body.appendChild(detailRow(roomT('hud.row.risk'), `${risk.risk.toFixed(1)} / 100`));
+        body.appendChild(detailRow(roomT('hud.row.state'), risk.state));
       } else {
-        body.appendChild(detailRow('risk', 'score pending'));
+        body.appendChild(detailRow(roomT('hud.row.risk'), roomT('hud.scorePending')));
       }
-      body.appendChild(detailRow('events 24h', String(risk.events_24h)));
-      body.appendChild(detailRow('top types', risk.top_types.join(', ') || MISSING));
+      body.appendChild(detailRow(roomT('hud.row.events24h'), String(risk.events_24h)));
+      body.appendChild(detailRow(roomT('hud.row.topTypes'), risk.top_types.join(', ') || MISSING));
     } else {
-      body.appendChild(detailRow('no risk data', MISSING));
+      body.appendChild(detailRow(roomT('hud.noRiskData'), MISSING));
     }
     const event = openedEvent;
     const buttons = document.createElement('div');
     buttons.className = 'hud-detail-actions';
     if (event && event.dst.asset_id === id) {
-      buttons.append(button('export-btn', 'Investigate event', () => actions.investigate(event)));
+      buttons.append(button('export-btn', roomT('hud.investigateEvent'), () => actions.investigate(event)));
     }
     if (inventory.has(id)) {
       buttons.append(
-        button('export-btn', 'Details and CVEs', () => actions.openDevice(id)),
-        button('export-btn', 'Show on map', () => actions.showOnMap(id)),
+        button('export-btn', roomT('hud.detailsCves'), () => actions.openDevice(id)),
+        button('export-btn', roomT('hud.showOnMap'), () => actions.showOnMap(id)),
       );
     }
     if (buttons.childElementCount) body.append(buttons);
@@ -406,8 +458,87 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
       if (!ev || !timeEl) return;
       const label = timeLabel(ev.ts, now);
       if (timeEl.textContent !== label) timeEl.textContent = label;
-      row.setAttribute('aria-label', `${eventRowLabel(ev, inventory)} · ${label}`);
+      row.setAttribute('aria-label', eventRowAria(ev, label));
     });
+  }
+
+  function paintConnection(): void {
+    const view = roomConnectionCopy(link, connectedBefore);
+    chip.className = `hud-conn hud-conn-${link}`;
+    chip.setAttribute('aria-label', `${view.label}. ${view.hint}`);
+    chipGlyph.textContent = view.glyph;
+    chipLabel.textContent = view.label;
+    banner.dataset.link = link;
+  }
+
+  function paintState(state: AggregateState): void {
+    lastState = state;
+    hasState = true;
+    const countsEl = banner.querySelector<HTMLElement>('.hud-banner-counts')!;
+    const killEl = banner.querySelector<HTMLElement>('.hud-banner-kill')!;
+    levelEl.textContent = roomT('hud.threat', { level: threatLevelLabel(state.threat_level) });
+    levelEl.className = `hud-banner-level hud-level-${state.threat_level}`;
+    const c = state.counts;
+    countsEl.textContent = roomT('hud.countsLine', {
+      info: c.info,
+      low: c.low,
+      medium: c.medium,
+      high: c.high,
+      critical: c.critical,
+    });
+    const kc = state.kill_chain;
+    const stages = ['reconnaissance', 'initial_access', 'c2', 'exploitation', 'lateral_movement', 'impact'];
+    killEl.replaceChildren(
+      ...stages.map((stage) => {
+        const item = document.createElement('span');
+        item.className = 'hud-kill';
+        item.style.opacity = (kc[stage] ?? 0).toFixed(2);
+        item.textContent = roomStageLabel(stage);
+        return item;
+      }),
+    );
+  }
+
+  function paintLevelFallback(): void {
+    if (hasState) return;
+    levelEl.textContent = link === 'offline' ? roomT('hud.noBackendState') : roomT('hud.threatNone');
+  }
+
+  function paintStatic(): void {
+    titleLabelEl.textContent = roomT('hud.events');
+    exportLabel.textContent = roomT('hud.exportEvents');
+    for (const { format, item } of exportButtons) {
+      item.setAttribute('aria-label', roomT('hud.exportEventsAs', { format }));
+    }
+    toggle.textContent = roomT('hud.events');
+    for (const btn of filterButtons) {
+      btn.textContent = roomSeverityLabel(btn.dataset.sev);
+    }
+  }
+
+  function paintRowLocale(row: HTMLElement, ev: SecurityEvent): void {
+    const typeEl = row.querySelector<HTMLElement>('.hud-event-type');
+    if (typeEl) typeEl.textContent = roomEventTypeLabel(ev.type);
+    const sevEl = row.querySelector<HTMLElement>('.hud-event-sev');
+    if (sevEl) sevEl.textContent = roomSeverityLabel(ev.severity);
+    const date = new Date(ev.ts);
+    if (!Number.isNaN(date.getTime())) row.title = date.toLocaleString(getLocale());
+    paintBadge(row, ev);
+  }
+
+  function paintLocale(): void {
+    paintStatic();
+    paintConnection();
+    if (lastState && hasState) paintState(lastState);
+    else paintLevelFallback();
+    eventsEl.querySelectorAll<HTMLElement>('.hud-event').forEach((row, i) => {
+      const ev = events[i];
+      if (ev) paintRowLocale(row, ev);
+    });
+    paintEmpty();
+    paintCount();
+    paintTimes();
+    if (currentId && !detail.hidden) renderDetail(currentId, lastRisk, lastBound, lastLabel);
   }
 
   function applyFilter(): void {
@@ -438,18 +569,7 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
       paintCount();
     },
     setState(state: AggregateState): void {
-      hasState = true;
-      const countsEl = banner.querySelector<HTMLElement>('.hud-banner-counts')!;
-      const killEl = banner.querySelector<HTMLElement>('.hud-banner-kill')!;
-      levelEl.textContent = `Threat: ${state.threat_level}`;
-      levelEl.className = `hud-banner-level hud-level-${state.threat_level}`;
-      const c = state.counts;
-      countsEl.textContent = `info ${c.info} · low ${c.low} · med ${c.medium} · high ${c.high} · crit ${c.critical}`;
-      const kc = state.kill_chain;
-      const stages = ['reconnaissance', 'initial_access', 'c2', 'exploitation', 'lateral_movement', 'impact'];
-      killEl.innerHTML = stages
-        .map((s) => `<span class="hud-kill" style="opacity:${(kc[s] ?? 0).toFixed(2)}">${s.replace('_', ' ')}</span>`)
-        .join('');
+      paintState(state);
     },
     selectAsset(id: string | null, risk: RiskState | null = null, bound: boolean | null = null, label: string | null = null): void {
       currentId = id;
@@ -513,16 +633,12 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
       paintEmpty();
       paintCount();
     },
-    setConnection(next: Link, connectedBefore: boolean): void {
+    setConnection(next: Link, wasConnectedBefore: boolean): void {
       link = next;
-      const view = chipFor(next, connectedBefore);
-      chip.className = `hud-conn hud-conn-${next}`;
-      chip.setAttribute('aria-label', `${view.label}. ${view.hint}`);
-      chipGlyph.textContent = view.glyph;
-      chipLabel.textContent = view.label;
-      banner.dataset.link = next;
+      connectedBefore = wasConnectedBefore;
+      paintConnection();
       // Without a backend answer there are no counters: say so instead of leaving a bare dash.
-      if (!hasState) levelEl.textContent = next === 'offline' ? 'No backend state' : 'Threat: —';
+      paintLevelFallback();
       paintEmpty();
     },
     setClock(next): void {
@@ -535,6 +651,7 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
     },
     dispose(): void {
       window.clearInterval(timeTimer);
+      stopLocale();
       banner.remove();
       panel.remove();
       detail.remove();
@@ -547,6 +664,10 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
 
   // Relative times must not stay frozen at "0s ago" as events age or the replay playhead moves.
   const timeTimer = window.setInterval(paintTimes, 1000);
+  const stopLocale = subscribeLocale(paintLocale);
+  paintStatic();
+  paintConnection();
+  paintLevelFallback();
   paintEmpty();
   paintCount();
   return api;

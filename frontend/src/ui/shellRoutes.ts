@@ -5,20 +5,28 @@
  * Routes:
  *   #/               workspace menu
  *   #/space/:id      room workspace (unchanged from the original app)
+ *   #/city           fictional Northspar campus (static synthetic demo)
  *   #/building       standalone synthetic office demonstration
  *   #/logs           local log import workspace
  *   #/ai             AI / skills / MCP workspace
  * Anything else is reported as `unknown` instead of silently showing the menu.
+ *
+ * Navigation labels, descriptions and titles are read through `t()` at access time so a shell
+ * re-render picks up the active locale without rebuilding the router or touching room/page state.
  */
+import { t } from '../i18n';
+import type { MessageKey } from '../i18n';
+
 export type ShellRoute =
   | { name: 'workspace' }
   | { name: 'space'; id: string }
+  | { name: 'city' }
   | { name: 'building' }
   | { name: 'logs' }
   | { name: 'ai' }
   | { name: 'unknown'; path: string };
 
-export type NavKey = 'workspace' | 'building' | 'logs' | 'ai';
+export type NavKey = 'workspace' | 'city' | 'building' | 'logs' | 'ai';
 
 export interface NavItem {
   key: NavKey;
@@ -28,12 +36,48 @@ export interface NavItem {
   tag?: string;
 }
 
-export const NAV_ITEMS: readonly NavItem[] = [
-  { key: 'workspace', label: 'Workspace', href: '#/', description: 'Rooms and saved layouts' },
-  { key: 'building', label: 'Building', href: '#/building', description: 'Synthetic office demonstration', tag: 'Synthetic' },
-  { key: 'logs', label: 'Logs', href: '#/logs', description: 'Local log preview and redacted counts' },
-  { key: 'ai', label: 'AI', href: '#/ai', description: 'Guide to external skills and MCP setup' },
+interface NavDefinition {
+  key: NavKey;
+  href: string;
+  labelKey: MessageKey;
+  descriptionKey: MessageKey;
+  tagKey?: MessageKey;
+}
+
+const NAV_DEFINITIONS: readonly NavDefinition[] = [
+  { key: 'workspace', href: '#/', labelKey: 'nav.workspace', descriptionKey: 'nav.workspaceDesc' },
+  {
+    key: 'city',
+    href: '#/city',
+    labelKey: 'nav.city',
+    descriptionKey: 'nav.cityDesc',
+    tagKey: 'nav.tagSynthetic',
+  },
+  {
+    key: 'building',
+    href: '#/building',
+    labelKey: 'nav.building',
+    descriptionKey: 'nav.buildingDesc',
+    tagKey: 'nav.tagSynthetic',
+  },
+  { key: 'logs', href: '#/logs', labelKey: 'nav.logs', descriptionKey: 'nav.logsDesc' },
+  { key: 'ai', href: '#/ai', labelKey: 'nav.ai', descriptionKey: 'nav.aiDesc' },
 ];
+
+/** Localized navigation items; getters resolve the active locale on each render/access. */
+export const NAV_ITEMS: readonly NavItem[] = NAV_DEFINITIONS.map((definition) => ({
+  key: definition.key,
+  href: definition.href,
+  get label(): string {
+    return t(definition.labelKey);
+  },
+  get description(): string {
+    return t(definition.descriptionKey);
+  },
+  get tag(): string | undefined {
+    return definition.tagKey ? t(definition.tagKey) : undefined;
+  },
+}));
 
 const SPACE_HASH = /^#\/space\/([\w-]+)$/;
 
@@ -42,6 +86,7 @@ export function parseRoute(hash: string): ShellRoute {
   if (raw === '' || raw === '/') return { name: 'workspace' };
   const space = SPACE_HASH.exec(`#${raw}`);
   if (space) return { name: 'space', id: space[1] };
+  if (raw === '/city' || raw === '/city/') return { name: 'city' };
   if (raw === '/building' || raw === '/building/') return { name: 'building' };
   if (raw === '/logs' || raw === '/logs/') return { name: 'logs' };
   if (raw === '/ai' || raw === '/ai/') return { name: 'ai' };
@@ -54,6 +99,8 @@ export function activeNav(route: ShellRoute): NavKey | null {
     case 'workspace':
     case 'space':
       return 'workspace';
+    case 'city':
+      return 'city';
     case 'building':
       return 'building';
     case 'logs':
@@ -69,17 +116,19 @@ export function activeNav(route: ShellRoute): NavKey | null {
 export function routeTitle(route: ShellRoute, spaceTitle?: string | null): string {
   switch (route.name) {
     case 'workspace':
-      return 'Workspace · ThreatScope 3D';
+      return t('route.workspaceTitle');
     case 'space':
-      return `${spaceTitle || route.id} · ThreatScope 3D`;
+      return t('route.spaceTitle', { name: spaceTitle || route.id });
+    case 'city':
+      return t('route.cityTitle');
     case 'building':
-      return 'Office building (synthetic) · ThreatScope 3D';
+      return t('route.buildingTitle');
     case 'logs':
-      return 'Logs · ThreatScope 3D';
+      return t('route.logsTitle');
     case 'ai':
-      return 'AI workspace · ThreatScope 3D';
+      return t('route.aiTitle');
     default:
-      return 'Page not found · ThreatScope 3D';
+      return t('route.notFoundTitle');
   }
 }
 
@@ -95,20 +144,37 @@ export interface RouteContext {
 /** Header context for a shell page (rooms build their own context from the space definition). */
 export function pageContext(route: ShellRoute): RouteContext {
   switch (route.name) {
+    case 'city':
+      return {
+        kind: t('context.kindSynthetic'),
+        title: t('context.cityTitle'),
+        meta: t('context.cityMeta'),
+        provenance: 'synthetic',
+      };
     case 'building':
       return {
-        kind: 'Synthetic demo',
-        title: 'Office building',
-        meta: 'Simulated fixtures · not live telemetry',
+        kind: t('context.kindSynthetic'),
+        title: t('context.buildingTitle'),
+        meta: t('context.buildingMeta'),
         provenance: 'synthetic',
       };
     case 'logs':
-      return { kind: 'Logs', title: 'Log import', meta: 'Local preview · nothing sent', provenance: 'local' };
+      return {
+        kind: t('context.kindLogs'),
+        title: t('context.logsTitle'),
+        meta: t('context.logsMeta'),
+        provenance: 'local',
+      };
     case 'ai':
-      return { kind: 'AI', title: 'AI workspace', meta: 'External skills & MCP setup guide', provenance: 'local' };
+      return {
+        kind: t('context.kindAi'),
+        title: t('context.aiTitle'),
+        meta: t('context.aiMeta'),
+        provenance: 'local',
+      };
     case 'workspace':
-      return { kind: 'Workspace', title: 'Workspace', provenance: 'connection' };
+      return { kind: t('context.kindWorkspace'), title: t('context.kindWorkspace'), provenance: 'connection' };
     default:
-      return { kind: 'Not found', title: 'Page not found', provenance: 'none' };
+      return { kind: t('context.kindNotFound'), title: t('context.notFoundTitle'), provenance: 'none' };
   }
 }

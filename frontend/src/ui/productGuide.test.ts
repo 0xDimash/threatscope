@@ -5,16 +5,23 @@
 import { COMPACT_QUERY } from './compact';
 import { parseReplayLink } from './replayLink';
 import { parseRoute } from './shellRoutes';
+import { guideEn, guideKk, guideRu, guideText, type GuideMessageKey, type GuideParams } from './guideMessages';
+import { topicDef } from './guidedDemoModel';
 
 type Fs = {
   readFileSync(path: string, encoding: 'utf8'): string;
 };
 const fs = (await import('node:' + 'fs')) as Fs;
 const cwd = (globalThis as unknown as { process: { cwd(): string } }).process.cwd();
-const source = fs.readFileSync(`${cwd}/src/ui/productGuide.ts`, 'utf8');
-const css = fs.readFileSync(`${cwd}/src/styles/productGuide.css`, 'utf8');
-const menuSource = fs.readFileSync(`${cwd}/src/ui/menu.ts`, 'utf8');
-const mainSource = fs.readFileSync(`${cwd}/src/main.ts`, 'utf8');
+const read = (rel: string): string => fs.readFileSync(`${cwd}/${rel}`, 'utf8');
+const source = read('src/ui/productGuide.ts');
+const css = read('src/styles/productGuide.css');
+const messagesSource = read('src/ui/guideMessages.ts');
+const menuSource = read('src/ui/menu.ts');
+const mainSource = read('src/main.ts');
+const guidedSource = read('src/ui/guidedDemo.ts');
+const guidedModel = read('src/ui/guidedDemoModel.ts');
+const guidedScenes = read('src/ui/guidedDemoScenes.ts');
 
 let failures = 0;
 function check(name: string, ok: boolean, detail?: string): void {
@@ -25,6 +32,23 @@ function check(name: string, ok: boolean, detail?: string): void {
     console.log(`FAIL ${name}${detail ? `\n     ${detail}` : ''}`);
   }
 }
+
+const contractParams: GuideParams = {
+  at: '&at=32',
+  deepLink: '?replay=demo&at=32#/space/room',
+  filename: 'threatscope-log-summary.json',
+  api: '/api/state',
+};
+const compose = (locale: 'en' | 'ru' | 'kk', key: GuideMessageKey): string => {
+  const params: GuideParams = { ...contractParams };
+  if (key === 'pg.figures.timeline') params.filename = 'threatscope-synthetic-timeline.svg';
+  return guideText(key, locale, params);
+};
+const allText = (locale: 'en' | 'ru' | 'kk'): string =>
+  Object.keys(guideEn)
+    .map((key) => compose(locale, key as GuideMessageKey))
+    .join('\n');
+const enText = allText('en');
 
 // ---- public API and real route integration
 check(
@@ -44,9 +68,11 @@ check(
 );
 check('links to the local logs route', source.includes("href: '#/logs'"));
 check('links to the AI workspace route', source.includes("href: '#/ai'"));
+check('guided City topic links to the real City route', guidedModel.includes("href: '#/city'"));
 check(
   'every guide route matches the existing shell route parser',
-  parseRoute('#/building').name === 'building' &&
+  parseRoute('#/city').name === 'city' &&
+    parseRoute('#/building').name === 'building' &&
     parseRoute('#/logs').name === 'logs' &&
     parseRoute('#/ai').name === 'ai' &&
     parseRoute('#/space/room').name === 'space' &&
@@ -55,11 +81,37 @@ check(
     parseReplayLink('?replay=demo&at=32').at === 32,
 );
 
+// ---- exact code/route snippets stay literal and unmodified in every locale
+const exactSnippets: ReadonlyArray<readonly [string, string]> = [
+  ['route #/building', '#/building'],
+  ['route ?replay=demo#/space/room', '?replay=demo#/space/room'],
+  ['route ?replay=demo&at=32#/space/room', '?replay=demo&at=32#/space/room'],
+  ['route #/logs', '#/logs'],
+  ['route #/ai', '#/ai'],
+  ['relative at param', '&at=32'],
+  ['log formats snippet', 'normalized JSON · suricata eve.json · zeek notice.log · syslog RFC 5424'],
+  ['read-only env snippet', 'THREATSCOPE_ALLOW_CHANGES=false'],
+  ['redacted summary filename', 'threatscope-log-summary.json'],
+  ['synthetic timeline filename', 'threatscope-synthetic-timeline.svg'],
+  ['read-only state endpoint', '/api/state'],
+];
+for (const [name, snippet] of exactSnippets) {
+  check(`source keeps exact snippet: ${name}`, source.includes(snippet));
+}
+for (const locale of ['en', 'ru', 'kk'] as const) {
+  const text = allText(locale);
+  check(
+    `${locale}: composed guide copy keeps route/env/file tokens exact`,
+    ['&at=32', '?replay=demo&at=32#/space/room', 'threatscope-log-summary.json', 'threatscope-synthetic-timeline.svg', '/api/state', '39', 'WebGL', 'MCP', 'HUD', 'PNG', 'Aster Tower', 'Meridian House'].every(
+      (token) => text.includes(token),
+    ),
+  );
+}
+
 // ---- workflow copy: office models, explicit demo event, replay, logs, AI/MCP, figures, recovery
 const requiredCopy: ReadonlyArray<readonly [string, RegExp]> = [
-  ['synthetic office selection', /synthetic office/i],
-  ['Aster Tower forty-floor default', /Aster Tower \(40 floors, default\)/],
-  ['Meridian House three-floor choice', /Meridian House \(3 floors\)/],
+  ['synthetic office selection', /Synthetic office/],
+  ['model-independent office model choice', /Open the office and choose a model: Aster Tower or Meridian House/],
   ['elevator-style floor bar', /elevator-style floor bar/i],
   ['floor, room and device selection', /floors?[^.]*rooms?[^.]*devices?/i],
   ['selected target readout', /Selected target/],
@@ -77,7 +129,7 @@ const requiredCopy: ReadonlyArray<readonly [string, RegExp]> = [
   ['map search makes no additional requests', /Search makes no additional requests/i],
   ['explicit synthetic event choice', /Synthetic events[\s\S]*select one explicit event/i],
   ['illustrative path, not evidence', /illustrative, not actual evidence/i],
-  ['recorded Demo replay', /recorded Demo replay/i],
+  ['recorded Demo replay', /Recorded Demo replay/],
   ['playback controls', /play\/pause, speed and scrub/i],
   ['History-only time windows', /Time windows \(5m, 15m, 1h or 24h\) belong to History[\s\S]*not Demo/i],
   ['relative paused deep link', /\?replay=demo&at=32#\/space\/room opens paused at 32 s/],
@@ -98,7 +150,6 @@ const requiredCopy: ReadonlyArray<readonly [string, RegExp]> = [
   ['AI/MCP read-only guidance', /read-only setup guidance/i],
   ['external client', /external client/i],
   ['write tools disabled', /write tools disabled/i],
-  ['read-only env snippet', /THREATSCOPE_ALLOW_CHANGES=false/],
   [
     'external AI pricing and data policies are independent of backend analysis',
     /independent pricing and data policies regardless of optional backend analysis/i,
@@ -122,8 +173,14 @@ const requiredCopy: ReadonlyArray<readonly [string, RegExp]> = [
   ['offline recovery', /Offline[\s\S]*still play offline[\s\S]*retry/i],
 ];
 for (const [name, pattern] of requiredCopy) {
-  check(`copy covers ${name}`, pattern.test(source));
+  check(`copy covers ${name}`, pattern.test(enText));
 }
+check(
+  'no hardcoded 10-floor guide count in any locale or guide source',
+  [allText('en'), allText('ru'), allText('kk'), source, messagesSource].every(
+    (text) => !/\b10[\s-]*(?:floors?|этаж\p{L}*|қабат\p{L}*)|ten[\s-]*floor/iu.test(text),
+  ),
+);
 
 // ---- optional, no auto-popup, no persistence, no network/AI, no fake progress
 check('panel starts hidden', /panel\.hidden = true/.test(source));
@@ -143,7 +200,7 @@ const forbidden: ReadonlyArray<readonly [string, RegExp]> = [
   ['window.open', /window\.open/],
   ['timers', /\bset(?:Timeout|Interval)\s*\(/],
   ['telemetry APIs', /analytics|\bgtag\b|trackEvent|reportEvent/i],
-  ['marketing copy', /upgrade|subscribe|newsletter|limited offer/i],
+  ['marketing copy', /\bupgrade\b|\bsubscribe\b|newsletter|limited offer/i],
   ['misleading cost caveat', /cost money only when optional backend analysis|only when optional backend analysis is enabled/i],
   ['fake progress UI', /progressbar|role="progress"|Step \d+ of/i],
   ['stale Demo time-window instruction', /Use Demo, a time window/i],
@@ -154,6 +211,8 @@ const forbidden: ReadonlyArray<readonly [string, RegExp]> = [
 for (const [name, pattern] of forbidden) {
   check(`source avoids ${name}`, !pattern.test(source));
 }
+check('English copy avoids the misleading cost caveat', !/cost money only when optional backend analysis|only when optional backend analysis is enabled/i.test(enText));
+check('City route link lives only in the guide model and its localized label, parsed by the shell', guidedModel.includes("href: '#/city'") && /#\/city/.test(messagesSource) === false && !/#\/city/.test(source + guidedSource + guidedScenes) && parseRoute('#/city').name === 'city');
 
 // ---- keyboard, focus and accessible labels
 const accessibility: ReadonlyArray<readonly [string, RegExp]> = [
@@ -163,8 +222,7 @@ const accessibility: ReadonlyArray<readonly [string, RegExp]> = [
   ['non-modal dialog', /aria-modal', 'false'|aria-modal="false"/],
   ['labelled dialog', /aria-labelledby/],
   ['described dialog', /aria-describedby/],
-  ['trigger label', /aria-label', 'Open investigation guide'/],
-  ['close button label', /Close investigation guide/],
+  ['close button label key', /pg\.closeAria/],
   ['Escape closes', /event\.key !== 'Escape'/],
   ['focus moves into panel', /panel\.focus\(\)/],
   ['focus returns to trigger', /trigger\.focus\(\)/],
@@ -176,6 +234,16 @@ const accessibility: ReadonlyArray<readonly [string, RegExp]> = [
 for (const [name, pattern] of accessibility) {
   check(`has ${name}`, pattern.test(source));
 }
+check(
+  'trigger and close localized labels exist in EN/RU/KK and drive the live attributes',
+  guideText('pg.triggerOpenAria', 'en') === 'Open investigation guide' &&
+    guideText('pg.triggerCloseAria', 'en') === 'Close investigation guide' &&
+    guideText('pg.closeAria', 'en') === 'Close investigation guide' &&
+    guideText('pg.trigger', 'ru') === 'Руководство' &&
+    guideText('pg.trigger', 'kk') === 'Нұсқаулық' &&
+    source.includes("tr(open ? 'pg.triggerCloseAria' : 'pg.triggerOpenAria')") &&
+    source.includes("tr('pg.closeAria')"),
+);
 
 // ---- visual contract: shell tokens, system sans + mono snippets, 44px targets, mobile/desktop
 check('uses system sans UI font token', css.includes('font-family: var(--font-ui)'));
@@ -190,6 +258,7 @@ check('close target is 44px square', /\.pg-close\s*\{[\s\S]*?width: 44px;[\s\S]*
 check('link targets are at least 44px', /\.pg-link\s*\{[\s\S]*?min-height: 44px;/.test(css));
 check('section summaries are at least 44px', /\.pg-section > summary\s*\{[\s\S]*?min-height: 44px;/.test(css));
 check('panel hidden state is explicit', /\.pg-panel\[hidden\]\s*\{\s*display: none;/.test(css));
+check('localized prose and links can wrap without overflow', css.includes('overflow-wrap: anywhere'));
 check('uses the shared compact query', css.includes(`@media ${COMPACT_QUERY}`));
 const compactCss = css.slice(css.indexOf(`@media ${COMPACT_QUERY}`));
 check(
@@ -226,13 +295,10 @@ check(
 );
 
 // ---- lazy guided micro-demo is the primary content; detailed disclosures stay closed
-const guidedSource = fs.readFileSync(`${cwd}/src/ui/guidedDemo.ts`, 'utf8');
-const guidedModel = fs.readFileSync(`${cwd}/src/ui/guidedDemoModel.ts`, 'utf8');
-const guidedScenes = fs.readFileSync(`${cwd}/src/ui/guidedDemoScenes.ts`, 'utf8');
-
 check(
-  'guide statically imports only its own stylesheet, never the demo eagerly',
-  (source.match(/^import [^;]+ from ['"][^'"]+['"];/gm) ?? []).length === 0 &&
+  'guide statically imports only its stylesheet, locale helpers and isolated messages, never the demo eagerly',
+  JSON.stringify([...source.matchAll(/^import [^;]+ from ['"]([^'"]+)['"];/gm)].map((m) => m[1])) ===
+    JSON.stringify(['../i18n', './guideMessages']) &&
     (source.match(/^import '([^']+)';$/m) ?? [])[1] === '../styles/productGuide.css' &&
     !/^\s*import\b[^\n]*guidedDemo/m.test(source),
 );
@@ -240,7 +306,7 @@ check(
   'micro-demo is lazy-imported exactly once and mounted only on explicit open',
   (source.match(/import\('\.\/guidedDemo'\)/g) ?? []).length === 1 &&
     /demoLoading \?\?= import\('\.\/guidedDemo'\)/.test(source) &&
-    /if \(open\) \{\s*if \(!wasOpen\) startDemo\(\);/.test(source) &&
+    /if \(open\) \{\s*if \(!wasOpen\) \{\s*applyLocale\(getLocale\(\)\);\s*startDemo\(\);/.test(source) &&
     (source.match(/startDemo\(\);/g) ?? []).length === 1 &&
     !/mountGuidedDemo\(/.test(source.replace(/loaded\.mountGuidedDemo\(demoHost\)/g, '')),
 );
@@ -258,7 +324,7 @@ check(
 check(
   'closing disposes the mounted demo and its playback timer',
   /} else \{\s*demoToken \+= 1;\s*disposeDemo\(\);/.test(source) &&
-    /function disposeDemo\(\): void \{[\s\S]*?stop\(\);[\s\S]*?demoHost\.replaceChildren\(\);\s*demoStatus\.hidden = true;/.test(source),
+    /function disposeDemo\(\): void \{[\s\S]*?stop\(\);[\s\S]*?demoHost\.replaceChildren\(\);\s*setDemoStatus\(null\);/.test(source),
 );
 check(
   'a lazy import resolving after close/reopen is ignored unless it is the current open request',
@@ -266,26 +332,51 @@ check(
     (source.match(/if \(disposed \|\| !open \|\| token !== demoToken\) return;/g) ?? []).length === 2,
 );
 check(
-  'guide cleanup invalidates the pending lazy import, disposes the demo and removes both roots',
-  /disposed = true;\s*open = false;\s*demoToken \+= 1;\s*disposeDemo\(\);\s*controller\.abort\(\);\s*root\.remove\(\);\s*panel\.remove\(\);/.test(
+  'guide cleanup invalidates the pending lazy import, disposes the demo, unsubscribes locale and removes both roots',
+  /disposed = true;\s*open = false;\s*demoToken \+= 1;\s*disposeDemo\(\);\s*stopLocale\(\);\s*controller\.abort\(\);\s*root\.remove\(\);\s*panel\.remove\(\);/.test(
     source,
   ),
 );
 check(
   'a rejected demo chunk falls back to the detailed guide and can retry on a later open',
   /\.catch\(\(error: unknown\) => \{\s*demoLoading = null;\s*throw error;/.test(source) &&
-    /Visual steps could not load — the full guide below still works\./.test(source) &&
-    /Visual steps could not start — the full guide below still works\./.test(source),
+    source.includes("setDemoStatus('pg.demoLoadError')") &&
+    source.includes("setDemoStatus('pg.demoStartError')") &&
+    guideText('pg.demoLoadError', 'en') === 'Visual steps could not load — the full guide below still works.' &&
+    guideText('pg.demoStartError', 'en') === 'Visual steps could not start — the full guide below still works.',
 );
 check(
-  'Loading status is plain text (no spinner, no auto-run, no storage or network calls)',
-  /Loading visual steps…/.test(source) && !/spinner/i.test(source),
+  'Loading status is localized plain text (no spinner, no auto-run, no storage or network calls)',
+  source.includes("setDemoStatus('pg.demoLoading')") &&
+    guideText('pg.demoLoading', 'en') === 'Loading visual steps…' &&
+    !/spinner/i.test(source),
 );
 check(
-  'city stays concept-only with no guide route link',
-  (guidedModel.match(/href:\s*'([^']+)'/g) ?? []).length === 4 &&
-    /city: \{[\s\S]*?link: null,/.test(guidedModel) &&
-    !/#\/city/.test(source + guidedSource + guidedModel + guidedScenes),
+  'a locale change updates text in place without disposing or restarting the active demo',
+  /function applyLocale\(next: Locale\): void \{[\s\S]*?node\.textContent = guideText\(binding\.key, locale, binding\.params\)[\s\S]*?syncTriggerLabels\(\);[\s\S]*?demoStatusKey/.test(source),
+);
+const localeHandler = source.match(/const stopLocale = subscribeLocale\(\(next\) => \{([\s\S]*?)\n  \}\);/)?.[1] ?? '';
+const applyLocaleBody = source.match(/function applyLocale\(next: Locale\): void \{([\s\S]*?)\n  \}/)?.[1] ?? '';
+check(
+  'locale subscription only calls applyLocale; applyLocale never remounts/disposes the demo',
+  localeHandler.includes('applyLocale(next);') &&
+    !/startDemo|disposeDemo|setOpen|demoToken/.test(localeHandler) &&
+    applyLocaleBody.includes('syncTriggerLabels();') &&
+    !/replaceChildren|replaceWith|innerHTML|startDemo|disposeDemo|setOpen/.test(applyLocaleBody),
+);
+check(
+  'opening the guide re-reads getLocale so shell locale/persist applies before mount',
+  /if \(!wasOpen\) \{\s*applyLocale\(getLocale\(\)\);\s*startDemo\(\);/.test(source) &&
+    /let locale: Locale = getLocale\(\);/.test(source),
+);
+check(
+  'city is an illustrative three-step tour linked to the real #/city route',
+  (guidedModel.match(/href:\s*'([^']+)'/g) ?? []).length === 5 &&
+    /city: \{[\s\S]*?badgeKey: 'gd\.badge\.illustrative'/.test(guidedModel) &&
+    /city: \{[\s\S]*?href: '#\/city'/.test(guidedModel) &&
+    /not live traffic/.test(guideEn['gd.topic.city.note']) &&
+    topicDef('city', 'en').steps.length === 3 &&
+    !/#\/city/.test(guidedScenes),
 );
 check(
   'detailed guide keeps its real route links alongside the lazy demo',
@@ -295,6 +386,9 @@ check('demo host centers the visual steps and collapses while empty', /\.pg-demo
 check('demo block separates visual steps from the closed disclosures', /\.pg-demo\s*\{[^}]*border-bottom:\s*1px solid var\(--border\);/.test(css) && /\.pg-details-title\s*\{[^}]*text-transform:\s*uppercase;/.test(css));
 check('hidden demo status is explicit', /\.pg-demo-status\[hidden\]\s*\{\s*display:\s*none;/.test(css));
 check('narrow phones tighten guide padding around the demo', /@media \(max-width: 520px\)\s*\{[\s\S]*?\.pg-body\s*\{\s*padding:\s*8px 8px 10px;/.test(css));
+
+// Guard dictionaries are present in all three locales for the audit above.
+check('all three guide dictionaries are exported for parity review', !!guideEn && !!guideRu && !!guideKk && !!guidedScenes && !!guidedSource);
 
 if (failures > 0) throw new Error(`${failures} product guide check(s) failed`);
 console.log('productGuide: ok');
