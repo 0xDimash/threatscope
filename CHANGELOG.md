@@ -39,6 +39,17 @@ commits after merge, not retroactively assigned.
 
 ---
 
+## 0.15.1 — 2026-12-29
+
+**Compact Room dock and map readability**
+
+### Fixed
+
+- **Room layout on small screens.** Replay, Events and Timeline stay in their intended dock/sheet instead of floating over the scene after lazy styles load. Compact controls and keyboard focus remain usable after direct navigation and returning from another page.
+- **Network Map contrast and narrow layout.** Dark and light diagram lines, nodes and focus indicators have stronger non-text contrast. A one-column layout fits narrow 320px stages without horizontally clipping device nodes. Existing search, reveal, pan, zoom and selection continue to work.
+
+---
+
 ## 0.15.0 — 2026-12-29
 
 **Visual step-by-step guide**
