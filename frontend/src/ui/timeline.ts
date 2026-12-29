@@ -20,6 +20,7 @@ import { fetchEvents } from '../data/api';
 import { dstLabel, eventTypeLabel, indexAssets, sensorLabel, textOrDash, type AssetIndex } from './assetInfo';
 import { collectPages, formatClock } from './replayMath';
 import { ROWS, STAGE_LABEL, STAGE_SHORT, type Row } from '../viz/killChain';
+import { isBundledDemoEvents, type SyntheticTimelineSnapshot } from './syntheticTimelineFigure';
 import {
   MAX_TIMELINE_EVENTS, attacksIn, buildItems, capItems, forAsset, forAttack, layoutMarks, offsetAt, playedCount,
   severityOf, stepIndex, visibleRows, xOf, type AttackOption, type Mark, type TimelineItem,
@@ -59,6 +60,11 @@ export interface TimelineApi {
   /** Filter to one attack (a scenario name); null is "All attacks". A name that is not loaded is ignored. */
   setAttackFilter(attack: string | null): void;
   setInventory(assets: readonly Asset[] | null | undefined): void;
+  /**
+   * Safe snapshot of the bundled Synthetic Demo timeline and replay position, or null when the
+   * panel is absent, disposed, or showing Live/History (or anything not the exact bundled fixture).
+   */
+  getSyntheticTimelineFigure(): SyntheticTimelineSnapshot | null;
   dispose(): void;
 }
 
@@ -158,6 +164,7 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
   let played = 0;
   let loadToken = 0;
   let scrubbing = false;
+  let disposed = false;
   let width = 0;
   let marks: Mark[] = [];
   let markEls: SVGGElement[] = [];
@@ -595,7 +602,17 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
       paintHead();
       paintDetail();
     },
+    getSyntheticTimelineFigure(): SyntheticTimelineSnapshot | null {
+      if (disposed || !loaded || loaded.source !== 'demo' || !isBundledDemoEvents(loaded.events)) return null;
+      return {
+        source: 'demo',
+        positionMs: Number.isFinite(position) ? Math.min(duration, Math.max(0, position)) : 0,
+        durationMs: duration,
+        playing,
+      };
+    },
     dispose(): void {
+      disposed = true;
       loadToken += 1;
       observer?.disconnect();
       document.removeEventListener('keydown', onKey);

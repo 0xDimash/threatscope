@@ -9,6 +9,10 @@ import { fetchAssetRisk, fetchState, type AggregateState, type RiskState } from 
 import type { CityScene } from '../scene/types';
 import { paintDom } from './domPainter';
 import { readSetting } from './settings';
+import {
+  SYNTHETIC_TIMELINE_FILE_NAME, buildSyntheticTimelineSvg, syntheticReplayMetadata,
+  type SyntheticTimelineSnapshot,
+} from './syntheticTimelineFigure';
 
 /** Fixed print size: 16:9 at pixel ratio 1. */
 export const PRINT_SIZE = { width: 2400, height: 1350 } as const;
@@ -30,6 +34,11 @@ export interface FigureDeps {
   getReplay?(): unknown;
   /** The timeline panel's root `<svg>`, or null when there is no timeline. */
   getTimelineSvg?(): SVGSVGElement | null;
+  /**
+   * Snapshot of the bundled Synthetic Demo timeline, or null when not showing that exact Demo.
+   * Read again at click time so a stale Demo export cannot outlive a mode change or room exit.
+   */
+  getSyntheticTimelineFigure?(): SyntheticTimelineSnapshot | null;
 }
 
 export interface FigureTools {
@@ -39,6 +48,10 @@ export interface FigureTools {
   /** Each export resolves with the downloaded file name. */
   exportScene(options: { hud: boolean; size: SceneExportSize }): Promise<string>;
   exportTimelineSvg(): Promise<string>;
+  /** True only while the bundled Synthetic Demo timeline snapshot is available. */
+  hasSyntheticTimeline(): boolean;
+  /** Safe standalone SVG of the bundled Synthetic Demo only; fixed file name. */
+  exportSyntheticTimelineSvg(): Promise<string>;
   exportState(): Promise<string>;
 }
 
@@ -133,6 +146,7 @@ export function createFigureTools(deps: FigureDeps): FigureTools {
       applyFigureMode();
     },
     hasTimeline: () => (deps.getTimelineSvg?.() ?? null) !== null,
+    hasSyntheticTimeline: () => (deps.getSyntheticTimelineFigure?.() ?? null)?.source === 'demo',
 
     async exportScene({ hud, size }): Promise<string> {
       const scene = deps.getScene();
@@ -173,6 +187,16 @@ export function createFigureTools(deps: FigureDeps): FigureTools {
       return fileName;
     },
 
+    async exportSyntheticTimelineSvg(): Promise<string> {
+      const snapshot = deps.getSyntheticTimelineFigure?.() ?? null;
+      if (!snapshot || snapshot.source !== 'demo') {
+        throw new Error('Synthetic timeline export is only available while the bundled Demo is showing.');
+      }
+      const svg = buildSyntheticTimelineSvg(snapshot);
+      downloadBlob(new Blob([svg], { type: 'image/svg+xml' }), SYNTHETIC_TIMELINE_FILE_NAME);
+      return SYNTHETIC_TIMELINE_FILE_NAME;
+    },
+
     async exportState(): Promise<string> {
       const errors: string[] = [];
       let state: AggregateState | null = null;
@@ -192,6 +216,7 @@ export function createFigureTools(deps: FigureDeps): FigureTools {
         }
       }
 
+      const syntheticReplay = syntheticReplayMetadata(deps.getSyntheticTimelineFigure?.() ?? null);
       const payload = {
         schema: 'threatscope.figure-state/1',
         exported_at: new Date().toISOString(),
@@ -206,7 +231,7 @@ export function createFigureTools(deps: FigureDeps): FigureTools {
         camera: deps.getScene()?.getCameraPose?.() ?? null,
         api_state: state,
         selected_asset: assetId ? { asset_id: assetId, risk } : null,
-        replay: deps.getReplay?.() ?? null,
+        replay: deps.getReplay?.() ?? syntheticReplay,
         errors,
       };
       const fileName = figureFileName(spaceName(), 'state', 'json');
