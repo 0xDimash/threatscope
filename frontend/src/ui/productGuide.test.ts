@@ -37,6 +37,11 @@ check(
   'links to the recorded room replay route',
   source.includes("href: '?replay=demo#/space/room'") && source.includes("snippet: '?replay=demo#/space/room'"),
 );
+check(
+  'links to the relative paused replay deep link',
+  source.includes("href: '?replay=demo&at=32#/space/room'") &&
+    source.includes("snippet: '?replay=demo&at=32#/space/room'"),
+);
 check('links to the local logs route', source.includes("href: '#/logs'"));
 check('links to the AI workspace route', source.includes("href: '#/ai'"));
 check(
@@ -45,18 +50,25 @@ check(
     parseRoute('#/logs').name === 'logs' &&
     parseRoute('#/ai').name === 'ai' &&
     parseRoute('#/space/room').name === 'space' &&
-    parseReplayLink('?replay=demo').demo,
+    parseReplayLink('?replay=demo').demo &&
+    parseReplayLink('?replay=demo&at=32').demo &&
+    parseReplayLink('?replay=demo&at=32').at === 32,
 );
 
-// ---- workflow copy: synthetic office, explicit demo event, replay, logs, AI/MCP, recovery
+// ---- workflow copy: office models, explicit demo event, replay, logs, AI/MCP, figures, recovery
 const requiredCopy: ReadonlyArray<readonly [string, RegExp]> = [
   ['synthetic office selection', /synthetic office/i],
+  ['Aster Tower ten-floor default', /Aster Tower \(10 floors, default\)/],
+  ['Meridian House three-floor choice', /Meridian House \(3 floors\)/],
+  ['elevator-style floor bar', /elevator-style floor bar/i],
   ['floor, room and device selection', /floors?[^.]*rooms?[^.]*devices?/i],
   ['selected target readout', /Selected target/],
   ['explicit synthetic event choice', /Synthetic events[\s\S]*select one explicit event/i],
   ['illustrative path, not evidence', /illustrative, not actual evidence/i],
-  ['recorded room replay', /recorded Demo replay/i],
-  ['time windows', /5m, 15m, 1h or 24h/],
+  ['recorded Demo replay', /recorded Demo replay/i],
+  ['playback controls', /play\/pause, speed and scrub/i],
+  ['History-only time windows', /Time windows \(5m, 15m, 1h or 24h\) belong to History[\s\S]*not Demo/i],
+  ['relative paused deep link', /\?replay=demo&at=32#\/space\/room opens paused at 32 s/],
   ['severity filters', /severity filters/i],
   ['synthetic log sample', /Load synthetic sample \(demo\)/],
   ['normalized JSON format', /Normalized contract JSON/],
@@ -67,6 +79,10 @@ const requiredCopy: ReadonlyArray<readonly [string, RegExp]> = [
   ['log preview is not live risk', /not live risk or confirmed detections/i],
   ['logs use cached session inventory only', /inventory already loaded in this session/i],
   ['logs direct route makes no backend request', /opening Logs makes no backend request/i],
+  [
+    'redacted log summary caveat',
+    /Download redacted summary \(JSON\)[\s\S]*counts-only[\s\S]*threatscope-log-summary\.json[\s\S]*counts may still be sensitive/i,
+  ],
   ['AI/MCP read-only guidance', /read-only setup guidance/i],
   ['external client', /external client/i],
   ['write tools disabled', /write tools disabled/i],
@@ -75,9 +91,23 @@ const requiredCopy: ReadonlyArray<readonly [string, RegExp]> = [
     'external AI pricing and data policies are independent of backend analysis',
     /independent pricing and data policies regardless of optional backend analysis/i,
   ],
+  ['safe synthetic timeline vector', /Settings → Figures → Synthetic timeline SVG/],
+  ['fixed synthetic timeline filename', /threatscope-synthetic-timeline\.svg/],
+  ['synthetic vector is Demo-only', /only while the exact bundled Demo is loaded/i],
+  ['synthetic vector relative times only', /relative times only/i],
+  ['synthetic vector ignores filters', /filters not applied/i],
+  ['synthetic vector full fixture', /full 39-event fixture/i],
+  ['current-room exports not redacted', /current-room exports[\s\S]*not redacted/i],
+  ['State JSON confirmation and backend read', /State JSON asks for confirmation first[\s\S]*\/api\/state/i],
+  ['State JSON cancel makes no request', /Cancel makes no request/i],
+  ['only synthetic vector is standalone safe fixture', /Only Synthetic timeline SVG is standalone Demo fixture data/i],
   ['provenance explanation', /Provenance[\s\S]*synthetic fixtures/i],
   ['empty list recovery', /Empty lists[\s\S]*longer window or Demo/i],
-  ['offline recovery', /Offline[\s\S]*plays offline[\s\S]*retry/i],
+  [
+    'Room and Building 3D graphics recovery',
+    /3D recovery[\s\S]*Room and Building pause and wait to restore[\s\S]*Room pauses any replay and resumes the same scene[\s\S]*Building preserves the same floor, camera and selected evidence[\s\S]*Reload or Back to workspace/i,
+  ],
+  ['offline recovery', /Offline[\s\S]*still play offline[\s\S]*retry/i],
 ];
 for (const [name, pattern] of requiredCopy) {
   check(`copy covers ${name}`, pattern.test(source));
@@ -104,6 +134,8 @@ const forbidden: ReadonlyArray<readonly [string, RegExp]> = [
   ['marketing copy', /upgrade|subscribe|newsletter|limited offer/i],
   ['misleading cost caveat', /cost money only when optional backend analysis|only when optional backend analysis is enabled/i],
   ['fake progress UI', /progressbar|role="progress"|Step \d+ of/i],
+  ['stale Demo time-window instruction', /Use Demo, a time window/i],
+  ['future or unshipped building/search claims', /under development|coming soon|2D floor|2D map|network-map search/i],
 ];
 for (const [name, pattern] of forbidden) {
   check(`source avoids ${name}`, !pattern.test(source));

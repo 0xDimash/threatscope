@@ -74,11 +74,10 @@ These are checked facts, detailed on the linked pages:
 5. **The “desktop 1440” detail screenshot is 800×500 px.** It was captured in a 1440×900 window
    but saved at 800 px wide (PR #47 notes this). Use [figures.md](figures.md) for print-resolution
    output, not that PNG.
-6. **`main.ts` holds two live-feed subscriptions.** The room handler and the module-level
-   `window.__threatscopeLive` handler both call `spawnArc`, each on its own socket. Reading the
-   code, every event is drawn twice while a room is open; see
-   [severity-encoding.md](severity-encoding.md#edge-cases-checked-in-code). This was not observed
-   in a browser for this documentation.
+6. **`main.ts` opens a room feed and an app-wide status feed, but room arcs are drawn once.**
+   The app-wide `window.__threatscopeLive` handler skips `spawnArc` when the active space is a
+   room template; only the room handler draws arcs (see `docs/scene.md`). Do not restore the
+   duplicate room spawn.
 
 ## Adding to this directory
 
