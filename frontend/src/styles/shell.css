@@ -1,6 +1,8 @@
 /* Shell-owned pages (building, logs, AI, not found) and room workspace coherence overrides.
    Loaded after the feature styles and before mobile.css, which keeps the last word on phones. */
 
+@import './workspaceShell.css';
+
 /* ---------- shell page host ---------- */
 
 body {
