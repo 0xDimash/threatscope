@@ -39,6 +39,17 @@ commits after merge, not retroactively assigned.
 
 ---
 
+## 0.21.6 — 2026-12-30
+
+**Grounded Building visualization**
+
+### Changed
+
+- Grounded Aster Tower’s synthetic overview with a restrained site datum, true floor elevation ruler, warm graphite stage and legible material contrast.
+- Kept the existing 40-floor model, evidence path and 3D picking, floor jumps, camera framing, 2D fallback and reduced-motion behavior unchanged.
+
+---
+
 ## 0.21.5 — 2026-12-30
 
 **Calmer Building and tools workflows**

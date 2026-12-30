@@ -114,10 +114,10 @@ export class BuildingLabelFactory {
       ctx.lineTo(x, y + r);
       ctx.quadraticCurveTo(x, y, x + r, y);
       ctx.closePath();
-      ctx.fillStyle = 'rgba(8, 12, 17, 0.94)';
+      ctx.fillStyle = 'rgba(17, 16, 14, 0.94)';
       ctx.fill();
       ctx.lineWidth = 4;
-      ctx.strokeStyle = 'rgba(205, 220, 236, 0.55)';
+      ctx.strokeStyle = 'rgba(214, 203, 183, 0.55)';
       ctx.stroke();
       ctx.fillStyle = color;
       ctx.fillText(text, logicalWidth / 2, TEXTURE_HEIGHT / 2 + 3);
