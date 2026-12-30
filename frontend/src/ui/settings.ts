@@ -11,6 +11,14 @@ import { focusOpener, restoreFocus, trapFocus } from './dom';
 import { subscribeLocale, t, type MessageKey } from '../i18n';
 import { mountLanguageSwitcher } from './languageSwitcher';
 import { readWorkspaceAppearance, setWorkspaceAppearance, type WorkspaceAppearance } from './appearance';
+import {
+  DESIGN_NAMES,
+  DESIGN_VARIANTS,
+  designChoiceCopy,
+  getDesignVariant,
+  setDesignVariant,
+  type DesignVariant,
+} from './designChoice';
 
 export type SettingsKey = 'bloom' | 'labels' | 'easy';
 
@@ -364,6 +372,41 @@ export function openSettings(root: HTMLElement, callbacks: SettingsCallbacks, fi
   appearanceRow.append(appearanceText, appearanceOptions);
   rows.append(appearanceRow);
 
+  // Layout variant: switches html[data-design] in place without calling back into route/scene rebuilds.
+  const designRow = document.createElement('div');
+  designRow.className = 'modal-row modal-row-design';
+  const designText = document.createElement('span');
+  designText.className = 'modal-row-text';
+  const designTitle = document.createElement('strong');
+  designTitle.id = 'workspace-design-label';
+  const designDesc = document.createElement('span');
+  designText.append(designTitle, designDesc);
+  const designOptions = document.createElement('div');
+  designOptions.className = 'design-options';
+  designOptions.setAttribute('role', 'radiogroup');
+  designOptions.setAttribute('aria-labelledby', 'workspace-design-label');
+  const currentDesign = getDesignVariant();
+  const designInputs: Array<{ variant: DesignVariant; label: HTMLSpanElement }> = [];
+  for (const variant of DESIGN_VARIANTS) {
+    const optionLabel = document.createElement('label');
+    optionLabel.className = 'design-option';
+    const input = document.createElement('input');
+    input.type = 'radio';
+    input.name = 'workspace-design';
+    input.value = variant;
+    input.checked = variant === currentDesign;
+    input.addEventListener('change', () => {
+      if (input.checked) setDesignVariant(variant);
+    });
+    const optionText = document.createElement('span');
+    optionText.textContent = DESIGN_NAMES[variant];
+    optionLabel.append(input, optionText);
+    designOptions.append(optionLabel);
+    designInputs.push({ variant, label: optionText });
+  }
+  designRow.append(designText, designOptions);
+  rows.append(designRow);
+
   const languageRow = document.createElement('div');
   languageRow.className = 'modal-row modal-row-language';
   const languageText = document.createElement('span');
@@ -399,6 +442,10 @@ export function openSettings(root: HTMLElement, callbacks: SettingsCallbacks, fi
     appearanceTitle.textContent = t('settings.appearance');
     appearanceDesc.textContent = t('settings.appearanceDesc');
     for (const entry of appearanceInputs) entry.label.textContent = t(entry.option.labelKey);
+    const designCopy = designChoiceCopy();
+    designTitle.textContent = designCopy.settingsTitle;
+    designDesc.textContent = designCopy.settingsDesc;
+    for (const entry of designInputs) entry.label.textContent = DESIGN_NAMES[entry.variant];
     languageTitle.textContent = t('settings.language');
     languageDesc.textContent = t('settings.languageDesc');
     languageKeep.textContent = t('settings.languageKeepNote');

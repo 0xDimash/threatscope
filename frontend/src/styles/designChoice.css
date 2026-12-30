@@ -1,0 +1,255 @@
+/* First-session layout chooser and Settings layout control.
+   Flat brand-neutral surfaces; 44px targets and scroll on small viewports. */
+
+dialog.design-choice {
+  box-sizing: border-box;
+  width: min(1000px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 16px;
+  border: 1px solid var(--border-strong, var(--border));
+  border-radius: 10px;
+  background: var(--surface-1);
+  color: var(--text);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+dialog.design-choice::backdrop {
+  background: rgba(10, 10, 9, 0.76);
+}
+
+.dc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dc-head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+.dc-close,
+.dc-intro,
+.dc-desc,
+.dc-name {
+  color: var(--text-2);
+}
+
+.dc-close {
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+
+.dc-intro {
+  margin: 6px 0 14px;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.dc-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.dc-card {
+  position: relative;
+  display: block;
+  min-width: 0;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.dc-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.dc-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-sizing: border-box;
+  height: 100%;
+  min-height: 44px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  transition: border-color 0.12s ease;
+}
+
+.dc-input:checked + .dc-card-body {
+  border-color: var(--accent);
+}
+
+.dc-input:focus-visible + .dc-card-body {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.dc-preview {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface-3);
+}
+
+.dc-name {
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.dc-desc {
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+
+.dc-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.dc-actions button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 13px;
+}
+
+/* Settings layout radio group: four compact flat options beside appearance and language. */
+.modal-row-design {
+  flex-wrap: wrap;
+}
+
+.design-options {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+  margin-top: 8px;
+}
+
+.design-option {
+  position: relative;
+  min-width: 0;
+}
+
+.design-option input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.design-option span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-2);
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 0.12s ease;
+}
+
+.design-option input:checked + span {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.design-option input:focus-visible + span {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (max-width: 760px) {
+  dialog.design-choice {
+    width: calc(100vw - 16px);
+    padding: 12px;
+  }
+  .dc-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .design-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Landscape phones (e.g. 844x240): keep all four cards reachable with internal dialog scrolling. */
+@media (max-height: 500px) and (min-width: 600px) and (max-width: 950px) {
+  dialog.design-choice {
+    width: min(780px, calc(100vw - 16px));
+    max-height: calc(100dvh - 12px);
+    padding: 10px 12px;
+  }
+  .dc-head h2 {
+    font-size: 14px;
+  }
+  .dc-intro {
+    margin: 2px 0 6px;
+    font-size: 11.5px;
+  }
+  .dc-grid {
+    grid-template-columns: repeat(4, minmax(120px, 1fr));
+    gap: 8px;
+  }
+  .dc-card-body {
+    padding: 5px;
+    gap: 3px;
+  }
+  .dc-preview {
+    max-height: 48px;
+  }
+  .dc-name {
+    font-size: 12.5px;
+  }
+  .dc-desc {
+    font-size: 11px;
+    line-height: 1.25;
+  }
+  .dc-actions {
+    margin-top: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dc-card-body,
+  .design-option span {
+    transition: none;
+  }
+}
+/* Real layout previews should be large enough to compare composition, not just colours. */
+@media (min-width: 761px) and (min-height: 650px) {
+  dialog.design-choice { width: min(900px, calc(100vw - 32px)); padding: 20px; }
+  .dc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .dc-preview { height: auto; aspect-ratio: 8 / 5; max-height: 232px; }
+  .dc-head h2 { font-size: 22px; }
+  .dc-name { font-size: 15px; }
+}

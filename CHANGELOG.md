@@ -39,6 +39,17 @@ commits after merge, not retroactively assigned.
 
 ---
 
+## 0.22.0 — 2026-12-30
+
+**Four selectable interface layouts**
+
+### Added
+
+- Add four selectable app layouts: Atlas reference dashboard, Plain task-first, Field spatial-first and Desk analyst workbench. First-session chooser uses actual synthetic workspace previews; switch at any time from Settings without rebuilding the route or discarding selection/replay state.
+- Adapt shared Workspace, City, Building, Room, Logs and AI presentations without duplicating data or functionality. Preserve truthful demo provenance, separate appearance/language settings, responsive keyboard/touch controls, and compact short-landscape navigation.
+
+---
+
 ## 0.21.14 — 2026-12-30
 
 **Genuine workspace inventory detail**

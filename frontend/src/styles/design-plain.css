@@ -1,0 +1,567 @@
+/* design-plain: task-first minimalist variant.
+   Scoped entirely to html[data-design='plain']; no global leakage. */
+
+/* ---------- base: continuous document surface + top text navigation ---------- */
+html[data-design='plain'] #menu {
+  background: var(--bg);
+}
+
+html[data-design='plain'] .wk {
+  grid-template-columns: 1fr;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+}
+
+html[data-design='plain'] .wk-side {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  min-height: 0;
+  padding: 10px 20px;
+  border-right: 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-deep);
+  overflow: visible;
+}
+
+html[data-design='plain'] .wk-brand {
+  flex-direction: row;
+  gap: 10px;
+  padding: 0;
+}
+
+html[data-design='plain'] .wk-brandtext {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+html[data-design='plain'] .wk-logo {
+  color: var(--accent);
+}
+
+html[data-design='plain'] .wk-nav {
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  flex: 1 1 auto;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+html[data-design='plain'] .wk-nav-item {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+html[data-design='plain'] .wk-nav-item::before {
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 2px;
+  height: auto;
+  border-radius: 1px;
+  background: transparent;
+}
+
+html[data-design='plain'] .wk-nav-item.is-active {
+  background: rgba(243, 241, 233, 0.06);
+  color: var(--text);
+  font-weight: 600;
+}
+
+html[data-design='plain'] .wk-nav-item.is-active::before {
+  background: var(--accent);
+}
+
+html[data-design='plain'] .wk-nav-label,
+html[data-design='plain'] .wsh-nav-label {
+  display: inline-flex;
+  align-items: center;
+}
+
+html[data-design='plain'] .wk-nav-tag {
+  display: inline;
+}
+
+html[data-design='plain'] .wk-side-foot {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  margin-top: 0;
+  padding: 0;
+  border-top: 0;
+}
+
+html[data-design='plain'] .wk-settings {
+  min-height: 36px;
+  padding: 0 8px;
+  margin-right: 0;
+}
+
+html[data-design='plain'] .wk-settings > span {
+  display: inline;
+}
+
+html[data-design='plain'] .wk-main {
+  height: auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 24px 32px 48px;
+  max-width: none;
+  background: var(--bg);
+  color: var(--text);
+}
+
+html[data-design='plain'] .wk-main > * {
+  max-width: 1040px;
+  margin-left: 0;
+  margin-right: auto;
+}
+
+/* continuous document: no inset sheet on desktop is handled in media query below */
+
+/* ---------- overview: prioritize room list, compact stats strip ---------- */
+html[data-design='plain'] .wk-main {
+  display: flex;
+  flex-direction: column;
+}
+
+html[data-design='plain'] .wsh-head { order: 0; }
+html[data-design='plain'] .pg-panel-host { order: 1; }
+html[data-design='plain'] .wsh-lower { order: 2; }
+html[data-design='plain'] .wsh-dash { order: 3; }
+html[data-design='plain'] .wsh-prov { order: 4; }
+
+html[data-design='plain'] .wsh-dash {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+html[data-design='plain'] .wsh-stats {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 0;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+html[data-design='plain'] .wsh-stat {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  min-width: 0;
+}
+
+html[data-design='plain'] .wsh-stat-value {
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1;
+}
+
+html[data-design='plain'] .wsh-stat-label {
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+html[data-design='plain'] .wsh-stat-foot {
+  display: none;
+}
+
+html[data-design='plain'] .wsh-blue {
+  min-height: 120px;
+  padding: 12px 14px;
+}
+
+html[data-design='plain'] .wsh-blue-stage {
+  min-height: 60px;
+}
+
+/* guide callout: concise */
+html[data-design='plain'] .wsh-callout {
+  padding: 12px 14px;
+  gap: 6px;
+}
+
+html[data-design='plain'] .wsh-callout-title {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+html[data-design='plain'] .wsh-callout-text {
+  font-size: 12.5px;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+html[data-design='plain'] .wsh-callout-action {
+  margin-top: 4px;
+}
+
+/* ---------- desktop: top nav, continuous surface ---------- */
+@media (min-width: 900px) and (not ((max-height: 500px) and (max-width: 950px))) {
+  html[data-design='plain'] #menu {
+    padding: 0;
+    background: var(--bg);
+  }
+
+  html[data-design='plain'] #menu .wsh.wsh {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+    height: 100%;
+    min-height: 0;
+    background: transparent;
+  }
+
+  html[data-design='plain'] #menu .wsh .wsh-side {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    width: auto;
+    padding: 10px 24px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-deep);
+    overflow: visible;
+  }
+
+  html[data-design='plain'] #menu .wsh .wsh-brand {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 10px;
+    width: auto;
+    height: auto;
+    min-height: 0;
+    padding: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  html[data-design='plain'] #menu .wsh .wsh-brandtext {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  html[data-design='plain'] #menu .wsh .wsh-logo {
+    width: 24px;
+    height: 24px;
+    color: var(--accent);
+  }
+
+  html[data-design='plain'] #menu .wsh .wsh-nav {
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+    width: auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  html[data-design='plain'] #menu .wsh .wsh-nav .wk-nav-item {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 6px;
+    width: auto;
+    min-height: 36px;
+    height: auto;
+    padding: 0 10px;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-2);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.2;
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  html[data-design='plain'] #menu .wsh .wsh-nav .wk-nav-item::before {
+    display: block;
+    position: absolute;
+    left: 0;
+    top: 8px;
+    bottom: 8px;
+    width: 2px;
+    height: auto;
+    border-radius: 1px;
+    background: transparent;
+  }
+
+  html[data-design='plain'] #menu .wsh .wsh-nav .wk-nav-item.is-active {
+    background: rgba(243, 241, 233, 0.06);
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  html[data-design='plain'] #menu .wsh .wsh-nav .wk-nav-item.is-active::before {
+    background: var(--accent);
+  }
+
+  html[data-design='plain'] #menu .wsh .wsh-nav .wk-nav-item .icon {
+    width: 16px;
+    height: 16px;
+    color: var(--text-3);
+  }
+
+  html[data-design='plain'] #menu .wsh .wsh-nav .wk-nav-item.is-active .icon {
+    color: var(--accent);
+  }
+
+  html[data-design='plain'] #menu .wsh .wsh-nav-label,
+  html[data-design='plain'] #menu .wsh .wsh-nav-label-full,
+  html[data-design='plain'] #menu .wsh .wsh-nav-label-short {
+    display: inline;
+  }
+
+  html[data-design='plain'] #menu .wsh .wsh-nav-label-short {
+    display: none;
+  }
+
+  html[data-design='plain'] #menu .wsh .wsh-side-foot {
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+    width: auto;
+    padding: 0;
+    border-top: 0;
+  }
+
+  html[data-design='plain'] #menu .wsh .wsh-side-foot .menu-status.hud-conn {
+    align-self: center;
+    max-width: none;
+    padding: 4px 8px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-2);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: none;
+    white-space: nowrap;
+  }
+
+  html[data-design='plain'] #menu .wsh .wsh-foot-row {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    width: auto;
+  }
+
+  html[data-design='plain'] #menu .wsh .wsh-settings {
+    flex-direction: row;
+    justify-content: center;
+    gap: 6px;
+    width: auto;
+    height: 36px;
+    min-height: 36px;
+    margin: 0;
+    padding: 0 8px;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-2);
+    font-size: 12.5px;
+    font-weight: 500;
+  }
+
+  html[data-design='plain'] #menu .wsh .wsh-settings > span {
+    display: inline;
+  }
+
+  /* continuous surface: remove inset sheet */
+  html[data-design='plain'] #menu .wsh .wsh-main {
+    height: auto;
+    min-height: 0;
+    margin: 0;
+    padding: 24px clamp(24px, 3vw, 40px) 32px;
+    border-radius: 0;
+    background: var(--bg);
+    color: var(--text);
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  /* keep light/dark tokens from appearance by not overriding them here */
+
+  /* overview: compact stats already; keep featured tile visible but not dominant */
+  html[data-design='plain'] #menu .wsh .wsh-lower {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+  }
+
+  html[data-design='plain'] #menu .wsh .wsh-rooms {
+    min-width: 0;
+  }
+
+  html[data-design='plain'] #menu .wsh .wsh-table {
+    width: 100%;
+    font-size: 13px;
+  }
+}
+
+/* ---------- compact / phone: single-column task rhythm ---------- */
+@media (max-width: 899px), (max-height: 500px) and (max-width: 950px) {
+  html[data-design='plain'] .wk {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 100%;
+  }
+
+  html[data-design='plain'] .wk-side {
+    display: contents;
+  }
+
+  html[data-design='plain'] .wk-main {
+    height: auto;
+    overflow: visible;
+    padding: 18px 16px 28px;
+  }
+
+  html[data-design='plain'] .wk-side-foot {
+    display: flex;
+  }
+
+  html[data-design='plain'] .wk-nav {
+    gap: 2px;
+    padding: 0 8px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-deep);
+  }
+
+  html[data-design='plain'] .wk-nav-item {
+    min-height: 44px;
+    padding: 0 8px;
+    font-size: 12.5px;
+  }
+
+  html[data-design='plain'] .wk-main {
+    padding: 16px 14px 28px;
+  }
+
+  html[data-design='plain'] .wsh-dash {
+    gap: 10px;
+  }
+
+  html[data-design='plain'] .wsh-stats {
+    gap: 6px 16px;
+    padding: 6px 0;
+  }
+
+  html[data-design='plain'] .wsh-blue {
+    min-height: 100px;
+  }
+
+  html[data-design='plain'] .wsh-callout-text {
+    -webkit-line-clamp: 2;
+  }
+
+  html[data-design='plain'] .wsh-lower {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+}
+
+/* ---------- very short viewports: compact nav, early scene ---------- */
+@media (max-height: 300px) {
+  html[data-design='plain'] .wk-side {
+    padding: 6px 10px;
+    gap: 8px;
+  }
+
+  html[data-design='plain'] .wk-nav-item {
+    min-height: 36px;
+    padding: 0 6px;
+    font-size: 12px;
+  }
+
+  html[data-design='plain'] .wk-brandtext {
+    display: none;
+  }
+
+  html[data-design='plain'] .wk-side-foot {
+    gap: 6px;
+  }
+
+  html[data-design='plain'] .wk-settings > span {
+    display: none;
+  }
+
+  html[data-design='plain'] .wk-main {
+    padding: 10px 12px 16px;
+  }
+}
+
+/* ---------- logs / ai / building: readable single column ---------- */
+html[data-design='plain'] #page {
+  padding-top: var(--topbar-h);
+}
+
+html[data-design='plain'] body .ts-import,
+html[data-design='plain'] body .ai-ws {
+  max-width: 1040px;
+  margin: 0 auto;
+}
+
+html[data-design='plain'] body .bld {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* keep building side panel as compact contextual inspector, not overlay */
+@media (min-width: 900px) and (not ((max-height: 500px) and (max-width: 950px))) {
+  html[data-design='plain'] body .bld {
+    grid-template-columns: 280px minmax(0, 1fr);
+  }
+}
+
+/* ---------- reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  html[data-design='plain'] #menu *,
+  html[data-design='plain'] .modal-backdrop,
+  html[data-design='plain'] .modal-backdrop *,
+  html[data-design='plain'] #topbar,
+  html[data-design='plain'] #topbar * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* Preserve each heading adjacent to its content in the vertical layout. */
+@media (max-width: 599px) {
+  html[data-design='plain'] #menu .wsh .wsh-room-heading { order: 0; }
+  html[data-design='plain'] #menu .wsh .wsh-blue,
+  html[data-design='plain'] #menu .wsh .wsh-loading-card,
+  html[data-design='plain'] #menu .wsh .wsh-empty-panel { order: 1; }
+  html[data-design='plain'] #menu .wsh .wsh-stats-heading { order: 2; }
+  html[data-design='plain'] #menu .wsh .wsh-stats { order: 3; }
+}
