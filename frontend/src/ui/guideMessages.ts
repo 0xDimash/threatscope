@@ -21,7 +21,7 @@ export const guideEn = {
   'pg.eyebrow': 'Optional help · first run',
   'pg.title': 'Guided investigation',
   'pg.lead':
-    'Illustrative steps first; expand Full guide for details, caveats and links. Nothing runs until you click — nothing is saved, sent or AI-generated.',
+    'Starts only when you choose. Nothing is saved, sent or AI-generated.',
   'pg.detailsTitle': 'Full guide — expand for details and links',
   'pg.demoLoading': 'Loading visual steps…',
   'pg.demoStartError': 'Visual steps could not start — the full guide below still works.',
@@ -242,7 +242,7 @@ export const guideRu: Record<GuideMessageKey, string> = {
   'pg.eyebrow': 'Дополнительная справка · первый запуск',
   'pg.title': 'Пошаговое расследование',
   'pg.lead':
-    'Сначала — иллюстративные шаги; раскройте «Полное руководство», чтобы увидеть подробности, оговорки и ссылки. Ничего не запускается без вашего клика — ничего не сохраняется, не отправляется и не генерируется ИИ.',
+    'Запуск только по вашему выбору. Ничего не сохраняется, не отправляется и не генерируется ИИ.',
   'pg.detailsTitle': 'Полное руководство — раскройте для подробностей и ссылок',
   'pg.demoLoading': 'Загрузка визуальных шагов…',
   'pg.demoStartError':
@@ -467,7 +467,7 @@ export const guideKk: Record<GuideMessageKey, string> = {
   'pg.eyebrow': 'Қосымша көмек · алғашқы іске қосу',
   'pg.title': 'Қадамдық тергеу',
   'pg.lead':
-    'Алдымен — иллюстративті қадамдар; толық нұсқаулықты ашып, мәліметтер, ескертулер мен сілтемелерді көріңіз. Сіз баспайынша ештеңе іске қосылмайды — ештеңе сақталмайды, жіберілмейді және AI арқылы жасалмайды.',
+    'Сіз таңдағанда ғана іске қосылады. Ештеңе сақталмайды, жіберілмейді және AI арқылы жасалмайды.',
   'pg.detailsTitle': 'Толық нұсқаулық — мәліметтер мен сілтемелер үшін ашыңыз',
   'pg.demoLoading': 'Визуалды қадамдар жүктелуде…',
   'pg.demoStartError':

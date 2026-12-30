@@ -222,7 +222,12 @@ export function mountProductGuide(panelHost: HTMLElement, options: ProductGuideO
       applyLocale(getLocale());
       startDemo();
     }
-    if (focusPanel) panel.focus();
+    if (focusPanel) {
+      panel.focus();
+      if (window.innerWidth <= 600 || window.innerHeight <= 500) {
+        panel.scrollIntoView({ block: 'start', behavior: 'auto' });
+      }
+    }
   }
 
   function closePanel(): void {
