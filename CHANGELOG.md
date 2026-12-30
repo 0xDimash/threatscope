@@ -39,6 +39,17 @@ commits after merge, not retroactively assigned.
 
 ---
 
+## 0.22.6 — 2026-12-30
+
+**Clear room editing and localized device search**
+
+### Fixed
+
+- Give immediate, accessible feedback for invalid room names in the existing editor. Keep the field’s accessible name stable, preserve keyboard submit and local editing, and use the same validation limits.
+- Translate device kind labels in the Room directory and allow search by localized or English kind names, preserving human names, keyboard selection and identifier redaction.
+
+---
+
 ## 0.22.5 — 2026-12-30
 
 **Reachable Settings and consistent product tools**
