@@ -94,12 +94,19 @@ function navLink(key: NavKey, active: boolean, jobs: LocaleJob[]): HTMLAnchorEle
   link.dataset.focusKey = `nav-${key}`;
   link.href = item.href;
   if (active) link.setAttribute('aria-current', 'page');
-  link.title = t(NAV_DESCS[key]);
-  link.innerHTML = `${icon(item.key, 17)}<span class="wk-nav-label wsh-nav-label"></span>`;
-  const label = link.querySelector<HTMLElement>('.wsh-nav-label')!;
-  label.textContent = t(NAV_LABELS[key]);
-  trackLocale(jobs, link, 'title', () => t(NAV_DESCS[key]));
-  trackLocale(jobs, label, null, () => t(NAV_LABELS[key]));
+  const fullLabel = (): string => t(NAV_LABELS[key]);
+  const shortLabel = (): string => (key === 'workspace' ? t('nav.workspaceShort') : t(NAV_LABELS[key]));
+  link.setAttribute('aria-label', fullLabel());
+  link.title = fullLabel();
+  link.innerHTML = `${icon(item.key, 17)}<span class="wk-nav-label wsh-nav-label"><span class="wsh-nav-label-full"></span><span class="wsh-nav-label-short" aria-hidden="true"></span></span>`;
+  const full = link.querySelector<HTMLElement>('.wsh-nav-label-full')!;
+  const short = link.querySelector<HTMLElement>('.wsh-nav-label-short')!;
+  full.textContent = fullLabel();
+  short.textContent = shortLabel();
+  trackLocale(jobs, link, 'aria-label', fullLabel);
+  trackLocale(jobs, link, 'title', fullLabel);
+  trackLocale(jobs, full, null, fullLabel);
+  trackLocale(jobs, short, null, shortLabel);
   return link;
 }
 

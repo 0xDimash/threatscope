@@ -39,6 +39,18 @@ commits after merge, not retroactively assigned.
 
 ---
 
+## 0.21.8 — 2026-12-30
+
+**Clear navigation and readable tool controls**
+
+### Changed
+
+- Compact Workspace navigation fits all five destinations at 320 px in EN/RU/KK, including full accessible labels; desktop shell removes redundant provenance and page-kind labels while retaining truthful warnings.
+- Short-landscape Building keeps model and floor selections readable, with useful scene space and 44 px controls.
+- AI setup commands wrap to fit narrow screens while copying the original command exactly. Tool privacy/status treatments are simpler and Logs keyboard focus remains visible.
+
+---
+
 ## 0.21.7 — 2026-12-30
 
 **Room timeline and map stay in view**

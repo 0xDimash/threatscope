@@ -148,14 +148,33 @@ body .ai-ws .ai-ws-statusline {
 }
 
 .ai-ws-privacyline {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
   margin: 2px 0 0;
   max-width: 78ch;
-  padding: 5px 9px;
-  border-left: 2px solid var(--ai-synthetic);
+  padding: 6px 9px;
+  border: 1px solid var(--ai-border);
+  border-radius: 4px;
   background: var(--ai-surface);
   color: var(--ai-text);
   font-size: 12px;
   line-height: 1.45;
+}
+
+.ai-ws-privacy-icon {
+  flex: none;
+  display: inline-flex;
+  margin-top: 1px;
+  color: var(--ai-synthetic);
+}
+
+.ai-ws-privacy-icon .icon {
+  display: block;
+}
+
+.ai-ws-privacy-text {
+  min-width: 0;
 }
 
 body .ai-ws .ai-ws-privacyline {
@@ -511,9 +530,9 @@ body .ai-ws .ai-ws-tab[aria-selected='true'] {
 
 .ai-ws-copy-btn {
   flex: none;
-  min-width: 56px;
-  min-height: 30px;
-  padding: 0 10px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
   border: 1px solid var(--ai-border-strong);
   border-radius: 4px;
   background: var(--ai-surface-2);
@@ -549,8 +568,10 @@ body .ai-ws .ai-ws-copy-btn:hover {
   font-family: var(--ai-mono);
   font-size: 11.5px;
   line-height: 1.5;
-  white-space: pre;
-  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow-x: hidden;
+  overflow-y: hidden;
   resize: none;
   tab-size: 2;
 }
@@ -1061,10 +1082,6 @@ body .ai-ws .ai-ws-copy-btn:hover {
 
   .ai-ws-copy-bar {
     flex-wrap: wrap;
-  }
-
-  .ai-ws-copy-btn {
-    min-width: 64px;
   }
 
   .ai-ws-code {

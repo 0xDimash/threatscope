@@ -90,8 +90,8 @@
   align-items: center;
   justify-content: flex-start;
   gap: 10px;
-  min-height: 38px;
-  padding: 0 10px 0 12px;
+  min-height: 44px;
+  padding: 0 3px 0 5px;
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -115,6 +115,10 @@
   height: auto;
   border-radius: 1px;
   background: transparent;
+}
+
+#menu .wsh-nav .wsh-nav-label-short {
+  display: none;
 }
 
 #menu .wsh-nav .wk-nav-item .icon {
@@ -991,19 +995,21 @@
     order: 2;
     flex-direction: row;
     flex-wrap: nowrap;
-    gap: 0;
-    padding: 0 8px 2px;
+    justify-content: space-between;
+    gap: 2px;
+    padding: 0 6px 2px;
     border: 0;
     border-bottom: 1px solid var(--border);
     background: var(--bg-deep);
-    overflow-x: auto;
-    overflow-y: hidden;
-    scrollbar-width: none;
-    scroll-padding-inline: 8px;
+    overflow: visible;
   }
 
-  #menu .wsh-nav::-webkit-scrollbar {
+  #menu .wsh-nav .wsh-nav-label-full {
     display: none;
+  }
+
+  #menu .wsh-nav .wsh-nav-label-short {
+    display: inline;
   }
 
   #menu .wsh-nav .wk-nav-item {
@@ -1282,6 +1288,7 @@
   }
 
   #menu .wsh-nav .wk-nav-item {
+    flex: 0 1 auto;
     gap: 3px;
     padding: 5px 3px;
     font-size: 11px;

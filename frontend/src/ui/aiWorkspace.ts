@@ -14,6 +14,7 @@ import '../styles/aiWorkspace.css';
 import { formatNumber, getLocale, subscribeLocale, t, type MessageKey } from '../i18n';
 import type { Severity } from '../types/contract';
 import { aiT } from './aiUiMessages';
+import { icon } from './icons';
 import {
   BACKEND_COMMAND,
   DEFAULT_READ_TOOLS,
@@ -158,12 +159,18 @@ function createCopyBlock(
   const initialText = text();
   code.value = initialText;
   code.rows = Math.min(14, Math.max(1, initialText.split('\n').length));
-  code.wrap = 'off';
+  code.wrap = 'soft';
   code.spellcheck = false;
   liveAttr(code, 'aria-label', () => aiT('copy.codeAria', { label: copyLabel() }), updaters);
   code.setAttribute('autocapitalize', 'off');
   code.setAttribute('autocomplete', 'off');
   code.setAttribute('autocorrect', 'off');
+
+  const fitCode = (): void => {
+    if (code.clientWidth <= 0) return;
+    code.style.height = 'auto';
+    code.style.height = `${code.scrollHeight}px`;
+  };
 
   updaters.push(() => {
     const next = text();
@@ -173,6 +180,7 @@ function createCopyBlock(
     const selectionEnd = active && typeof code.selectionEnd === 'number' ? code.selectionEnd : null;
     code.value = next;
     code.rows = Math.min(14, Math.max(1, next.split('\n').length));
+    fitCode();
     if (
       active &&
       selectionStart !== null &&
@@ -186,6 +194,20 @@ function createCopyBlock(
       }
     }
   });
+
+  // Width changes (mount, media queries, locale repaint) refit the block without looping:
+  // setting the textarea height changes the block height, so ignore same-width callbacks.
+  let observedWidth = -1;
+  if (typeof ResizeObserver !== 'undefined') {
+    const observer = new ResizeObserver(() => {
+      const width = code.clientWidth;
+      if (width <= 0 || width === observedWidth) return;
+      observedWidth = width;
+      fitCode();
+    });
+    observer.observe(block);
+    signal.addEventListener('abort', () => observer.disconnect(), { once: true });
+  }
 
   const status = el('p', 'ai-ws-copy-status');
   status.setAttribute('role', 'status');
@@ -262,7 +284,12 @@ export function mountAiWorkspace(host: HTMLElement): () => void {
   status.append(statusDot, statusText);
   headTop.append(heading, status);
 
-  const privacy = liveEl('p', 'ai-ws-privacyline', () => aiT('header.privacy'), updaters);
+  const privacy = el('p', 'ai-ws-privacyline');
+  const privacyIcon = el('span', 'ai-ws-privacy-icon');
+  privacyIcon.setAttribute('aria-hidden', 'true');
+  privacyIcon.append(document.createRange().createContextualFragment(icon('info', 14)));
+  const privacyText = liveEl('span', 'ai-ws-privacy-text', () => aiT('header.privacy'), updaters);
+  privacy.append(privacyIcon, privacyText);
 
   const safetyDetails = el('details', 'ai-ws-safety');
   const safetySummary = el('summary');

@@ -370,6 +370,17 @@
   }
 }
 
+/* Short landscape: stacked filters keep full selected labels readable in every locale. */
+@media (max-height: 500px) and (max-width: 950px) and (orientation: landscape) {
+  .bd-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bd-input::placeholder {
+    font-size: 14px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bd-result {
     transition: none;

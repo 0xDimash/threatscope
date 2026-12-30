@@ -46,8 +46,8 @@
 #page .bld .bld-callout {
   gap: 6px;
   margin-top: 3px;
-  padding: 0 0 0 8px;
-  border-left: 2px solid var(--synthetic, #e9b45c);
+  padding: 0;
+  border-left: 0;
   font-size: 11px;
   line-height: 1.4;
   color: var(--text-2, #c9c5ba);
@@ -332,7 +332,6 @@
   margin: 0 auto 12px;
   padding: 8px 12px;
   border: 0;
-  border-left: 2px solid var(--synthetic, #e9b45c);
   border-radius: 0;
   background: var(--surface-1, #1c1c1a);
   color: var(--text, #f3f1e9);
@@ -426,7 +425,7 @@
 
 @media (max-height: 500px) and (max-width: 950px) {
   #page .bld .bld-side {
-    width: 236px;
+    width: clamp(236px, 42vw, 280px);
     padding: 10px 10px 16px;
     gap: 10px;
     border-right: 1px solid var(--border, #34332f);
