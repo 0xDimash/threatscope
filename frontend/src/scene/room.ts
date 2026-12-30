@@ -9,6 +9,7 @@ import {
   Color,
   DirectionalLight,
   EdgesGeometry,
+  HemisphereLight,
   Group,
   Line,
   LineBasicMaterial,
@@ -16,6 +17,7 @@ import {
   LinearFilter,
   Mesh,
   MeshBasicMaterial,
+  MeshStandardMaterial,
   NoToneMapping,
   PerspectiveCamera,
   Raycaster,
@@ -44,18 +46,21 @@ export { clearRoomArcs } from '../viz/roomArcs';
 interface Device {
   id: string;
   name: string;
+  kind: ComponentKind;
   pos: { x: number; y: number; z: number };
   size: { x: number; y: number; z: number };
 }
 
 function devicesFromLayout(components: RoomComponent[]): Device[] {
   return components.map((component) => {
-    const kind = COMPONENT_KINDS[component.kind] ?? COMPONENT_KINDS.pc;
+    const kindKey: ComponentKind = typeof component.kind === 'string' && Object.prototype.hasOwnProperty.call(COMPONENT_KINDS, component.kind) ? component.kind : 'pc';
+    const kind = COMPONENT_KINDS[kindKey];
     // The seeded room keeps rack/switch and the PCs stacked; follow the built-in height by id.
     const base = DEVICES.find((device) => device.id === component.id);
     return {
       id: component.id,
       name: base?.name ?? kind.label,
+      kind: kindKey,
       pos: { x: component.x, y: base?.pos.y ?? kind.y, z: component.z },
       size: { ...kind.size },
     };
@@ -63,31 +68,41 @@ function devicesFromLayout(components: RoomComponent[]): Device[] {
 }
 
 const DEVICES: Device[] = [
-  { id: 'room-rack', name: 'Server Rack', pos: { x: -4, y: 0, z: -3 }, size: { x: 1.6, y: 3.2, z: 1.2 } },
-  { id: 'room-switch', name: 'Switch', pos: { x: -4, y: 3.4, z: -3 }, size: { x: 1.6, y: 0.4, z: 1.2 } },
-  { id: 'room-pc1', name: 'PC-1', pos: { x: 2, y: 0, z: 2 }, size: { x: 1.0, y: 0.6, z: 0.8 } },
-  { id: 'room-pc2', name: 'PC-2', pos: { x: 2, y: 0.7, z: 2 }, size: { x: 1.0, y: 0.6, z: 0.8 } },
-  { id: 'room-monitor', name: 'Monitor', pos: { x: 2, y: 1.4, z: 1.6 }, size: { x: 1.6, y: 1.0, z: 0.15 } },
-  { id: 'room-nas', name: 'NAS', pos: { x: 5, y: 0, z: -2 }, size: { x: 1.2, y: 0.8, z: 1.0 } },
-  { id: 'room-cam', name: 'Camera', pos: { x: 0, y: 3.6, z: -4.5 }, size: { x: 0.5, y: 0.5, z: 0.5 } },
-  { id: 'room-iot', name: 'IoT Hub', pos: { x: -1, y: 0.3, z: 1 }, size: { x: 0.7, y: 0.4, z: 0.7 } },
+  { id: 'room-rack', name: 'Server Rack', kind: 'rack', pos: { x: -4, y: 0, z: -3 }, size: { x: 1.6, y: 3.2, z: 1.2 } },
+  { id: 'room-switch', name: 'Switch', kind: 'switch', pos: { x: -4, y: 3.4, z: -3 }, size: { x: 1.6, y: 0.4, z: 1.2 } },
+  { id: 'room-pc1', name: 'PC-1', kind: 'pc', pos: { x: 2, y: 0, z: 2 }, size: { x: 1.0, y: 0.6, z: 0.8 } },
+  { id: 'room-pc2', name: 'PC-2', kind: 'pc', pos: { x: 2, y: 0.7, z: 2 }, size: { x: 1.0, y: 0.6, z: 0.8 } },
+  { id: 'room-monitor', name: 'Monitor', kind: 'monitor', pos: { x: 2, y: 1.4, z: 1.6 }, size: { x: 1.6, y: 1.0, z: 0.15 } },
+  { id: 'room-nas', name: 'NAS', kind: 'nas', pos: { x: 5, y: 0, z: -2 }, size: { x: 1.2, y: 0.8, z: 1.0 } },
+  { id: 'room-cam', name: 'Camera', kind: 'cam', pos: { x: 0, y: 3.6, z: -4.5 }, size: { x: 0.5, y: 0.5, z: 0.5 } },
+  { id: 'room-iot', name: 'IoT Hub', kind: 'iot', pos: { x: -1, y: 0.3, z: 1 }, size: { x: 0.7, y: 0.4, z: 0.7 } },
 ];
-
-const DEFAULT_KINDS: Record<string, ComponentKind> = {
-  'room-rack': 'rack', 'room-switch': 'switch', 'room-pc1': 'pc', 'room-pc2': 'pc',
-  'room-monitor': 'monitor', 'room-nas': 'nas', 'room-cam': 'cam', 'room-iot': 'iot',
-};
 
 /** The built-in scene layout used only when a space has no components array at all. */
 export const DEFAULT_ROOM_COMPONENTS: readonly RoomComponent[] = DEVICES.map((device) => ({
   id: device.id,
-  kind: DEFAULT_KINDS[device.id] ?? 'pc',
+  kind: device.kind,
   x: device.pos.x,
   z: device.pos.z,
   asset_id: null,
 }));
 
 const ROOM = { w: 12, d: 10, h: 5 };
+
+// Warm graphite stage, matching the Building overview: 0x2e2b27 passes through ACES to ~#1c1915.
+const BG_DARK = 0x2e2b27;
+const BG_LIGHT = 0xffffff;
+
+// Live device materials vary by kind so the existing boxes read apart without changing geometry.
+const DEVICE_STYLES: Record<ComponentKind, { color: number; roughness: number; metalness: number }> = {
+  rack: { color: 0x746e65, roughness: 0.58, metalness: 0.3 },
+  switch: { color: 0xa39c8f, roughness: 0.46, metalness: 0.35 },
+  pc: { color: 0x8f897d, roughness: 0.8, metalness: 0.06 },
+  monitor: { color: 0x8aa0a8, roughness: 0.34, metalness: 0.24 },
+  nas: { color: 0xb5ad9f, roughness: 0.68, metalness: 0.08 },
+  cam: { color: 0xc4bcae, roughness: 0.52, metalness: 0.16 },
+  iot: { color: 0x93998d, roughness: 0.66, metalness: 0.12 },
+};
 
 function createWorldMap(): { canvas: HTMLCanvasElement; texture: CanvasTexture; update: (elapsed: number, delta: number, reducedMotion: boolean) => void } {
   const W = 96;
@@ -150,11 +165,11 @@ function createWorldMap(): { canvas: HTMLCanvasElement; texture: CanvasTexture; 
   texture.magFilter = LinearFilter;
 
   function draw(step: number): void {
-    ctx!.fillStyle = '#000000';
+    ctx!.fillStyle = '#2e2b27';
     ctx!.fillRect(0, 0, W, H);
 
     // dim land pixels
-    ctx!.fillStyle = 'rgba(255,255,255,0.18)';
+    ctx!.fillStyle = 'rgba(243,241,233,0.2)';
     for (let r = 0; r < ROWS; r += 1) {
       for (let c = 0; c < COLS; c += 1) {
         if (landGrid[r * COLS + c]) {
@@ -179,7 +194,7 @@ function createWorldMap(): { canvas: HTMLCanvasElement; texture: CanvasTexture; 
       const a = cities[p.a];
       const b = cities[p.b];
       // faint path
-      ctx!.fillStyle = 'rgba(255,255,255,0.06)';
+      ctx!.fillStyle = 'rgba(243,241,233,0.07)';
       const steps = 12;
       for (let s = 0; s <= steps; s += 1) {
         const tt = s / steps;
@@ -193,7 +208,7 @@ function createWorldMap(): { canvas: HTMLCanvasElement; texture: CanvasTexture; 
         if (tt < 0) break;
         const cx = Math.round((a.c + (b.c - a.c) * tt) * CELL);
         const cy = Math.round((a.r + (b.r - a.r) * tt) * CELL);
-        ctx!.fillStyle = `rgba(255,255,255,${(0.85 - tr * 0.2).toFixed(2)})`;
+        ctx!.fillStyle = `rgba(243,241,233,${(0.85 - tr * 0.2).toFixed(2)})`;
         ctx!.fillRect(cx, cy, SIZE, SIZE);
       }
     }
@@ -201,7 +216,7 @@ function createWorldMap(): { canvas: HTMLCanvasElement; texture: CanvasTexture; 
     // location highlights
     for (const city of cities) {
       const breathe = 0.5 + Math.sin(elapsed * 1.6 + city.phase) * 0.5;
-      ctx!.fillStyle = `rgba(255,255,255,${(0.4 + breathe * 0.5).toFixed(3)})`;
+      ctx!.fillStyle = `rgba(243,241,233,${(0.4 + breathe * 0.5).toFixed(3)})`;
       const size = breathe > 0.7 ? CELL * 2 : CELL;
       const off = breathe > 0.7 ? -CELL / 2 : 0;
       ctx!.fillRect(city.c * CELL + off, city.r * CELL + off, size, size);
@@ -239,7 +254,7 @@ function createWorldMap(): { canvas: HTMLCanvasElement; texture: CanvasTexture; 
 
 export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: boolean; labels?: boolean; pixelRatio?: number; events?: readonly SecurityEvent[]; eventIntervalMs?: number; layout?: RoomComponent[] } = {}): CityScene {
   const scene = new Scene();
-  scene.background = new Color(0x000000);
+  scene.background = new Color(BG_DARK);
 
   // Materials that swap to a print-friendly colour in figure mode (dark = live look).
   const themed: Array<{ material: MeshBasicMaterial | LineBasicMaterial; dark: number; light: number }> = [];
@@ -337,22 +352,25 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
   };
   controls.addEventListener('start', onControlsStart);
 
-  const ambient = new AmbientLight(0xffffff, 0.5);
-  const key = new DirectionalLight(0xffffff, 1.6);
+  const ambient = new AmbientLight(0xfff8ee, 0.42);
+  const sky = new HemisphereLight(0xfff8ef, 0x2a2826, 0.8);
+  const key = new DirectionalLight(0xfff7ec, 2.3);
   key.position.set(8, 14, 10);
-  scene.add(ambient, key);
+  const fill = new DirectionalLight(0xd0d8dc, 0.55);
+  fill.position.set(-9, 11, -8);
+  scene.add(ambient, sky, key, fill);
 
-  // room shell: floor + 3 walls (wireframe edges for contrast)
+  // room shell: floor slab + 3 translucent walls, warm graphite like the Building stage
   const roomGroup = new Group();
   roomGroup.name = 'room';
   const floor = new Mesh(
     new BoxGeometry(ROOM.w, 0.1, ROOM.d),
-    themedMaterial(new MeshBasicMaterial({ color: 0x1a1a1a }), 0xe6e6e2),
+    themedMaterial(new MeshBasicMaterial({ color: 0x39342f }), 0xe6e6e2),
   );
   floor.position.y = -0.05;
   roomGroup.add(floor);
 
-  const wallMat = themedMaterial(new MeshBasicMaterial({ color: 0x0a0a0a, transparent: true, opacity: 0.35, depthWrite: false }), 0xd4d4ce);
+  const wallMat = themedMaterial(new MeshBasicMaterial({ color: 0x4a443d, transparent: true, opacity: 0.22, depthWrite: false }), 0xd4d4ce);
   const back = new Mesh(new BoxGeometry(ROOM.w, ROOM.h, 0.1), wallMat);
   back.position.set(0, ROOM.h / 2, -ROOM.d / 2);
   roomGroup.add(back);
@@ -363,20 +381,29 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
   right.position.set(ROOM.w / 2, ROOM.h / 2, 0);
   roomGroup.add(right);
 
-  // grid on floor
-  const gridGroup = new Group();
-  const gridMat = themedMaterial(new MeshBasicMaterial({ color: 0x333333 }), 0xb8b8b2);
+  // Floor grid: one-metre drafting lines with a stronger perimeter and two-metre majors.
+  // Drawn as two line sets instead of 24 slab meshes (same coordinates, 22 fewer draw calls).
+  const minorPositions: number[] = [];
+  const majorPositions: number[] = [];
+  const pushGridLine = (target: number[], x1: number, z1: number, x2: number, z2: number): void => {
+    target.push(x1, 0.01, z1, x2, 0.01, z2);
+  };
   for (let i = -ROOM.w / 2; i <= ROOM.w / 2; i += 1) {
-    const g = new Mesh(new BoxGeometry(0.02, 0.01, ROOM.d), gridMat);
-    g.position.set(i, 0.01, 0);
-    gridGroup.add(g);
+    const target = i === -ROOM.w / 2 || i === ROOM.w / 2 || i % 2 === 0 ? majorPositions : minorPositions;
+    pushGridLine(target, i, -ROOM.d / 2, i, ROOM.d / 2);
   }
   for (let i = -ROOM.d / 2; i <= ROOM.d / 2; i += 1) {
-    const g = new Mesh(new BoxGeometry(ROOM.w, 0.01, 0.02), gridMat);
-    g.position.set(0, 0.01, i);
-    gridGroup.add(g);
+    const target = i === -ROOM.d / 2 || i === ROOM.d / 2 || i % 2 === 0 ? majorPositions : minorPositions;
+    pushGridLine(target, -ROOM.w / 2, i, ROOM.w / 2, i);
   }
-  roomGroup.add(gridGroup);
+  const gridMinorMat = themedMaterial(new LineBasicMaterial({ color: 0xc9c2b4, transparent: true, opacity: 0.14, depthWrite: false }), 0xb8b8b2);
+  const gridMajorMat = themedMaterial(new LineBasicMaterial({ color: 0xd8d0c0, transparent: true, opacity: 0.3, depthWrite: false }), 0xb8b8b2);
+  const buildGrid = (positions: number[], material: LineBasicMaterial): LineSegments => {
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
+    return new LineSegments(geometry, material);
+  };
+  roomGroup.add(buildGrid(minorPositions, gridMinorMat), buildGrid(majorPositions, gridMajorMat));
 
   scene.add(roomGroup);
 
@@ -413,7 +440,7 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
   const clickables: Mesh[] = [];
   const positions = new Map<string, Vector3>();
   const meshById = new Map<string, Mesh>();
-  const materialById = new Map<string, MeshBasicMaterial>();
+  const materialById = new Map<string, MeshStandardMaterial>();
   const deviceById = new Map<string, Device>();
 
   const edgeMaterial = new LineBasicMaterial({ color: 0x000000 });
@@ -438,8 +465,18 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
     return top;
   }
 
+  // Figure mode keeps the original flat print material on every device; live mode uses lit,
+  // kind-specific materials on the same boxes.
+  const figureDeviceMaterial = new MeshBasicMaterial({ color: 0xdde1e7, transparent: true, opacity: 1.0 });
   for (const dev of devices) {
-    const mat = themedMaterial(new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1.0 }), 0xdde1e7);
+    const style = DEVICE_STYLES[dev.kind] ?? DEVICE_STYLES.pc;
+    const mat = new MeshStandardMaterial({
+      color: style.color,
+      roughness: style.roughness,
+      metalness: style.metalness,
+      transparent: true,
+      opacity: 1.0,
+    });
     const box = new Mesh(
       new BoxGeometry(dev.size.x, dev.size.y, dev.size.z),
       mat,
@@ -472,7 +509,7 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
   // Focus frame for the selected/hovered device: crisp outside edge, never animated.
   const focusFrame = new LineSegments(
     new EdgesGeometry(new BoxGeometry(1, 1, 1)),
-    themedMaterial(new LineBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true }), 0x15171a),
+    themedMaterial(new LineBasicMaterial({ color: 0xf3f1e9, depthTest: false, transparent: true }), 0x15171a),
   );
   focusFrame.renderOrder = 8;
   focusFrame.visible = false;
@@ -483,7 +520,7 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
   stemGeometry.setAttribute('position', new BufferAttribute(new Float32Array(6), 3));
   const stemLine = new Line(
     stemGeometry,
-    themedMaterial(new LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, depthTest: false }), 0x15171a),
+    themedMaterial(new LineBasicMaterial({ color: 0xf3f1e9, transparent: true, opacity: 0.7, depthTest: false }), 0x15171a),
   );
   stemLine.renderOrder = 7;
   stemLine.frustumCulled = false;
@@ -497,7 +534,7 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
 
   const uplinkRing = new Mesh(
     new TorusGeometry(0.55, 0.06, 8, 32),
-    themedMaterial(new MeshBasicMaterial({ color: 0xffffff }), 0x15171a),
+    themedMaterial(new MeshBasicMaterial({ color: 0xf3f1e9 }), 0x15171a),
   );
   uplinkRing.rotation.x = Math.PI / 2;
   uplinkGroup.add(uplinkRing);
@@ -808,8 +845,15 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
   function setFigureMode(on: boolean): void {
     if (on === figureMode) return;
     figureMode = on;
-    (scene.background as Color).setHex(on ? 0xffffff : 0x000000);
+    (scene.background as Color).setHex(on ? BG_LIGHT : BG_DARK);
     for (const entry of themed) entry.material.color.setHex(on ? entry.light : entry.dark);
+    wallMat.opacity = on ? 0.35 : 0.22;
+    gridMinorMat.opacity = on ? 1 : 0.14;
+    gridMajorMat.opacity = on ? 1 : 0.3;
+    for (const [id, mesh] of meshById) {
+      const material = materialById.get(id);
+      if (material) mesh.material = on ? figureDeviceMaterial : material;
+    }
     arcs.setColor(on ? 0x15171a : 0xffffff);
     // Literal colours for print: ACES would turn the white page into light grey.
     renderer.toneMapping = on ? NoToneMapping : ACESFilmicToneMapping;
@@ -886,7 +930,13 @@ export function createRoomScene(canvas: HTMLCanvasElement, options: { bloom?: bo
       labels.dispose();
       worldMap.texture.dispose();
       arcs.dispose();
+      // Reattach the live materials before tree disposal so each material is freed exactly once.
+      for (const [id, mesh] of meshById) {
+        const material = materialById.get(id);
+        if (material) mesh.material = material;
+      }
       disposeObjectTree(scene);
+      figureDeviceMaterial.dispose();
       scene.clear();
       renderContext.dispose();
     },
