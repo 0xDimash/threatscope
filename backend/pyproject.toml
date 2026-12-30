@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "threatscope-backend"
-version = "0.21.6"
+version = "0.21.7"
 description = "ThreatScope 3D backend — ingestion, enrichment, API"
 requires-python = ">=3.9"
 dependencies = [
