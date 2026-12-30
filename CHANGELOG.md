@@ -39,6 +39,18 @@ commits after merge, not retroactively assigned.
 
 ---
 
+## 0.22.5 — 2026-12-30
+
+**Reachable Settings and consistent product tools**
+
+### Changed
+
+- Keep the existing Settings control reachable next to the brand on portrait phones in all four layouts; use consistent 44px topbar action controls and keyboard focus across desktop routes.
+- Improve initial chooser focus visibility and concise EN/RU/KK layout labels. Widen the shared AI integration reference with actual existing command/fact sections and safe wrapping, keeping exact copy, tabs and privacy guidance.
+- Make landing action labels consistent (“Open app”), shorten the redundant scroll cue, and preserve the existing story, caveats, language routes and seasonal presentation.
+
+---
+
 ## 0.22.4 — 2026-12-30
 
 **Safe Room scene and replay workbench**
