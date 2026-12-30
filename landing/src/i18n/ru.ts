@@ -104,7 +104,7 @@ export const ru: Record<string, string> = {
   'Follow one fictional incident from first email to lockdown, with no real network at risk.': 'Можно пройти вымышленный инцидент от первого письма до блокировки, не рискуя реальной сетью.',
   'What it is made of': 'Из чего это сделано',
   'TypeScript, Three.js and Vite in the browser; Python, FastAPI, SQLAlchemy and SQLite on the server; one Linux server with Nginx and a Cloudflare tunnel. This page is static and makes no API calls.': 'TypeScript, Three.js и Vite в браузере; Python, FastAPI, SQLAlchemy и SQLite на сервере; один Linux-сервер с Nginx и туннелем Cloudflare. Эта страница статична и не обращается к API.',
-  'Screenshots captured in v0.21.2 · 29 December 2026': 'Снимки версии v0.21.2 · 29 декабря 2026',
+  'Screenshots: City, Building and Logs v0.21.5 · Replay v0.21.2': 'Снимки: Город, Здание и Журналы v0.21.5 · Повтор v0.21.2',
   'Release notes': 'Что нового',
   '29 December 2026': '29 декабря 2026',
   '0.21.2 · Calmer Room replay controls': '0.21.2 · Спокойнее управление повтором комнаты',
