@@ -312,3 +312,96 @@
 body.figure-mode .pg-panel {
   display: none;
 }
+
+/* ---------- compact Guide overrides ---------- */
+
+.pg-panel {
+  margin-bottom: 16px;
+}
+
+.pg-head {
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 8px 0 12px;
+}
+
+.pg-eyebrow {
+  display: none;
+}
+
+.pg-title {
+  font-size: 13px;
+  line-height: 1.25;
+}
+
+.pg-body {
+  padding: 8px 12px 10px;
+}
+
+.pg-note {
+  margin-bottom: 6px;
+  font-size: 11.5px;
+}
+
+.pg-demo {
+  gap: 6px;
+  margin-bottom: 6px;
+  padding: 0 0 8px;
+}
+
+.pg-demo-host {
+  width: 100%;
+}
+
+.pg-demo-status {
+  padding: 4px 0;
+  font-size: 11.5px;
+}
+
+.pg-details-title {
+  margin-bottom: 0;
+}
+
+@media (max-height: 360px) and (min-width: 600px) {
+  .pg-panel {
+    margin-bottom: 8px;
+  }
+
+  .pg-body {
+    padding: 4px 10px 6px;
+  }
+
+  .pg-note {
+    margin-bottom: 4px;
+  }
+
+  .pg-demo {
+    gap: 4px;
+    margin-bottom: 4px;
+    padding-bottom: 4px;
+  }
+
+  .pg-demo-status {
+    padding: 2px 0;
+  }
+
+  .pg-note,
+  .pg-demo-status {
+    font-size: 11px;
+    line-height: 1.25;
+  }
+}
+
+@media (max-width: 520px) {
+  .pg-head {
+    padding: 0 6px 0 10px;
+  }
+
+  .pg-body {
+    padding: 6px 8px 8px;
+  }
+}
+
+/* Give the reusable demo a width context inside narrow guide drawers. */
+.pg-demo-host { container-type: inline-size; }
