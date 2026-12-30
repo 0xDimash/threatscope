@@ -207,7 +207,7 @@ check(
 );
 const roomCss = css.slice(
   css.indexOf('/* ---------- axonometric room SVG ---------- */'),
-  css.indexOf('/* ---------- tools:'),
+  css.indexOf('/* ---------- lower band:'),
 );
 check(
   'room preview glyphs stay neutral and tonal, with no accent/LED status styling',
@@ -238,15 +238,17 @@ const darkVals = Object.fromEntries([...darkBlock.matchAll(/--wsh-([a-z0-9-]+):\
 check('light and dark dashboard palettes are intentionally distinct', Object.keys(lightVals).every((key) => darkVals[key] && darkVals[key] !== lightVals[key]));
 check('uses the shared compact query', css.includes('@media (max-width: 899px), (max-height: 500px) and (max-width: 950px)'));
 check(
-  'tool strip keeps City/Building previews and adds easy Logs/AI entries beside the shared nav',
-  menu.includes("toolLink('city', jobs)") &&
-    menu.includes("toolLink('building', jobs)") &&
-    menu.includes("toolLink('logs', jobs)") &&
-    menu.includes("toolLink('ai', jobs)") &&
+  'desktop overview has external headings, one four-track row and no redundant Tools grid',
+  menu.includes('appendOverviewHeadings(section, jobs)') &&
+    menu.includes("className = 'wsh-lower'") &&
+    menu.includes('lowerRow.append(roomsSection, callout)') &&
+    !menu.includes('wsh-tool') &&
     menu.includes("navLink('city', false, jobs)") &&
+    menu.includes("navLink('building', false, jobs)") &&
     menu.includes("navLink('logs', false, jobs)") &&
     menu.includes("navLink('ai', false, jobs)") &&
-    /@media \(max-width: 899px\), \(max-height: 500px\) and \(max-width: 950px\) \{[\s\S]*?#menu \.wsh-tool-list \{\s*gap:\s*10px;/.test(css),
+    css.includes('grid-template-columns: minmax(0, 2.5fr) repeat(3, minmax(0, 1fr));') &&
+    css.includes('grid-template-rows: auto 232px;'),
 );
 check(
   'dashboard keeps the blue visual tile, three pastel summary tiles, room table and charcoal callout',
@@ -272,7 +274,7 @@ check(
 );
 check(
   'one truthful provenance warning stays while callout carries the single guide trigger',
-  menu.includes("provenanceBrief.className = 'wsh-prov-brief'") &&
+  menu.includes("sub.className = 'wsh-sub wsh-prov-brief'") &&
     !menu.includes("t('provenance.syntheticTag')") &&
     (menu.match(/mountGuideTrigger\(/g) ?? []).length === 1 &&
     !menu.includes("className = 'pg-head-actions'"),
@@ -290,7 +292,7 @@ check(
       'mountGuideTrigger(triggerHost, panelHost, onClose)',
       'startConnectionStatus(status)',
       'disposeMenuGuide()',
-      'renderCityThumb()',
+      "navLink('city', false, jobs)",
     ].every((needle) => menu.includes(needle)),
 );
 

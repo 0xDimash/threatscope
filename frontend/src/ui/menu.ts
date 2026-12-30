@@ -8,17 +8,15 @@ import { appVersion } from './whatsNew';
 import { brandMark, icon } from './icons';
 import { NAV_ITEMS, type NavKey } from './shellRoutes';
 import { mountGuideTrigger } from './guideTrigger';
-import { previewDeviceCount, renderBuildingThumb, renderCityThumb, workspaceDeviceSummary } from './workspacePreview';
+import { previewDeviceCount, workspaceDeviceSummary } from './workspacePreview';
 import {
   connectionChipText,
   deviceCountLabel,
   localizedRoomPreview,
   roomAriaLabel,
-  spaceCountLabel,
   spaceStateLabel,
   workspaceProvenanceText,
   workspaceStatValue,
-  workspaceSummaryLabel,
   workspaceT,
   type WorkspaceKey,
 } from './workspaceI18n';
@@ -31,26 +29,12 @@ export interface MenuCallbacks {
   onGuideClose?(): void;
 }
 
-/** Short, honest labels for the three tool links; the full description stays in the title/aria. */
-const TOOL_COPY: Partial<Record<NavKey, WorkspaceKey>> = {
-  city: 'toolCityDesc',
-  building: 'toolBuildingDesc',
-};
-
 const NAV_LABELS: Record<NavKey, MessageKey> = {
   workspace: 'nav.workspace',
   city: 'nav.city',
   building: 'nav.building',
   logs: 'nav.logs',
   ai: 'nav.ai',
-};
-
-const NAV_DESCS: Record<NavKey, MessageKey> = {
-  workspace: 'nav.workspaceDesc',
-  city: 'nav.cityDesc',
-  building: 'nav.buildingDesc',
-  logs: 'nav.logsDesc',
-  ai: 'nav.aiDesc',
 };
 
 function roomCountLabel(space: SpaceDef): string | null {
@@ -110,61 +94,6 @@ function navLink(key: NavKey, active: boolean, jobs: LocaleJob[]): HTMLAnchorEle
   trackLocale(jobs, full, null, fullLabel);
   trackLocale(jobs, short, null, shortLabel);
   return link;
-}
-
-function toolLink(key: NavKey, jobs: LocaleJob[]): HTMLAnchorElement {
-  const item = NAV_ITEMS.find((candidate) => candidate.key === key)!;
-  const link = document.createElement('a');
-  link.href = item.href;
-  link.title = t(NAV_DESCS[key]);
-  const toolDescription = TOOL_COPY[key];
-  const description = (): string => (toolDescription ? workspaceT(toolDescription) : t(NAV_DESCS[key]));
-  const iconOnly = key === 'logs' || key === 'ai';
-  const glyph = key === 'city' ? renderCityThumb() : key === 'building' ? renderBuildingThumb() : icon(key, 22);
-
-  link.className = `wsh-tool wsh-tool-${key}`;
-  link.innerHTML = `
-    <span class="wsh-building-frame${iconOnly ? ' is-icon' : ''}" aria-hidden="true">${glyph}</span>
-    <span class="wsh-tool-body">
-      <span class="wsh-tool-head">
-        <span class="wsh-tool-title"></span>
-        <span class="wsh-tool-arrow" aria-hidden="true">${icon('arrowRight', 16)}</span>
-      </span>
-      <span class="wsh-tool-desc"></span>
-    </span>
-  `;
-  const title = link.querySelector<HTMLElement>('.wsh-tool-title')!;
-  const desc = link.querySelector<HTMLElement>('.wsh-tool-desc')!;
-  title.textContent = t(NAV_LABELS[key]);
-  desc.textContent = description();
-  trackLocale(jobs, link, 'title', () => t(NAV_DESCS[key]));
-  trackLocale(jobs, title, null, () => t(NAV_LABELS[key]));
-  trackLocale(jobs, desc, null, description);
-  return link;
-}
-
-function buildToolsSection(jobs: LocaleJob[]): HTMLElement {
-  const section = document.createElement('section');
-  section.className = 'wsh-tools';
-  section.setAttribute('aria-labelledby', 'wk-tools-heading');
-  const head = document.createElement('div');
-  head.className = 'wsh-sec-head';
-  const title = document.createElement('h2');
-  title.className = 'wsh-sec-title';
-  title.id = 'wk-tools-heading';
-  title.textContent = t('workspace.tools');
-  trackLocale(jobs, title, null, () => t('workspace.tools'));
-  head.append(title);
-  const list = document.createElement('div');
-  list.className = 'wsh-tool-list';
-  list.append(
-    toolLink('city', jobs),
-    toolLink('building', jobs),
-    toolLink('logs', jobs),
-    toolLink('ai', jobs),
-  );
-  section.append(head, list);
-  return section;
 }
 
 function roomActions(
@@ -233,16 +162,12 @@ function featuredTile(space: SpaceDef, onOpen: (id: string) => void, jobs: Local
   open.dataset.focusKey = `room-tile-${space.id}`;
   open.setAttribute('aria-label', roomAria(space));
   open.innerHTML = `
-    <span class="wsh-blue-head">
-      <span class="wsh-blue-name"></span>
-      <span class="wsh-blue-meta"></span>
-    </span>
+    <span class="wsh-blue-head"><span class="wsh-blue-meta"></span></span>
     <span class="wsh-blue-stage" aria-hidden="true">${localizedRoomPreview(space.components)}</span>
     <span class="wsh-blue-cue"><span class="wsh-open-cue-label"></span>${icon('arrowRight', 15)}</span>
   `;
   const meta = open.querySelector<HTMLElement>('.wsh-blue-meta')!;
   const cue = open.querySelector<HTMLElement>('.wsh-open-cue-label')!;
-  open.querySelector<HTMLElement>('.wsh-blue-name')!.textContent = space.title;
   fillRoomMeta(meta, space);
   cue.textContent = workspaceT('openRoomCue');
   trackLocale(jobs, open, 'aria-label', () => roomAria(space));
@@ -359,27 +284,42 @@ function buildStats(
 ): HTMLElement {
   const stats = document.createElement('div');
   stats.className = 'wsh-stats';
-  const tiles: Array<{ modifier: string; labelKey: WorkspaceKey; value: number | null }> = [
-    { modifier: 'wsh-stat-lav', labelKey: 'statRooms', value: summary.rooms },
-    { modifier: 'wsh-stat-mint', labelKey: 'statDevices', value: summary.devices },
-    { modifier: 'wsh-stat-cream', labelKey: 'statTypes', value: summary.types },
-  ];
+  const tiles = [
+    { modifier: 'wsh-stat-lav', labelKey: 'statRooms', icon: 'workspace', value: summary.rooms },
+    { modifier: 'wsh-stat-mint', labelKey: 'statDevices', icon: 'devices', value: summary.devices },
+    { modifier: 'wsh-stat-cream', labelKey: 'statTypes', icon: 'map', value: summary.types },
+  ] as const;
   for (const tile of tiles) {
     const node = document.createElement('div');
     node.className = `wsh-stat ${tile.modifier}`;
-    const valueEl = document.createElement('span');
-    valueEl.className = 'wsh-stat-value';
+    node.innerHTML = `
+      <span class="wsh-stat-value"></span>
+      <span class="wsh-stat-label"></span>
+      <span class="wsh-stat-foot">
+        <span class="wsh-stat-icon" aria-hidden="true">${icon(tile.icon, 24)}</span>
+      </span>
+    `;
+    const valueEl = node.querySelector<HTMLElement>('.wsh-stat-value')!;
     valueEl.textContent = workspaceStatValue(tile.value);
     trackLocale(jobs, valueEl, null, () => workspaceStatValue(tile.value));
-    const labelEl = document.createElement('span');
-    labelEl.className = 'wsh-stat-label';
     const label = (): string => workspaceT(tile.labelKey);
+    const labelEl = node.querySelector<HTMLElement>('.wsh-stat-label')!;
     labelEl.textContent = label();
     trackLocale(jobs, labelEl, null, label);
-    node.append(valueEl, labelEl);
     stats.append(node);
   }
   return stats;
+}
+
+function appendOverviewHeadings(section: HTMLElement, jobs: LocaleJob[]): void {
+  for (const [className, key] of [['wsh-room-heading', 'roomHeading'], ['wsh-stats-heading', 'inventoryHeading']] as const) {
+    const heading = document.createElement('h2');
+    heading.className = `wsh-sec-title wsh-dash-heading ${className}`;
+    const text = (): string => workspaceT(key);
+    heading.textContent = text();
+    trackLocale(jobs, heading, null, text);
+    section.append(heading);
+  }
 }
 
 function buildOverview(
@@ -392,6 +332,7 @@ function buildOverview(
   const aria = (): string => workspaceT('overviewAria');
   section.setAttribute('aria-label', aria());
   trackLocale(jobs, section, 'aria-label', aria);
+  appendOverviewHeadings(section, jobs);
   if (spaces.length > 0) {
     section.append(featuredTile(spaces[0], onOpen, jobs));
   } else {
@@ -514,7 +455,11 @@ export function renderMenu(
   settingsButton.innerHTML = `${icon('settings', 16)}<span></span>`;
   const settingsLabel = settingsButton.querySelector<HTMLElement>('span')!;
   settingsLabel.textContent = t('nav.settings');
+  settingsButton.setAttribute('aria-label', t('nav.settings'));
+  settingsButton.title = t('nav.settings');
   trackLocale(jobs, settingsLabel, null, () => t('nav.settings'));
+  trackLocale(jobs, settingsButton, 'aria-label', () => t('nav.settings'));
+  trackLocale(jobs, settingsButton, 'title', () => t('nav.settings'));
   settingsButton.addEventListener('click', callbacks.onSettings);
   footRow.append(version, settingsButton);
   foot.append(footRow);
@@ -535,16 +480,11 @@ export function renderMenu(
   title.textContent = t('workspace.title');
   trackLocale(jobs, title, null, () => t('workspace.title'));
   const sub = document.createElement('p');
-  sub.className = 'wsh-sub';
-  sub.textContent = options.pending
-    ? t('workspace.loading')
-    : workspaceSummaryLabel(allSpaces().filter((space) => space.available));
-  const provenanceBrief = document.createElement('p');
-  provenanceBrief.className = 'wsh-prov-brief';
-  const provenanceLabel = (): string => workspaceProvenanceText(roomsSourceKind());
-  provenanceBrief.textContent = provenanceLabel();
-  trackLocale(jobs, provenanceBrief, null, provenanceLabel);
-  heading.append(title, sub, provenanceBrief);
+  sub.className = 'wsh-sub wsh-prov-brief';
+  const provenanceLabel = (): string => workspaceProvenanceText(options.pending ? 'pending' : roomsSourceKind());
+  sub.textContent = provenanceLabel();
+  trackLocale(jobs, sub, null, provenanceLabel);
+  heading.append(title, sub);
 
   const newButton = document.createElement('button');
   newButton.className = 'menu-new wk-new wsh-new';
@@ -575,11 +515,10 @@ export function renderMenu(
   const roomsTitle = document.createElement('h2');
   roomsTitle.className = 'wsh-sec-title';
   roomsTitle.id = 'wk-rooms-heading';
+  roomsTitle.tabIndex = -1;
   roomsTitle.textContent = t('provenance.rooms');
   trackLocale(jobs, roomsTitle, null, () => t('provenance.rooms'));
-  const roomsCount = document.createElement('span');
-  roomsCount.className = 'menu-side-count wsh-count';
-  roomsHead.append(roomsTitle, roomsCount);
+  roomsHead.append(roomsTitle);
 
   const removeSpace = (id: string): void => {
     void deleteSpace(id).then((result) => {
@@ -595,11 +534,10 @@ export function renderMenu(
     });
   };
 
-  const toolsSection = buildToolsSection(jobs);
   const callout = buildCallout(triggerHost, jobs);
-  const bottomRow = document.createElement('div');
-  bottomRow.className = 'wsh-bottom';
-  bottomRow.append(toolsSection, callout);
+  const lowerRow = document.createElement('div');
+  lowerRow.className = 'wsh-lower';
+  lowerRow.append(roomsSection, callout);
 
   const provenanceSection = document.createElement('section');
   provenanceSection.className = 'wsh-prov';
@@ -623,12 +561,10 @@ export function renderMenu(
   provenanceSection.append(provenanceDetails);
 
   if (options.pending) {
-    roomsCount.textContent = t('workspace.loading');
-    trackLocale(jobs, roomsCount, null, () => t('workspace.loading'));
-    trackLocale(jobs, sub, null, () => t('workspace.loading'));
     const loadingSection = document.createElement('section');
     loadingSection.className = 'wsh-dash';
     loadingSection.setAttribute('aria-busy', 'true');
+    appendOverviewHeadings(loadingSection, jobs);
     const loading = document.createElement('div');
     loading.className = 'wsh-loading wsh-loading-card';
     loading.setAttribute('role', 'status');
@@ -639,7 +575,7 @@ export function renderMenu(
     loading.append(loadingText);
     loadingSection.append(loading, buildStats({ rooms: null, devices: null, types: null }, jobs));
     roomsSection.append(roomsHead);
-    main.append(head, guidePanelHost, loadingSection, roomsSection, bottomRow, provenanceSection);
+    main.append(head, guidePanelHost, loadingSection, lowerRow, provenanceSection);
     layout.append(side, main);
     root.append(layout);
     restoreMenuFocus(root, previouslyFocused);
@@ -647,10 +583,6 @@ export function renderMenu(
   }
 
   const spaces = allSpaces().filter((space) => space.available);
-  roomsCount.textContent = spaceCountLabel(spaces.length);
-  trackLocale(jobs, roomsCount, null, () => spaceCountLabel(spaces.length));
-  trackLocale(jobs, sub, null, () => workspaceSummaryLabel(spaces));
-
   const overview = buildOverview(spaces, callbacks.onOpen, jobs);
   if (spaces.length > 0) {
     roomsSection.append(
@@ -661,7 +593,7 @@ export function renderMenu(
     roomsSection.append(roomsHead);
   }
 
-  main.append(head, guidePanelHost, overview, roomsSection, bottomRow, provenanceSection);
+  main.append(head, guidePanelHost, overview, lowerRow, provenanceSection);
   layout.append(side, main);
   root.append(layout);
 

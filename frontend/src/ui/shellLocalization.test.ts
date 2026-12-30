@@ -91,12 +91,12 @@ check(
     routesModule.includes("case 'building':\n      return { kind: '', title: t('nav.building'), provenance: 'synthetic' };"),
 );
 check(
-  'workspace keeps five compact single-line nav items and city entry visual',
+  'workspace keeps five compact single-line nav items and direct city entry',
   cssWorkspace.includes('flex: 0 0 auto;') &&
     cssWorkspace.includes('min-width: var(--wsh-tap);') &&
     cssWorkspace.includes('white-space: nowrap;') &&
     cssWorkspace.includes('@media (max-width: 399px)') &&
-    read('src/ui/menu.ts').includes('renderCityThumb()'),
+    read('src/ui/menu.ts').includes("navLink('city', false, jobs)"),
 );
 check(
   'compact workspace nav shows localized short label with full aria name and no hidden scroll',
