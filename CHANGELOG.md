@@ -39,6 +39,18 @@ commits after merge, not retroactively assigned.
 
 ---
 
+## 0.21.11 — 2026-12-30
+
+**Precise compact Room controls**
+
+### Changed
+
+- Compact Timeline selects the visible mark nearest the pointer when touch hit areas overlap, keeping exact event/cluster semantics and keyboard navigation.
+- The live offline Events dock stays inside short portrait screens; long event content remains scrollable.
+- Compact selected-device close and minimize controls have 44 px touch targets, and closing returns focus to the triggering control.
+
+---
+
 ## 0.21.10 — 2026-12-30
 
 **Replay dock keeps the Room scene clear**
