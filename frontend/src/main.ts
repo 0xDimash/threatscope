@@ -71,6 +71,8 @@ import './styles/design-desk.css';
 import './styles/design-coherence.css';
 import './styles/design-spatial.css';
 import './styles/design-room.css';
+import './styles/design-shell-polish.css';
+import './styles/design-mobile-settings.css';
 
 // Explicit, guarded locale, workspace appearance and layout variant init before any route renders.
 initI18n();

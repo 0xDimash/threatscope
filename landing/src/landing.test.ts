@@ -51,7 +51,7 @@ check(words(hero) <= 32, `hero stays within 32 visible words, found ${words(hero
 check(!hero.includes('story-kicker'), 'hero has no decorative eyebrow');
 for (const phrase of [
   'Trace a simulated incident through logs, devices and buildings.',
-  'Open workspace',
+  'Open app',
   'Explore the story',
   'Synthetic scenarios · not live telemetry.',
 ]) check(hero.includes(phrase), `hero states: ${phrase}`);
