@@ -9,7 +9,7 @@ import {
   translate,
   type Locale,
 } from '../i18n';
-import type { RoomComponent } from '../scene/componentKinds';
+import type { ComponentKind, RoomComponent } from '../scene/componentKinds';
 import type { Link } from './connectionState';
 import { previewDeviceCount, previewPlacedCount, renderRoomPreview } from './workspacePreview';
 
@@ -52,6 +52,15 @@ const en = {
     other: 'Room preview: {count} devices placed in a 12 by 10 metre room.',
   },
   previewGenericAria: 'Generic room silhouette; layout coordinates are unavailable.',
+  kindBreakdownCaption: 'Devices by type',
+  kindRack: 'Server rack',
+  kindSwitch: 'Switch',
+  kindPc: 'Workstation',
+  kindMonitor: 'Monitor',
+  kindNas: 'NAS',
+  kindCam: 'Camera',
+  kindIot: 'IoT hub',
+  kindOther: 'Other',
 } satisfies Record<string, WorkspaceMessage>;
 
 export type WorkspaceKey = keyof typeof en;
@@ -94,6 +103,15 @@ const ru: Record<WorkspaceKey, WorkspaceMessage> = {
     other: 'Предпросмотр комнаты: {count} устройства размещено в комнате 12 на 10 метров.',
   },
   previewGenericAria: 'Общий силуэт комнаты; координаты компоновки недоступны.',
+  kindBreakdownCaption: 'Устройства по типам',
+  kindRack: 'Серверная стойка',
+  kindSwitch: 'Коммутатор',
+  kindPc: 'Рабочая станция',
+  kindMonitor: 'Монитор',
+  kindNas: 'NAS',
+  kindCam: 'Камера',
+  kindIot: 'IoT-хаб',
+  kindOther: 'Другое',
 };
 
 const kk: Record<WorkspaceKey, WorkspaceMessage> = {
@@ -132,6 +150,15 @@ const kk: Record<WorkspaceKey, WorkspaceMessage> = {
     other: 'Бөлме алдын ала қарауы: 12×10 метрлік бөлмеде {count} құрылғы орналастырылған.',
   },
   previewGenericAria: 'Жалпы бөлме сұлбасы; орналасу координаттары қолжетімсіз.',
+  kindBreakdownCaption: 'Түрі бойынша құрылғылар',
+  kindRack: 'Серверлік стойка',
+  kindSwitch: 'Коммутатор',
+  kindPc: 'Жұмыс станциясы',
+  kindMonitor: 'Монитор',
+  kindNas: 'NAS',
+  kindCam: 'Камера',
+  kindIot: 'IoT хабы',
+  kindOther: 'Басқа',
 };
 
 export const WORKSPACE_MESSAGES: Record<Locale, Record<WorkspaceKey, WorkspaceMessage>> = {
@@ -209,6 +236,21 @@ export function spaceCountLabel(count: number, locale: Locale = getLocale()): st
 
 export function deviceCountLabel(count: number, locale: Locale = getLocale()): string {
   return translate(locale, 'building.devicesCount', { count });
+}
+
+const KIND_LABEL_KEYS: Record<ComponentKind | 'other', WorkspaceKey> = {
+  rack: 'kindRack',
+  switch: 'kindSwitch',
+  pc: 'kindPc',
+  monitor: 'kindMonitor',
+  nas: 'kindNas',
+  cam: 'kindCam',
+  iot: 'kindIot',
+  other: 'kindOther',
+};
+
+export function workspaceKindLabel(kind: ComponentKind | 'other', locale: Locale = getLocale()): string {
+  return workspaceTranslate(locale, KIND_LABEL_KEYS[kind]);
 }
 
 /** Compact dashboard figure: locale-formatted number, or an em dash when the value is unknown. */

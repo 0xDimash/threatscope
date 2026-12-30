@@ -3,7 +3,7 @@
  * Plain script, same style as the other source/CSS guards. Run from frontend/: `npm test -- workspacePreview`
  */
 import type { ComponentKind, RoomComponent } from '../scene/componentKinds';
-import { previewDeviceCount, previewPlacedCount, renderBuildingThumb, renderCityThumb, renderRoomPreview, workspaceDeviceSummary, workspaceSummary } from './workspacePreview';
+import { previewDeviceCount, previewPlacedCount, renderBuildingThumb, renderCityThumb, renderRoomPreview, workspaceDeviceSummary, workspaceKindBreakdown, workspaceSummary } from './workspacePreview';
 import { NAV_ITEMS } from './shellRoutes';
 
 let failures = 0;
@@ -50,6 +50,68 @@ check('device summary keeps meta-only device totals while types stay unknown', (
   const metaOnly = workspaceDeviceSummary([{ meta: '8 devices · shared' }]);
   return metaOnly.devices === 8 && metaOnly.types === null;
 })());
+
+// ---- aggregate kind breakdown (actual loaded components only)
+const breakdown = workspaceKindBreakdown([{ components: fixture }]);
+check(
+  'kind breakdown counts the fixture by real kind',
+  JSON.stringify(breakdown) === JSON.stringify([
+    { kind: 'rack', count: 1 },
+    { kind: 'switch', count: 1 },
+    { kind: 'pc', count: 2 },
+    { kind: 'monitor', count: 1 },
+    { kind: 'nas', count: 1 },
+    { kind: 'cam', count: 1 },
+    { kind: 'iot', count: 1 },
+  ]),
+  JSON.stringify(breakdown),
+);
+check(
+  'kind breakdown aggregates across available spaces',
+  JSON.stringify(
+    workspaceKindBreakdown([
+      { components: fixture.slice(0, 4) },
+      { components: fixture.slice(4) },
+    ]),
+  ) === JSON.stringify(breakdown),
+);
+check('kind breakdown omits empty workspace', workspaceKindBreakdown([]) === null);
+check(
+  'kind breakdown omits unknown/missing layouts instead of guessing',
+  workspaceKindBreakdown([{ components: fixture }, { meta: '8 devices · shared' }]) === null &&
+    workspaceKindBreakdown([{ components: undefined }]) === null,
+);
+check(
+  'kind breakdown omits loaded zero-device layouts',
+  workspaceKindBreakdown([{ components: [] }]) === null,
+);
+check(
+  'kind breakdown groups unknown kinds as other and ignores malformed entries',
+  JSON.stringify(
+    workspaceKindBreakdown([
+      {
+        components: [
+          { id: 'r', kind: 'rack', x: 0, z: 0, asset_id: null },
+          { id: 'u', kind: 'printer', x: 1, z: 1, asset_id: null },
+          { id: 'u2', kind: '', x: 1, z: 1, asset_id: null },
+          null,
+          'raw',
+          { id: 'p', kind: 'pc', x: 2, z: 2, asset_id: null },
+        ] as unknown as RoomComponent[],
+      },
+    ]),
+  ) === JSON.stringify([
+    { kind: 'rack', count: 1 },
+    { kind: 'pc', count: 1 },
+    { kind: 'other', count: 2 },
+  ]),
+);
+check(
+  'kind breakdown keeps custom loaded component counts honest',
+  JSON.stringify(
+    workspaceKindBreakdown([{ components: [{ id: 'cam-1', kind: 'cam', x: 0, z: 0, asset_id: null }] }]),
+  ) === JSON.stringify([{ kind: 'cam', count: 1 }]),
+);
 
 // ---- actual room preview
 const layout = renderRoomPreview(fixture);
@@ -314,6 +376,36 @@ check(
   !/\.wk-nav-item\s+\.icon\s*\{[^}]*display:\s*none;/.test(mobileCss),
 );
 check('workspace still uses the actual room preview for room cards', menu.includes('localizedRoomPreview(space.components)'));
+check(
+  'kind breakdown renders after the room table with compact localized rows',
+  menu.includes('workspaceKindBreakdown') &&
+    menu.includes('buildKindBreakdown') &&
+    menu.includes('const kindBreakdown = buildKindBreakdown(spaces, jobs)') &&
+    menu.includes('if (kindBreakdown) roomsSection.append(kindBreakdown);') &&
+    menu.includes("workspaceT('kindBreakdownCaption')") &&
+    menu.includes('workspaceKindLabel(item.kind)'),
+);
+check(
+  'kind breakdown uses quiet divider, 32px rows, two columns and tabular counts',
+  /#menu \.wsh-kind-breakdown\s*\{[^}]*border-top:\s*1px solid var\(--border\);/.test(css) &&
+    /#menu \.wsh-kind-list\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\);/.test(css) &&
+    /#menu \.wsh-kind-row\s*\{[^}]*min-height:\s*32px;/.test(css) &&
+    /#menu \.wsh-kind-count\s*\{[^}]*font-variant-numeric:\s*tabular-nums;/.test(css),
+);
+check(
+  'provenance follows lower band without bottom-pinning margin',
+  !/#menu \.wsh-prov\s*\{[^}]*margin-top:\s*auto;/.test(css) &&
+    css.includes('#menu .wsh-prov {'),
+);
+check(
+  'nav and settings keep aria-labels but no redundant native title tooltip',
+  !menu.includes("link.title = fullLabel()") &&
+    !menu.includes("settingsButton.title = t('nav.settings')") &&
+    !menu.includes("trackLocale(jobs, link, 'title', fullLabel)") &&
+    !menu.includes("trackLocale(jobs, settingsButton, 'title'") &&
+    menu.includes("link.setAttribute('aria-label', fullLabel())") &&
+    menu.includes("settingsButton.setAttribute('aria-label', t('nav.settings'))"),
+);
 
 if (failures > 0) throw new Error(`${failures} workspace preview check(s) failed`);
 console.log('workspacePreview: ok');
