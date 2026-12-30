@@ -76,33 +76,45 @@ export function createLabelTexture(text: string, color: string, pill = false): C
   return texture;
 }
 
+const ROOM_PILL_HEIGHT = 144;
+export const MAX_ROOM_PILL_TEXTURE_WIDTH = 2048;
+
+/** Bound source texture memory without changing the pill's logical text proportions. */
+export function roomPillTextureSize(textWidth: number): { logicalWidth: number; scale: number; width: number; height: number } {
+  const logicalWidth = Math.max(ROOM_PILL_HEIGHT, Math.ceil(Math.max(0, Number.isFinite(textWidth) ? textWidth : 0) + 66));
+  const scale = Math.min(1, MAX_ROOM_PILL_TEXTURE_WIDTH / logicalWidth);
+  return { logicalWidth, scale, width: Math.max(1, Math.round(logicalWidth * scale)), height: Math.max(1, Math.round(ROOM_PILL_HEIGHT * scale)) };
+}
+
 /**
  * Compact pill label on a canvas sized to its text, so the sprite quad matches the drawn pill and
  * collision boxes in screen space are exact. `aspect` is width / height of the texture.
  */
 export function createPillTexture(text: string, color = '#ffffff'): { texture: CanvasTexture; aspect: number } {
-  const height = 96;
-  const font = '600 44px "SF Mono", Consolas, Menlo, monospace';
+  const height = ROOM_PILL_HEIGHT;
+  const font = '600 80px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
   const probe = document.createElement('canvas').getContext('2d');
-  let textWidth = text.length * 26;
+  let textWidth = text.length * 44;
   if (probe) {
     probe.font = font;
     textWidth = probe.measureText(text).width;
   }
-  const width = Math.max(96, Math.ceil(textWidth + 52));
+  const dimensions = roomPillTextureSize(textWidth);
+  const { logicalWidth: width, scale } = dimensions;
   const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
+  canvas.width = dimensions.width;
+  canvas.height = dimensions.height;
   const ctx = canvas.getContext('2d');
   if (ctx) {
+    ctx.scale(scale, scale);
     ctx.font = font;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const r = 20;
-    const x = 3;
-    const y = 8;
-    const w = width - 6;
-    const h = height - 16;
+    const r = 30;
+    const x = 5;
+    const y = 12;
+    const w = width - 10;
+    const h = height - 24;
     ctx.beginPath();
     ctx.moveTo(x + r, y);
     ctx.lineTo(x + w - r, y);
@@ -116,19 +128,19 @@ export function createPillTexture(text: string, color = '#ffffff'): { texture: C
     ctx.closePath();
     ctx.fillStyle = 'rgba(0, 0, 0, 0.88)';
     ctx.fill();
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 4;
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.52)';
     ctx.stroke();
     ctx.fillStyle = color;
-    // +2px optical centring: monospace caps sit slightly high in the em box.
-    ctx.fillText(text, width / 2, height / 2 + 2);
+    // Small optical shift keeps the mixed-case interface type vertically centered.
+    ctx.fillText(text, width / 2, height / 2 + 3);
   }
   const texture = new CanvasTexture(canvas);
   texture.minFilter = LinearMipmapLinearFilter;
   texture.magFilter = LinearFilter;
   texture.anisotropy = 8;
   texture.colorSpace = SRGBColorSpace;
-  return { texture, aspect: width / height };
+  return { texture, aspect: canvas.width / canvas.height };
 }
 
 export function createGroundTexture(size = 1024): CanvasTexture {

@@ -39,6 +39,16 @@ commits after merge, not retroactively assigned.
 
 ---
 
+## 0.22.8 — 2026-12-30
+
+**Clearer Room scene labels**
+
+### Changed
+
+- Improve legibility of the existing screen-sized Room device and context pills using larger, cleaner interface typography and a bounded source texture. Preserve device anchors, collision layout, screen height, scene geometry and replay behavior. In Field’s tall desktop layout, reserve the threat header above the canvas so context labels are never behind the banner; keep Restore Events clear of the offline warning when the device inspector is open.
+
+---
+
 ## 0.22.7 — 2026-12-30
 
 **Consistent appearance across document tools**
