@@ -341,7 +341,7 @@ export function initStory(): void {
   const ground = $('.ground');
   const settle = (): void => {
     const bottom = ground.getBoundingClientRect().top;
-    nav.classList.toggle('grounded', bottom < nav.offsetHeight);
+    nav.classList.toggle('grounded', bottom <= nav.offsetHeight + 1);
     sound.setVolume(storyVolume(bottom, innerHeight));
   };
   addEventListener('resize', settle);
