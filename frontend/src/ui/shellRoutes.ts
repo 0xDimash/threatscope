@@ -160,36 +160,26 @@ export interface RouteContext {
 export function pageContext(route: ShellRoute): RouteContext {
   switch (route.name) {
     case 'city':
-      return {
-        kind: t('context.kindSynthetic'),
-        title: t('context.cityTitle'),
-        meta: t('context.cityMeta'),
-        provenance: 'synthetic',
-      };
+      return { kind: '', title: t('context.cityTitle'), provenance: 'synthetic' };
     case 'building':
-      return {
-        kind: t('context.kindSynthetic'),
-        title: t('context.buildingTitle'),
-        meta: t('context.buildingMeta'),
-        provenance: 'synthetic',
-      };
+      return { kind: '', title: t('nav.building'), provenance: 'synthetic' };
     case 'logs':
       return {
-        kind: t('context.kindLogs'),
+        kind: '',
         title: t('context.logsTitle'),
         meta: t('context.logsMeta'),
         provenance: 'local',
       };
     case 'ai':
       return {
-        kind: t('context.kindAi'),
+        kind: '',
         title: t('context.aiTitle'),
         meta: t('context.aiMeta'),
         provenance: 'local',
       };
     case 'workspace':
-      return { kind: t('context.kindWorkspace'), title: t('context.kindWorkspace'), provenance: 'connection' };
+      return { kind: '', title: t('nav.workspace'), provenance: 'connection' };
     default:
-      return { kind: t('context.kindNotFound'), title: t('context.notFoundTitle'), provenance: 'none' };
+      return { kind: '', title: t('context.notFoundTitle'), provenance: 'none' };
   }
 }

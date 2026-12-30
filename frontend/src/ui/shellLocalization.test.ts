@@ -85,7 +85,11 @@ check('shell route parses native #/city and exposes five nav items', routesModul
 check('City loader is lazy and guarded independently of Logs/AI/Building', loader.includes("import.meta.glob('./cityWorkspace.ts')") && loader.includes('export function loadCityWorkspace') && modules.includes('export function guardCityWorkspace') && modules.includes("fnOf(module, 'mountCityWorkspace')"));
 check('modulePages mounts City through a persistent host for module-memory restore', modulePages.includes('export function mountCityPage') && modulePages.includes('persistentCityHost') && modulePages.includes("mountModulePage(page, 'city', loadCityWorkspace, guardCityWorkspace") && modulePages.includes('subscribeLocale(paint)'));
 check('main routes City and keeps feed scope restricted to workspace/space', main.includes("route.name === 'city'") && main.includes('mountCityPage(pageRoot)') && main.includes("const wantsFeed = next.name === 'workspace' || next.name === 'space';"));
-check('City route uses synthetic header context, not connection provenance', routesModule.includes("case 'city':\n      return {\n        kind: t('context.kindSynthetic')") && routesModule.includes("meta: t('context.cityMeta')") && routesModule.includes("provenance: 'synthetic'"));
+check(
+  'City route uses synthetic header context without kind/meta eyebrows',
+  routesModule.includes("case 'city':\n      return { kind: '', title: t('context.cityTitle'), provenance: 'synthetic' };") &&
+    routesModule.includes("case 'building':\n      return { kind: '', title: t('nav.building'), provenance: 'synthetic' };"),
+);
 check(
   'workspace keeps five compact single-line nav items and city entry visual',
   cssWorkspace.includes('flex: 0 0 auto;') &&
@@ -93,6 +97,18 @@ check(
     cssWorkspace.includes('white-space: nowrap;') &&
     cssWorkspace.includes('@media (max-width: 399px)') &&
     read('src/ui/menu.ts').includes('renderCityThumb()'),
+);
+check(
+  'compact workspace nav shows localized short label with full aria name and no hidden scroll',
+  cssWorkspace.includes('overflow: visible;') &&
+    !cssWorkspace.includes('scrollbar-width: none;') &&
+    cssWorkspace.includes('.wsh-nav-label-short') &&
+    cssWorkspace.includes('justify-content: space-between;') &&
+    read('src/ui/menu.ts').includes("t('nav.workspaceShort')") &&
+    read('src/ui/menu.ts').includes("setAttribute('aria-label', fullLabel())") &&
+    read('src/i18n/en.ts').includes("'nav.workspaceShort': 'Workspace'") &&
+    read('src/i18n/ru.ts').includes("'nav.workspaceShort': 'Обзор'") &&
+    read('src/i18n/kk.ts').includes("'nav.workspaceShort': 'Шолу'"),
 );
 const shellCss = read('src/styles/shell.css');
 check(

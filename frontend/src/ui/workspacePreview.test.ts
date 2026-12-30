@@ -229,9 +229,12 @@ check(
 
 const mobileCss = fs.readFileSync(`${cwd}/src/styles/mobile.css`, 'utf8');
 check(
-  'compact workspace nav scrolls horizontally with intact single-line labels and 44px targets',
-  css.includes('overflow-x: auto;') &&
-    css.includes('flex: 0 0 auto;') &&
+  'compact workspace nav fits short labels without hidden horizontal scroll and keeps 44px targets',
+  css.includes('overflow: visible;') &&
+    !css.includes('scrollbar-width: none;') &&
+    css.includes('.wsh-nav-label-short') &&
+    css.includes('justify-content: space-between;') &&
+    css.includes('flex: 0 1 auto;') &&
     css.includes('min-width: var(--wsh-tap);') &&
     css.includes('white-space: nowrap;') &&
     css.includes('overflow-wrap: normal;') &&

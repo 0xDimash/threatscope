@@ -1632,7 +1632,7 @@ body .ai-ws .ai-ws-tag {
 
 /* Narrow desktop with four topbar destinations: keep the back control icon-only (it keeps its
    localized aria-label) so RU/KK nav labels never overflow the rail before compact mode. */
-@media (min-width: 900px) and (max-width: 1023px) {
+@media (min-width: 900px) and (max-width: 1180px) {
   .topbar-back {
     justify-content: center;
     padding: 0 6px;

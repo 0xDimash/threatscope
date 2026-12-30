@@ -208,6 +208,7 @@ export function mountShellHeader(topbar: HTMLElement, callbacks: ShellHeaderCall
   function paintRoute(): void {
     if (!currentRoute || !currentContext) return;
     kindEl.textContent = currentContext.kind;
+    kindEl.hidden = !currentContext.kind;
     spaceTitle.textContent = currentContext.title;
     spaceTitle.title = currentContext.title;
     metaEl.textContent = currentContext.meta ?? '';

@@ -69,18 +69,26 @@ eq(routeTitle({ name: 'building' }), 'Office building (synthetic) · ThreatScope
 eq(routeTitle({ name: 'building', initialFloor: { variant: 'aster', level: 'L39' } }), 'Office building (synthetic) · ThreatScope 3D', 'building floor title unchanged');
 eq(routeTitle({ name: 'unknown', path: '/x' }), 'Page not found · ThreatScope 3D', 'unknown title');
 
-// Page context provenance
-eq(pageContext({ name: 'city' }).provenance, 'synthetic', 'city is synthetic');
-if (!/fictional campus/i.test(pageContext({ name: 'city' }).meta ?? '')) throw new Error('city meta names the fictional campus');
-eq(pageContext({ name: 'city' }).kind, 'Synthetic demo', 'city header kind is synthetic');
-eq(pageContext({ name: 'building' }).provenance, 'synthetic', 'building is synthetic');
+// Page context provenance: shell eyebrows stay empty; synthetic wording lives in the status chip.
+const cityContext = pageContext({ name: 'city' });
+eq(cityContext.provenance, 'synthetic', 'city is synthetic');
+eq(cityContext.kind, '', 'city header kind is removed');
+eq(cityContext.meta, undefined, 'city meta is removed from the header');
+const buildingContext = pageContext({ name: 'building' });
+eq(buildingContext.provenance, 'synthetic', 'building is synthetic');
+eq(buildingContext.kind, '', 'building header kind is removed');
+eq(buildingContext.meta, undefined, 'building meta is removed from the header');
+eq(buildingContext.title, 'Building', 'building header title uses the nav label');
 eq(pageContext({ name: 'building', initialFloor: { variant: 'aster', level: 'L39' } }).provenance, 'synthetic', 'building floor stays synthetic');
-if (!/not live/i.test(pageContext({ name: 'building' }).meta ?? '')) throw new Error('building meta must say it is not live');
 // Local-only tool pages never advertise the backend feed status.
 eq(pageContext({ name: 'logs' }).provenance, 'local', 'logs is local, not feed status');
+eq(pageContext({ name: 'logs' }).kind, '', 'logs header kind is removed');
 eq(pageContext({ name: 'ai' }).provenance, 'local', 'ai is local, not feed status');
+eq(pageContext({ name: 'ai' }).kind, '', 'ai header kind is removed');
 eq(pageContext({ name: 'workspace' }).provenance, 'connection', 'workspace keeps connection provenance');
+eq(pageContext({ name: 'workspace' }).kind, '', 'workspace header kind is removed');
 eq(pageContext({ name: 'unknown', path: '/x' }).provenance, 'none', 'unknown has no provenance chip');
+eq(pageContext({ name: 'unknown', path: '/x' }).kind, '', 'unknown header kind is removed');
 
 // Nav items are complete and unique
 const keys = new Set(NAV_ITEMS.map((item) => item.key));
@@ -125,14 +133,16 @@ eq(routeTitle({ name: 'logs' }), 'Журналы · ThreatScope 3D', 'RU logs ti
 eq(routeTitle({ name: 'ai' }), 'ИИ-пространство · ThreatScope 3D', 'RU AI title');
 eq(routeTitle({ name: 'unknown', path: '/x' }), 'Страница не найдена · ThreatScope 3D', 'RU not-found title');
 const ruCity = pageContext({ name: 'city' });
-eq(ruCity.kind, 'Синтетическое демо', 'RU city kind');
+eq(ruCity.kind, '', 'RU city kind removed');
 expect(ruCity.provenance === 'synthetic', 'RU city provenance stays synthetic');
-expect(/вымышленный кампус/i.test(ruCity.meta ?? ''), 'RU city meta names the fictional campus; not-live wording stays in the amber provenance chip');
+expect(ruCity.meta === undefined, 'RU city meta removed; not-live wording stays in the amber provenance chip');
 const ruBuilding = pageContext({ name: 'building' });
-eq(ruBuilding.kind, 'Синтетическое демо', 'RU building kind');
+eq(ruBuilding.kind, '', 'RU building kind removed');
+eq(ruBuilding.title, 'Здание', 'RU building title uses nav label');
+eq(ruBuilding.meta, undefined, 'RU building meta removed; not-live wording stays in the amber provenance chip');
 expect(ruBuilding.provenance === 'synthetic', 'RU building provenance stays synthetic');
-expect(/не живая телеметрия/i.test(ruBuilding.meta ?? ''), 'RU building meta says not live telemetry');
 const ruLogs = pageContext({ name: 'logs' });
+eq(ruLogs.kind, '', 'RU logs kind removed');
 eq(ruLogs.provenance, 'local', 'RU logs provenance stays local');
 expect(/локальный просмотр/i.test(ruLogs.meta ?? '') && /ничего не отправляется/i.test(ruLogs.meta ?? ''), 'RU logs meta stays local-only');
 const ruAi = pageContext({ name: 'ai' });
@@ -152,12 +162,15 @@ eq(routeTitle({ name: 'logs' }), 'Журналдар · ThreatScope 3D', 'KK log
 eq(routeTitle({ name: 'ai' }), 'AI кеңістігі · ThreatScope 3D', 'KK AI title');
 eq(routeTitle({ name: 'unknown', path: '/x' }), 'Бет табылмады · ThreatScope 3D', 'KK not-found title');
 const kkCity = pageContext({ name: 'city' });
-eq(kkCity.kind, 'Синтетикалық демо', 'KK city kind');
+eq(kkCity.kind, '', 'KK city kind removed');
 expect(kkCity.provenance === 'synthetic', 'KK city provenance stays synthetic');
-expect(/ойдан шығарылған кампус/i.test(kkCity.meta ?? ''), 'KK city meta names the fictional campus; not-live wording stays in the amber provenance chip');
+expect(kkCity.meta === undefined, 'KK city meta removed; not-live wording stays in the amber provenance chip');
 const kkBuilding = pageContext({ name: 'building' });
-expect(/тікелей телеметрия емес/i.test(kkBuilding.meta ?? ''), 'KK building meta says not live telemetry');
+eq(kkBuilding.kind, '', 'KK building kind removed');
+eq(kkBuilding.title, 'Ғимарат', 'KK building title uses nav label');
+eq(kkBuilding.meta, undefined, 'KK building meta removed; not-live wording stays in the amber provenance chip');
 const kkLogs = pageContext({ name: 'logs' });
+eq(kkLogs.kind, '', 'KK logs kind removed');
 expect(/жергілікті алдын ала қарау/i.test(kkLogs.meta ?? '') && /ештеңе жіберілмейді/i.test(kkLogs.meta ?? ''), 'KK logs meta stays local-only');
 const kkAi = pageContext({ name: 'ai' });
 expect(/сыртқы skills/i.test(kkAi.meta ?? '') && /MCP/i.test(kkAi.meta ?? ''), 'KK AI meta describes external guide');
