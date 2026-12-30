@@ -434,6 +434,15 @@ body.figure-mode :is(.hud-panel-collapse, .hud-panel-resize, .hud-panel-tab, .hu
   outline-offset: 2px;
 }
 
+/* phones: the close/minimise targets stay 44 px after this lazy stylesheet loads */
+@media (max-width: 899px), (max-height: 500px) and (max-width: 950px) {
+  .hud-detail-close,
+  .hud-detail-min {
+    min-width: var(--tap, 44px);
+    min-height: var(--tap, 44px);
+  }
+}
+
 body.figure-mode .hud-event.is-selected {
   background: #e4e4de;
   box-shadow: inset 2px 0 0 #000000;

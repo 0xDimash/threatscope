@@ -8,7 +8,7 @@ import demo from '../ui/demoScenario.json';
 import { STAGES, rowOf } from './killChain';
 import {
   MAX_TIMELINE_EVENTS, attackOf, attacksIn, buildItems, capItems, forAsset, forAttack, layoutMarks, offsetAt,
-  playedCount, severityOf, stepIndex, visibleRows, xOf,
+  pickMark, playedCount, severityOf, stepIndex, visibleRows, xOf, type MarkHit,
 } from './timelineMath';
 
 let failures = 0;
@@ -98,6 +98,18 @@ check('another row is never merged into the badge', marks.filter((m) => m.row ==
 check('every event is in exactly one mark', marks.reduce((n, m) => n + m.count, 0), dense.length);
 check('a gap of 0 never merges', layoutMarks(dense, 60000, 600, 0).filter((m) => m.row === 'reconnaissance').length, 4);
 check('events at the same instant always share a badge', layoutMarks(dense.slice(0, 3), 60000, 6000, 0.5).length, 1);
+
+// overlapping hit halos
+const overlappingHits: MarkHit[] = [
+  { x: 100, y: 50, halfWidth: 15, halfHeight: 22 },
+  { x: 122, y: 50, radius: 22 },
+];
+check('overlapping halo picks the mark whose visible centre is under the pointer', pickMark(overlappingHits, 100, 50), 0);
+check('overlapping halo still picks the neighbour at its own centre', pickMark(overlappingHits, 122, 50), 1);
+check('overlapping halo picks the smaller distance in the shared area', [pickMark(overlappingHits, 110, 50), pickMark(overlappingHits, 115, 50)], [0, 1]);
+check('pickMark ignores points outside every hit shape', pickMark(overlappingHits, 50, 50), null);
+check('pickMark ignores a circle corner outside its radius', pickMark([{ x: 0, y: 0, radius: 22 }], 20, 20), null);
+check('pickMark breaks an exact distance tie by mark order', pickMark([{ x: 0, y: 0, radius: 5 }, { x: 10, y: 0, radius: 5 }], 5, 0), 0);
 
 // stepping
 check('step right with no selection starts after the playhead', stepIndex(timed, null, 10000, 1), 1);

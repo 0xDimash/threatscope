@@ -65,6 +65,10 @@ check(
   /@media \(max-width:\s*899px\) and \(min-height:\s*501px\)\s*\{\s*body\[data-route='room'\]\.timeline-sheet-open\s*\{[^}]*grid-template-rows:[^;]*minmax\(64px,\s*1fr\)[^;]*minmax\(0,\s*calc\(42dvh \+ 8px\)\)\s*auto;/s.test(mobile),
 );
 check('compact figure mode hides the dock bar', /body\.figure-mode \.dock-bar\s*\{[^}]*display:\s*none\s*!important;/s.test(mobile));
+check(
+  'mobile lets the scene yield when the offline notice and Events panel overflow a portrait phone',
+  /body\[data-route='room'\]:has\(\.conn-banner:not\(\[hidden\]\)\):has\(\.hud-panel\.open\)\s*\{[^}]*grid-template-rows:\s*auto auto auto auto minmax\(0,\s*1fr\) minmax\(0,\s*auto\) minmax\(0,\s*auto\) auto;/s.test(mobile),
+);
 
 // ----- Network map contrast (WCAG 1.4.11 non-text >= 3:1), dark + light -----
 function tokensIn(source: string): Record<string, string> {
@@ -108,6 +112,11 @@ check('compact map zoom buttons are at least 44px wide', /\.netmap-zoom button\s
 
 // ----- desktop replay dock contract -----
 const panels = read('src/ui/panels.css');
+const panelsCompact = panels.slice(panels.indexOf('.hud-detail-close:focus-visible'));
+check(
+  'compact asset-card close and minimise controls keep 44px touch targets after lazy panels.css loads',
+  /@media \(max-width:\s*899px\), \(max-height:\s*500px\) and \(max-width:\s*950px\)\s*\{\s*\.hud-detail-close,\s*\.hud-detail-min\s*\{[^}]*min-width:\s*var\(--tap,\s*44px\);[^}]*min-height:\s*var\(--tap,\s*44px\);/s.test(panelsCompact),
+);
 const replayTs = read('src/ui/replay.ts');
 const DESKTOP_PANELS = '@media (min-width: 900px) and (not ((max-height: 500px) and (max-width: 950px)))';
 const panelsDesktopStart = panels.indexOf(DESKTOP_PANELS);
