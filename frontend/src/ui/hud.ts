@@ -125,6 +125,16 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
   chip.append(chipGlyph, chipLabel);
   banner.prepend(chip);
   host.appendChild(banner);
+  // Field reserves the real banner height even when the attack-stage text wraps in a narrow
+  // translated inspector layout. Other variants keep their existing canvas geometry.
+  const publishBannerHeight = (): void => {
+    if (banner.isConnected && banner.offsetHeight > 0) {
+      document.documentElement.style.setProperty('--hud-banner-h', `${banner.offsetHeight}px`);
+    }
+  };
+  const bannerObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(publishBannerHeight);
+  bannerObserver?.observe(banner);
+  publishBannerHeight();
   const levelEl = banner.querySelector<HTMLElement>('.hud-banner-level')!;
   let hasState = false;
 
@@ -686,6 +696,8 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
     dispose(): void {
       window.clearInterval(timeTimer);
       stopLocale();
+      bannerObserver?.disconnect();
+      document.documentElement.style.removeProperty('--hud-banner-h');
       banner.remove();
       panel.remove();
       detail.remove();

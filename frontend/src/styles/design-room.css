@@ -182,7 +182,7 @@
 
   html[data-design='field'] body[data-route='room']:not(.figure-mode) {
     --field-tray-h: clamp(210px, 30vh, 300px);
-    --field-scene-top: calc(var(--topbar-h) + 52px);
+    --field-scene-top: calc(var(--topbar-h) + 18px + var(--hud-banner-h, 34px));
   }
 
   /* The threat header occupies the top band. Frame the actual canvas beneath it so
@@ -232,12 +232,12 @@
 
   /* Device card sits in the top-right inspector column, clear of the tray and the timeline. */
   html[data-design='field'] body[data-route='room']:not(.figure-mode) .hud-detail {
-    top: 108px;
+    top: calc(var(--field-scene-top) + 4px);
     right: 18px;
     bottom: auto;
     left: auto;
     width: 300px;
-    max-height: calc(100% - var(--field-tray-h) - 140px);
+    max-height: calc(100% - var(--field-tray-h) - var(--field-scene-top) - 36px);
     overflow-y: auto;
   }
 
@@ -245,7 +245,7 @@
      tab shown by panels.ts). Keep it clear of the reclaimed tray and out of the top-right
      device-card column (body.has-card = .hud-detail:not([hidden])). */
   html[data-design='field'] body[data-route='room']:not(.figure-mode) .hud-panel-tab {
-    top: 108px;
+    top: calc(var(--field-scene-top) + 4px);
     right: 18px;
     bottom: auto;
   }
@@ -275,6 +275,7 @@
   }
 
   html[data-design='field'] body[data-route='room']:not(.figure-mode) .conn-banner {
+    top: calc(var(--field-scene-top) + 4px);
     max-width: min(560px, calc(100vw - 36px));
   }
 }
