@@ -412,7 +412,7 @@ export function mountLogImport(host: HTMLElement, options: LogImportOptions = {}
   const guide = el('details', 'ts-import-guide');
   // Desk opens its existing privacy/format reference on initial desktop entry only.
   // Switching layouts in Settings leaves the user's current disclosure state intact.
-  if (document.documentElement.dataset.design === 'desk' &&
+  if (document.documentElement?.dataset?.design === 'desk' &&
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(min-width: 951px)').matches) guide.open = true;
   const guideSummary = el('summary');
