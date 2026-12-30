@@ -39,6 +39,17 @@ commits after merge, not retroactively assigned.
 
 ---
 
+## 0.21.9 — 2026-12-30
+
+**Grounded Room visualization**
+
+### Changed
+
+- Room 3D scene uses a warm graphite stage, visible room shell, drafting grid and distinguishable device materials consistent with Building, on the same synthetic geometry.
+- Merged the existing floor grid into efficient line sets to reduce draw calls and triangles. Preserved camera framing, device picking, evidence paths/severity, figure export and 2D/no-WebGL fallback.
+
+---
+
 ## 0.21.8 — 2026-12-30
 
 **Clear navigation and readable tool controls**
