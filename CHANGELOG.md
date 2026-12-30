@@ -39,6 +39,17 @@ commits after merge, not retroactively assigned.
 
 ---
 
+## 0.22.2 — 2026-12-30
+
+**Distinct local Logs workspaces**
+
+### Changed
+
+- Give local Logs import distinct, purposeful presentations across four layouts: Plain focused one-column form/results, Field wider source controls and results, Desk master/detail with the existing formats and privacy reference, Atlas familiar balanced workflow.
+- Keep all actual controls, local-only parsing, provenance, redaction, export and results unchanged. Layout presentation follows the canonical Settings choice without rebuilding imported data; Desk initially opens its existing format/privacy disclosure on desktop and preserves user control.
+
+---
+
 ## 0.22.1 — 2026-12-30
 
 **Compact Guide and reachable playback**

@@ -1525,6 +1525,201 @@ body .ts-import .ts-import-status[data-state='failure'] {
   }
 }
 
+/* ---------- layout presentations ---------- */
+/* The canonical html[data-design] selector updates the presentation without remounting import state. */
+
+html[data-design] body .ts-import .ts-import-btn,
+html[data-design] body .ts-import .ts-import-select,
+html[data-design] body .ts-import .ts-import-fileinput {
+  min-height: 44px;
+}
+
+body .ts-import .ts-import-reset,
+body .ts-import .ts-import-clear,
+body .ts-import .ts-import-filter .ts-import-select {
+  min-height: 44px;
+}
+
+body .ts-import .ts-import-fileinput::file-selector-button {
+  padding: 10px 14px;
+}
+
+body .ts-import .ts-import-format-field {
+  flex: 1 1 220px;
+  max-width: 380px;
+}
+
+/* Plain: a compact single-column document; disclosure follows the source form. */
+html[data-design='plain'] body .ts-import { max-width: 740px; }
+html[data-design='plain'] body .ts-import .ts-import-layout { grid-template-columns: minmax(0,1fr); }
+html[data-design='plain'] body .ts-import .ts-import-format-field { max-width:none; }
+
+@media (min-width: 951px), (min-width: 900px) and (min-height: 501px) {
+  /* Atlas: calm form beside the collapsed guide, results full width below. */
+  html[data-design='atlas'] body .ts-import {
+    max-width: 1200px;
+  }
+
+  html[data-design='atlas'] body .ts-import .ts-import-layout {
+    gap: 16px;
+  }
+
+  /* Field: input-first row across a wide card; results and guide use the full width. */
+  html[data-design='field'] body .ts-import {
+    max-width: 1680px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  html[data-design='field'] body .ts-import .ts-import-layout {
+    grid-template-columns: minmax(0,1fr);
+  }
+
+  html[data-design='field'] body .ts-import .ts-import-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(240px, 340px) auto;
+    grid-template-areas:
+      'file format sample'
+      'hint hint hint'
+      'status status cancel';
+    gap: 10px 14px;
+    align-items: end;
+    padding: 16px 18px;
+  }
+
+  html[data-design='field'] body .ts-import .ts-import-file-field {
+    grid-area: file;
+  }
+
+  html[data-design='field'] body .ts-import .ts-import-actions {
+    display: contents;
+  }
+
+  html[data-design='field'] body .ts-import .ts-import-format-field {
+    grid-area: format;
+    max-width: none;
+  }
+
+  html[data-design='field'] body .ts-import .ts-import-btn-sample {
+    grid-area: sample;
+  }
+
+  html[data-design='field'] body .ts-import .ts-import-card > .ts-import-hint {
+    grid-area: hint;
+    margin-top: 0;
+  }
+
+  html[data-design='field'] body .ts-import .ts-import-status {
+    grid-area: status;
+    margin-top: 0;
+  }
+
+  html[data-design='field'] body .ts-import .ts-import-cancel {
+    grid-area: cancel;
+    margin-top: 0;
+    justify-self: end;
+  }
+
+  html[data-design='field'] body .ts-import .ts-import-guide {
+    margin-top: 12px;
+  }
+
+  html[data-design='field'] body .ts-import .ts-import-guide-body {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px 20px;
+  }
+
+  html[data-design='field'] body .ts-import .ts-import-guide-item + .ts-import-guide-item {
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  html[data-design='field'] body .ts-import .ts-import-guide-note {
+    grid-column: 1 / -1;
+  }
+
+  html[data-design='field'] body .ts-import .ts-import-breakdown {
+    gap: 10px 32px;
+    padding: 14px 18px;
+  }
+
+  html[data-design='field'] body .ts-import .ts-import-stat {
+    padding: 10px 16px;
+  }
+
+  html[data-design='field'] body .ts-import .ts-import-stat dd {
+    font-size: 22px;
+  }
+
+  /* Desk: master/detail — input and results left, guide panel as a sticky right rail. */
+  html[data-design='desk'] body .ts-import {
+    max-width: 1440px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'head head'
+      'card guide'
+      'results guide'
+      'foot foot';
+    column-gap: 16px;
+    row-gap: 16px;
+    align-items: start;
+  }
+
+  html[data-design='desk'] body .ts-import .ts-import-head {
+    grid-area: head;
+    margin-bottom: 0;
+  }
+
+  html[data-design='desk'] body .ts-import .ts-import-layout {
+    display: contents;
+  }
+
+  html[data-design='desk'] body .ts-import .ts-import-card {
+    grid-area: card;
+  }
+
+  html[data-design='desk'] body .ts-import .ts-import-results {
+    grid-area: results;
+    margin-top: 0;
+  }
+
+  html[data-design='desk'] body .ts-import .ts-import-foot {
+    grid-area: foot;
+    margin-top: 0;
+  }
+
+  html[data-design='desk'] body .ts-import .ts-import-guide {
+    grid-area: guide;
+    position: sticky;
+    top: calc(var(--topbar-h, 52px) + 12px);
+    align-self: start;
+  }
+
+  html[data-design='desk'] body .ts-import .ts-import-guide[open] {
+    width: min(340px, 38vw);
+    max-height: calc(100dvh - var(--topbar-h, 52px) - 24px);
+    overflow-y: auto;
+  }
+
+  html[data-design='desk'] body .ts-import .ts-import-guide[open] summary {
+    position: sticky;
+    top: 0;
+    background: var(--tsi-surface);
+  }
+}
+
+@media (max-width: 460px) {
+  body .ts-import .ts-import-actions .ts-import-btn {
+    white-space: normal;
+  }
+
+  body .ts-import .ts-import-fileinput::file-selector-button {
+    padding: 9px 10px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ts-import *,
   .ts-import *::before,
