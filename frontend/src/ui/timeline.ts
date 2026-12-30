@@ -248,10 +248,10 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
   // ---------- drawing ----------
 
   function badgeWidth(mark: Mark): number {
-  return Math.max(24, String(mark.count).length * 7 + 14);
-}
+    return Math.max(24, String(mark.count).length * 7 + 14);
+  }
 
-function drawMark(mark: Mark, index: number): SVGGElement {
+  function drawMark(mark: Mark, index: number): SVGGElement {
     const lead = view[mark.lead];
     const severity = severityOf(lead.event.severity);
     const y = rowY(mark.row);
