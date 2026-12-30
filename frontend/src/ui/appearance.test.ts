@@ -196,5 +196,16 @@ check(
   !/gradient|box-shadow|url\(/i.test(shellCss) && !/#menu \.wsh-main \{[^}]*height:\s*100vh/.test(workspaceCss),
 );
 
+const toolCss = read('src/styles/design-tool-appearance.css');
+check(
+  'light tools reuse the overview palette only for the two document routes',
+  toolCss.includes("html[data-workspace-appearance='light'] body:is([data-route='logs'], [data-route='ai']) #page") &&
+    toolCss.includes('--bg: #ffffff;') && toolCss.includes('--text: #17191b;') &&
+    toolCss.includes('--accent: #1b6657;') &&
+    !/data-route='(room|city|building)'|#scene|#topbar/.test(toolCss) &&
+    mainTs.includes("import './styles/design-tool-appearance.css'")
+);
+check('Settings describes the actual appearance scope', en.includes('Overview, Logs and AI. Spatial scenes keep their own colors.'));
+
 if (failures > 0) throw new Error(`${failures} appearance check(s) failed`);
 console.log('appearance: ok');

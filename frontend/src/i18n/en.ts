@@ -110,7 +110,7 @@ export const en = {
   'settings.easyDesc':
     'Fewer buttons: Live and Demo only, no filters or speed controls. Turn off for the full set.',
   'settings.appearance': 'Workspace appearance',
-  'settings.appearanceDesc': 'Overview pages only. Room and tool views keep their own colors.',
+  'settings.appearanceDesc': 'Overview, Logs and AI. Spatial scenes keep their own colors.',
   'settings.appearanceLight': 'Light',
   'settings.appearanceDark': 'Dark',
   'settings.appearanceSystem': 'System',
