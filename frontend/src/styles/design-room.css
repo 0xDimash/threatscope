@@ -169,6 +169,11 @@
     padding: 7px 10px;
   }
 
+}
+
+/* A bottom tray is only useful on tall, genuinely desktop windows.
+   Shorter desktops keep the canonical full-height room and side rail. */
+@media (min-width: 1200px) and (min-height: 800px) {
   /* ---------- Field: scene-dominant canvas + bottom Events/replay workbench ----------
      The canvas keeps full width and gives up only the tray band, so its ResizeObserver
      reframes the real 3D view instead of covering it. Events stays right-aligned at its
@@ -184,12 +189,25 @@
     height: calc(100% - var(--field-tray-h) - 28px);
   }
 
+  /* When the device card is open (body.has-card is toggled by dock.ts when
+     .hud-detail:not([hidden]) exists), reserve 320px so the full-width canvas
+     does not sit under the top-right inspector card. */
+  html[data-design='field'] body[data-route='room'].has-card:not(.figure-mode) #scene {
+    width: calc(100% - 320px);
+  }
+
   html[data-design='field'] body[data-route='room'].hud-hidden:not(.figure-mode) #scene {
+    width:100%;
     height: 100%;
   }
 
   html[data-design='field'] body[data-route='room']:not(.figure-mode) .hud-banner {
     right: 18px;
+  }
+
+  /* Keep the banner clear of the reserved device-card column when open. */
+  html[data-design='field'] body[data-route='room'].has-card:not(.figure-mode) .hud-banner {
+    right: 338px;
   }
 
   html[data-design='field'] body[data-route='room']:not(.figure-mode) .hud-panel {
@@ -218,11 +236,25 @@
     overflow-y: auto;
   }
 
-  /* The restore tab appears in the Events slot when the panel is collapsed. */
+  /* The restore tab appears when the Events panel is collapsed (.hud-panel.is-collapsed;
+     tab shown by panels.ts). Keep it clear of the reclaimed tray and out of the top-right
+     device-card column (body.has-card = .hud-detail:not([hidden])). */
   html[data-design='field'] body[data-route='room']:not(.figure-mode) .hud-panel-tab {
-    top: auto;
+    top: 108px;
     right: 18px;
-    bottom: 18px;
+    bottom: auto;
+  }
+
+  html[data-design='field'] body[data-route='room'].has-card:not(.figure-mode) .hud-panel-tab {
+    right: auto;
+    left: 18px;
+  }
+
+  /* Collapsed Events keeps --events-w for resize persistence (panels.ts always sets it),
+     but the tray must reclaim the left area. Use :has(.hud-panel.is-collapsed) (actual
+     DOM class from panels.ts) to drop the saved-width reservation only while collapsed. */
+  html[data-design='field'] body[data-route='room']:not(.figure-mode):has(.hud-panel.is-collapsed) .replay {
+    right: 18px;
   }
 
   /* Timeline rides above the tray in canonical overlay fashion, never over Events or replay. */
@@ -232,7 +264,53 @@
     bottom: calc(var(--field-tray-h) + 28px);
   }
 
+  html[data-design='field'] body[data-route='room']:not(.figure-mode):has(.hud-panel.is-collapsed) .timeline {
+    right: 18px;
+  }
+
   html[data-design='field'] body[data-route='room']:not(.figure-mode) .conn-banner {
     max-width: min(560px, calc(100vw - 36px));
+  }
+}
+
+/* The visible timeline and replay belong in the same lower workbench, never over the 3D scene.
+   ResizeObserver publishes their actual heights; let the scene reserve the real occupied band. */
+@media (min-width:1200px) and (min-height:800px) {
+  html[data-design='field'] body[data-route='room']:not(.figure-mode) {
+    --field-tray-h: clamp(180px,24vh,230px);
+  }
+  html[data-design='field'] body[data-route='room']:not(.figure-mode):has(.timeline:not([hidden])) {
+    --field-tray-h: max(clamp(180px,24vh,230px), calc(var(--replay-h,120px) + var(--timeline-h,0px) + 12px));
+  }
+  html[data-design='field'] body[data-route='room']:not(.figure-mode) .replay {
+    height:auto;
+    min-height:0;
+  }
+  html[data-design='field'] body[data-route='room']:not(.figure-mode):not(:has(.timeline:not([hidden]))) .replay {
+    bottom:auto;
+    top:calc(100% - var(--field-tray-h) - 18px);
+  }
+  html[data-design='field'] body[data-route='room']:not(.figure-mode) .timeline {
+    bottom:calc(var(--replay-h,120px) + 26px);
+  }
+}
+
+/* Coarse-pointer desktop: ensure room controls meet 44px touch target size without
+   affecting compact/mobile fallbacks or figure mode. */
+@media (pointer: coarse) and (min-width: 1100px) and (min-height: 650px) {
+  body[data-route='room']:not(.figure-mode) :is(
+    .hud-filter,
+    .hud-panel-collapse,
+    .hud-detail-min,
+    .hud-detail-close,
+    .hud-panel-tab,
+    .hud-reveal,
+    .export-btn,
+    .replay button,
+    .timeline button,
+    .feed-control button
+  ) {
+    min-width: 44px;
+    min-height: 44px;
   }
 }
