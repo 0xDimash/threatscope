@@ -27,6 +27,7 @@ for (const lang of ['en', 'ru', 'kk'] as const) {
     check(count >= minimum, `${lang} keeps ${url} at least ${minimum} times, found ${count}`);
   }
   check(page.includes('id="overview"') && page.includes('href="#overview"'), `${lang} has a direct overview anchor`);
+  check(!page.includes('story-kicker'), `${lang} omits the decorative hero eyebrow`);
   for (const id of ['top', 'story', 'overview', 'who', 'how', 'explore', 'app', 'why', 'limits']) {
     check(page.includes(`id="${id}"`), `${lang} keeps #${id}`);
   }
@@ -46,20 +47,22 @@ const between = (fragment: string, start: string, end: string): string => {
 
 // Lean hero and story: the first screen carries one headline, one line, two actions and a disclaimer.
 const hero = between(html, '<section class="chapter open"', '</section>');
-check(words(hero) <= 45, `hero stays within 45 visible words, found ${words(hero)}: ${text(hero)}`);
+check(words(hero) <= 32, `hero stays within 32 visible words, found ${words(hero)}: ${text(hero)}`);
+check(!hero.includes('story-kicker'), 'hero has no decorative eyebrow');
 for (const phrase of [
-  'Fictional scenario',
-  'Trace a simulated security incident through its logs, devices and buildings.',
+  'Trace a simulated incident through logs, devices and buildings.',
   'Open workspace',
   'Explore the story',
   'Synthetic scenarios · not live telemetry.',
-]) check(html.includes(phrase), `hero states: ${phrase}`);
-check(!html.includes('class="brief"') && !html.includes('class="entries"'), 'the right-hand hero text and four-link box is gone');
+]) check(hero.includes(phrase), `hero states: ${phrase}`);
+check(!html.includes('>Fictional scenario<') && !html.includes('class="brief"') && !html.includes('class="entries"'), 'the decorative eyebrow, right-hand hero text and four-link box are gone');
 
 const nav = between(html, '<header class="nav solid">', '</header>');
-check(nav.includes('<a href="#story">Story</a>') && nav.includes('<a href="#app">Workspace</a>') && nav.includes('href="https://github.com/0xDimash/threatscope">GitHub</a>'), 'header navigation is Story / Workspace / GitHub');
+check(nav.includes('<a href="#story">Story</a>') && nav.includes('<a href="#overview">Overview</a>') && nav.includes('href="https://github.com/0xDimash/threatscope">GitHub</a>'), 'header navigation is Story / Overview / GitHub');
+check(!nav.includes('href="#app"'), 'header nav targets the overview section, not the inner capture strip');
 check(nav.includes('<details class="menu">') && nav.includes('<summary><span class="sr-only">Menu</span>'), 'small screens get a keyboard-accessible menu');
 for (const anchor of ['#overview', '#how', '#explore']) check(nav.includes(`href="${anchor}"`), `mobile menu keeps ${anchor}`);
+check((nav.match(/href="#overview"/g) ?? []).length === 2, 'desktop and mobile nav each link straight to #overview');
 
 // Seven narrative steps: 1–2 short sentences, 15–25 words, no wall of prose.
 const chapters = [...html.matchAll(/<section class="chapter[^"]*"[^>]*>([\s\S]*?)<\/section>/g)].map((m) => m[1]);
@@ -130,7 +133,9 @@ const productFiles = (css.match(/\/src\/product\//g) ?? []).length;
 check(productFiles === 0, 'styles do not hardcode product captures');
 
 check(!/(?:src|href)="https?:\/\/(?!app\.threatscope|team\.threatscope|threatscope\.dpdns\.org|github\.com\/0xDimash)/.test(html), 'no unexpected external resources');
-check(css.includes('#overview, #who, #app { scroll-margin-top'), 'anchors clear the fixed nav');
+check(css.includes('#who, #app { scroll-margin-top: calc(var(--nav) + 16px); }') && css.includes('#overview { scroll-margin-top: var(--nav); }'), 'anchors clear the fixed nav and #overview grounds it');
+check(!css.includes('story-kicker'), 'decorative eyebrow styles are gone');
+check(css.includes('.btn-small { min-height: 44px;') && !css.includes('min-height: 40px'), 'landing buttons keep 44px touch height');
 check(css.includes('prefers-reduced-motion: reduce'), 'reduced-motion handling is still present');
 check(css.includes('.open .disclaimer') && css.includes('.hero-actions') && css.includes('.inside-strip'), 'hero and strip styles are present');
 check(!css.includes('.brief') && !css.includes('.entries'), 'removed hero box styles are gone');
