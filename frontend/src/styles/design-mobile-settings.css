@@ -1,0 +1,83 @@
+/* Mobile workspace settings reachability.
+   Scoped to the workspace shell only. Narrow portrait phones only; the verified short-landscape
+   header and desktop layouts are intentionally untouched. Existing DOM nodes are flattened with
+   display: contents and placed into a small grid, so the real status, version and Settings control
+   remain the original elements (no duplicate button, no overlay, no new copy). */
+@media (max-width: 599px) and (orientation: portrait) {
+  html[data-design] #menu .wsh {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "brand settings"
+      "nav nav"
+      "main main"
+      "status status"
+      "version version";
+    gap: 8px 12px;
+    align-items: start;
+    min-height: 100%;
+  }
+
+  /* Flatten the existing sidebar containers so their children can be placed without new DOM. */
+  html[data-design] #menu .wsh .wsh-side,
+  html[data-design] #menu .wsh .wsh-side-foot,
+  html[data-design] #menu .wsh .wsh-foot-row {
+    display: contents;
+  }
+
+  html[data-design] #menu .wsh .wsh-brand {
+    grid-area: brand;
+    align-self: center;
+    min-height: 44px;
+  }
+
+  /* Keep the original Settings button, its native label and focus ring; place it next to brand. */
+  html[data-design] #menu .wsh .wsh-settings {
+    grid-area: settings;
+    justify-self: end;
+    align-self: center;
+    min-height: 44px;
+    min-width: 44px;
+    width:44px;
+    height:44px;
+    margin:0 8px 0 0;
+    padding:0;
+    display:grid;
+    place-items:center;
+    overflow:visible;
+  }
+
+  /* The named Settings icon keeps translated text from squeezing the brand. */
+  html[data-design] #menu .wsh .wsh-settings > span { display:none; }
+
+  html[data-design] #menu .wsh .wsh-nav {
+    grid-area: nav;
+    align-items: center;
+  }
+
+  html[data-design] #menu .wsh .wsh-nav .wsh-nav-label,
+  html[data-design] #menu .wsh .wsh-nav .wsh-nav-label-full,
+  html[data-design] #menu .wsh .wsh-nav .wsh-nav-label-short {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  html[data-design] #menu .wsh .wsh-main {
+    grid-area: main;
+    min-width: 0;
+  }
+
+  /* Preserve the real connection status and version in normal flow, below content. */
+  html[data-design] #menu .wsh .menu-status.hud-conn {
+    grid-area: status;
+    align-self: center;
+    min-height: 44px;
+  }
+
+  html[data-design] #menu .wsh .wsh-version {
+    grid-area: version;
+    align-self: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

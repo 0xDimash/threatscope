@@ -106,7 +106,7 @@ check(
     cssWorkspace.includes('justify-content: space-between;') &&
     read('src/ui/menu.ts').includes("t('nav.workspaceShort')") &&
     read('src/ui/menu.ts').includes("setAttribute('aria-label', fullLabel())") &&
-    read('src/i18n/en.ts').includes("'nav.workspaceShort': 'Workspace'") &&
+    read('src/i18n/en.ts').includes("'nav.workspaceShort': 'Overview'") &&
     read('src/i18n/ru.ts').includes("'nav.workspaceShort': 'Обзор'") &&
     read('src/i18n/kk.ts').includes("'nav.workspaceShort': 'Шолу'"),
 );

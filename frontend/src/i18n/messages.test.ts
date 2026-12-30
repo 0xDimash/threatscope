@@ -173,7 +173,7 @@ eq(translate('ru', 'nav.workspace', undefined, {}), en['nav.workspace'], 'empty 
 const loose = createTranslator('en') as (key: string, params?: Record<string, string | number>) => string;
 eq(loose('no.such.key'), 'no.such.key', 'unknown key returns the key instead of throwing');
 eq(translate('xx' as Locale, 'button.close'), 'Close', 'unknown locale falls back to English');
-eq(translate('en', 'nav.workspaceShort'), 'Workspace', 'EN compact workspace label');
+eq(translate('en', 'nav.workspaceShort'), 'Overview', 'EN compact workspace label');
 eq(translate('ru', 'nav.workspaceShort'), 'Обзор', 'RU compact workspace label');
 eq(translate('kk', 'nav.workspaceShort'), 'Шолу', 'KK compact workspace label');
 eq(translate('ru', 'settings.footer', { version: 'v0.13.0' }), 'ThreatScope 3D v0.13.0 · дипломный прототип', 'placeholder with dots/numbers');

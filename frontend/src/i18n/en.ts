@@ -12,7 +12,7 @@ export const en = {
   'app.tagline': 'Security workbench',
   'nav.label': 'Primary',
   'nav.sections': 'Sections',
-  'nav.workspaceShort': 'Workspace',
+  'nav.workspaceShort': 'Overview',
   'nav.workspace': 'Workspace',
   'nav.workspaceDesc': 'Rooms and saved layouts',
   'nav.city': 'City',

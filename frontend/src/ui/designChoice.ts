@@ -65,7 +65,7 @@ const COPY: Readonly<Record<Locale, DesignChoiceCopy>> = {
     descriptions: {
       atlas: 'Спокойная справочная панель',
       plain: 'Минималистичные задачи',
-      field: 'Визуальное погружение',
+      field: 'Погружение в сцену',
       desk: 'Компактный стол аналитика',
     },
   },
@@ -76,7 +76,7 @@ const COPY: Readonly<Record<Locale, DesignChoiceCopy>> = {
     later: 'Кейінірек',
     continue: 'Жалғастыру',
     settingsTitle: 'Интерфейс орналасуы',
-    settingsDesc: 'Тек компоновка — ағымдағы жұмыс үзілмейді.',
+    settingsDesc: 'Тек орналасу — ағымдағы жұмыс үзілмейді.',
     descriptions: {
       atlas: 'Тыныш анықтамалық тақта',
       plain: 'Минималистік міндеттер',
@@ -334,6 +334,6 @@ export function openDesignChoice(root: HTMLElement): boolean {
     dialog.close();
   });
   const checked = cards.find((card) => card.input.checked)?.input ?? cards[0].input;
-  checked.focus({ preventScroll: true });
+  checked.focus();
   return true;
 }

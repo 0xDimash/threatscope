@@ -1,0 +1,33 @@
+/* Desktop topbar consistency across non-workspace routes (City/Building/Room/Logs/AI).
+   Preserves each variant's deliberate brand geometry:
+   Atlas = icon-forward restrained active pill, Plain = text-first underline,
+   Field = compact space-saving toolbar, Desk = labeled analytical controls.
+   Only normalizes shared touch/focus floors and reserved control sizing. */
+@media (min-width: 900px) and (min-height: 501px), (min-width: 1100px) {
+  html[data-design='atlas'] #topbar .topbar-back,
+  html[data-design='plain'] #topbar .topbar-back,
+  html[data-design='field'] #topbar .topbar-back,
+  html[data-design='desk'] #topbar .topbar-back,
+  html[data-design='atlas'] #topbar .topbar-btn,
+  html[data-design='plain'] #topbar .topbar-btn,
+  html[data-design='field'] #topbar .topbar-btn,
+  html[data-design='desk'] #topbar .topbar-btn {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  /* Coherent keyboard focus for the shared topbar controls (nav items already
+     use an inset ring in the base styles). Keep it visible and non-decorative. */
+  html[data-design='atlas'] #topbar .topbar-back:focus-visible,
+  html[data-design='plain'] #topbar .topbar-back:focus-visible,
+  html[data-design='field'] #topbar .topbar-back:focus-visible,
+  html[data-design='desk'] #topbar .topbar-back:focus-visible,
+  html[data-design='atlas'] #topbar .topbar-btn:focus-visible,
+  html[data-design='plain'] #topbar .topbar-btn:focus-visible,
+  html[data-design='field'] #topbar .topbar-btn:focus-visible,
+  html[data-design='desk'] #topbar .topbar-btn:focus-visible,
+  html[data-design] #topbar .topbar-navitem:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: -3px;
+  }
+}
