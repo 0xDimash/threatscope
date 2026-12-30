@@ -39,6 +39,17 @@ commits after merge, not retroactively assigned.
 
 ---
 
+## 0.21.10 — 2026-12-30
+
+**Replay dock keeps the Room scene clear**
+
+### Changed
+
+- Desktop Room replay controls dock below Events rather than covering the center of the 3D scene. The Events panel adjusts to the measured replay height in EN/RU/KK, leaving device hit areas accessible.
+- Preserve compact/tablet layout, Timeline behavior, event/replay controls, selected detail, keyboard focus, read-only exports and figure view.
+
+---
+
 ## 0.21.9 — 2026-12-30
 
 **Grounded Room visualization**
