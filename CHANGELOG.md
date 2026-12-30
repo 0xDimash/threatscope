@@ -39,6 +39,17 @@ commits after merge, not retroactively assigned.
 
 ---
 
+## 0.22.7 — 2026-12-30
+
+**Consistent appearance across document tools**
+
+### Changed
+
+- Logs and AI use the existing Light, Dark or System appearance preference across all four design layouts. Light document tools reuse the Overview palette and preserve readable severity, controls and privacy notices.
+- Keep the spatial City, Building and Room scenes and the shell navigation palette unchanged. Settings accurately describes which surfaces follow appearance.
+
+---
+
 ## 0.22.6 — 2026-12-30
 
 **Clear room editing and localized device search**

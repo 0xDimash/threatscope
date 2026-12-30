@@ -1,0 +1,53 @@
+/* Document tools follow the existing appearance preference; spatial scenes and shell controls
+   intentionally keep their own palette. These are the same light tokens as the overview shell. */
+html[data-workspace-appearance='light'] body:is([data-route='logs'], [data-route='ai']) #page {
+  --bg: #ffffff;
+  --bg-deep: #f1efe8;
+  --surface-1: #ffffff;
+  --surface-2: #f1efe8;
+  --surface-3: #e6e2d9;
+  --border: #e1ded6;
+  --border-strong: #726d63;
+  --text: #17191b;
+  --text-2: #3d4247;
+  --text-3: #5f656b;
+  --action: #1c1e20;
+  --action-hover: #2c2f31;
+  --action-ink: #fbfaf6;
+  --focus: #1c1e20;
+  --accent: #1b6657;
+  --accent-strong: #124d41;
+  --accent-ink: #f5fffb;
+  --danger: #a33122;
+  --synthetic: #8a5a10;
+  --sev-critical: #b53126;
+  --sev-high: #a24c13;
+  --sev-medium: #87620c;
+  --sev-low: #365f85;
+  --sev-info: #5f656b;
+  color-scheme: light;
+}
+
+html[data-workspace-appearance='light'] body[data-route='logs'] .ts-import {
+  color-scheme: light;
+}
+
+/* Use the existing tokens for selected/hover surfaces in light document mode. */
+html[data-workspace-appearance='light'] body[data-route='logs'] .ts-import .ts-import-btn-quiet:hover:not(:disabled),
+html[data-workspace-appearance='light'] body[data-route='ai'] .ai-ws .ai-ws-tab:hover {
+  background: var(--surface-2);
+}
+
+html[data-workspace-appearance='light'] body[data-route='logs'] .ts-import .ts-import-btn-sample:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+
+/* Field remains a compact console without artificially darkening its light surfaces. */
+html[data-design='field'][data-workspace-appearance='light'] .ts-import :is(.ts-import-card, .ts-import-guide),
+html[data-design='field'][data-workspace-appearance='light'] .ai-ws :is(.ai-ws-copy-block, .ai-ws-safety-body, .ai-ws-warning) {
+  background: var(--surface-2);
+}
+
+html[data-design='field'][data-workspace-appearance='light'] .ts-import .ts-import-status {
+  background: var(--surface-2);
+}

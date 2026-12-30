@@ -1,7 +1,7 @@
 /**
- * Workspace overview appearance: Light / Dark / System, stored only in this browser.
+ * Workspace and document-tool appearance: Light / Dark / System, stored only in this browser.
  * Resolved to a single `data-workspace-appearance` attribute on <html>; CSS scopes it to the
- * workspace overview content so Room/City/Building scenes, the shell rail and modals keep their look.
+ * workspace, Logs and AI content so Room/City/Building scenes, the shell rail and modals keep their look.
  */
 export type WorkspaceAppearance = 'light' | 'dark' | 'system';
 export type ResolvedWorkspaceAppearance = 'light' | 'dark';

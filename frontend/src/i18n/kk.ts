@@ -109,7 +109,7 @@ export const kk: Record<MessageKey, Message> = {
   'settings.easyDesc':
     'Аз түйме: тек Live және Demo, сүзгілер мен жылдамдық басқаруынсыз. Толық жиынтық үшін өшіріңіз.',
   'settings.appearance': 'Жұмыс кеңістігінің көрінісі',
-  'settings.appearanceDesc': 'Тек шолу беттері. Бөлме мен құралдар өз түстерін сақтайды.',
+  'settings.appearanceDesc': 'Шолу, журналдар және ЖИ. Кеңістіктік көріністер өз түстерін сақтайды.',
   'settings.appearanceLight': 'Ашық',
   'settings.appearanceDark': 'Күңгірт',
   'settings.appearanceSystem': 'Жүйелік',
