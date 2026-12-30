@@ -175,18 +175,22 @@
    Shorter desktops keep the canonical full-height room and side rail. */
 @media (min-width: 1200px) and (min-height: 800px) {
   /* ---------- Field: scene-dominant canvas + bottom Events/replay workbench ----------
-     The canvas keeps full width and gives up only the tray band, so its ResizeObserver
+     The canvas keeps full width and reserves the header and tray bands, so its ResizeObserver
      reframes the real 3D view instead of covering it. Events stays right-aligned at its
      saved --events-w (its left-edge resize handle still matches widthFromPointer);
      replay fills the remaining tray width with a 10px gutter and never overlaps Events. */
 
   html[data-design='field'] body[data-route='room']:not(.figure-mode) {
     --field-tray-h: clamp(210px, 30vh, 300px);
+    --field-scene-top: calc(var(--topbar-h) + 52px);
   }
 
+  /* The threat header occupies the top band. Frame the actual canvas beneath it so
+     context labels cannot sit underneath the opaque banner, even during replay. */
   html[data-design='field'] body[data-route='room']:not(.figure-mode) #scene {
+    top: var(--field-scene-top);
     width: 100%;
-    height: calc(100% - var(--field-tray-h) - 28px);
+    height: calc(100% - var(--field-tray-h) - 28px - var(--field-scene-top));
   }
 
   /* When the device card is open (body.has-card is toggled by dock.ts when
@@ -197,6 +201,7 @@
   }
 
   html[data-design='field'] body[data-route='room'].hud-hidden:not(.figure-mode) #scene {
+    top: 0;
     width:100%;
     height: 100%;
   }
