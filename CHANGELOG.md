@@ -39,6 +39,17 @@ commits after merge, not retroactively assigned.
 
 ---
 
+## 0.21.14 — 2026-12-30
+
+**Genuine workspace inventory detail**
+
+### Changed
+
+- Add a factual, compact device-type breakdown derived from all loaded room components, omitted for unknown/empty layouts; compact views keep it collapsed by default and preserve real room actions.
+- Keep provenance next to the lower dashboard band and remove duplicate native/custom navigation hover labels.
+
+---
+
 ## 0.21.13 — 2026-12-30
 
 **Reference-fidelity workspace composition**
