@@ -9,6 +9,8 @@
  */
 import { COMPONENT_KINDS, type ComponentKind, type RoomComponent } from '../scene/componentKinds';
 import type { Asset } from '../types/contract';
+import { componentKindLabel } from './editorUiMessages';
+import { getLocale, type Locale } from '../i18n';
 
 export const ROOM_DIRECTORY_LIMIT = 64;
 export const BOUND_LABEL = 'Bound';
@@ -62,9 +64,9 @@ export function normalizeRoomSearchText(value: unknown): string {
     .trim();
 }
 
-function kindLabelOf(kind: unknown): string {
+function kindLabelOf(kind: unknown, locale: Locale): string {
   if (typeof kind === 'string' && Object.prototype.hasOwnProperty.call(COMPONENT_KINDS, kind)) {
-    return COMPONENT_KINDS[kind as ComponentKind].label;
+    return componentKindLabel(kind, locale);
   }
   return 'Device';
 }
@@ -118,6 +120,7 @@ interface RawEntry {
   componentId: string;
   kind: ComponentKind;
   kindLabel: string;
+  englishKindLabel: string;
   name: string | null;
   binding: RoomDirectoryBinding;
   bindingLabel: string;
@@ -132,6 +135,7 @@ interface RawEntry {
 export function roomDirectoryEntries(
   components: readonly RoomComponent[] | null | undefined,
   assets: readonly Asset[] | null | undefined,
+  locale: Locale = getLocale(),
 ): RoomDirectoryEntry[] {
   if (!Array.isArray(components)) return [];
   const index = assetIndex(assets);
@@ -143,7 +147,8 @@ export function roomDirectoryEntries(
     if (!componentId || seenIds.has(componentId)) continue;
     seenIds.add(componentId);
     const kind = (candidate as { kind?: unknown }).kind as ComponentKind;
-    const kindLabel = kindLabelOf(kind);
+    const kindLabel = kindLabelOf(kind, locale);
+    const englishKindLabel = kindLabelOf(kind, 'en');
     const rawAssetId = (candidate as { asset_id?: unknown }).asset_id;
     const assetId = typeof rawAssetId === 'string' ? rawAssetId.trim() : '';
     let binding: RoomDirectoryBinding;
@@ -173,6 +178,7 @@ export function roomDirectoryEntries(
       componentId,
       kind,
       kindLabel,
+      englishKindLabel,
       name,
       binding,
       bindingLabel,
@@ -194,7 +200,10 @@ export function roomDirectoryEntries(
       ? [entry.kindLabel, duplicateText].filter(Boolean).join(' ')
       : '';
     const detail = [kindDetail, entry.bindingLabel].filter(Boolean).join(' · ');
-    const searchText = normalizeRoomSearchText([entry.kindLabel, entry.name ?? ''].filter(Boolean).join(' '));
+    const searchParts = [entry.kindLabel];
+    if (entry.englishKindLabel !== entry.kindLabel) searchParts.push(entry.englishKindLabel);
+    if (entry.name) searchParts.push(entry.name);
+    const searchText = normalizeRoomSearchText(searchParts.join(' '));
     return {
       componentId: entry.componentId,
       kind: entry.kind,

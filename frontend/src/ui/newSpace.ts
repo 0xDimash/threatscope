@@ -100,8 +100,9 @@ export function openSpaceEditor(root: HTMLElement, callbacks: SpaceEditorCallbac
         <p class="modal-note"></p>
 
         <label class="field room-name-field">
-          <span class="field-label"></span>
-          <input class="field-input" type="text" maxlength="${MAX_TITLE}" />
+          <span class="field-label" id="room-name-label"></span>
+          <input class="field-input" type="text" maxlength="${MAX_TITLE}" aria-labelledby="room-name-label" aria-describedby="room-name-feedback" aria-invalid="false" />
+          <span class="room-name-feedback room-palette-hint" id="room-name-feedback" aria-live="polite" hidden></span>
         </label>
 
         <div class="room-builder">
@@ -174,6 +175,7 @@ export function openSpaceEditor(root: HTMLElement, callbacks: SpaceEditorCallbac
   const noteEl = modal.querySelector<HTMLElement>('.modal-note')!;
   const nameLabel = modal.querySelector<HTMLElement>('.room-name-field .field-label')!;
   const input = modal.querySelector<HTMLInputElement>('.room-name-field .field-input')!;
+  const nameFeedback = modal.querySelector<HTMLElement>('#room-name-feedback')!;
   const error = modal.querySelector<HTMLElement>('.modal-error')!;
   const closeBtn = modal.querySelector<HTMLButtonElement>('.modal-close')!;
   const cancelBtn = modal.querySelector<HTMLButtonElement>('[data-action="cancel"]')!;
@@ -721,6 +723,7 @@ export function openSpaceEditor(root: HTMLElement, callbacks: SpaceEditorCallbac
     rebuildAssetOptions();
     renderStatus();
     renderError();
+    renderNameValidation(nameTouched);
     paint();
   };
 
@@ -744,6 +747,7 @@ export function openSpaceEditor(root: HTMLElement, callbacks: SpaceEditorCallbac
   };
 
   input.addEventListener('input', () => {
+    nameTouched = true;
     setError(null);
     validate();
   });
@@ -835,14 +839,37 @@ export function openSpaceEditor(root: HTMLElement, callbacks: SpaceEditorCallbac
     moveBtn.focus({ preventScroll: true });
   });
 
-  const validate = (): boolean => {
-    const ok = input.value.trim().length >= 2;
-    createBtn.disabled = saving || !ok;
-    return ok;
+  let nameTouched = false;
+
+  const nameValidation = (): string | null => {
+    const clean = input.value.trim();
+    if (clean.length < 2) return editorT('space.titleShort');
+    if (clean.length > MAX_TITLE) return editorT('space.titleLong', { max: MAX_TITLE });
+    return null;
+  };
+
+  const renderNameValidation = (show: boolean): void => {
+    const message = show ? nameValidation() : null;
+    nameFeedback.textContent = message ?? '';
+    nameFeedback.hidden = !message;
+    input.setAttribute('aria-invalid', message ? 'true' : 'false');
+  };
+
+  const validate = (showFeedback = nameTouched): boolean => {
+    const message = nameValidation();
+    createBtn.disabled = saving || Boolean(message);
+    renderNameValidation(showFeedback);
+    return !message;
   };
 
   const submit = async (): Promise<void> => {
-    if (saving || !validate()) return;
+    if (saving) return;
+    if (!validate(true)) {
+      nameTouched = true;
+      renderNameValidation(true);
+      input.focus();
+      return;
+    }
     setBusy(true);
     setError(null);
     const components = serializeComponents(state);

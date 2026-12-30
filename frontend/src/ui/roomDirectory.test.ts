@@ -217,4 +217,33 @@ eq(narrowed.entries.length, 64, 'search still matches rows past the render cap w
 const fewer = queryRoomDirectory(manyRows.slice(0, 10), 'workstation');
 eq(fewer.shown, 10, 'small result sets are not truncated');
 
+// ---------- localized kind labels and localized kind search (EN/RU/KK) ----------
+const ruRows = roomDirectoryEntries(layout, assets, 'ru');
+eq(ruRows[0].kindLabel, 'Серверная стойка', 'RU kind label is localized');
+eq(ruRows[3].kindLabel, 'Рабочая станция', 'RU workstation kind label is localized');
+eq(ruRows[0].label, 'Municipal DC', 'human name is preserved over localized kind');
+eq(ruRows[3].label, 'Рабочая станция', 'unbound localized kind label is used when no name');
+eq(ruRows[1].detail, 'Рабочая станция 1 of 2 · Bound', 'localized kind appears in detail while name/binding stay intact');
+eq(ruRows[7].label, 'IoT-концентратор 1 of 2', 'localized duplicate label uses kind name without ids');
+eq(queryRoomDirectory(ruRows, 'рабочая').entries.map((row) => row.componentId), ['placed-pc-1', 'placed-pc-2', 'placed-pc-unbound'], 'localized RU kind search matches');
+eq(queryRoomDirectory(ruRows, 'workstation').entries.map((row) => row.componentId), ['placed-pc-1', 'placed-pc-2', 'placed-pc-unbound'], 'English kind search is preserved in RU locale');
+eq(queryRoomDirectory(ruRows, 'municipal').entries.map((row) => row.componentId), ['placed-rack'], 'human name search is preserved in RU locale');
+
+const kkRows = roomDirectoryEntries(layout, assets, 'kk');
+eq(kkRows[1].kindLabel, 'Жұмыс станциясы', 'KK kind label is localized');
+eq(kkRows[5].kindLabel, 'NAS', 'KK kind label keeps known NAS label');
+eq(kkRows[3].label, 'Жұмыс станциясы', 'KK unbound label uses localized kind');
+eq(queryRoomDirectory(kkRows, 'жұмыс').entries.map((row) => row.componentId), ['placed-pc-1', 'placed-pc-2', 'placed-pc-unbound'], 'localized KK kind search matches');
+eq(queryRoomDirectory(kkRows, 'workstation').entries.map((row) => row.componentId), ['placed-pc-1', 'placed-pc-2', 'placed-pc-unbound'], 'English kind search is preserved in KK locale');
+
+const localizedVisible = ruRows.flatMap((row) => [row.label, row.detail, row.kindLabel, row.name ?? '', row.bindingLabel, row.searchText]).join(' | ');
+for (const secret of ['placed-', 'asset-missing', 'asset-blank', 'asset-rack']) {
+  ok(!localizedVisible.includes(secret), `localized visible/search text contains no raw id (${secret})`);
+}
+eq(queryRoomDirectory(ruRows, 'placed-pc').matches, 0, 'raw component id is not searchable in RU locale');
+eq(queryRoomDirectory(ruRows, 'asset-shared').matches, 0, 'raw asset id is not searchable in RU locale');
+
+const unknownKindRu = roomDirectoryEntries([component({ id: 'legacy-x', kind: 'unknown' as RoomComponent['kind'] })], assets, 'ru');
+eq(unknownKindRu[0].label, 'Device', 'unknown kind fallback stays stable in non-EN locale');
+
 console.log('roomDirectory: ok');
