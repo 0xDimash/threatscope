@@ -410,6 +410,18 @@ export function mountReplay(hudHost: HTMLElement, host: ReplayHost): ReplayUi {
 
   paintStatic();
   paint();
+
+  // Publish the measured height so the desktop Events panel can end above the docked replay bar.
+  let disposed = false;
+  const rootEl = document.documentElement;
+  const publishHeight = (): void => {
+    if (disposed || !root.isConnected) return;
+    rootEl.style.setProperty('--replay-h', `${root.offsetHeight}px`);
+  };
+  const heightObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(publishHeight);
+  heightObserver?.observe(root);
+  publishHeight();
+
   // `?replay=demo` opens the recorded scenario straight away on this intentional room URL.
   if (deepLink.demo) void enter('demo', true);
 
@@ -424,6 +436,9 @@ export function mountReplay(hudHost: HTMLElement, host: ReplayHost): ReplayUi {
       paint();
     },
     dispose(): void {
+      disposed = true;
+      heightObserver?.disconnect();
+      rootEl.style.removeProperty('--replay-h');
       window.clearInterval(timer);
       stopLocale();
       loadToken += 1;

@@ -310,9 +310,8 @@
   display: none;
 }
 
-/* desktop: the replay controls and the detail card ride above the timeline */
+/* desktop: the detail card rides above the timeline; the replay stays docked under Events */
 @media (min-width: 900px) and (not ((max-height: 500px) and (max-width: 950px))) {
-  body.has-timeline .replay,
   body.has-timeline .hud-detail {
     bottom: calc(var(--timeline-h, 0px) + 26px);
   }

@@ -2,7 +2,9 @@
    The Events panel can be collapsed or dragged wider. Two variables on the root carry its size so
    the banner, timeline and replay bar make room without knowing about it:
      --events-w      width of the Events panel
-     --events-inset  right space the other panels leave free (panel + gutters, or a plain margin) */
+     --events-inset  right space the other panels leave free (panel + gutters, or a plain margin)
+   replay.ts also publishes --replay-h on the root so the desktop Events panel can end above the
+   docked replay bar (measured so wrapped EN/RU/KK labels and mode changes never overlap). */
 
 :root {
   --events-w: 320px;
@@ -191,8 +193,8 @@ body.hud-resizing .hud-panel-resize::after {
 }
 
 @keyframes hud-replay-in {
-  from { opacity: 0; transform: translate(-50%, 10px); }
-  to { opacity: 1; transform: translate(-50%, 0); }
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes hud-reveal-in {
@@ -236,6 +238,11 @@ body.hud-resizing .hud-panel-resize::after {
     transition: transform 0.26s var(--hud-ease), opacity 0.22s ease, visibility 0s linear var(--vis-delay, 0s);
   }
 
+  /* figure mode hides replay; keep its print layout on the original bottom edge */
+  :root body:not(.figure-mode) .hud-panel {
+    bottom: calc(18px + var(--replay-h, 0px) + 8px);
+  }
+
   :root .hud-panel.is-collapsed {
     transform: translateX(calc(100% + 30px));
     opacity: 0;
@@ -249,7 +256,8 @@ body.hud-resizing .hud-panel-resize::after {
   }
 
   :root .timeline {
-    right: var(--events-inset);
+    /* keep clear of the 320px replay column even when Events is hidden or narrow */
+    right: max(var(--events-inset), 350px);
     transition: right 0.26s var(--hud-ease), opacity 0.22s ease, visibility 0s linear var(--vis-delay, 0s);
   }
 
@@ -258,28 +266,23 @@ body.hud-resizing .hud-panel-resize::after {
   }
 
   :root .replay {
-    /* centred in the free part of the scene, clear of the Events panel and its gutter */
-    width: min(520px, calc(100vw - 18px - var(--events-inset)));
+    /* docked in the right column under Events, aligned with the timeline and clear of the scene */
+    left: auto;
+    right: 18px;
+    bottom: 18px;
+    width: 320px;
     min-width: 0;
-    left: calc(18px + (100vw - 18px - var(--events-inset)) / 2);
+    transform: none;
     animation: hud-replay-in 0.4s var(--hud-ease) 0.05s backwards;
-    transition: width 0.26s var(--hud-ease), left 0.26s var(--hud-ease), opacity 0.22s ease, visibility 0s linear var(--vis-delay, 0s);
+    transition: opacity 0.22s ease, visibility 0s linear var(--vis-delay, 0s);
   }
 
-}
-
-/* with the asset card open, keep clear of its 330 px column when there is room for both */
-@media (min-width: 900px) and (not ((max-height: 500px) and (max-width: 950px))) {
-  body.has-card .replay {
-    width: min(520px, calc(100vw - 360px - var(--events-inset)));
-    left: calc(360px + (100vw - 360px - var(--events-inset)) / 2);
-  }
-}
-
-/* between the side panel and the phone layout the replay bar has to wrap instead of overflowing */
-@media (min-width: 900px) and (max-width: 1000px) and (not ((max-height: 500px) and (max-width: 950px))) {
+  /* 320px holds wrapped EN/RU/KK badge and transport rows without clipping any button */
   :root .replay-row {
     flex-wrap: wrap;
+  }
+  :root .replay-row button {
+    white-space: nowrap;
   }
   :root .replay-badge {
     margin-left: 0;

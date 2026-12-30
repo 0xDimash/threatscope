@@ -106,5 +106,52 @@ for (const [scheme, tokens] of [['dark', darkTokens], ['light', lightTokens]] as
 check('map focus ring uses the map focus token', /\.netmap :focus-visible\s*\{[^}]*outline:\s*2px solid var\(--nm-focus\);/s.test(map));
 check('compact map zoom buttons are at least 44px wide', /\.netmap-zoom button\s*\{\s*min-width:\s*44px;\s*\}/s.test(map));
 
+// ----- desktop replay dock contract -----
+const panels = read('src/ui/panels.css');
+const replayTs = read('src/ui/replay.ts');
+const DESKTOP_PANELS = '@media (min-width: 900px) and (not ((max-height: 500px) and (max-width: 950px)))';
+const panelsDesktopStart = panels.indexOf(DESKTOP_PANELS);
+const panelsDesktop = panels.slice(panelsDesktopStart, panels.indexOf('\n}', panelsDesktopStart) + 2);
+check(
+  'panels.css docks the replay in the desktop right column under Events',
+  panelsDesktop.includes('left: auto;') && panelsDesktop.includes('right: 18px;') &&
+    panelsDesktop.includes('width: 320px;') && panelsDesktop.includes('transform: none;') &&
+    !/body\.has-card\s+\.replay/.test(panels),
+);
+check(
+  'panels.css lifts Events by the measured replay height and keeps Timeline clear',
+  panelsDesktop.includes(':root body:not(.figure-mode) .hud-panel') &&
+    panelsDesktop.includes('bottom: calc(18px + var(--replay-h, 0px) + 8px);') &&
+    panelsDesktop.includes('right: max(var(--events-inset), 350px);'),
+);
+check(
+  'panels.css leaves figure-mode panel bottom on the original edge',
+  panelsDesktop.includes(':root body:not(.figure-mode) .hud-panel {') &&
+    !/body\.figure-mode\s+\.hud-panel\s*\{[^}]*bottom/.test(panels),
+);
+check(
+  'panels.css wraps replay rows on desktop without clipping buttons',
+  /:root \.replay-row\s*\{[^}]*flex-wrap:\s*wrap;/s.test(panelsDesktop) &&
+    /:root \.replay-row button\s*\{[^}]*white-space:\s*nowrap;/s.test(panelsDesktop),
+);
+const timelineDesktop = timeline.slice(timeline.indexOf(DESKTOP_PANELS));
+check(
+  'timeline.css desktop lift applies to the detail card only, not replay',
+  /body\.has-timeline \.hud-detail\s*\{[^}]*bottom:\s*calc\(var\(--timeline-h, 0px\) \+ 26px\);/s.test(timelineDesktop) &&
+    !/body\.has-timeline \.replay/.test(timeline),
+);
+check(
+  'replay.ts publishes measured --replay-h through a lifecycle-safe ResizeObserver',
+  replayTs.includes('new ResizeObserver(publishHeight)') &&
+    replayTs.includes("rootEl.style.setProperty('--replay-h'") &&
+    replayTs.includes('heightObserver?.disconnect();') &&
+    replayTs.includes("rootEl.style.removeProperty('--replay-h');") &&
+    replayTs.includes('let disposed = false;'),
+);
+check(
+  'replay dock changes stay inside the desktop query',
+  !/right:\s*18px;\s*\n\s*width:\s*320px/.test(panels.replace(/@media \(min-width: 900px\) and \(not \(\(max-height: 500px\) and \(max-width: 950px\)\)\)[\s\S]*?\n}/g, '')),
+);
+
 if (failures > 0) throw new Error(`${failures} room/map style check(s) failed`);
 console.log('all room/map style checks passed');
