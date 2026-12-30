@@ -70,23 +70,27 @@
   html[data-design='desk'] body .city-ws .city-event-list {
     flex: 1 1 auto;
     min-height: 96px;
-    max-height: none;
+    max-height: clamp(180px, 32dvh, 380px);
+    overflow-y: auto;
   }
 
   /* ---------- Building: 44px interactive controls (mode, floor picker, tree, events, search) ---------- */
 
+  html[data-design='atlas'] #page .bld :is(.bld-mode-btn, .bld-variant-select, .bfp-overview, .bfp-select, .bld-view-btn, .bld-event, .bld-clear, .bd-input, .bd-select, .bd-result, .bd-more, .bd-reset),
   html[data-design='plain'] #page .bld :is(.bld-mode-btn, .bld-variant-select, .bfp-overview, .bfp-select, .bld-view-btn, .bld-event, .bld-clear, .bd-input, .bd-select, .bd-result, .bd-more, .bd-reset),
   html[data-design='field'] #page .bld :is(.bld-mode-btn, .bld-variant-select, .bfp-overview, .bfp-select, .bld-view-btn, .bld-event, .bld-clear, .bd-input, .bd-select, .bd-result, .bd-more, .bd-reset),
   html[data-design='desk'] #page .bld :is(.bld-mode-btn, .bld-variant-select, .bfp-overview, .bfp-select, .bld-view-btn, .bld-event, .bld-clear, .bd-input, .bd-select, .bd-result, .bd-more, .bd-reset) {
     min-height: 44px;
   }
 
+  html[data-design='atlas'] #page .bld .bld-floor-picker-host .bfp,
   html[data-design='plain'] #page .bld .bld-floor-picker-host .bfp,
   html[data-design='field'] #page .bld .bld-floor-picker-host .bfp,
   html[data-design='desk'] #page .bld .bld-floor-picker-host .bfp {
     grid-template-columns: auto 44px minmax(0, 1fr) 44px;
   }
 
+  html[data-design='atlas'] #page .bld .bfp-step,
   html[data-design='plain'] #page .bld .bfp-step,
   html[data-design='field'] #page .bld .bfp-step,
   html[data-design='desk'] #page .bld .bfp-step {
