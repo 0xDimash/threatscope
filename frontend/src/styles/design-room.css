@@ -1,0 +1,316 @@
+/* Room-route adapter for the four v0.22.0 product designs.
+   Scoped to desktop viewports (>=1100px, >=650px) and body[data-route='room']; compact/mobile
+   layouts and figure mode fall through to the canonical stylesheets. Canvas resizing and camera
+   reframing, --events-w/--events-inset/--replay-h/--timeline-h, replay, timeline, event filters,
+   export, collapse/restore, connection warnings, device detail and keyboard controls stay intact. */
+
+@media (min-width: 1100px) and (min-height: 650px) {
+  /* ---------- Atlas: calm reference dashboard, canonical right Events rail ---------- */
+  html[data-design='atlas'] body[data-route='room']:not(.figure-mode) .hud-banner {
+    gap: 18px;
+    padding: 10px 14px;
+  }
+
+  html[data-design='atlas'] body[data-route='room']:not(.figure-mode) .hud-banner-level {
+    font-size: 12px;
+  }
+
+  html[data-design='atlas'] body[data-route='room']:not(.figure-mode) .hud-panel-head {
+    padding: 12px 12px 10px;
+  }
+
+  html[data-design='atlas'] body[data-route='room']:not(.figure-mode) .hud-event {
+    padding: 9px 12px;
+  }
+
+  html[data-design='atlas'] body[data-route='room']:not(.figure-mode) .hud-export {
+    padding: 10px 12px;
+  }
+
+  html[data-design='atlas'] body[data-route='room']:not(.figure-mode) .hud-detail {
+    width: 320px;
+    padding: 14px;
+  }
+
+  html[data-design='atlas'] body[data-route='room']:not(.figure-mode) .hud-detail-row {
+    padding: 2px 0;
+  }
+
+  /* ---------- Plain: minimalist tasks, flat simplified chrome, canonical right rail ---------- */
+  html[data-design='plain'] body[data-route='room']:not(.figure-mode) :is(
+    .hud-banner,
+    .hud-panel,
+    .hud-detail,
+    .replay,
+    .timeline,
+    .conn-banner,
+    .feed-control,
+    .hud-panel-tab,
+    .hud-reveal
+  ) {
+    border-radius: 2px;
+    background: var(--bg-deep);
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+
+  html[data-design='plain'] body[data-route='room']:not(.figure-mode) .hud-banner {
+    gap: 12px;
+    padding: 8px 12px;
+  }
+
+  /* stage labels and their aria meter values stay; only the decorative fill is dropped */
+  html[data-design='plain'] body[data-route='room']:not(.figure-mode) .hud-kill-meter {
+    display: none;
+  }
+
+  html[data-design='plain'] body[data-route='room']:not(.figure-mode) .hud-panel-head {
+    padding: 10px 12px 8px;
+  }
+
+  html[data-design='plain'] body[data-route='room']:not(.figure-mode) .hud-event {
+    padding: 8px 12px;
+  }
+
+  html[data-design='plain'] body[data-route='room']:not(.figure-mode) .hud-detail {
+    padding: 10px 12px;
+  }
+
+  /* ---------- Desk: dense analyst workbench, separate panel surfaces, canonical geometry ---------- */
+  html[data-design='desk'] body[data-route='room']:not(.figure-mode) :is(
+    .hud-banner,
+    .hud-panel,
+    .hud-detail,
+    .replay,
+    .timeline,
+    .conn-banner,
+    .feed-control
+  ) {
+    background: var(--surface-1);
+    backdrop-filter: none;
+  }
+
+  html[data-design='desk'] body[data-route='room']:not(.figure-mode) .conn-banner {
+    box-shadow: none;
+  }
+
+  html[data-design='desk'] body[data-route='room']:not(.figure-mode) .hud-banner {
+    gap: 10px;
+    padding: 7px 10px;
+  }
+
+  html[data-design='desk'] body[data-route='room']:not(.figure-mode) .hud-panel-head {
+    padding: 8px 10px;
+    background: var(--surface-2);
+    border-bottom-color: var(--border);
+  }
+
+  html[data-design='desk'] body[data-route='room']:not(.figure-mode) .hud-filters {
+    gap: 2px;
+  }
+
+  html[data-design='desk'] body[data-route='room']:not(.figure-mode) .hud-events {
+    padding: 0;
+  }
+
+  html[data-design='desk'] body[data-route='room']:not(.figure-mode) .hud-event {
+    gap: 8px;
+    padding: 5px 10px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  html[data-design='desk'] body[data-route='room']:not(.figure-mode) .hud-event-type {
+    font-size: 12px;
+  }
+
+  html[data-design='desk'] body[data-route='room']:not(.figure-mode) .hud-event-meta,
+  html[data-design='desk'] body[data-route='room']:not(.figure-mode) .hud-event-time {
+    font-size: 9.5px;
+  }
+
+  html[data-design='desk'] body[data-route='room']:not(.figure-mode) .hud-export {
+    padding: 7px 10px;
+    background: var(--surface-2);
+    border-top-color: var(--border);
+  }
+
+  html[data-design='desk'] body[data-route='room']:not(.figure-mode) .hud-detail {
+    padding: 10px 12px;
+  }
+
+  html[data-design='desk'] body[data-route='room']:not(.figure-mode) .hud-detail-head {
+    margin-bottom: 6px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  html[data-design='desk'] body[data-route='room']:not(.figure-mode) .hud-detail-body {
+    gap: 2px;
+  }
+
+  html[data-design='desk'] body[data-route='room']:not(.figure-mode) .hud-detail-row {
+    padding: 2px 0;
+    font-size: 11px;
+  }
+
+  html[data-design='desk'] body[data-route='room']:not(.figure-mode) .hud-detail-row span:first-child {
+    font-size: 9.5px;
+  }
+
+  html[data-design='desk'] body[data-route='room']:not(.figure-mode) .hud-detail-actions {
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid var(--border);
+  }
+
+  html[data-design='desk'] body[data-route='room']:not(.figure-mode) .replay,
+  html[data-design='desk'] body[data-route='room']:not(.figure-mode) .timeline {
+    gap: 5px;
+    padding: 7px 10px;
+  }
+
+}
+
+/* A bottom tray is only useful on tall, genuinely desktop windows.
+   Shorter desktops keep the canonical full-height room and side rail. */
+@media (min-width: 1200px) and (min-height: 800px) {
+  /* ---------- Field: scene-dominant canvas + bottom Events/replay workbench ----------
+     The canvas keeps full width and gives up only the tray band, so its ResizeObserver
+     reframes the real 3D view instead of covering it. Events stays right-aligned at its
+     saved --events-w (its left-edge resize handle still matches widthFromPointer);
+     replay fills the remaining tray width with a 10px gutter and never overlaps Events. */
+
+  html[data-design='field'] body[data-route='room']:not(.figure-mode) {
+    --field-tray-h: clamp(210px, 30vh, 300px);
+  }
+
+  html[data-design='field'] body[data-route='room']:not(.figure-mode) #scene {
+    width: 100%;
+    height: calc(100% - var(--field-tray-h) - 28px);
+  }
+
+  /* When the device card is open (body.has-card is toggled by dock.ts when
+     .hud-detail:not([hidden]) exists), reserve 320px so the full-width canvas
+     does not sit under the top-right inspector card. */
+  html[data-design='field'] body[data-route='room'].has-card:not(.figure-mode) #scene {
+    width: calc(100% - 320px);
+  }
+
+  html[data-design='field'] body[data-route='room'].hud-hidden:not(.figure-mode) #scene {
+    width:100%;
+    height: 100%;
+  }
+
+  html[data-design='field'] body[data-route='room']:not(.figure-mode) .hud-banner {
+    right: 18px;
+  }
+
+  /* Keep the banner clear of the reserved device-card column when open. */
+  html[data-design='field'] body[data-route='room'].has-card:not(.figure-mode) .hud-banner {
+    right: 338px;
+  }
+
+  html[data-design='field'] body[data-route='room']:not(.figure-mode) .hud-panel {
+    top: auto;
+    bottom: 18px;
+    height: var(--field-tray-h);
+  }
+
+  html[data-design='field'] body[data-route='room']:not(.figure-mode) .replay {
+    left: 18px;
+    right: calc(var(--events-w, 320px) + 28px);
+    bottom: 18px;
+    width: auto;
+    min-width: 0;
+    height: var(--field-tray-h);
+  }
+
+  /* Device card sits in the top-right inspector column, clear of the tray and the timeline. */
+  html[data-design='field'] body[data-route='room']:not(.figure-mode) .hud-detail {
+    top: 108px;
+    right: 18px;
+    bottom: auto;
+    left: auto;
+    width: 300px;
+    max-height: calc(100% - var(--field-tray-h) - 140px);
+    overflow-y: auto;
+  }
+
+  /* The restore tab appears when the Events panel is collapsed (.hud-panel.is-collapsed;
+     tab shown by panels.ts). Keep it clear of the reclaimed tray and out of the top-right
+     device-card column (body.has-card = .hud-detail:not([hidden])). */
+  html[data-design='field'] body[data-route='room']:not(.figure-mode) .hud-panel-tab {
+    top: 108px;
+    right: 18px;
+    bottom: auto;
+  }
+
+  html[data-design='field'] body[data-route='room'].has-card:not(.figure-mode) .hud-panel-tab {
+    right: auto;
+    left: 18px;
+  }
+
+  /* Collapsed Events keeps --events-w for resize persistence (panels.ts always sets it),
+     but the tray must reclaim the left area. Use :has(.hud-panel.is-collapsed) (actual
+     DOM class from panels.ts) to drop the saved-width reservation only while collapsed. */
+  html[data-design='field'] body[data-route='room']:not(.figure-mode):has(.hud-panel.is-collapsed) .replay {
+    right: 18px;
+  }
+
+  /* Timeline rides above the tray in canonical overlay fashion, never over Events or replay. */
+  html[data-design='field'] body[data-route='room']:not(.figure-mode) .timeline {
+    left: 18px;
+    right: max(calc(var(--events-w, 320px) + 28px), 340px);
+    bottom: calc(var(--field-tray-h) + 28px);
+  }
+
+  html[data-design='field'] body[data-route='room']:not(.figure-mode):has(.hud-panel.is-collapsed) .timeline {
+    right: 18px;
+  }
+
+  html[data-design='field'] body[data-route='room']:not(.figure-mode) .conn-banner {
+    max-width: min(560px, calc(100vw - 36px));
+  }
+}
+
+/* The visible timeline and replay belong in the same lower workbench, never over the 3D scene.
+   ResizeObserver publishes their actual heights; let the scene reserve the real occupied band. */
+@media (min-width:1200px) and (min-height:800px) {
+  html[data-design='field'] body[data-route='room']:not(.figure-mode) {
+    --field-tray-h: clamp(180px,24vh,230px);
+  }
+  html[data-design='field'] body[data-route='room']:not(.figure-mode):has(.timeline:not([hidden])) {
+    --field-tray-h: max(clamp(180px,24vh,230px), calc(var(--replay-h,120px) + var(--timeline-h,0px) + 12px));
+  }
+  html[data-design='field'] body[data-route='room']:not(.figure-mode) .replay {
+    height:auto;
+    min-height:0;
+  }
+  html[data-design='field'] body[data-route='room']:not(.figure-mode):not(:has(.timeline:not([hidden]))) .replay {
+    bottom:auto;
+    top:calc(100% - var(--field-tray-h) - 18px);
+  }
+  html[data-design='field'] body[data-route='room']:not(.figure-mode) .timeline {
+    bottom:calc(var(--replay-h,120px) + 26px);
+  }
+}
+
+/* Coarse-pointer desktop: ensure room controls meet 44px touch target size without
+   affecting compact/mobile fallbacks or figure mode. */
+@media (pointer: coarse) and (min-width: 1100px) and (min-height: 650px) {
+  body[data-route='room']:not(.figure-mode) :is(
+    .hud-filter,
+    .hud-panel-collapse,
+    .hud-detail-min,
+    .hud-detail-close,
+    .hud-panel-tab,
+    .hud-reveal,
+    .export-btn,
+    .replay button,
+    .timeline button,
+    .feed-control button
+  ) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
