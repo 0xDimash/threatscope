@@ -666,33 +666,6 @@
   }
 }
 
-@media (max-height: 500px) and (min-width: 640px) and (max-width: 950px) and (orientation: landscape) {
-  #page .bld .bld-stage--picker .bld-stage-rail {
-    flex-direction: row;
-    align-items: center;
-    gap: 8px;
-    padding: 4px 10px;
-    border-bottom: 1px solid var(--border, #34332f);
-  }
-
-  #page .bld .bld-stage--picker .bld-stage-variant {
-    flex: 0 1 248px;
-    min-width: 0;
-    padding: 0;
-    border-bottom: 0;
-  }
-
-  #page .bld .bld-stage--picker .bld-floor-picker-host {
-    flex: 1 1 auto;
-    min-width: 0;
-    width: auto;
-  }
-
-  #page .bld .bld-stage--picker .bld-floor-picker-host .bfp {
-    padding: 0;
-  }
-}
-
 /* Wide coarse-pointer screens (tablets): the desktop flow stays, the toolbar can wrap. */
 @media (pointer: coarse) and (min-width: 900px) and (min-height: 501px) {
   #page .bld .bld-stage.bld-stage--picker {

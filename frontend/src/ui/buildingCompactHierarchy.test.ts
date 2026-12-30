@@ -110,6 +110,27 @@ check(
   'desktop sidebar title aligns with the display brand scale',
   /#page \.bld \.bld-heading\s*\{[\s\S]*?font-size:\s*26px;[\s\S]*?font-weight:\s*700;[\s\S]*?letter-spacing:\s*-0\.03em;/.test(css),
 );
+const pickerCss = read('src/ui/buildingFloorPicker.css');
+const discoveryCss = read('src/ui/buildingDiscovery.css');
+check(
+  'short landscape keeps the full-width two-row model/floor rail',
+  !pickerCss.includes('flex: 0 1 248px') &&
+    !/bld-stage-rail\s*\{[^}]*flex-direction:\s*row/.test(pickerCss.slice(pickerCss.lastIndexOf('@media (max-height: 500px)'))),
+);
+check(
+  'short landscape sidebar widens without starving the canvas',
+  /@media \(max-height: 500px\) and \(max-width: 950px\) \{[\s\S]*?#page \.bld \.bld-side\s*\{[\s\S]*?width:\s*clamp\(236px, 42vw, 280px\);/.test(css),
+);
+check(
+  'short landscape discovery filters stack and placeholder fits',
+  /@media \(max-height: 500px\) and \(max-width: 950px\) and \(orientation: landscape\) \{\s*\.bd-filters\s*\{\s*grid-template-columns:\s*minmax\(0, 1fr\);\s*\}\s*\.bd-input::placeholder\s*\{\s*font-size:\s*14px;/.test(discoveryCss),
+);
+check(
+  'synthetic callout and fallback notice rely on icon/text, not a colored left rule',
+  /#page \.bld \.bld-callout\s*\{[^}]*border-left:\s*0/.test(css) &&
+    page.includes('class="bld-callout" role="note">${icon(\'info\', 14)}') &&
+    !/\.bld-mode-notice\s*\{[^}]*border-left:/.test(css),
+);
 
 if (failures > 0) throw new Error(`${failures} compact Building hierarchy check(s) failed`);
 console.log('buildingCompactHierarchy: ok');
