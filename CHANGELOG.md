@@ -39,6 +39,17 @@ commits after merge, not retroactively assigned.
 
 ---
 
+## 0.21.13 — 2026-12-30
+
+**Reference-fidelity workspace composition**
+
+### Changed
+
+- Replace stacked workspace cards with the reference's single horizontal visual-and-inventory row and aligned lower room table/guide split. Use a white inset surface, icon-only desktop rail, flat pastel surfaces, compact guide action and actual inventory counts.
+- Remove duplicate tool cards while keeping all navigation routes, concise accurate provenance, mobile reflow, localized labels and appearance preferences. Keep the room table factual and all custom room actions accessible.
+
+---
+
 ## 0.21.12 — 2026-12-30
 
 **Reference dashboard and workspace appearance**
