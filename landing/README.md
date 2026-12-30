@@ -29,8 +29,10 @@ npm run build      # typecheck, then dist/
 - On the dev server, `/?s=4.5` opens the page at that point of the story.
 - `src/product/` holds the four actual 1440×900 captures of the app with synthetic demo data used
   by the “Inside ThreatScope” strip: `city`, `building` (Aster Tower, 40 floors), `replay`
-  (Room Demo paused at 0:04) and `logs-sample` (synthetic sample loaded). All were taken from the
-  v0.21.2 app. `src/captures/` keeps earlier app captures (`?replay=demo&at=<seconds>`) untouched.
+  (Room Demo paused at 0:04) and `logs-sample` (synthetic sample loaded). City and Logs
+  were captured from v0.21.5, Building from v0.21.6; Replay is the v0.21.2 capture because its Room UI did not
+  materially change. `src/captures/` keeps earlier app captures (`?replay=demo&at=<seconds>`)
+  untouched.
 - The 13 risk points in "How one line becomes a picture" follow `backend/app/services/risk.py`.
   Change them together.
 - Old app links (`#/space…` or `?replay=`) are forwarded to the app by the script at the top of

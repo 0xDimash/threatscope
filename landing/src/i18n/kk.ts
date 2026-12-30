@@ -104,7 +104,7 @@ export const kk: Record<string, string> = {
   'Follow one fictional incident from first email to lockdown, with no real network at risk.': 'Нақты желіге қауіп төндірмей, ойдан шығарылған инцидентті алғашқы хаттан бұғаттауға дейін бақылауға болады.',
   'What it is made of': 'Неден жасалған',
   'TypeScript, Three.js and Vite in the browser; Python, FastAPI, SQLAlchemy and SQLite on the server; one Linux server with Nginx and a Cloudflare tunnel. This page is static and makes no API calls.': 'Браузерде TypeScript, Three.js және Vite; серверде Python, FastAPI, SQLAlchemy және SQLite; Nginx орнатылған бір Linux сервері және Cloudflare туннелі. Бұл бет статикалық және API-ге сұрау жібермейді.',
-  'Screenshots captured in v0.21.2 · 29 December 2026': 'v0.21.2 нұсқасының скриншоттары · 29 желтоқсан 2026',
+  'Screenshots: City and Logs v0.21.5 · Building v0.21.6 · Replay v0.21.2': 'Скриншоттар: Қала және Журналдар v0.21.5 · Ғимарат v0.21.6 · Қайталау v0.21.2',
   'Release notes': 'Жаңалықтар',
   '29 December 2026': '29 желтоқсан 2026',
   '0.21.2 · Calmer Room replay controls': '0.21.2 · Бөлме қайталауының байсалдырақ басқаруы',
