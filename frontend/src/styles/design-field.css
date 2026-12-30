@@ -1,0 +1,609 @@
+/* FIELD variant: immersive spatial experience, restrained cinematic dark surfaces.
+   Scoped only to html[data-design='field']; preserves canonical DOM, IDs, routes, and canvas behavior. */
+
+html[data-design='field'] {
+  /* slightly tighter, instrument-like rhythm without changing shared semantics */
+  --field-line: color-mix(in srgb, var(--border) 82%, transparent);
+  --field-line-strong: color-mix(in srgb, var(--border-strong) 78%, transparent);
+  --field-surface: color-mix(in srgb, var(--surface-1) 92%, var(--bg));
+  --field-surface-alt: color-mix(in srgb, var(--surface-2) 88%, var(--bg));
+}
+
+/* ---------- workspace: hero-dominant field layout ---------- */
+
+html[data-design='field'] #menu .wsh .wsh-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  grid-template-areas:
+    "head head"
+    "dash dash"
+    "rooms guide"
+    "prov prov";
+  align-content: start;
+  gap: 0 28px;
+  padding-top: 24px;
+}
+
+html[data-design='field'] #menu .wsh .wsh-head {
+  grid-area: head;
+  max-width: none;
+  margin-bottom: 18px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+html[data-design='field'] #menu .wsh .wsh-title {
+  font-size: 28px;
+  letter-spacing: -0.025em;
+}
+
+html[data-design='field'] #menu .wsh .wsh-sub {
+  color: var(--text-3);
+  font-size: 12px;
+  letter-spacing: 0.01em;
+}
+
+html[data-design='field'] #menu .wsh .wsh-dash {
+  grid-area: dash;
+  max-width: none;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px 16px;
+  margin-bottom: 20px;
+}
+
+html[data-design='field'] #menu .wsh .wsh-room-heading {
+  grid-row: 1;
+}
+
+html[data-design='field'] #menu .wsh .wsh-stats-heading {
+  grid-row: 3;
+  margin-top: 2px;
+}
+
+html[data-design='field'] #menu .wsh .wsh-blue {
+  grid-row: 2;
+  min-height: 300px;
+  height: 300px;
+  padding: 20px 22px 16px;
+  border: 1px solid color-mix(in srgb, var(--wsh-blue-border) 70%, transparent);
+  border-radius: 14px;
+}
+
+html[data-design='field'] #menu .wsh .wsh-blue-stage {
+  margin: 2px 0 0;
+  min-height: 0;
+}
+
+html[data-design='field'] #menu .wsh .wsh-blue-cue {
+  margin-top: 2px;
+  font-size: 12.5px;
+  letter-spacing: 0.01em;
+}
+
+html[data-design='field'] #menu .wsh .wsh-stats {
+  grid-row: 4;
+  gap: 12px;
+}
+
+html[data-design='field'] #menu .wsh .wsh-stat {
+  height: 96px;
+  min-height: 96px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+}
+
+html[data-design='field'] #menu .wsh .wsh-stat-value {
+  font-size: 24px;
+  min-width: 28px;
+}
+
+html[data-design='field'] #menu .wsh .wsh-stat-label {
+  font-size: 12px;
+}
+
+html[data-design='field'] #menu .wsh .wsh-stat-foot {
+  margin-top: 0;
+  margin-left: auto;
+  width: auto;
+  justify-content: flex-end;
+  flex: none;
+}
+
+html[data-design='field'] #menu .wsh .wsh-stat-destination {
+  display: none;
+}
+
+html[data-design='field'] #menu .wsh .wsh-stat-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+
+/* promote lower-band children into the main grid for a scene/list + guide composition */
+html[data-design='field'] #menu .wsh .wsh-lower {
+  display: contents;
+}
+
+html[data-design='field'] #menu .wsh .wsh-rooms {
+  grid-area: rooms;
+  min-width: 0;
+  max-width: none;
+  padding-top: 4px;
+}
+
+html[data-design='field'] #menu .wsh .wsh-callout {
+  grid-area: guide;
+  align-self: start;
+  min-width: 0;
+  max-width: none;
+  height: auto;
+  min-height: 232px;
+  padding: 20px;
+  border: 1px solid var(--wsh-callout-border);
+  border-radius: 14px;
+}
+
+html[data-design='field'] #menu .wsh .wsh-callout-title {
+  font-size: 18px;
+  line-height: 1.2;
+}
+
+html[data-design='field'] #menu .wsh .wsh-callout-text {
+  font-size: 12.5px;
+  line-height: 1.5;
+  max-width: 34ch;
+}
+
+html[data-design='field'] #menu .wsh .wsh-prov {
+  grid-area: prov;
+  max-width: none;
+  margin-top: 10px;
+}
+
+/* table: compact, factual, field-console feel */
+html[data-design='field'] #menu .wsh .wsh-table thead th {
+  padding: 0 8px 10px;
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+html[data-design='field'] #menu .wsh .wsh-table tbody th,
+html[data-design='field'] #menu .wsh .wsh-table tbody td {
+  padding: 10px 8px;
+  font-size: 12px;
+}
+
+html[data-design='field'] #menu .wsh .wsh-preview-thumb {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+}
+
+html[data-design='field'] #menu .wsh .wsh-room-name {
+  font-size: 13.5px;
+}
+
+html[data-design='field'] #menu .wsh .wsh-action-open {
+  min-height: 40px;
+  padding: 0 10px;
+}
+
+html[data-design='field'] #menu .wsh .wsh-new {
+  min-height: 40px;
+  border-radius: 8px;
+}
+
+@media (min-width: 900px) and (min-height: 501px) {
+  html[data-design='field'] #menu .wsh .wsh-dash {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto;
+  }
+
+  html[data-design='field'] #menu .wsh .wsh-room-heading { grid-column: 1; grid-row: 1; }
+  html[data-design='field'] #menu .wsh .wsh-blue { grid-column: 1; grid-row: 2; height: 320px; min-height: 320px; }
+  html[data-design='field'] #menu .wsh .wsh-stats-heading { grid-column: 1; grid-row: 3; }
+  html[data-design='field'] #menu .wsh .wsh-stats {
+    display: grid;
+    grid-column: 1;
+    grid-row: 4;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  html[data-design='field'] #menu .wsh .wsh-stat { grid-row: auto; height: 96px; min-height: 96px; }
+}
+
+/* ---------- workspace appearance: cinematic dark surfaces (light stays light) ---------- */
+
+html[data-design='field'][data-workspace-appearance='dark'] #menu .wsh .wsh-main {
+  background: #141615;
+}
+
+html[data-design='field'][data-workspace-appearance='dark'] #menu .wsh .wsh-blue {
+  border-color: rgba(134, 167, 195, 0.22);
+  background: #182330;
+}
+
+html[data-design='field'][data-workspace-appearance='dark'] #menu .wsh .wsh-stat {
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+html[data-design='field'][data-workspace-appearance='dark'] #menu .wsh .wsh-callout {
+  background: #101112;
+  border-color: #2a2d31;
+}
+
+html[data-design='field'][data-workspace-appearance='dark'] #menu .wsh .wsh-table thead th,
+html[data-design='field'][data-workspace-appearance='dark'] #menu .wsh .wsh-table tbody th,
+html[data-design='field'][data-workspace-appearance='dark'] #menu .wsh .wsh-table tbody td {
+  border-bottom-color: #2d302d;
+}
+
+/* ---------- compact/mobile: preserve usable workspace flow ---------- */
+
+@media (max-width: 899px), (max-height: 500px) and (max-width: 950px) {
+  html[data-design='field'] #menu .wsh .wsh-main {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding: 18px 16px 24px;
+  }
+
+  html[data-design='field'] #menu .wsh .wsh-head {
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+  }
+
+  html[data-design='field'] #menu .wsh .wsh-dash {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+
+  html[data-design='field'] #menu .wsh .wsh-blue {
+    height: 220px;
+    min-height: 220px;
+    padding: 16px;
+  }
+
+  html[data-design='field'] #menu .wsh .wsh-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  html[data-design='field'] #menu .wsh .wsh-stat {
+    min-height: 84px;
+    height: auto;
+    padding: 10px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
+  html[data-design='field'] #menu .wsh .wsh-stat-foot {
+    margin-left: 0;
+    margin-top: auto;
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  html[data-design='field'] #menu .wsh .wsh-stat-destination {
+    display: none;
+  }
+
+  html[data-design='field'] #menu .wsh .wsh-lower {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  html[data-design='field'] #menu .wsh .wsh-callout {
+    min-height: 0;
+    height: auto;
+  }
+
+  html[data-design='field'] #menu .wsh .wsh-callout-text {
+    max-width: none;
+  }
+}
+
+@media (max-width: 560px) {
+  html[data-design='field'] #menu .wsh .wsh-stats {
+    grid-template-columns: 1fr;
+  }
+
+  html[data-design='field'] #menu .wsh .wsh-stat {
+    flex-direction: row;
+    align-items: center;
+    min-height: 64px;
+  }
+
+  html[data-design='field'] #menu .wsh .wsh-stat-foot {
+    margin-left: auto;
+    margin-top: 0;
+    width: auto;
+  }
+}
+
+/* ---------- shared shell: compact, cinematic instrument framing ---------- */
+
+html[data-design='field'] #topbar {
+  background: color-mix(in srgb, var(--bg-deep) 92%, #000);
+  border-bottom-color: color-mix(in srgb, var(--border) 90%, transparent);
+}
+
+html[data-design='field'] .topbar-context {
+  gap: 8px;
+}
+
+html[data-design='field'] .topbar-kind {
+  letter-spacing: 0.12em;
+}
+
+html[data-design='field'] .topbar-title {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+html[data-design='field'] .topbar-meta {
+  font-size: 11.5px;
+}
+
+html[data-design='field'] .topbar-navitem {
+  font-size: 12.5px;
+}
+
+html[data-design='field'] .topbar-btn {
+  color: var(--text-2);
+}
+
+/* ---------- room / spatial: scene-first, integrated controls ---------- */
+
+html[data-design='field'] .hud-banner {
+  border-radius: 4px;
+  background: rgba(16, 16, 15, 0.88);
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: none;
+}
+
+html[data-design='field'] .hud-panel,
+html[data-design='field'] .hud-detail,
+html[data-design='field'] .replay,
+html[data-design='field'] .timeline {
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: none;
+}
+
+html[data-design='field'] .hud-panel {
+  background: rgba(16, 16, 15, 0.9);
+}
+
+html[data-design='field'] .hud-detail {
+  background: rgba(16, 16, 15, 0.92);
+}
+
+html[data-design='field'] .replay,
+html[data-design='field'] .timeline {
+  background: rgba(16, 16, 15, 0.9);
+}
+
+html[data-design='field'] .hud-panel-head {
+  padding: 10px 12px 9px;
+}
+
+html[data-design='field'] .hud-event {
+  padding: 9px 12px;
+}
+
+html[data-design='field'] .hud-detail {
+  padding: 12px 12px 10px;
+}
+
+html[data-design='field'] .replay {
+  gap: 6px;
+  padding: 7px 9px;
+}
+
+html[data-design='field'] .replay-row {
+  gap: 6px;
+}
+
+html[data-design='field'] .timeline {
+  padding-top: 8px;
+}
+
+/* ---------- building: scene-first, compact side rail ---------- */
+
+html[data-design='field'] .bld {
+  grid-template-columns: 272px minmax(0, 1fr);
+  min-height: 0;
+}
+
+html[data-design='field'] .bld-side {
+  gap: 14px;
+  padding: 16px 14px 18px;
+  background: color-mix(in srgb, var(--bg-deep) 94%, #000);
+}
+
+html[data-design='field'] .bld-heading {
+  font-size: 17px;
+}
+
+html[data-design='field'] .bld-note,
+html[data-design='field'] .bld-callout {
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+html[data-design='field'] .bld-section {
+  gap: 6px;
+  padding-top: 12px;
+}
+
+html[data-design='field'] .bld-view-btn {
+  min-height: 32px;
+  padding: 5px 8px;
+}
+
+html[data-design='field'] .bld-event {
+  padding: 8px 8px;
+}
+
+html[data-design='field'] .bld-stage {
+  min-width: 0;
+  background: #090909;
+}
+
+html[data-design='field'] .bld-stage-tag {
+  background: rgba(10, 10, 10, 0.84);
+}
+
+/* ---------- city page: keep map dominant ---------- */
+
+html[data-design='field'] .city-page {
+  background: var(--bg);
+}
+
+html[data-design='field'] .city-hero {
+  border-bottom-color: var(--border);
+}
+
+html[data-design='field'] .city-legend {
+  gap: 8px 14px;
+}
+
+/* ---------- logs / AI: integrated dark console ---------- */
+
+html[data-design='field'] .ts-import .ts-import-card,
+html[data-design='field'] .ts-import .ts-import-guide {
+  background: color-mix(in srgb, var(--surface-1) 92%, #000);
+}
+
+html[data-design='field'] .ts-import .ts-import-status {
+  background: color-mix(in srgb, var(--bg-deep) 92%, #000);
+}
+
+html[data-design='field'] .ai-ws .ai-ws-copy-block,
+html[data-design='field'] .ai-ws .ai-ws-safety-body,
+html[data-design='field'] .ai-ws .ai-ws-warning {
+  background: color-mix(in srgb, var(--surface-1) 92%, #000);
+}
+
+html[data-design='field'] .ai-ws .ai-ws-tabs {
+  gap: 0;
+}
+
+html[data-design='field'] .ai-ws .ai-ws-tab {
+  min-height: 42px;
+}
+
+/* ---------- route states: calm and direct ---------- */
+
+html[data-design='field'] .page-state-card {
+  padding-top: 2px;
+}
+
+html[data-design='field'] .page-state-icon {
+  margin-top: 14px;
+}
+
+/* ---------- compact / phone: preserve mobile layout, prioritize scene ---------- */
+
+@media (max-width: 899px), (max-height: 500px) and (max-width: 950px) {
+  html[data-design='field'] #topbar {
+    height: var(--topbar-h);
+  }
+
+  html[data-design='field'] .bld {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(220px, 42dvh) minmax(0, 1fr);
+    height: auto;
+    min-height: calc(100dvh - var(--topbar-h));
+  }
+
+  html[data-design='field'] .bld-stage {
+    order: 1;
+    min-height: 220px;
+  }
+
+  html[data-design='field'] .bld-side {
+    order: 2;
+    min-height: 0;
+    border-right: 0;
+    border-top: 1px solid var(--border);
+    overflow-y: visible;
+  }
+}
+
+/* very short landscape: keep nav compact and let the room model be the primary surface */
+@media (max-height: 500px) and (orientation: landscape) {
+  html[data-design='field'] #topbar {
+    padding: 2px 8px;
+  }
+
+  html[data-design='field'] .topbar-btn,
+  html[data-design='field'] .topbar-back {
+    height: 40px;
+    min-height: 40px;
+  }
+
+  html[data-design='field'] .bld {
+    grid-template-rows: minmax(180px, 52dvh) minmax(0, 1fr);
+  }
+
+  html[data-design='field'] .bld-side {
+    gap: 10px;
+    padding: 10px 12px 14px;
+  }
+
+  html[data-design='field'] .bld-intro {
+    gap: 4px;
+  }
+
+  html[data-design='field'] .bld-note {
+    display: none;
+  }
+
+  html[data-design='field'] .bld-callout {
+    padding: 0 0 0 8px;
+  }
+}
+
+/* extremely short app viewport (browser chrome visible): scene-first, controls still reachable */
+@media (max-height: 260px) and (orientation: landscape) {
+  html[data-design='field'] body[data-route='room'] #topbar {
+    min-height: 44px;
+  }
+
+  html[data-design='field'] .bld {
+    grid-template-rows: minmax(140px, 1fr) auto;
+  }
+
+  html[data-design='field'] .bld-side {
+    padding: 8px 10px 12px;
+    gap: 8px;
+  }
+
+  html[data-design='field'] .bld-section {
+    padding-top: 8px;
+  }
+
+  html[data-design='field'] .bld-stage-tag {
+    left: 8px;
+    bottom: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-design='field'] .wsh-blue,
+  html[data-design='field'] .wsh-stat,
+  html[data-design='field'] .topbar-navitem,
+  html[data-design='field'] .bld-view-btn,
+  html[data-design='field'] .bld-event {
+    transition: none;
+  }
+}
