@@ -320,8 +320,8 @@ check(
 );
 check(
   'panel is placed inline after the Workspace header in pending and final views',
-  menuSource.includes('main.append(head, guidePanelHost, loadingSection, roomsSection, bottomRow, provenanceSection)') &&
-    menuSource.includes('main.append(head, guidePanelHost, overview, roomsSection, bottomRow, provenanceSection)'),
+  menuSource.includes('main.append(head, guidePanelHost, loadingSection, lowerRow, provenanceSection)') &&
+    menuSource.includes('main.append(head, guidePanelHost, overview, lowerRow, provenanceSection)'),
 );
 check(
   're-render tears down the previous guide before clearing the root',

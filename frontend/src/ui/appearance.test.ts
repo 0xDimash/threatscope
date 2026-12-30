@@ -146,12 +146,12 @@ check(
     shellCss.includes("html[data-workspace-appearance='dark'] #menu .wsh .wsh-main"),
   'media-query theme fallback still present',
 );
-check('workspace CSS keeps reference light as the default surface', shellCss.includes('background: #f6f5f0') && shellCss.includes('--text: #17191b'));
+check('workspace CSS keeps reference light as the default surface', shellCss.includes('background: #ffffff') && shellCss.includes('--text: #17191b'));
 check(
   'compact workspace surface is reference light by default and follows explicit dark',
   workspaceCss.includes('background: var(--wsh-main-bg);') &&
     workspaceCss.includes("html[data-workspace-appearance='dark'] #menu .wsh-main") &&
-    workspaceCss.includes('--wsh-main-bg: #f6f5f0;') &&
+    workspaceCss.includes('--wsh-main-bg: #ffffff;') &&
     workspaceCss.includes('--wsh-main-bg: #1a1c1b;'),
 );
 check(
@@ -187,8 +187,8 @@ check(
 );
 check(
   'visible provenance near header is conditional on room source',
-  menuTs.includes('heading.append(title, sub, provenanceBrief)') &&
-    menuTs.includes('workspaceProvenanceText(roomsSourceKind())') &&
+  menuTs.includes('heading.append(title, sub)') &&
+    menuTs.includes("workspaceProvenanceText(options.pending ? 'pending' : roomsSourceKind())") &&
     !menuTs.includes('provenanceBrief, provenanceDetails'),
 );
 check(

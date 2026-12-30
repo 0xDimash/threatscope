@@ -1,15 +1,15 @@
-/* Workspace shell only: charcoal 72px icon rail + rounded inset workspace surface.
+/* Workspace shell only: charcoal 88px icon rail + rounded inset workspace surface.
    Scoped to the desktop non-compact query so the existing compact phone header/nav,
    Room canvas, City map, Building stage and Replay right dock keep their geometry. */
 
 @media (min-width: 900px) and (not ((max-height: 500px) and (max-width: 950px))) {
   #menu {
-    padding: 10px 10px 10px 0;
+    padding: 12px 12px 12px 0;
     background: #18191b;
   }
 
   #menu .wsh.wsh {
-    grid-template-columns: 72px minmax(0, 1fr);
+    grid-template-columns: 88px minmax(0, 1fr);
     height: 100%;
     min-height: 0;
     background: transparent;
@@ -18,35 +18,38 @@
   /* ---------- rail ---------- */
 
   #menu .wsh .wsh-side {
+    position: relative;
+    z-index: 5;
     align-items: center;
-    gap: 18px;
+    gap: 24px;
     width: auto;
-    padding: 14px 4px 12px;
+    padding: 20px 8px 16px;
     border-right: 0;
     background: transparent;
-    overflow-x: hidden;
-    overflow-y: auto;
+    overflow: visible;
   }
 
   #menu .wsh .wsh-brand {
     flex-direction: column;
     justify-content: center;
     gap: 0;
-    width: 56px;
-    min-height: 48px;
+    width: 46px;
+    height: 46px;
+    min-height: 46px;
     padding: 0;
     border-radius: 14px;
+    background: #f2f0e9;
   }
 
   #menu .wsh .wsh-logo {
-    width: 40px;
-    height: 40px;
-    color: #f1efe8;
+    width: 28px;
+    height: 28px;
+    color: #1b1d1f;
   }
 
   #menu .wsh .wsh-logo .brand-mark {
-    width: 32px;
-    height: 32px;
+    width: 26px;
+    height: 26px;
     color: inherit;
   }
 
@@ -56,7 +59,7 @@
 
   #menu .wsh .wsh-nav {
     align-items: center;
-    gap: 6px;
+    gap: 10px;
     width: 100%;
     padding: 0;
     border: 0;
@@ -67,19 +70,19 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 4px;
-    width: 64px;
-    min-height: 54px;
-    height: auto;
-    padding: 6px 2px;
-    border-radius: 14px;
+    gap: 0;
+    width: 44px;
+    min-height: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 12px;
     background: transparent;
     color: #c3c6c3;
-    font-size: 9px;
+    font-size: 12px;
     font-weight: 600;
-    line-height: 1.08;
+    line-height: 1.2;
     text-align: center;
-    white-space: normal;
+    white-space: nowrap;
   }
 
   #menu .wsh .wsh-nav .wk-nav-item::before {
@@ -117,13 +120,38 @@
   }
 
   #menu .wsh .wsh-nav-label {
-    display: block;
-    max-width: 100%;
-    min-width: 0;
+    display: none;
+  }
+
+  #menu .wsh .wsh-nav .wk-nav-item::after,
+  #menu .wsh .wsh-settings::after {
+    content: attr(aria-label);
+    position: absolute;
+    top: 50%;
+    left: calc(100% + 14px);
+    z-index: 20;
+    width: max-content;
+    max-width: 220px;
+    padding: 9px 11px;
+    border: 1px solid #45484a;
+    border-radius: 8px;
+    background: #242628;
+    color: #f4f2ec;
+    font: 500 12px/1.3 var(--font-ui);
+    text-align: left;
     white-space: normal;
-    word-break: normal;
-    overflow-wrap: normal;
-    hyphens: none;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-50%);
+  }
+
+  #menu .wsh .wsh-nav .wk-nav-item:hover::after,
+  #menu .wsh .wsh-nav .wk-nav-item:focus-visible::after,
+  #menu .wsh .wsh-settings:hover::after,
+  #menu .wsh .wsh-settings:focus-visible::after {
+    opacity: 1;
+    visibility: visible;
   }
 
   /* ---------- rail footer: truthful status, version, settings ---------- */
@@ -141,7 +169,7 @@
     justify-content: center;
     flex-wrap: wrap;
     gap: 2px;
-    max-width: 64px;
+    max-width: 72px;
     padding: 4px 2px;
     border: 1px solid rgba(255, 255, 255, 0.22);
     border-radius: 10px;
@@ -174,21 +202,27 @@
   }
 
   #menu .wsh .wsh-settings {
+    position: relative;
     flex-direction: column;
     justify-content: center;
-    gap: 3px;
-    width: 64px;
-    min-height: 50px;
+    gap: 0;
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
     margin: 0;
-    padding: 6px 2px;
-    border-radius: 14px;
+    padding: 0;
+    border-radius: 12px;
     background: transparent;
     color: #c9ccc7;
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 600;
-    line-height: 1.1;
-    white-space: normal;
+    line-height: 1.2;
+    white-space: nowrap;
     text-align: center;
+  }
+
+  #menu .wsh .wsh-settings > span {
+    display: none;
   }
 
   #menu .wsh .wsh-settings:hover {
@@ -207,19 +241,19 @@
     height: 100%;
     min-height: 0;
     margin: 0;
-    padding: 26px clamp(20px, 3vw, 40px) 28px;
-    border-radius: 20px;
-    background: #f6f5f0;
+    padding: 32px clamp(32px, 3vw, 40px) 32px;
+    border-radius: 28px;
+    background: #ffffff;
     color: #17191b;
     color-scheme: light;
     overflow-x: hidden;
     overflow-y: auto;
-    --bg: #f6f5f0;
-    --bg-deep: #efede6;
+    --bg: #ffffff;
+    --bg-deep: #f1efe8;
     --surface-1: #ffffff;
-    --surface-2: #efede6;
-    --surface-3: #e3e0d7;
-    --border: #dcd8cf;
+    --surface-2: #f1efe8;
+    --surface-3: #e6e2d9;
+    --border: #e1ded6;
     --border-strong: #726d63;
     --text: #17191b;
     --text-2: #3d4247;
@@ -233,8 +267,8 @@
     --accent-ink: #f5fffb;
     --danger: #a33122;
     --synthetic: #8a5a10;
-    --hud: #f6f5f0;
-    --hud-strong: #f6f5f0;
+    --hud: #ffffff;
+    --hud-strong: #ffffff;
   }
 }
 
