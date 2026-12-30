@@ -10,17 +10,17 @@ Split by **domain ownership**, not by "frontend guy / backend guy". With one des
 security people, a naive frontend/backend split leaves the backend under-staffed and the
 designer blocked on data. Instead:
 
-- **You** own everything the user sees and the product direction.
+- **Management and Design** owns everything the user sees and the product direction.
 - **Cyber A** owns the *security meaning* of the data (what an event is, how severe it is,
   what attack it represents).
 - **Cyber B** owns the *platform* (API, database, deployment, CI) and is the person who turns
-  Cyber A's logic into a service and your screens into an API.
+  Cyber A's logic into a service and the Management and Design role’s screens into an API.
 
 ## Responsibility matrix
 
 Legend: **O** = owner (decides and reviews the zone), **C** = contributes, **R** = reviewer.
 
-| Area | Files | You | Cyber A | Cyber B |
+| Area | Files | Management and Design | Cyber A | Cyber B |
 |---|---|:--:|:--:|:--:|
 | Product vision, scope, prioritisation | issue board, `README.md` | **O** | C | C |
 | UI/UX, design system, thesis figures | `frontend/`, `docs/design/` | **O** | – | – |
@@ -51,7 +51,7 @@ Frontend mocks it, backend implements it, simulator emits it.
 
 - **Cyber A** defines *what fields mean* (semantics, severity scale, ATT&CK fields).
 - **Cyber B** defines *how it travels* (endpoint paths, pagination, WS frames).
-- **You** define *what must be visible* (which fields the UI actually needs).
+- **Management and Design** defines *what must be visible* (which fields the UI actually needs).
 
 Change process: propose in a PR to `docs/api-contract.md`, all three approve, then code.
 
@@ -59,7 +59,7 @@ Change process: propose in a PR to `docs/api-contract.md`, all three approve, th
 
 Nobody blocks on the backend:
 
-- **You** build the UI against `frontend/src/data/mock.ts` implementing the contract.
+- **Management and Design** builds the UI against `frontend/src/data/mock.ts` implementing the contract.
 - **Cyber B** implements the same contract in FastAPI and serves OpenAPI docs at `/docs`.
 - **Cyber A** makes the simulator emit the contract, so integration is testable without real
   traffic.
@@ -94,9 +94,9 @@ a documented manual check, and visible in the Friday demo.
 
 ## Ownership boundaries in practice
 
-- Adding a new event type → Cyber A updates contract + parser; you add the visual; Cyber B
+- Adding a new event type → Cyber A updates contract + parser; Management and Design adds the visual; Cyber B
   ensures it is streamed.
-- Adding a new screen → you; if it needs new fields → PR to the contract first.
+- Adding a new screen → Management and Design; if it needs new fields → PR to the contract first.
 - Adding a new endpoint → Cyber B; API path documented in `api-contract.md`.
-- Changing the risk formula → Cyber A; Cyber B keeps the service boundary; you may need to
-  change the HUD thresholds, so tell the team in the PR.
+- Changing the risk formula → Cyber A; Cyber B keeps the service boundary; Management and Design may need to
+  change the HUD thresholds and should tell the team in the PR.
