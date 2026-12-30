@@ -21,6 +21,17 @@ const en = {
   sideAria: 'Workspace navigation',
   moreRoomsAria: 'More rooms',
   openRoomCue: 'Open room',
+  overviewAria: 'Workspace overview',
+  statRooms: 'Rooms',
+  statDevices: 'Devices',
+  statTypes: 'Device types',
+  colRoom: 'Room',
+  colDevices: 'Devices',
+  colState: 'State',
+  colActions: 'Actions',
+  openAction: 'Open',
+  guideDemoTitle: 'Guided demo',
+  guideDemoBody: 'Walk through the room, city and log workflows in the interactive guide.',
   toolCityDesc: 'Fictional campus',
   toolBuildingDesc: '40-floor office',
   stateNew: 'New',
@@ -46,6 +57,17 @@ const ru: Record<WorkspaceKey, WorkspaceMessage> = {
   sideAria: 'Навигация по рабочему пространству',
   moreRoomsAria: 'Другие комнаты',
   openRoomCue: 'Открыть комнату',
+  overviewAria: 'Обзор рабочего пространства',
+  statRooms: 'Комнаты',
+  statDevices: 'Устройства',
+  statTypes: 'Типы устройств',
+  colRoom: 'Комната',
+  colDevices: 'Устройства',
+  colState: 'Статус',
+  colActions: 'Действия',
+  openAction: 'Открыть',
+  guideDemoTitle: 'Пошаговое демо',
+  guideDemoBody: 'Пройдите сценарии комнаты, города и журналов в интерактивном руководстве.',
   toolCityDesc: 'Вымышленный кампус',
   toolBuildingDesc: 'Офис на 40 этажей',
   stateNew: 'Новое',
@@ -71,6 +93,17 @@ const kk: Record<WorkspaceKey, WorkspaceMessage> = {
   sideAria: 'Жұмыс кеңістігі бойынша навигация',
   moreRoomsAria: 'Басқа бөлмелер',
   openRoomCue: 'Бөлмені ашу',
+  overviewAria: 'Жұмыс кеңістігіне шолу',
+  statRooms: 'Бөлмелер',
+  statDevices: 'Құрылғылар',
+  statTypes: 'Құрылғы түрлері',
+  colRoom: 'Бөлме',
+  colDevices: 'Құрылғылар',
+  colState: 'Күйі',
+  colActions: 'Әрекеттер',
+  openAction: 'Ашу',
+  guideDemoTitle: 'Қадамдық демо',
+  guideDemoBody: 'Интерактивті нұсқаулықта бөлме, қала және журнал сценарийлерін өтіңіз.',
   toolCityDesc: 'Ойдан шығарылған кампус',
   toolBuildingDesc: '40 қабатты кеңсе',
   stateNew: 'Жаңа',
@@ -156,6 +189,11 @@ export function spaceCountLabel(count: number, locale: Locale = getLocale()): st
 
 export function deviceCountLabel(count: number, locale: Locale = getLocale()): string {
   return translate(locale, 'building.devicesCount', { count });
+}
+
+/** Compact dashboard figure: locale-formatted number, or an em dash when the value is unknown. */
+export function workspaceStatValue(value: number | null, locale: Locale = getLocale()): string {
+  return value === null || !Number.isFinite(value) ? '—' : formatNumber(value, locale);
 }
 
 const BADGE_KEYS: Record<string, WorkspaceKey> = {

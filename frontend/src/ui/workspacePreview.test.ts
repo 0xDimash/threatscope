@@ -3,7 +3,7 @@
  * Plain script, same style as the other source/CSS guards. Run from frontend/: `npm test -- workspacePreview`
  */
 import type { ComponentKind, RoomComponent } from '../scene/componentKinds';
-import { previewDeviceCount, previewPlacedCount, renderBuildingThumb, renderCityThumb, renderRoomPreview, workspaceSummary } from './workspacePreview';
+import { previewDeviceCount, previewPlacedCount, renderBuildingThumb, renderCityThumb, renderRoomPreview, workspaceDeviceSummary, workspaceSummary } from './workspacePreview';
 import { NAV_ITEMS } from './shellRoutes';
 
 let failures = 0;
@@ -33,6 +33,23 @@ check('summary sums only loaded layouts', workspaceSummary([{ components: fixtur
 check('summary uses singular units and meta fallback', workspaceSummary([{ components: fixture.slice(0, 1) }]) === '1 room · 1 device' && workspaceSummary([{ meta: '8 devices · shared' }]) === '1 room · 8 devices');
 check('summary drops the total when any layout is unknown', workspaceSummary([{ components: fixture }, { meta: 'no count' }]) === '2 rooms');
 check('summary handles zero rooms', workspaceSummary([]) === '0 rooms');
+
+// ---- genuine dashboard summary figures
+const summaryFixture = workspaceDeviceSummary([{ components: fixture }, { components: fixture.slice(0, 4) }]);
+check('device summary counts rooms, devices and distinct loaded kinds', summaryFixture.rooms === 2 && summaryFixture.devices === 12 && summaryFixture.types === 7);
+check('device summary returns zeros for an empty workspace', JSON.stringify(workspaceDeviceSummary([])) === JSON.stringify({ rooms: 0, devices: 0, types: 0 }));
+check('device summary drops unknown totals when a layout is missing', (() => {
+  const missing = workspaceDeviceSummary([{ components: fixture }, { meta: 'no count' }]);
+  return missing.rooms === 2 && missing.devices === null && missing.types === null;
+})());
+check('device summary counts distinct kinds from loaded zero-device layouts as zero', (() => {
+  const empty = workspaceDeviceSummary([{ components: [] }]);
+  return empty.rooms === 1 && empty.devices === 0 && empty.types === 0;
+})());
+check('device summary keeps meta-only device totals while types stay unknown', (() => {
+  const metaOnly = workspaceDeviceSummary([{ meta: '8 devices · shared' }]);
+  return metaOnly.devices === 8 && metaOnly.types === null;
+})());
 
 // ---- actual room preview
 const layout = renderRoomPreview(fixture);
@@ -200,15 +217,65 @@ check(
     !/var\(--accent/.test(roomCss) &&
     /#menu \.wsh-pv-glyph\s*\{[^}]*fill:\s*var\(--text-3\)/.test(roomCss),
 );
-check('contains no hard-coded colours', !/#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/.test(css));
+const withoutPaletteTokens = css.replace(/--wsh-[a-z0-9-]+:\s*#[0-9a-fA-F]{6};/g, '');
+check(
+  'hard-coded colours live only in workspace-local palette tokens',
+  !/#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/.test(withoutPaletteTokens) &&
+    (css.match(/--wsh-[a-z0-9-]+:\s*#[0-9a-fA-F]{6};/g)?.length ?? 0) >= 20,
+);
+const paletteBlock = css.slice(css.indexOf('/* ---------- workspace dashboard palette'), css.indexOf('/* ---------- main:'));
+const paletteParts = paletteBlock.split('@media (prefers-color-scheme: dark)');
+const lightTokens = [...(paletteParts[0] ?? '').matchAll(/--wsh-([a-z0-9-]+):/g)].map((m) => m[1]).sort();
+const darkTokens = [...(paletteParts[1] ?? '').matchAll(/--wsh-([a-z0-9-]+):/g)].map((m) => m[1]).sort();
+check(
+  'dark palette overrides every light dashboard token with tonal equivalents',
+  lightTokens.length >= 20 && JSON.stringify(lightTokens) === JSON.stringify(darkTokens),
+);
+const darkBlock = (paletteParts[1] ?? '').split('}')[0];
+const lightBlock = (paletteParts[0] ?? '').split('{')[1] ?? '';
+const lightVals = Object.fromEntries([...lightBlock.matchAll(/--wsh-([a-z0-9-]+):\s*(#[0-9a-fA-F]{6});/g)].map((m) => [m[1], m[2].toLowerCase()]));
+const darkVals = Object.fromEntries([...darkBlock.matchAll(/--wsh-([a-z0-9-]+):\s*(#[0-9a-fA-F]{6});/g)].map((m) => [m[1], m[2].toLowerCase()]));
+check('light and dark dashboard palettes are intentionally distinct', Object.keys(lightVals).every((key) => darkVals[key] && darkVals[key] !== lightVals[key]));
 check('uses the shared compact query', css.includes('@media (max-width: 899px), (max-height: 500px) and (max-width: 950px)'));
 check(
-  'secondary strip keeps only the City/Building preview tiles; Logs and AI stay in the shared nav',
-  menu.includes("list.append(toolLink('city', jobs), toolLink('building', jobs))") &&
-    !menu.includes("toolLink('logs'") &&
-    !menu.includes("toolLink('ai'") &&
+  'tool strip keeps City/Building previews and adds easy Logs/AI entries beside the shared nav',
+  menu.includes("toolLink('city', jobs)") &&
+    menu.includes("toolLink('building', jobs)") &&
+    menu.includes("toolLink('logs', jobs)") &&
+    menu.includes("toolLink('ai', jobs)") &&
     menu.includes("navLink('city', false, jobs)") &&
+    menu.includes("navLink('logs', false, jobs)") &&
+    menu.includes("navLink('ai', false, jobs)") &&
     /@media \(max-width: 899px\), \(max-height: 500px\) and \(max-width: 950px\) \{[\s\S]*?#menu \.wsh-tool-list \{\s*gap:\s*10px;/.test(css),
+);
+check(
+  'dashboard keeps the blue visual tile, three pastel summary tiles, room table and charcoal callout',
+  menu.includes("open.className = 'wsh-blue'") &&
+    menu.includes("className = 'wsh-stats'") &&
+    ['wsh-stat-lav', 'wsh-stat-mint', 'wsh-stat-cream'].every((name) => menu.includes(name)) &&
+    menu.includes("table.className = 'wsh-table'") &&
+    menu.includes("aside.className = 'wsh-callout'") &&
+    css.includes('#menu .wsh-blue {') &&
+    css.includes('#menu .wsh-callout {') &&
+    css.includes('background: var(--wsh-blue);') &&
+    css.includes('background: var(--wsh-callout);'),
+);
+check(
+  'room rows keep accessible open, edit and delete controls with 44px actions',
+  menu.includes('roomActions(space, onEdit, onDelete, jobs)') &&
+    menu.includes("t('workspace.editSpaceAria'") &&
+    menu.includes("t('workspace.deleteSpaceAria'") &&
+    menu.includes('open.setAttribute(\'aria-label\', roomAria(space))') &&
+    css.includes('width: var(--wsh-tap);') &&
+    css.includes('min-height: var(--wsh-tap);') &&
+    menu.includes('window.confirm('),
+);
+check(
+  'one truthful provenance warning stays while callout carries the single guide trigger',
+  menu.includes("provenanceBrief.className = 'wsh-prov-brief'") &&
+    !menu.includes("t('provenance.syntheticTag')") &&
+    (menu.match(/mountGuideTrigger\(/g) ?? []).length === 1 &&
+    !menu.includes("className = 'pg-head-actions'"),
 );
 check('compact controls keep 44px targets', /--wsh-tap:\s*44px/.test(css) && /min-height:\s*var\(--wsh-tap\)/.test(css) && /width:\s*var\(--wsh-tap\)/.test(css));
 check('respects reduced motion', css.includes('@media (prefers-reduced-motion: reduce)'));
