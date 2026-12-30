@@ -3,6 +3,7 @@ import {
   AmbientLight,
   BoxGeometry,
   BufferGeometry,
+  CanvasTexture,
   Color,
   CylinderGeometry,
   DirectionalLight,
@@ -12,17 +13,23 @@ import {
   HemisphereLight,
   LineBasicMaterial,
   LineSegments,
+  LinearFilter,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
   NoToneMapping,
   PerspectiveCamera,
+  PlaneGeometry,
   Raycaster,
   Scene,
+  SRGBColorSpace,
+  Sprite,
+  SpriteMaterial,
   Vector2,
   Vector3,
   type Material,
   type Object3D,
+  type Texture,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -78,6 +85,7 @@ import { buildingBufferSize } from './buildingSizing';
 import { createBuildingRoutesLayer } from '../viz/buildingRoutes';
 import { TOWER_MODEL } from './towerModel';
 import { TOWER_DEMO_EVENTS } from './towerEvidence';
+import { towerStageTicks } from './buildingStage';
 import type { CameraPose, CityScene, SceneStats } from './types';
 
 export type { BuildingModel } from './buildingModel';
@@ -148,13 +156,15 @@ export function resolveInitialView(model: BuildingModel, view: BuildingView | un
   return { kind: 'building' };
 }
 
-const BG_DARK = 0x121a23;
+// Input colours sit before ACES tone mapping; 0x2a2724 lands on warm graphite ~#1b1815,
+// close to the shell's #151513 stage instead of crushing to near-black.
+const BG_DARK = 0x2a2724;
 const BG_LIGHT = 0xf3f1ec;
 const ACCENT_DARK = 0x9fe9f7;
 const ACCENT_LIGHT = 0x1c6d80;
-const LABEL_NORMAL = '#f2f7fc';
+const LABEL_NORMAL = '#f3f1e9';
 const LABEL_ACCENT = '#b0ecf7';
-const LABEL_ROOM = '#d5e2ef';
+const LABEL_ROOM = '#ddd7ca';
 const LABEL_CAPTION = '#b6ecf6';
 const CAPTION_TEXT = 'ILLUSTRATIVE CABLE PATH · SYNTHETIC DEMO';
 const XRAY_CAPTION_TEXT = 'ILLUSTRATIVE X-RAY CABLE PATH · SYNTHETIC DEMO';
@@ -178,23 +188,29 @@ function compactRoomName(floor: BuildingFloor, room: BuildingRoom): string {
 }
 
 const ROOM_COLORS: Record<BuildingRoom['kind'], { dark: number; light: number }> = {
-  reception: { dark: 0x2f3f50, light: 0xe9e5dc },
-  office: { dark: 0x2a3848, light: 0xefede7 },
-  workspace: { dark: 0x293746, light: 0xeeece5 },
-  meeting: { dark: 0x283645, light: 0xebe8e0 },
-  support: { dark: 0x263442, light: 0xe8e5dd },
-  storage: { dark: 0x243140, light: 0xe3e0d8 },
-  equipment: { dark: 0x233241, light: 0xe1e0db },
-  riser: { dark: 0x202f3e, light: 0xdad8d1 },
-  corridor: { dark: 0x1f2c39, light: 0xd8d5ce },
+  reception: { dark: 0x383633, light: 0xe9e5dc },
+  office: { dark: 0x34322f, light: 0xefede7 },
+  workspace: { dark: 0x33312e, light: 0xeeece5 },
+  meeting: { dark: 0x312f2c, light: 0xebe8e0 },
+  support: { dark: 0x2f2d2a, light: 0xe8e5dd },
+  storage: { dark: 0x2d2b28, light: 0xe3e0d8 },
+  equipment: { dark: 0x2b2a27, light: 0xe1e0db },
+  riser: { dark: 0x272622, light: 0xdad8d1 },
+  corridor: { dark: 0x252420, light: 0xd8d5ce },
 };
+
+/** Tower exterior palette: warm stone, ivory trim and deep slate-teal glazing. */
+const TOWER_DARK = { body: 0x999386, trim: 0xccc6b9, glass: 0x293a3d } as const;
+const TOWER_LIGHT = { body: 0xdcd6c9, trim: 0xb8b2a6, glass: 0x8e9ba3 } as const;
+const TOWER_GHOST_DARK = { body: 0x3b3a37, trim: 0x666460, glass: 0x222c2f } as const;
+const TOWER_GHOST_LIGHT = { body: 0x827f78, trim: 0x9c9790, glass: 0x68747b } as const;
 
 /** Device part colours are baked as vertex colours so one mesh can hold a whole room's equipment. */
 const DEVICE_COLORS = {
-  body: 0xa6b7c8,
-  dark: 0x33424f,
-  screen: 0x101c27,
-  trim: 0xd0dbe6,
+  body: 0xb5afa2,
+  dark: 0x3a3834,
+  screen: 0x171c1d,
+  trim: 0xd4cec1,
 } as const;
 
 const PAINT_TMP = new Color();
@@ -511,7 +527,7 @@ export function createBuildingSceneWithProfile(
   const overviewStyle: BuildingOverviewStyle = profile.overviewStyle ?? 'cutaway';
   const initialView = resolveInitialView(model, profile.initialView);
   const towerStyle = overviewStyle === 'tower';
-  const bgDark = towerStyle ? 0x141413 : BG_DARK;
+  const bgDark = BG_DARK;
   const accentDark = towerStyle ? 0x7cd9bd : ACCENT_DARK;
   const accentLight = towerStyle ? 0x1d6a57 : ACCENT_LIGHT;
   const labelAccent = towerStyle ? '#a9ead8' : LABEL_ACCENT;
@@ -652,7 +668,7 @@ export function createBuildingSceneWithProfile(
   }
 
   const riserMat = themedMaterial(
-    new MeshStandardMaterial({ color: 0x506b84, roughness: 0.78, metalness: 0.2, transparent: true, opacity: 0.7 }),
+    new MeshStandardMaterial({ color: 0x6e6b64, roughness: 0.78, metalness: 0.18, transparent: true, opacity: 0.7 }),
     0xa9a398,
   );
   const riserX = model.riser.x + model.riser.width / 2 - 0.6;
@@ -702,19 +718,19 @@ export function createBuildingSceneWithProfile(
     };
 
     const slabMat = mat(
-      new MeshStandardMaterial({ color: 0x212d3a, roughness: 0.94, metalness: 0.05, transparent: true }),
+      new MeshStandardMaterial({ color: 0x282623, roughness: 0.94, metalness: 0.05, transparent: true }),
       0xe4e1da,
     );
     const slabEdgeMat = mat(
-      new LineBasicMaterial({ color: 0x62798f, transparent: true, opacity: 0.8 }),
+      new LineBasicMaterial({ color: 0x837f77, transparent: true, opacity: 0.8 }),
       0x8d877c,
     );
     const wallMat = mat(
-      new MeshStandardMaterial({ color: 0x62798f, roughness: 0.9, metalness: 0.04, transparent: true }),
+      new MeshStandardMaterial({ color: 0x7f7b73, roughness: 0.9, metalness: 0.04, transparent: true }),
       0xb8b2a5,
     );
     const wallTrimMat = mat(
-      new MeshStandardMaterial({ color: 0x8fa5ba, roughness: 0.85, metalness: 0.06, transparent: true }),
+      new MeshStandardMaterial({ color: 0xa7a299, roughness: 0.85, metalness: 0.06, transparent: true }),
       0x938c80,
     );
 
@@ -755,7 +771,7 @@ export function createBuildingSceneWithProfile(
       );
       const devicesMat = mat(
         new MeshStandardMaterial({ vertexColors: true, color: 0xffffff, roughness: 0.74, metalness: 0.12, transparent: true }),
-        0xbfc6cd,
+        0xc6c0b4,
       );
 
       const r = room.bounds;
@@ -849,16 +865,16 @@ export function createBuildingSceneWithProfile(
     const group = new Group();
     group.name = 'tower-massing';
     const bodyMat = themedMaterial(
-      new MeshStandardMaterial({ color: 0xa9a79e, roughness: 0.88, metalness: 0.04, transparent: true }),
-      0xdedad0,
+      new MeshStandardMaterial({ color: TOWER_DARK.body, roughness: 0.86, metalness: 0.04, transparent: true }),
+      TOWER_LIGHT.body,
     );
     const trimMat = themedMaterial(
-      new MeshStandardMaterial({ color: 0xd9d4c7, roughness: 0.78, metalness: 0.08, transparent: true }),
-      0xb8b2a6,
+      new MeshStandardMaterial({ color: TOWER_DARK.trim, roughness: 0.78, metalness: 0.06, transparent: true }),
+      TOWER_LIGHT.trim,
     );
     const glassMat = themedMaterial(
-      new MeshStandardMaterial({ color: 0x33444f, roughness: 0.36, metalness: 0.26, transparent: true }),
-      0x8e9ba3,
+      new MeshStandardMaterial({ color: TOWER_DARK.glass, roughness: 0.36, metalness: 0.22, transparent: true }),
+      TOWER_LIGHT.glass,
     );
     const markerMat = themedMaterial(
       new LineBasicMaterial({ color: accentDark, transparent: true, opacity: 0.95, depthTest: false }),
@@ -953,14 +969,178 @@ export function createBuildingSceneWithProfile(
     tower = { group, bodyMat, trimMat, glassMat, markerMat, markerMutedMat, markers, picks };
   }
 
+  interface TowerStageLabel {
+    sprite: Sprite;
+    anchor: Vector3;
+    aspect: number;
+  }
+  interface TowerStage {
+    group: Group;
+    labels: TowerStageLabel[];
+    textures: Texture[];
+  }
+  let towerStage: TowerStage | null = null;
+  if (overviewStyle === 'tower') {
+    const fp = buildingFootprintBounds(model);
+    const cx = (fp.minX + fp.maxX) / 2;
+    const cz = (fp.minZ + fp.maxZ) / 2;
+    const width = fp.maxX - fp.minX;
+    const depth = fp.maxZ - fp.minZ;
+    const minElev = model.floors.reduce((min, floor) => Math.min(min, floor.elevation), 0);
+    const groundY = minElev - 0.34;
+    const halfX = Math.max(24, Math.ceil(width * 2));
+    const halfZ = Math.max(22, Math.ceil(depth * 2));
+    const group = new Group();
+    group.name = 'tower-stage';
+    group.visible = false;
+
+    const groundMat = themedMaterial(
+      new MeshBasicMaterial({ color: 0x34322e, transparent: true, opacity: 0.72, depthWrite: false }),
+      0xe6e0d4,
+    );
+    const ground = new Mesh(new PlaneGeometry(halfX * 2, halfZ * 2), groundMat);
+    ground.name = 'tower-stage-ground';
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.set(cx, groundY, cz);
+    ground.renderOrder = -2;
+    group.add(ground);
+
+    const minorPositions: number[] = [];
+    const majorPositions: number[] = [];
+    const gridY = groundY + 0.02;
+    for (let dx = -halfX; dx <= halfX; dx += 2) {
+      const x = cx + dx;
+      const list = dx % 8 === 0 ? majorPositions : minorPositions;
+      list.push(x, gridY, cz - halfZ, x, gridY, cz + halfZ);
+    }
+    for (let dz = -halfZ; dz <= halfZ; dz += 2) {
+      const z = cz + dz;
+      const list = dz % 8 === 0 ? majorPositions : minorPositions;
+      list.push(cx - halfX, gridY, z, cx + halfX, gridY, z);
+    }
+    const addStageLines = (positions: number[], color: number, light: number, opacity: number): void => {
+      const geometry = new BufferGeometry();
+      geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+      const material = themedMaterial(new LineBasicMaterial({ color, transparent: true, opacity, depthWrite: false }), light);
+      group.add(new LineSegments(geometry, material));
+    };
+    addStageLines(minorPositions, 0xbfb8aa, 0x8d8577, 0.06);
+    addStageLines(majorPositions, 0xccc4b3, 0x7d766a, 0.13);
+
+    // Site datum frame around the footprint plus corner registration ticks.
+    const frameY = groundY + 0.035;
+    const fx = width / 2 + 3;
+    const fz = depth / 2 + 3;
+    const framePositions: number[] = [
+      cx - fx, frameY, cz - fz, cx + fx, frameY, cz - fz,
+      cx + fx, frameY, cz - fz, cx + fx, frameY, cz + fz,
+      cx + fx, frameY, cz + fz, cx - fx, frameY, cz + fz,
+      cx - fx, frameY, cz + fz, cx - fx, frameY, cz - fz,
+    ];
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        const x = cx + sx * fx;
+        const z = cz + sz * fz;
+        framePositions.push(x, frameY, z, x + sx * 1.4, frameY, z);
+        framePositions.push(x, frameY, z, x, frameY, z + sz * 1.4);
+      }
+    }
+    addStageLines(framePositions, 0xd0c8b8, 0x756e62, 0.3);
+
+    // Low foundation plinth grounds the tower instead of leaving it floating in the void.
+    const plinthH = 0.36;
+    const plinthMat = themedMaterial(
+      new MeshStandardMaterial({ color: 0x4b4740, roughness: 0.93, metalness: 0.04 }),
+      0xd6cfc1,
+    );
+    const plinth = new Mesh(unitBox, plinthMat);
+    plinth.name = 'tower-plinth';
+    plinth.scale.set(width + 2.6, plinthH, depth + 2.6);
+    plinth.position.set(cx, groundY + plinthH / 2, cz);
+    group.add(plinth);
+
+    // Elevation ruler sits left of the tower because floor tags live on the right.
+    const rulerX = fp.minX - 6.0;
+    const rulerZ = cz;
+    const ticks = towerStageTicks(model);
+    const rulerPositions: number[] = [];
+    if (ticks.length > 0) {
+      const firstTick = ticks[0];
+      const lastTick = ticks[ticks.length - 1];
+      const bottomY = firstTick.y + 0.42;
+      const topY = Math.max(towerTopElevation(model), lastTick.y + 0.42);
+      rulerPositions.push(rulerX, bottomY, rulerZ, rulerX, topY, rulerZ);
+      for (const tick of ticks) {
+        const y = tick.y + 0.42;
+        const length = tick.label ? 2.2 : tick.major ? 1.4 : 0.7;
+        rulerPositions.push(rulerX, y, rulerZ, rulerX - length, y, rulerZ);
+      }
+    }
+    const rulerGeometry = new BufferGeometry();
+    rulerGeometry.setAttribute('position', new Float32BufferAttribute(rulerPositions, 3));
+    const rulerMat = themedMaterial(
+      new LineBasicMaterial({ color: 0xc9c0b0, transparent: true, opacity: 0.72, depthWrite: false }),
+      0x5d564a,
+    );
+    const ruler = new LineSegments(rulerGeometry, rulerMat);
+    ruler.name = 'tower-elevation-ruler';
+    ruler.renderOrder = 6;
+    group.add(ruler);
+
+    const labels: TowerStageLabel[] = [];
+    const textures: Texture[] = [];
+    const drawStageLabel = (text: string): { texture: CanvasTexture; aspect: number } | null => {
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return null;
+      const font = '600 44px "SF Mono", "SFMono-Regular", Menlo, Consolas, monospace';
+      ctx.font = font;
+      const textWidth = Math.ceil(ctx.measureText(text).width);
+      canvas.width = Math.max(16, textWidth + 8);
+      canvas.height = 56;
+      ctx.font = font;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 2);
+      const texture = new CanvasTexture(canvas);
+      texture.minFilter = LinearFilter;
+      texture.magFilter = LinearFilter;
+      texture.colorSpace = SRGBColorSpace;
+      textures.push(texture);
+      return { texture, aspect: canvas.width / canvas.height };
+    };
+    for (const tick of ticks) {
+      if (!tick.label) continue;
+      const drawn = drawStageLabel(tick.text);
+      if (!drawn) continue;
+      const material = themedMaterial(
+        new SpriteMaterial({ map: drawn.texture, transparent: true, depthTest: false, depthWrite: false, color: 0xc7bfb1 }),
+        0x5d564a,
+      );
+      const sprite = new Sprite(material);
+      sprite.name = `tower-stage-label-${tick.level}`;
+      sprite.center.set(1, 0.5);
+      const anchor = new Vector3(rulerX - 2.65, tick.y + 0.42, rulerZ);
+      sprite.position.copy(anchor);
+      sprite.visible = false;
+      sprite.renderOrder = 19;
+      group.add(sprite);
+      labels.push({ sprite, anchor, aspect: drawn.aspect });
+    }
+
+    scene.add(group);
+    towerStage = { group, labels, textures };
+  }
+
   // Lights.
-  scene.add(new AmbientLight(0xd5e2f0, 0.55));
-  scene.add(new HemisphereLight(0xe2edf8, 0x2b3744, 1.35));
-  const keyLight = new DirectionalLight(0xffffff, 2.6);
-  keyLight.position.set(16, 30, 18);
+  scene.add(new AmbientLight(0xfff8ee, 0.38));
+  scene.add(new HemisphereLight(0xfff8ef, 0x2a2826, 1.0));
+  const keyLight = new DirectionalLight(0xfff7ec, 2.35);
+  keyLight.position.set(28, 34, 10);
   scene.add(keyLight);
-  const fillLight = new DirectionalLight(0xb4c8dc, 0.8);
-  fillLight.position.set(-18, 14, -12);
+  const fillLight = new DirectionalLight(0xd0d8dc, 0.65);
+  fillLight.position.set(-12, 16, 28);
   scene.add(fillLight);
 
   const camera = new PerspectiveCamera(BUILDING_FOV, 1, 0.1, Math.max(400, cameraLimits.maxDistance * 2));
@@ -1382,14 +1562,12 @@ export function createBuildingSceneWithProfile(
     return floors;
   }
 
-  /** Tower exterior colours: light neutral normally, dark steel ghost silhouette for X-ray routes. */
+  /** Tower exterior colours: warm stone normally, dark graphite ghost silhouette for X-ray routes. */
   function applyTowerOverviewMaterials(): void {
     if (!tower) return;
     const ghost = Boolean(evidence);
     if (ghost) {
-      const colors = figureMode
-        ? { body: 0x7f827c, trim: 0x9a9c95, glass: 0x68747b }
-        : { body: 0x2f3433, trim: 0x565e5a, glass: 0x1d272c };
+      const colors = figureMode ? TOWER_GHOST_LIGHT : TOWER_GHOST_DARK;
       tower.bodyMat.color.setHex(colors.body);
       tower.trimMat.color.setHex(colors.trim);
       tower.glassMat.color.setHex(colors.glass);
@@ -1398,9 +1576,10 @@ export function createBuildingSceneWithProfile(
       setOpacity(tower.glassMat, figureMode ? 0.24 : 0.4);
       return;
     }
-    tower.bodyMat.color.setHex(figureMode ? 0xdedad0 : 0xa9a79e);
-    tower.trimMat.color.setHex(figureMode ? 0xb8b2a6 : 0xd9d4c7);
-    tower.glassMat.color.setHex(figureMode ? 0x8e9ba3 : 0x33444f);
+    const colors = figureMode ? TOWER_LIGHT : TOWER_DARK;
+    tower.bodyMat.color.setHex(colors.body);
+    tower.trimMat.color.setHex(colors.trim);
+    tower.glassMat.color.setHex(colors.glass);
     setOpacity(tower.bodyMat, 1);
     setOpacity(tower.trimMat, 1);
     setOpacity(tower.glassMat, 1);
@@ -1410,6 +1589,7 @@ export function createBuildingSceneWithProfile(
     const view = currentView;
     const towerOverview = overviewStyle === 'tower' && view.kind === 'building';
     if (tower) tower.group.visible = towerOverview;
+    if (towerStage) towerStage.group.visible = towerOverview;
     if (towerOverview && tower) {
       // Tower overview draws one merged facade massing; detailed floor groups are dropped so
       // offices/devices cost no draw calls or retained GPU memory until a floor/room is focused.
@@ -1818,6 +1998,7 @@ export function createBuildingSceneWithProfile(
     if (narrowCaptionPill) narrowCaptionPill.sprite.visible = false;
     if (narrowXrayCaptionPill) narrowXrayCaptionPill.sprite.visible = false;
     if (narrowNotePill) narrowNotePill.sprite.visible = false;
+    if (towerStage) for (const stageLabel of towerStage.labels) stageLabel.sprite.visible = false;
 
     const narrow = viewWidth < NARROW_LABEL_WIDTH;
     const active = figureMode ? highlightedId : activeDeviceId();
@@ -1946,7 +2127,7 @@ export function createBuildingSceneWithProfile(
     }
 
     const candidates: LabelCandidate[] = [];
-    const itemsForProjection: Array<{ item: (typeof items)[number]; sprite: BuildingPill['sprite']; pixelWorld: number; drawY: number }> = [];
+    const itemsForProjection: Array<{ sprite: Sprite; pixelWorld: number; drawY: number }> = [];
     const camRight = new Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
     const camUp = new Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
     const edge = 4;
@@ -1990,7 +2171,35 @@ export function createBuildingSceneWithProfile(
           .addScaledVector(camUp, -(drawY - y) * pixelWorld);
       }
       candidates.push({ id: item.key, x: drawX, y: drawY, width, height, priority: item.priority });
-      itemsForProjection.push({ item, sprite: item.pill.sprite, pixelWorld, drawY });
+      itemsForProjection.push({ sprite: item.pill.sprite, pixelWorld, drawY });
+    }
+    // Elevation-ruler labels: pixel-constant sprites at true storey heights; they join the same
+    // collision pass as ordinary labels so floor tags and evidence endpoints always win.
+    if (towerStage && towerStyle && view.kind === 'building') {
+      const stagePx = viewWidth < NARROW_LABEL_WIDTH ? 13 : 14;
+      for (const stageLabel of towerStage.labels) {
+        labelProjection.copy(stageLabel.anchor).applyMatrix4(camera.matrixWorldInverse);
+        const depth = -labelProjection.z;
+        if (depth <= 0.15) continue;
+        const worldHeight = labelSpriteHeight(depth, camera.fov, viewHeight, stagePx);
+        stageLabel.sprite.position.copy(stageLabel.anchor);
+        stageLabel.sprite.scale.set(worldHeight * stageLabel.aspect, worldHeight, 1);
+        labelProjection.copy(stageLabel.anchor).project(camera);
+        if (labelProjection.z <= -1 || labelProjection.z >= 1) continue;
+        const width = stagePx * stageLabel.aspect;
+        const height = stagePx;
+        // Sprite center.x = 1 right-aligns the text to the ruler; convert to its box centre.
+        const centerX = ((labelProjection.x + 1) / 2) * viewWidth - width / 2;
+        const y = ((1 - labelProjection.y) / 2) * viewHeight;
+        if (centerX + width / 2 <= edge || centerX - width / 2 >= viewWidth - edge || y + height / 2 <= edge || y - height / 2 >= viewHeight - edge) {
+          continue;
+        }
+        const pixelWorld = (2 * depth * Math.tan((camera.fov * Math.PI) / 360)) / Math.max(1, viewHeight);
+        const clear = avoidTopRightControl(centerX, y, width, height, { width: viewWidth, height: viewHeight }, { critical: false });
+        if (!clear) continue;
+        candidates.push({ id: `stage:${stageLabel.sprite.name}`, x: centerX, y, width, height, priority: 3.2 });
+        itemsForProjection.push({ sprite: stageLabel.sprite, pixelWorld, drawY: y });
+      }
     }
     // One short nudge lets three stacked labels (caption, riser continuation, room name) stay
     // readable on phones while device labels remain anchored to their own equipment.
@@ -2001,7 +2210,7 @@ export function createBuildingSceneWithProfile(
       const { sprite, pixelWorld, drawY } = itemsForProjection[i];
       sprite.visible = result.visible;
       if (result.visible) {
-        visibleCount += 1;
+        if (!sprite.name.startsWith('tower-stage-label-')) visibleCount += 1;
         const shift = result.y - drawY;
         if (Math.abs(shift) > 1e-6) sprite.position.addScaledVector(camUp, -shift * pixelWorld);
       }
@@ -2294,6 +2503,10 @@ export function createBuildingSceneWithProfile(
         tower.markers.clear();
         tower.picks.length = 0;
         tower = null;
+      }
+      if (towerStage) {
+        for (const texture of towerStage.textures) texture.dispose();
+        towerStage = null;
       }
       renderContext.dispose();
       canvas.style.cursor = '';
