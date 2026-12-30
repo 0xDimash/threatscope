@@ -3,7 +3,8 @@
  *
  * If the map is zoomed out below readable label size, the view zooms in around the node to a
  * bounded scale (never past `readableScale`, never out past the user's current zoom) and centres
- * the node in the safe area inside the stage insets. Otherwise it only pans.
+ * the node in the safe area inside the stage insets. Otherwise it only pans as far as needed, so
+ * an already-safe selection leaves its neighbors in view.
  */
 import { NODE, clampView, type MapNode, type MapView } from './netLayout';
 
@@ -106,8 +107,16 @@ export function revealViewForNode(
     : 1;
   const currentScale = Math.min(stageWidth / Math.max(1e-6, view.width), stageHeight / Math.max(1e-6, view.height));
   const zoomIn = currentScale < readableScale;
-  const width = zoomIn ? view.width * (currentScale / readableScale) : view.width;
-  const height = zoomIn ? view.height * (currentScale / readableScale) : view.height;
+  if (!zoomIn) {
+    return panViewForNode(
+      view,
+      { x: node.x, y: node.y, width: NODE.width, height: NODE.height },
+      bounds,
+      options,
+    );
+  }
+  const width = view.width * (currentScale / readableScale);
+  const height = view.height * (currentScale / readableScale);
 
   const scale = Math.min(stageWidth / width, stageHeight / height);
   const renderedWidth = width * scale;

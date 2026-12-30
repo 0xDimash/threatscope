@@ -39,6 +39,18 @@ commits after merge, not retroactively assigned.
 
 ---
 
+## 0.21.7 — 2026-12-30
+
+**Room timeline and map stay in view**
+
+### Changed
+
+- Compact Room Timeline now scrolls all six stages without clipping marks and keeps its dock visible when the offline notice is present.
+- Selecting a device already visible in the Network Map preserves its nearest neighbors at the current readable zoom instead of recentering unnecessarily.
+- Retained clear demo/offline warnings, all existing navigation and 44px touch targets.
+
+---
+
 ## 0.21.6 — 2026-12-30
 
 **Grounded Building visualization**

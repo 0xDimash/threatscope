@@ -13,6 +13,7 @@ const read = (rel: string): string => fs.readFileSync(`${cwd}/${rel}`, 'utf8');
 
 const dock = read('src/ui/dock.css');
 const replay = read('src/ui/replay.css');
+const timeline = read('src/ui/timeline.css');
 const mobile = read('src/styles/mobile.css');
 const map = read('src/ui/networkMap.css');
 
@@ -49,6 +50,20 @@ check('replay.css hides fold/toggle controls on desktop only', replay.indexOf('.
 check('mobile.css overrides lazy timeline rules inside the room grid', /body\[data-route='room'\] \.timeline\s*\{[^}]*position:\s*static;[^}]*grid-area:\s*dock;[^}]*display:\s*none;/s.test(mobile));
 check('mobile.css shows the open timeline with no fixed transform', /body\[data-route='room'\] \.timeline\.open\s*\{[^}]*display:\s*flex;[^}]*transform:\s*none;[^}]*visibility:\s*visible;/s.test(mobile));
 check('mobile.css wraps compact replay rows (badge onto its own line)', /\.replay-row\s*\{[^}]*flex-wrap:\s*wrap;/s.test(mobile));
+check(
+  'compact timeline lets the sheet scroll instead of shrinking the plot',
+  /\.timeline > \*\s*\{[^}]*flex:\s*0 0 auto;/s.test(timeline) &&
+    /\.tl-plot\s*\{[^}]*overflow:\s*visible;/s.test(timeline),
+);
+check(
+  'compact timeline controls keep 44px touch targets',
+  /\.timeline button\s*\{[^}]*min-height:\s*var\(--tap,\s*44px\);[^}]*min-width:\s*var\(--tap,\s*44px\);/s.test(timeline) &&
+    /\.tl-attack\s*\{[^}]*min-height:\s*var\(--tap,\s*44px\);/s.test(timeline),
+);
+check(
+  'portrait open timeline limits its grid row so the dock bar stays visible',
+  /@media \(max-width:\s*899px\) and \(min-height:\s*501px\)\s*\{\s*body\[data-route='room'\]\.timeline-sheet-open\s*\{[^}]*grid-template-rows:[^;]*minmax\(64px,\s*1fr\)[^;]*minmax\(0,\s*calc\(42dvh \+ 8px\)\)\s*auto;/s.test(mobile),
+);
 check('compact figure mode hides the dock bar', /body\.figure-mode \.dock-bar\s*\{[^}]*display:\s*none\s*!important;/s.test(mobile));
 
 // ----- Network map contrast (WCAG 1.4.11 non-text >= 3:1), dark + light -----

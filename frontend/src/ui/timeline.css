@@ -337,6 +337,12 @@
     transition: transform 0.24s ease;
     visibility: hidden;
   }
+  .timeline > * {
+    flex: 0 0 auto;
+  }
+  .tl-plot {
+    overflow: visible;
+  }
   .timeline.open {
     transform: translateY(0);
     visibility: visible;
@@ -368,8 +374,8 @@
     color: #000000;
   }
   .timeline button {
-    min-height: 36px;
-    min-width: 38px;
+    min-height: var(--tap, 44px);
+    min-width: var(--tap, 44px);
   }
   .tl-collapse {
     display: none;
@@ -381,7 +387,7 @@
   .tl-attack {
     flex: 1 1 100%;
     max-width: none;
-    min-height: 32px;
+    min-height: var(--tap, 44px);
     font-size: 16px;
   }
   .tl-count {
