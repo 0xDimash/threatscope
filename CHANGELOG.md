@@ -39,6 +39,17 @@ commits after merge, not retroactively assigned.
 
 ---
 
+## 0.22.3 — 2026-12-30
+
+**Aligned City map labels and spatial controls**
+
+### Changed
+
+- Keep City stage proportions matched to its actual SVG viewBox in the Plain, Field and Desk desktop layouts so building labels remain anchored to the real synthetic buildings during fit, zoom, pan and selection.
+- Preserve compact accurate event context and scrollable ledger; improve Building room/floor context geometry and desktop controls to 44px, keeping existing 40-floor model, locale and 3D/2D navigation intact.
+
+---
+
 ## 0.22.2 — 2026-12-30
 
 **Distinct local Logs workspaces**
