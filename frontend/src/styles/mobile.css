@@ -1103,6 +1103,14 @@
   }
 }
 
+/* offline notice + open Events can be taller than a short portrait phone: let the scene yield
+   height before the dock is pushed off the bottom edge */
+@media (max-width: 899px) and (min-height: 501px) {
+  body[data-route='room']:has(.conn-banner:not([hidden])):has(.hud-panel.open) {
+    grid-template-rows: auto auto auto auto minmax(0, 1fr) minmax(0, auto) minmax(0, auto) auto;
+  }
+}
+
 /* portrait open timeline: let the scene give up height so the sheet scrolls above a visible dock */
 @media (max-width: 899px) and (min-height: 501px) {
   body[data-route='room'].timeline-sheet-open {

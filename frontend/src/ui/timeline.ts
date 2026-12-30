@@ -24,8 +24,8 @@ import { ROWS, type Row } from '../viz/killChain';
 import { isBundledDemoEvents, type SyntheticTimelineSnapshot } from './syntheticTimelineFigure';
 import { roomEventTypeLabel, roomSeverityLabel, roomStageLabel, roomT } from './roomUiMessages';
 import {
-  MAX_TIMELINE_EVENTS, attacksIn, buildItems, capItems, forAsset, forAttack, layoutMarks, offsetAt, playedCount,
-  severityOf, stepIndex, visibleRows, xOf, type AttackOption, type Mark, type TimelineItem,
+  MAX_TIMELINE_EVENTS, attacksIn, buildItems, capItems, forAsset, forAttack, layoutMarks, offsetAt, pickMark, playedCount,
+  severityOf, stepIndex, visibleRows, xOf, type AttackOption, type Mark, type MarkHit, type TimelineItem,
 } from '../viz/timelineMath';
 
 export interface TimelineHost {
@@ -247,7 +247,11 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
 
   // ---------- drawing ----------
 
-  function drawMark(mark: Mark, index: number): SVGGElement {
+  function badgeWidth(mark: Mark): number {
+  return Math.max(24, String(mark.count).length * 7 + 14);
+}
+
+function drawMark(mark: Mark, index: number): SVGGElement {
     const lead = view[mark.lead];
     const severity = severityOf(lead.event.severity);
     const y = rowY(mark.row);
@@ -267,7 +271,7 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
         svg('title', {}, label),
       );
     } else {
-      const w = Math.max(24, String(mark.count).length * 7 + 14);
+      const w = badgeWidth(mark);
       const label = roomT('timeline.clusterAria', { count: mark.count, severity: roomSeverityLabel(severity) });
       group.classList.add('tl-badge-mark');
       group.setAttribute('aria-label', label);
@@ -520,9 +524,28 @@ export function mountTimeline(hudHost: HTMLElement, host: TimelineHost): Timelin
     const mark = marks[Number(node.getAttribute('data-mark'))];
     if (mark) choose(mark.count === 1 ? mark.first : mark.lead, { jump: true });
   }
+  function hitOf(mark: Mark): MarkHit {
+    const center = { x: labelWidth + mark.x, y: rowY(mark.row) };
+    if (mark.count === 1) return { ...center, radius: rowH() / 2 };
+    const w = badgeWidth(mark);
+    return { ...center, halfWidth: (w + 6) / 2, halfHeight: rowH() / 2 };
+  }
+
   plot.addEventListener('click', (event) => {
-    const node = (event.target as Element).closest('[data-mark]');
-    if (node) chooseMark(node);
+    const target = (event.target as Element).closest('[data-mark]');
+    if (!target) return;
+    // Dense phone rows overlap their 44 px hit halos; pick the visible mark nearest the pointer.
+    const svgEl = plot.querySelector<SVGSVGElement>('.tl-svg');
+    const box = svgEl?.getBoundingClientRect();
+    const viewBox = svgEl?.viewBox.baseVal;
+    let node: Element = target;
+    if (box && viewBox && box.width > 0 && box.height > 0) {
+      const x = ((event.clientX - box.left) / box.width) * viewBox.width;
+      const y = ((event.clientY - box.top) / box.height) * viewBox.height;
+      const index = pickMark(marks.map(hitOf), x, y);
+      if (index !== null && markEls[index]) node = markEls[index];
+    }
+    chooseMark(node);
   });
   plot.addEventListener('keydown', (event) => {
     if (event.key !== 'Enter' && event.key !== ' ') return;

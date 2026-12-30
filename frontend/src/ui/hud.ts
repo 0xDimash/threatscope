@@ -166,6 +166,7 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
   // Detail card
   let currentId: string | null = null;
   let shownId: string | null = null;
+  let detailOpener: HTMLElement | null = null;
   const detail = document.createElement('div');
   detail.className = 'hud-detail';
   detail.hidden = true;
@@ -385,6 +386,12 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
       shownId = null;
       openedEvent = null;
       markSelected(null);
+      const opener = detailOpener;
+      detailOpener = null;
+      const target = opener && opener.isConnected && opener.getClientRects().length > 0 && !(opener as HTMLButtonElement).disabled
+        ? opener
+        : document.querySelector<HTMLElement>('#scene');
+      target?.focus({ preventScroll: true });
     });
     head.append(headingWrap, close);
     const minimise = attachCardMinimise(detail, head);
@@ -602,8 +609,14 @@ export function createHud(host: HTMLElement, actions: HudActions): HudApi {
         detail.hidden = true;
         detail.replaceChildren();
         openedEvent = null;
+        detailOpener = null;
         markSelected(null);
         return;
+      }
+      // remember what opened the card so closing it returns keyboard focus there
+      const active = document.activeElement;
+      if (detail.hidden || id !== shownId || (active instanceof HTMLElement && active.classList.contains('hud-event'))) {
+        detailOpener = active instanceof HTMLElement && active !== document.body && !detail.contains(active) ? active : null;
       }
       // a different asset opens expanded; refreshes of the same one keep the card as the user left it
       if (id !== shownId) detail.classList.remove('is-minimised');

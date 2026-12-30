@@ -45,6 +45,15 @@ check(
   hud.includes('roomRiskStateLabel(risk.state)') && hud.includes('roomTopTypesLabel(risk.top_types)'),
 );
 check('hud no longer passes raw risk.state or raw top_types.join', !hud.includes('detailRow(roomT(\'hud.row.state\'), risk.state)') && !hud.includes('risk.top_types.join(\', \')'));
+check(
+  'hud remembers the detail opener and returns focus to it (or the scene) on close',
+  hud.includes('let detailOpener') &&
+    hud.includes('detailOpener = active instanceof HTMLElement') &&
+    hud.includes('!detail.contains(active)') &&
+    hud.includes('const target = opener && opener.isConnected') &&
+    hud.includes("document.querySelector<HTMLElement>('#scene')") &&
+    hud.includes('target?.focus({ preventScroll: true })'),
+);
 
 // Meter uses currentColor (white on dark, black in figure-mode light) and has no animation.
 check(

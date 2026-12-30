@@ -132,6 +132,33 @@ export interface Mark {
   lead: number;
 }
 
+export type MarkHit =
+  | { x: number; y: number; radius: number }
+  | { x: number; y: number; halfWidth: number; halfHeight: number };
+
+/**
+ * Index of the mark whose hit area contains `(x, y)` and whose visible centre is nearest to it.
+ * Overlapping 44 px halos still pick the mark the pointer is visibly over; ties go to the first mark.
+ */
+export function pickMark(hits: readonly MarkHit[], x: number, y: number): number | null {
+  let best: number | null = null;
+  let bestDistance = Infinity;
+  hits.forEach((hit, index) => {
+    const dx = x - hit.x;
+    const dy = y - hit.y;
+    const inside = 'radius' in hit
+      ? dx * dx + dy * dy <= hit.radius * hit.radius
+      : Math.abs(dx) <= hit.halfWidth && Math.abs(dy) <= hit.halfHeight;
+    if (!inside) return;
+    const distance = dx * dx + dy * dy;
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      best = index;
+    }
+  });
+  return best;
+}
+
 /**
  * One mark per event, except that events in the same row closer than `gap` px collapse into a
  * badge with a count. `items` must be sorted by offset (as `buildItems` returns them).
