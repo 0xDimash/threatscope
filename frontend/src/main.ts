@@ -44,6 +44,7 @@ import { pageContext, parseRoute, routeTitle, type RouteContext, type ShellRoute
 import { deviceCountLabel, spaceStateLabel } from './ui/workspaceI18n';
 import { previewDeviceCount } from './ui/workspacePreview';
 import { initI18n, subscribeLocale, t } from './i18n';
+import { initWorkspaceAppearance } from './ui/appearance';
 import {
   mountAiPage,
   mountCityPage,
@@ -63,8 +64,9 @@ import './styles/routeState.css';
 import './ui/languageSwitcher.css';
 import './styles/mobile.css'; // last on purpose: phone overrides must win over every other stylesheet
 
-// Explicit, guarded locale init before any shell/route text is rendered.
+// Explicit, guarded locale and workspace appearance init before any shell/route text is rendered.
 initI18n();
+initWorkspaceAppearance();
 const bootStatus = document.querySelector<HTMLElement>('#boot .boot-status');
 if (bootStatus) bootStatus.textContent = t('boot.loading');
 

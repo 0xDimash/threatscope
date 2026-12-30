@@ -108,6 +108,11 @@ export const kk: Record<MessageKey, Message> = {
   'settings.easy': 'Қарапайым режим',
   'settings.easyDesc':
     'Аз түйме: тек Live және Demo, сүзгілер мен жылдамдық басқаруынсыз. Толық жиынтық үшін өшіріңіз.',
+  'settings.appearance': 'Жұмыс кеңістігінің көрінісі',
+  'settings.appearanceDesc': 'Тек шолу беттері. Бөлме мен құралдар өз түстерін сақтайды.',
+  'settings.appearanceLight': 'Ашық',
+  'settings.appearanceDark': 'Күңгірт',
+  'settings.appearanceSystem': 'Жүйелік',
   'settings.language': 'Тіл',
   'settings.languageDesc': 'Интерфейс тілі. Осы браузерде тек осы таңдау сақталады.',
   'settings.figures': 'Суреттер',

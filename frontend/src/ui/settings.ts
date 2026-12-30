@@ -10,6 +10,7 @@ import { appVersion, renderWhatsNew } from './whatsNew';
 import { focusOpener, restoreFocus, trapFocus } from './dom';
 import { subscribeLocale, t, type MessageKey } from '../i18n';
 import { mountLanguageSwitcher } from './languageSwitcher';
+import { readWorkspaceAppearance, setWorkspaceAppearance, type WorkspaceAppearance } from './appearance';
 
 export type SettingsKey = 'bloom' | 'labels' | 'easy';
 
@@ -26,6 +27,12 @@ export function readSetting(key: SettingsKey, fallback: boolean): boolean {
     return fallback;
   }
 }
+
+const APPEARANCE_OPTIONS: Array<{ value: WorkspaceAppearance; labelKey: MessageKey }> = [
+  { value: 'light', labelKey: 'settings.appearanceLight' },
+  { value: 'dark', labelKey: 'settings.appearanceDark' },
+  { value: 'system', labelKey: 'settings.appearanceSystem' },
+];
 
 function writeSetting(key: SettingsKey, value: boolean): void {
   try {
@@ -324,6 +331,39 @@ export function openSettings(root: HTMLElement, callbacks: SettingsCallbacks, fi
     rowRefs.push({ row, strong, desc });
   }
 
+  const appearanceRow = document.createElement('div');
+  appearanceRow.className = 'modal-row modal-row-appearance';
+  const appearanceText = document.createElement('span');
+  appearanceText.className = 'modal-row-text';
+  const appearanceTitle = document.createElement('strong');
+  appearanceTitle.id = 'workspace-appearance-label';
+  const appearanceDesc = document.createElement('span');
+  appearanceText.append(appearanceTitle, appearanceDesc);
+  const appearanceOptions = document.createElement('div');
+  appearanceOptions.className = 'appearance-options';
+  appearanceOptions.setAttribute('role', 'radiogroup');
+  appearanceOptions.setAttribute('aria-labelledby', 'workspace-appearance-label');
+  const currentAppearance = readWorkspaceAppearance();
+  const appearanceInputs: Array<{ option: (typeof APPEARANCE_OPTIONS)[number]; label: HTMLSpanElement }> = [];
+  for (const option of APPEARANCE_OPTIONS) {
+    const optionLabel = document.createElement('label');
+    optionLabel.className = 'appearance-option';
+    const input = document.createElement('input');
+    input.type = 'radio';
+    input.name = 'workspace-appearance';
+    input.value = option.value;
+    input.checked = option.value === currentAppearance;
+    input.addEventListener('change', () => {
+      if (input.checked) setWorkspaceAppearance(option.value);
+    });
+    const optionText = document.createElement('span');
+    optionLabel.append(input, optionText);
+    appearanceOptions.append(optionLabel);
+    appearanceInputs.push({ option, label: optionText });
+  }
+  appearanceRow.append(appearanceText, appearanceOptions);
+  rows.append(appearanceRow);
+
   const languageRow = document.createElement('div');
   languageRow.className = 'modal-row modal-row-language';
   const languageText = document.createElement('span');
@@ -356,6 +396,9 @@ export function openSettings(root: HTMLElement, callbacks: SettingsCallbacks, fi
       ref.strong.textContent = t(ref.row.titleKey);
       ref.desc.textContent = t(ref.row.descKey);
     }
+    appearanceTitle.textContent = t('settings.appearance');
+    appearanceDesc.textContent = t('settings.appearanceDesc');
+    for (const entry of appearanceInputs) entry.label.textContent = t(entry.option.labelKey);
     languageTitle.textContent = t('settings.language');
     languageDesc.textContent = t('settings.languageDesc');
     languageKeep.textContent = t('settings.languageKeepNote');

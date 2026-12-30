@@ -13,6 +13,7 @@ import {
   roomAriaLabel,
   spaceCountLabel,
   spaceStateLabel,
+  workspaceProvenanceText,
   workspaceStatValue,
   workspaceSummaryLabel,
   workspaceTranslate,
@@ -117,9 +118,17 @@ eq(workspaceTranslate('ru', 'toolCityDesc'), 'Вымышленный кампу�
 eq(workspaceTranslate('kk', 'toolCityDesc'), 'Ойдан шығарылған кампус', 'KK city tool desc');
 eq(workspaceTranslate('en', 'toolBuildingDesc'), '40-floor office', 'EN building tool desc');
 check(
-  'provenance brief keeps the backend-offline and NVD distinction in every locale',
-  ['en', 'ru', 'kk'].every((locale) => /NVD/.test(workspaceTranslate(locale as Locale, 'provenanceBrief')) && workspaceTranslate(locale as Locale, 'provenanceBrief').length > 0),
+  'provenance copy distinguishes backend rooms from offline bundled demo in every locale',
+  (['en', 'ru', 'kk'] as Locale[]).every((locale) => {
+    const live = workspaceTranslate(locale, 'provenanceLive');
+    const offline = workspaceTranslate(locale, 'provenanceOffline');
+    const pending = workspaceTranslate(locale, 'provenancePending');
+    return live !== offline && live.length > 0 && offline.length > 0 && pending.length > 0 && offline !== pending;
+  }),
 );
+eq(workspaceProvenanceText('bundled', 'en'), workspaceTranslate('en', 'provenanceOffline'), 'bundled source uses demo provenance');
+eq(workspaceProvenanceText('backend', 'en'), workspaceTranslate('en', 'provenanceLive'), 'backend source uses live provenance');
+eq(workspaceProvenanceText('pending', 'en'), workspaceTranslate('en', 'provenancePending'), 'pending source omits room claim');
 
 // Shared dictionary plural counts used by the workspace
 eq(spaceCountLabel(1, 'en'), '1 space', 'EN space count one');

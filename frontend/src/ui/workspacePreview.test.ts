@@ -224,7 +224,7 @@ check(
     (css.match(/--wsh-[a-z0-9-]+:\s*#[0-9a-fA-F]{6};/g)?.length ?? 0) >= 20,
 );
 const paletteBlock = css.slice(css.indexOf('/* ---------- workspace dashboard palette'), css.indexOf('/* ---------- main:'));
-const paletteParts = paletteBlock.split('@media (prefers-color-scheme: dark)');
+const paletteParts = paletteBlock.split("html[data-workspace-appearance='dark'] #menu .wsh {");
 const lightTokens = [...(paletteParts[0] ?? '').matchAll(/--wsh-([a-z0-9-]+):/g)].map((m) => m[1]).sort();
 const darkTokens = [...(paletteParts[1] ?? '').matchAll(/--wsh-([a-z0-9-]+):/g)].map((m) => m[1]).sort();
 check(

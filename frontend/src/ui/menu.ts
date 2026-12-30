@@ -1,6 +1,6 @@
 import './workspace.css';
 import { t, type MessageKey } from '../i18n';
-import { allSpaces, deleteSpace, type SpaceDef } from './spaces';
+import { allSpaces, deleteSpace, roomsSourceKind, type SpaceDef } from './spaces';
 import { showNotice } from './notice';
 import { connection, type ConnectionSnapshot } from './connection';
 import { chipFor } from './connectionState';
@@ -16,6 +16,7 @@ import {
   roomAriaLabel,
   spaceCountLabel,
   spaceStateLabel,
+  workspaceProvenanceText,
   workspaceStatValue,
   workspaceSummaryLabel,
   workspaceT,
@@ -538,7 +539,12 @@ export function renderMenu(
   sub.textContent = options.pending
     ? t('workspace.loading')
     : workspaceSummaryLabel(allSpaces().filter((space) => space.available));
-  heading.append(title, sub);
+  const provenanceBrief = document.createElement('p');
+  provenanceBrief.className = 'wsh-prov-brief';
+  const provenanceLabel = (): string => workspaceProvenanceText(roomsSourceKind());
+  provenanceBrief.textContent = provenanceLabel();
+  trackLocale(jobs, provenanceBrief, null, provenanceLabel);
+  heading.append(title, sub, provenanceBrief);
 
   const newButton = document.createElement('button');
   newButton.className = 'menu-new wk-new wsh-new';
@@ -599,10 +605,6 @@ export function renderMenu(
   provenanceSection.className = 'wsh-prov';
   provenanceSection.setAttribute('aria-label', t('provenance.dataTitle'));
   trackLocale(jobs, provenanceSection, 'aria-label', () => t('provenance.dataTitle'));
-  const provenanceBrief = document.createElement('p');
-  provenanceBrief.className = 'wsh-prov-brief';
-  provenanceBrief.textContent = workspaceT('provenanceBrief');
-  trackLocale(jobs, provenanceBrief, null, () => workspaceT('provenanceBrief'));
   const provenanceDetails = document.createElement('details');
   provenanceDetails.className = 'wsh-prov-details';
   const provenanceSummary = document.createElement('summary');
@@ -618,7 +620,7 @@ export function renderMenu(
   provenanceRooms.textContent = workspaceT('provenanceSummary');
   trackLocale(jobs, provenanceRooms, null, () => workspaceT('provenanceSummary'));
   provenanceDetails.append(provenanceSummary, provenanceDemo, provenanceRooms);
-  provenanceSection.append(provenanceBrief, provenanceDetails);
+  provenanceSection.append(provenanceDetails);
 
   if (options.pending) {
     roomsCount.textContent = t('workspace.loading');

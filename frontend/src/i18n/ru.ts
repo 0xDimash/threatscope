@@ -122,6 +122,11 @@ export const ru: Record<MessageKey, Message> = {
   'settings.easy': 'Простой режим',
   'settings.easyDesc':
     'Меньше кнопок: только Live и Demo, без фильтров и управления скоростью. Отключите для полного набора.',
+  'settings.appearance': 'Оформление рабочего пространства',
+  'settings.appearanceDesc': 'Только обзор. Комната и инструменты сохраняют свои цвета.',
+  'settings.appearanceLight': 'Светлая',
+  'settings.appearanceDark': 'Тёмная',
+  'settings.appearanceSystem': 'Системная',
   'settings.language': 'Язык',
   'settings.languageDesc':
     'Язык интерфейса. В этом браузере сохраняется только эта настройка.',
