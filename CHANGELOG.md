@@ -39,6 +39,17 @@ commits after merge, not retroactively assigned.
 
 ---
 
+## 0.22.4 — 2026-12-30
+
+**Safe Room scene and replay workbench**
+
+### Changed
+
+- Distinguish the Room presentations without replacing the shared scene: Field uses a tall-desktop lower Events/timeline/replay workbench that reserves the actual occupied height, Atlas/Plain/Desk keep the canonical side rail with restrained presentation differences.
+- Preserve the full scene at shorter desktop/mobile sizes, reserve an open device detail card column, reclaim tray width when Events collapses, keep exact saved width and H hide/reveal behavior, and provide 44px touch controls on coarse-pointer desktop.
+
+---
+
 ## 0.22.3 — 2026-12-30
 
 **Aligned City map labels and spatial controls**
