@@ -3,6 +3,7 @@
  *   node_modules/.bin/esbuild src/scene/labels.test.ts --bundle --platform=node --format=esm | node --input-type=module
  */
 import { labelSpriteHeight, layoutLabels, type LabelCandidate } from './labels';
+import { MAX_ROOM_PILL_TEXTURE_WIDTH, roomPillTextureSize } from './textures';
 
 let failures = 0;
 function check(name: string, ok: boolean): void {
@@ -66,6 +67,12 @@ const overlaps = (a: { x: number; y: number }, b: { x: number; y: number }): boo
   check('with nudges off the higher priority label stays', placed.find((p) => p.id === 'high')!.visible);
   check('with nudges off a colliding label hides instead of drifting', !placed.find((p) => p.id === 'low')!.visible);
 }
+
+const shortPill = roomPillTextureSize(96);
+const longPill = roomPillTextureSize(4096);
+check('room pill texture uses the larger source grid without changing sprite layout contract', shortPill.height === 144 && shortPill.width === shortPill.logicalWidth && shortPill.scale === 1);
+check('long room label texture is bounded, maintaining positive dimensions and text aspect', longPill.width === MAX_ROOM_PILL_TEXTURE_WIDTH && longPill.height > 0 && longPill.scale < 1 && Math.abs(longPill.width / longPill.height - longPill.logicalWidth / 144) < 0.5);
+check('malformed/non-finite width safely falls back to one square pill', roomPillTextureSize(Infinity).width === 144 && roomPillTextureSize(-2).height === 144);
 
 if (failures > 0) throw new Error(`${failures} label test(s) failed`);
 console.log('all passed');
