@@ -1102,3 +1102,10 @@
     padding: 4px 6px;
   }
 }
+
+/* portrait open timeline: let the scene give up height so the sheet scrolls above a visible dock */
+@media (max-width: 899px) and (min-height: 501px) {
+  body[data-route='room'].timeline-sheet-open {
+    grid-template-rows: auto auto auto auto minmax(64px, 1fr) minmax(min-content, auto) minmax(0, calc(42dvh + 8px)) auto;
+  }
+}

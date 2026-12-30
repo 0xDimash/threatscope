@@ -37,22 +37,52 @@ const screenY = (node.y + NODE.height / 2 - revealed.y) * scale;
 near(screenX, stage.stageWidth / 2, 'node centred horizontally');
 near(screenY, stage.stageHeight / 2, 'node centred vertically');
 
-// Compact phone view already at 1:1: no zoom change, only pan and top control inset respected.
+// Compact phone view already at 1:1 with the node inside the safe rect: leave it untouched.
 const phoneFit: MapView = { x: 0, y: 0, width: 390, height: 700 };
 const phoneStage = { stageWidth: 390, stageHeight: 700 };
 const phoneNode = { x: 100, y: 420 };
-const panned = revealViewForNode(phoneFit, phoneNode, { width: 366, height: 1600 }, {
+const phoneOptions = {
   ...phoneStage,
   sideInset: 16,
   topInset: 58,
   bottomInset: 16,
   pad: 12,
-});
-near(panned.width, 390, 'compact fit width is unchanged');
-near(panned.height, 700, 'compact fit height is unchanged');
-const phoneScale = Math.min(phoneStage.stageWidth / panned.width, phoneStage.stageHeight / panned.height);
-const phoneY = (phoneNode.y + NODE.height / 2 - panned.y) * phoneScale;
-near(phoneY, 58 + (700 - 16 - 58) / 2, 'compact safe area sits below top controls');
+};
+const panned = revealViewForNode(phoneFit, phoneNode, { width: 366, height: 1600 }, phoneOptions);
+ok(panned === phoneFit, 'compact fit already safe stays unchanged');
+// An off-safe node pans just enough and still respects the top control inset.
+const phoneTop = revealViewForNode(
+  phoneFit,
+  { x: 100, y: 0 },
+  { width: 366, height: 1600 },
+  phoneOptions,
+);
+near(phoneTop.width, 390, 'compact pan keeps width');
+near(phoneTop.height, 700, 'compact pan keeps height');
+near(phoneTop.x, 0, 'compact pan does not move horizontally when the node fits');
+near(phoneTop.y, -58, 'compact pan moves just enough to clear the top controls');
+
+// Two-column compact map after the details pane opens: selecting the left card must not recentre
+// it and crop the right-hand neighbor that is already visible.
+const twoColumnView: MapView = { x: -12, y: -225, width: 390, height: 329 };
+const twoColumnOptions = {
+  stageWidth: 390,
+  stageHeight: 329,
+  sideInset: 16,
+  topInset: 58,
+  bottomInset: 16,
+  pad: 12,
+};
+const egov = { x: 16, y: 30 };
+const municipal = { x: 16 + NODE.width + 22, y: 30 };
+const keptMap = revealViewForNode(twoColumnView, egov, { width: 366, height: 1600 }, twoColumnOptions);
+ok(keptMap === twoColumnView, 'already-safe compact two-column selection keeps the current view');
+const keptScale = Math.min(390 / keptMap.width, 329 / keptMap.height);
+const safeRight = 390 - 16;
+const selectedRight = (egov.x + NODE.width - keptMap.x) * keptScale;
+const neighborLeft = (municipal.x - keptMap.x) * keptScale;
+const neighborRight = (municipal.x + NODE.width - keptMap.x) * keptScale;
+ok(selectedRight <= safeRight && neighborLeft >= 16 && neighborRight <= safeRight, 'selected node and visible neighbor stay in view');
 
 // Already zoomed in: keep the user's zoom level, just pan the node into view.
 const zoomedIn: MapView = { x: 100, y: 100, width: 275, height: 150 };
