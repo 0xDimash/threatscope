@@ -39,6 +39,17 @@ commits after merge, not retroactively assigned.
 
 ---
 
+## 0.22.1 — 2026-12-30
+
+**Compact Guide and reachable playback**
+
+### Changed
+
+- Compact the visual Guide: remove redundant eyebrows, shorten the existing privacy caveat, keep all five topics and detailed disclosures, and bring playback controls next to the genuine animated scene on wide or short displays.
+- On narrow screens, align the opened Guide to the viewport, group all controls at 44px minimum, and expand the Desk sheet so Play, Previous, Next and Restart are reachable on every layout. Preserve keyboard focus, reduced motion, local-only behavior and locale settings.
+
+---
+
 ## 0.22.0 — 2026-12-30
 
 **Four selectable interface layouts**
