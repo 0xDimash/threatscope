@@ -311,17 +311,17 @@ check('hides in figure mode', triggerCss.includes('body.figure-mode .pg') && css
 
 // ---- workspace mount and route lifecycle
 check(
-  'mounts eager trigger inside Workspace header actions beside New space',
+  'mounts eager trigger in the Workspace callout while keeping New space in the header',
   menuSource.includes("import { mountGuideTrigger } from './guideTrigger'") &&
     !menuSource.includes("from './productGuide'") &&
-    menuSource.includes("actions.className = 'pg-head-actions'") &&
-    menuSource.includes('actions.append(triggerHost, newButton)') &&
+    menuSource.includes("triggerHost.className = 'pg-slot wsh-callout-action'") &&
+    menuSource.includes('mountGuide(triggerHost, guidePanelHost, callbacks.onGuideClose)') &&
     menuSource.includes('mountGuideTrigger(triggerHost, panelHost, onClose)'),
 );
 check(
   'panel is placed inline after the Workspace header in pending and final views',
-  menuSource.includes('main.append(head, guidePanelHost, roomsSection, toolsPending)') &&
-    menuSource.includes('main.append(head, guidePanelHost, roomsSection, toolsSection, provenanceSection)'),
+  menuSource.includes('main.append(head, guidePanelHost, loadingSection, roomsSection, bottomRow, provenanceSection)') &&
+    menuSource.includes('main.append(head, guidePanelHost, overview, roomsSection, bottomRow, provenanceSection)'),
 );
 check(
   're-render tears down the previous guide before clearing the root',

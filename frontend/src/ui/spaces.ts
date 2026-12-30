@@ -61,6 +61,13 @@ const KINDS = new Set<RoomComponent['kind']>(['rack', 'switch', 'pc', 'monitor',
 let memory: SpaceDef[] = [];
 /** Last list from the backend; null until the first load (or when it failed). */
 let remote: SpaceDef[] | null = null;
+export type RoomsSource = 'pending' | 'backend' | 'bundled';
+let roomsSource: RoomsSource = 'pending';
+
+/** Where the current room list actually came from: live backend, offline bundled demo, or not loaded yet. */
+export function roomsSourceKind(): RoomsSource {
+  return roomsSource;
+}
 /** Offline cache: every custom space this browser has seen. */
 let local: SpaceDef[] = [];
 /** Ids the backend has confirmed. A synced id missing from a fresh list was deleted elsewhere. */
@@ -223,8 +230,10 @@ async function runLoad(): Promise<void> {
     const signal = AbortSignal.timeout(4000);
     const listed = await apiListSpaces(signal, { fallback: false });
     remote = listed.spaces.map(defFromSpace);
+    roomsSource = 'backend';
   } catch (error) {
     remote = mockSpaces.map(defFromSpace);
+    roomsSource = 'bundled';
     // No answer at all is the connection banner's job; an answer that is an error is ours to report.
     if (error instanceof ApiError) {
       showNoticeOnce('spaces-load', editorT('space.listFailed', { status: error.status }));

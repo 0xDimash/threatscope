@@ -39,6 +39,17 @@ commits after merge, not retroactively assigned.
 
 ---
 
+## 0.21.12 — 2026-12-30
+
+**Reference dashboard and workspace appearance**
+
+### Changed
+
+- Rebuild the Workspace overview with a charcoal navigation rail, rounded reference-light work surface, actual axonometric room preview, genuine room/device/device-kind totals and a room table with accessible actions.
+- Add a localized Light/Dark/System Workspace appearance preference, reference-light by default, and accurate conditional room-data provenance. Preserve the dedicated dark investigation scenes, local tool privacy and all existing navigation and room editing.
+
+---
+
 ## 0.21.11 — 2026-12-30
 
 **Precise compact Room controls**

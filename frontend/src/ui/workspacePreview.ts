@@ -33,6 +33,36 @@ export function previewDeviceCount(components: readonly RoomComponent[] | undefi
   return match ? Number(match[1]) : null;
 }
 
+export interface WorkspaceDeviceSummary {
+  rooms: number;
+  /** Total loaded devices, or null when any space has no loaded layout/count. */
+  devices: number | null;
+  /** Distinct component kinds across loaded layouts, or null when a layout is missing. */
+  types: number | null;
+}
+
+/** Dashboard figures derived only from loaded spaces; missing layouts stay null, never guessed. */
+export function workspaceDeviceSummary(
+  spaces: ReadonlyArray<{ components?: readonly RoomComponent[]; meta?: string }>,
+): WorkspaceDeviceSummary {
+  if (spaces.length === 0) return { rooms: 0, devices: 0, types: 0 };
+  const counts = spaces.map((space) => previewDeviceCount(space.components, space.meta));
+  const devices = counts.some((count) => count === null)
+    ? null
+    : counts.reduce<number>((sum, count) => sum + (count ?? 0), 0);
+  let types: number | null = null;
+  if (spaces.every((space) => Array.isArray(space.components))) {
+    const kinds = new Set<string>();
+    for (const space of spaces) {
+      for (const component of placedComponents(space.components ?? [])) {
+        if (typeof component.kind === 'string' && component.kind) kinds.add(component.kind);
+      }
+    }
+    types = kinds.size;
+  }
+  return { rooms: spaces.length, devices, types };
+}
+
 /** Header summary: only totals backed by loaded data. Missing layouts drop the device total. */
 export function workspaceSummary(spaces: ReadonlyArray<{ components?: readonly RoomComponent[]; meta?: string }>): string {
   const rooms = `${spaces.length} ${spaces.length === 1 ? 'room' : 'rooms'}`;

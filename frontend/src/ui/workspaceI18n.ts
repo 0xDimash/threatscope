@@ -21,6 +21,17 @@ const en = {
   sideAria: 'Workspace navigation',
   moreRoomsAria: 'More rooms',
   openRoomCue: 'Open room',
+  overviewAria: 'Workspace overview',
+  statRooms: 'Rooms',
+  statDevices: 'Devices',
+  statTypes: 'Device types',
+  colRoom: 'Room',
+  colDevices: 'Devices',
+  colState: 'State',
+  colActions: 'Actions',
+  openAction: 'Open',
+  guideDemoTitle: 'Guided demo',
+  guideDemoBody: 'Walk through the room, city and log workflows in the interactive guide.',
   toolCityDesc: 'Fictional campus',
   toolBuildingDesc: '40-floor office',
   stateNew: 'New',
@@ -28,7 +39,9 @@ const en = {
   stateCustom: 'Custom',
   stateShared: 'Shared',
   stateCached: 'Cached',
-  provenanceBrief: 'Rooms read backend state (offline: demo). CVE records come from NVD.',
+  provenanceLive: 'Rooms from backend. City and Building are synthetic demos.',
+  provenanceOffline: 'Rooms from bundled demo (backend unavailable). City and Building are synthetic demos.',
+  provenancePending: 'City and Building are synthetic demos.',
   provenanceSummary:
     'Rooms read backend state (offline: bundled mock). City and Building are synthetic; Logs stay local; AI is a setup guide.',
   previewEmptyAria: 'Room plan preview: an empty 12 by 10 metre room.',
@@ -46,6 +59,17 @@ const ru: Record<WorkspaceKey, WorkspaceMessage> = {
   sideAria: 'Навигация по рабочему пространству',
   moreRoomsAria: 'Другие комнаты',
   openRoomCue: 'Открыть комнату',
+  overviewAria: 'Обзор рабочего пространства',
+  statRooms: 'Комнаты',
+  statDevices: 'Устройства',
+  statTypes: 'Типы устройств',
+  colRoom: 'Комната',
+  colDevices: 'Устройства',
+  colState: 'Статус',
+  colActions: 'Действия',
+  openAction: 'Открыть',
+  guideDemoTitle: 'Пошаговое демо',
+  guideDemoBody: 'Пройдите сценарии комнаты, города и журналов в интерактивном руководстве.',
   toolCityDesc: 'Вымышленный кампус',
   toolBuildingDesc: 'Офис на 40 этажей',
   stateNew: 'Новое',
@@ -53,7 +77,9 @@ const ru: Record<WorkspaceKey, WorkspaceMessage> = {
   stateCustom: 'Пользовательское',
   stateShared: 'Общее',
   stateCached: 'В кэше',
-  provenanceBrief: 'Комнаты читают бэкенд (офлайн: макет). Записи CVE — из NVD.',
+  provenanceLive: 'Комнаты — из бэкенда. Город и здание — синтетические демо.',
+  provenanceOffline: 'Комнаты — из встроенного демо (бэкенд недоступен). Город и здание — синтетические демо.',
+  provenancePending: 'Город и здание — синтетические демо.',
   provenanceSummary:
     'Комнаты читают состояние бэкенда (офлайн: встроенный макет). Город и здание синтетические; журналы остаются локальными; ИИ — руководство по настройке.',
   previewEmptyAria: 'Предпросмотр плана комнаты: пустая комната 12 на 10 метров.',
@@ -71,6 +97,17 @@ const kk: Record<WorkspaceKey, WorkspaceMessage> = {
   sideAria: 'Жұмыс кеңістігі бойынша навигация',
   moreRoomsAria: 'Басқа бөлмелер',
   openRoomCue: 'Бөлмені ашу',
+  overviewAria: 'Жұмыс кеңістігіне шолу',
+  statRooms: 'Бөлмелер',
+  statDevices: 'Құрылғылар',
+  statTypes: 'Құрылғы түрлері',
+  colRoom: 'Бөлме',
+  colDevices: 'Құрылғылар',
+  colState: 'Күйі',
+  colActions: 'Әрекеттер',
+  openAction: 'Ашу',
+  guideDemoTitle: 'Қадамдық демо',
+  guideDemoBody: 'Интерактивті нұсқаулықта бөлме, қала және журнал сценарийлерін өтіңіз.',
   toolCityDesc: 'Ойдан шығарылған кампус',
   toolBuildingDesc: '40 қабатты кеңсе',
   stateNew: 'Жаңа',
@@ -78,7 +115,9 @@ const kk: Record<WorkspaceKey, WorkspaceMessage> = {
   stateCustom: 'Пайдаланушылық',
   stateShared: 'Ортақ',
   stateCached: 'Кэштегі',
-  provenanceBrief: 'Бөлмелер бэкенд күйін оқиды (офлайн: макет). CVE жазбалары — NVD деректері.',
+  provenanceLive: 'Бөлмелер бэкендден. Қала мен ғимарат — синтетикалық демо.',
+  provenanceOffline: 'Бөлмелер кіріктірілген демодан (бэкенд қолжетімсіз). Қала мен ғимарат — синтетикалық демо.',
+  provenancePending: 'Қала мен ғимарат — синтетикалық демо.',
   provenanceSummary:
     'Бөлмелер бэкенд күйін оқиды (офлайн: кіріктірілген макет). Қала мен ғимарат синтетикалық; журналдар жергілікті болып қалады; AI — баптау нұсқаулығы.',
   previewEmptyAria: 'Бөлме жоспарының алдын ала қарауы: 12×10 метрлік бос бөлме.',
@@ -150,12 +189,25 @@ export function workspaceT(
   return workspaceTranslate(locale, key, params);
 }
 
+export type RoomsSourceKind = 'pending' | 'backend' | 'bundled';
+
+/** Concise visible provenance, conditional on where the room list actually came from. */
+export function workspaceProvenanceText(source: RoomsSourceKind, locale: Locale = getLocale()): string {
+  const key = source === 'bundled' ? 'provenanceOffline' : source === 'backend' ? 'provenanceLive' : 'provenancePending';
+  return workspaceTranslate(locale, key);
+}
+
 export function spaceCountLabel(count: number, locale: Locale = getLocale()): string {
   return translate(locale, 'workspace.spaceCount', { count });
 }
 
 export function deviceCountLabel(count: number, locale: Locale = getLocale()): string {
   return translate(locale, 'building.devicesCount', { count });
+}
+
+/** Compact dashboard figure: locale-formatted number, or an em dash when the value is unknown. */
+export function workspaceStatValue(value: number | null, locale: Locale = getLocale()): string {
+  return value === null || !Number.isFinite(value) ? '—' : formatNumber(value, locale);
 }
 
 const BADGE_KEYS: Record<string, WorkspaceKey> = {

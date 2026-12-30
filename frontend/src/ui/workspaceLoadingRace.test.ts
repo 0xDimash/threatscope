@@ -65,7 +65,9 @@ check(
     /function requestClose\(focusTrigger: boolean\): void \{[\s\S]*?const wasOpen = open;[\s\S]*?if \(wasOpen\) onClose\?\.\(\);/.test(trigger) &&
     !between(trigger, 'return () => {', '}' ).includes('onClose?.()') &&
     menu.includes('onGuideClose?(): void;') &&
-    menu.includes('const guidePanelHost = mountGuide(head, newButton, callbacks.onGuideClose);') &&
+    menu.includes("guidePanelHost.className = 'pg-panel-host'") &&
+    menu.includes('mountGuide(triggerHost, guidePanelHost, callbacks.onGuideClose)') &&
+    menu.includes('main.append(head, guidePanelHost') &&
     main.includes('onGuideClose(): void {\n      refreshDeferredWorkspace();\n    },') &&
     menu.includes('mountGuideTrigger(triggerHost, panelHost, onClose)'),
 );

@@ -13,6 +13,8 @@ import {
   roomAriaLabel,
   spaceCountLabel,
   spaceStateLabel,
+  workspaceProvenanceText,
+  workspaceStatValue,
   workspaceSummaryLabel,
   workspaceTranslate,
   type WorkspaceMessage,
@@ -116,9 +118,17 @@ eq(workspaceTranslate('ru', 'toolCityDesc'), 'Вымышленный кампу�
 eq(workspaceTranslate('kk', 'toolCityDesc'), 'Ойдан шығарылған кампус', 'KK city tool desc');
 eq(workspaceTranslate('en', 'toolBuildingDesc'), '40-floor office', 'EN building tool desc');
 check(
-  'provenance brief keeps the backend-offline and NVD distinction in every locale',
-  ['en', 'ru', 'kk'].every((locale) => /NVD/.test(workspaceTranslate(locale as Locale, 'provenanceBrief')) && workspaceTranslate(locale as Locale, 'provenanceBrief').length > 0),
+  'provenance copy distinguishes backend rooms from offline bundled demo in every locale',
+  (['en', 'ru', 'kk'] as Locale[]).every((locale) => {
+    const live = workspaceTranslate(locale, 'provenanceLive');
+    const offline = workspaceTranslate(locale, 'provenanceOffline');
+    const pending = workspaceTranslate(locale, 'provenancePending');
+    return live !== offline && live.length > 0 && offline.length > 0 && pending.length > 0 && offline !== pending;
+  }),
 );
+eq(workspaceProvenanceText('bundled', 'en'), workspaceTranslate('en', 'provenanceOffline'), 'bundled source uses demo provenance');
+eq(workspaceProvenanceText('backend', 'en'), workspaceTranslate('en', 'provenanceLive'), 'backend source uses live provenance');
+eq(workspaceProvenanceText('pending', 'en'), workspaceTranslate('en', 'provenancePending'), 'pending source omits room claim');
 
 // Shared dictionary plural counts used by the workspace
 eq(spaceCountLabel(1, 'en'), '1 space', 'EN space count one');
@@ -142,6 +152,15 @@ eq(workspaceSummaryLabel([{ components: twoDevices }, { components: oneDevice }]
 eq(workspaceSummaryLabel([{ components: twoDevices }, { meta: 'no count' }], 'ru'), '2 комнаты', 'RU summary drops unknown device total');
 eq(workspaceSummaryLabel([], 'kk'), '0 бөлме', 'KK zero-room summary');
 eq(workspaceSummaryLabel([{ meta: '8 devices · shared' }], 'ru'), '1 комната · 8 устройств', 'RU summary meta fallback');
+
+// Dashboard stat tiles: genuine counts only, unknown values stay an em dash
+eq(workspaceStatValue(8, 'en'), '8', 'EN stat value');
+eq(workspaceStatValue(1234, 'ru'), new Intl.NumberFormat('ru').format(1234), 'RU stat value uses Intl group separator');
+eq(workspaceStatValue(null, 'en'), '—', 'unknown stat value is an em dash');
+eq(workspaceStatValue(Number.NaN, 'kk'), '—', 'non-finite stat value is an em dash');
+for (const key of ['overviewAria', 'statRooms', 'statDevices', 'statTypes', 'colRoom', 'colDevices', 'colState', 'colActions', 'openAction', 'guideDemoTitle', 'guideDemoBody'] as const) {
+  check(`dashboard copy key ${key} exists in EN/RU/KK`, ['en', 'ru', 'kk'].every((locale) => workspaceTranslate(locale as Locale, key).trim().length > 0));
+}
 
 // Known UI statuses translate; unknown backend badge and raw records stay unchanged
 const rawSpace = { title: 'HQ «Lab» <02> & Co', components: twoDevices, badge: 'Shared', custom: true };
