@@ -251,8 +251,9 @@
   }
 
   html[data-design='field'] body[data-route='room'].has-card:not(.figure-mode) .hud-panel-tab {
-    right: auto;
-    left: 18px;
+    /* The offline warning occupies the left edge; put Restore Events just left of the inspector. */
+    right: 338px;
+    left: auto;
   }
 
   /* Collapsed Events keeps --events-w for resize persistence (panels.ts always sets it),
