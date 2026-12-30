@@ -81,15 +81,22 @@ check(
     applyBytes.includes('cancelPendingReveal();\n      state.result = null;'),
 );
 check(
-  'result heading scroll offset clears the fixed topbar and shows a focus indicator',
+  'result heading scroll offset clears the fixed topbar and keeps the keyboard focus indicator',
   /\.ts-import-result-title\s*\{[^}]*scroll-margin-top:\s*calc\(var\(--topbar-h, 52px\) \+ 10px\)/.test(css) &&
-    /\.ts-import-result-title:focus\s*\{[^}]*outline:\s*2px solid/.test(css),
+    /\.ts-import-result-title:focus\s*\{[^}]*outline:\s*2px solid/.test(css) &&
+    /\.ts-import-result-title:focus:not\(:focus-visible\)\s*\{[^}]*outline:\s*none/.test(css),
 );
 check(
   'short landscape compacts source spacing so status stays on the first fold',
   /@media \(max-height: 500px\) and \(max-width: 950px\) and \(orientation: landscape\)/.test(css) &&
     css.includes('body .ts-import {\n    padding-top: 8px;') &&
-    css.includes('.ts-import-status {\n    margin-top: 6px;\n    padding: 4px 8px;'),
+    css.includes('.ts-import-status {\n    margin-top: 6px;\n    padding: 0;'),
+);
+check(
+  'log status is plain semantic text without a bordered status panel',
+  !/\.ts-import-status \{[\s\S]*?border-left:/.test(css.slice(css.indexOf('.ts-import-status {'), css.indexOf('/* ---------- guide ---------- */'))) &&
+    /body \.ts-import \.ts-import-card \.ts-import-status \{[\s\S]*?border: 0;[\s\S]*?background: transparent;/.test(css) &&
+    /\.ts-import-status\[data-state='failure'\]\s*\{[^}]*color:\s*var\(--tsi-danger\)/.test(css),
 );
 check(
   'module still adds no network or storage calls',

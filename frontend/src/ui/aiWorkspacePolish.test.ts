@@ -78,6 +78,26 @@ check(
     aiTs.includes('status.dataset.state'),
 );
 check(
+  'copy block wraps and content-fits readonly commands without ResizeObserver loops',
+  aiTs.includes("code.wrap = 'soft'") &&
+    aiTs.includes('const fitCode = (): void => {') &&
+    aiTs.includes("code.style.height = 'auto';") &&
+    aiTs.includes('code.style.height = `${code.scrollHeight}px`;') &&
+    aiTs.includes('if (width <= 0 || width === observedWidth) return;') &&
+    aiTs.includes('observer.observe(block)') &&
+    aiTs.includes('observer.disconnect()') &&
+    /\.ai-ws-code \{[\s\S]*?white-space: pre-wrap;[\s\S]*?overflow-wrap: anywhere;[\s\S]*?overflow-x: hidden;/.test(aiCss) &&
+    /\.ai-ws-copy-btn \{[\s\S]*?min-height: 44px;/.test(aiCss),
+);
+check(
+  'privacy note uses the existing info icon and plain neutral surface',
+  aiTs.includes("import { icon } from './icons';") &&
+    aiTs.includes("createContextualFragment(icon('info', 14))") &&
+    aiTs.includes("aiT('header.privacy')") &&
+    /\.ai-ws-privacy-icon \{[\s\S]*?color: var\(--ai-synthetic\);/.test(aiCss) &&
+    !/\.ai-ws-privacyline \{[^}]*border-left:/.test(aiCss),
+);
+check(
   'tabs keep roving tabindex and arrow/Home/End keys',
   aiTs.includes("button.setAttribute('role', 'tab')") &&
     aiTs.includes("event.key === 'ArrowRight'") &&
