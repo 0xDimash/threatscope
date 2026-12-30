@@ -85,7 +85,7 @@ for (const statement of [
   'Aster Tower is a 40-floor model',
   'Northspar fictional campus: 8 buildings, 23 authored events.',
   'A 39-event synthetic demo, replayed second by second.',
-  'Screenshots: City, Building and Logs v0.21.5 · Replay v0.21.2',
+  'Screenshots: City and Logs v0.21.5 · Building v0.21.6 · Replay v0.21.2',
   'Synthetic app screenshots in English. UI: EN · RU · KK.',
   '0.21.2 · Calmer Room replay controls',
   '0.21.0 · Explore City with a bounded map camera',
