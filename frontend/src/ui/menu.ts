@@ -2,19 +2,21 @@ import './workspace.css';
 import { t, type MessageKey } from '../i18n';
 import { allSpaces, deleteSpace, roomsSourceKind, type SpaceDef } from './spaces';
 import { showNotice } from './notice';
+import { isCompact } from './compact';
 import { connection, type ConnectionSnapshot } from './connection';
 import { chipFor } from './connectionState';
 import { appVersion } from './whatsNew';
 import { brandMark, icon } from './icons';
 import { NAV_ITEMS, type NavKey } from './shellRoutes';
 import { mountGuideTrigger } from './guideTrigger';
-import { previewDeviceCount, workspaceDeviceSummary } from './workspacePreview';
+import { previewDeviceCount, workspaceDeviceSummary, workspaceKindBreakdown } from './workspacePreview';
 import {
   connectionChipText,
   deviceCountLabel,
   localizedRoomPreview,
   roomAriaLabel,
   spaceStateLabel,
+  workspaceKindLabel,
   workspaceProvenanceText,
   workspaceStatValue,
   workspaceT,
@@ -83,14 +85,12 @@ function navLink(key: NavKey, active: boolean, jobs: LocaleJob[]): HTMLAnchorEle
   const fullLabel = (): string => t(NAV_LABELS[key]);
   const shortLabel = (): string => (key === 'workspace' ? t('nav.workspaceShort') : t(NAV_LABELS[key]));
   link.setAttribute('aria-label', fullLabel());
-  link.title = fullLabel();
   link.innerHTML = `${icon(item.key, 17)}<span class="wk-nav-label wsh-nav-label"><span class="wsh-nav-label-full"></span><span class="wsh-nav-label-short" aria-hidden="true"></span></span>`;
   const full = link.querySelector<HTMLElement>('.wsh-nav-label-full')!;
   const short = link.querySelector<HTMLElement>('.wsh-nav-label-short')!;
   full.textContent = fullLabel();
   short.textContent = shortLabel();
   trackLocale(jobs, link, 'aria-label', fullLabel);
-  trackLocale(jobs, link, 'title', fullLabel);
   trackLocale(jobs, full, null, fullLabel);
   trackLocale(jobs, short, null, shortLabel);
   return link;
@@ -278,6 +278,44 @@ function buildRoomsTable(
   return table;
 }
 
+function buildKindBreakdown(spaces: readonly SpaceDef[], jobs: LocaleJob[]): HTMLElement | null {
+  const items = workspaceKindBreakdown(spaces);
+  if (!items) return null;
+
+  const wrap = document.createElement('details');
+  wrap.className = 'wsh-kind-breakdown';
+  wrap.open = !isCompact();
+
+  const caption = document.createElement('summary');
+  caption.className = 'wsh-kind-caption';
+  const captionText = (): string => workspaceT('kindBreakdownCaption');
+  caption.textContent = captionText();
+  trackLocale(jobs, caption, null, captionText);
+
+  const list = document.createElement('ul');
+  list.className = 'wsh-kind-list';
+  for (const item of items) {
+    const row = document.createElement('li');
+    row.className = 'wsh-kind-row';
+
+    const name = document.createElement('span');
+    name.className = 'wsh-kind-name';
+    const label = (): string => workspaceKindLabel(item.kind);
+    name.textContent = label();
+    trackLocale(jobs, name, null, label);
+
+    const count = document.createElement('span');
+    count.className = 'wsh-kind-count';
+    count.textContent = String(item.count);
+
+    row.append(name, count);
+    list.append(row);
+  }
+
+  wrap.append(caption, list);
+  return wrap;
+}
+
 function buildStats(
   summary: { rooms: number | null; devices: number | null; types: number | null },
   jobs: LocaleJob[],
@@ -456,10 +494,8 @@ export function renderMenu(
   const settingsLabel = settingsButton.querySelector<HTMLElement>('span')!;
   settingsLabel.textContent = t('nav.settings');
   settingsButton.setAttribute('aria-label', t('nav.settings'));
-  settingsButton.title = t('nav.settings');
   trackLocale(jobs, settingsLabel, null, () => t('nav.settings'));
   trackLocale(jobs, settingsButton, 'aria-label', () => t('nav.settings'));
-  trackLocale(jobs, settingsButton, 'title', () => t('nav.settings'));
   settingsButton.addEventListener('click', callbacks.onSettings);
   footRow.append(version, settingsButton);
   foot.append(footRow);
@@ -589,6 +625,8 @@ export function renderMenu(
       roomsHead,
       buildRoomsTable(spaces, callbacks.onOpen, callbacks.onEditSpace, removeSpace, jobs),
     );
+    const kindBreakdown = buildKindBreakdown(spaces, jobs);
+    if (kindBreakdown) roomsSection.append(kindBreakdown);
   } else {
     roomsSection.append(roomsHead);
   }

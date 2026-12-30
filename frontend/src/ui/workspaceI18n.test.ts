@@ -13,6 +13,7 @@ import {
   roomAriaLabel,
   spaceCountLabel,
   spaceStateLabel,
+  workspaceKindLabel,
   workspaceProvenanceText,
   workspaceStatValue,
   workspaceSummaryLabel,
@@ -158,9 +159,30 @@ eq(workspaceStatValue(8, 'en'), '8', 'EN stat value');
 eq(workspaceStatValue(1234, 'ru'), new Intl.NumberFormat('ru').format(1234), 'RU stat value uses Intl group separator');
 eq(workspaceStatValue(null, 'en'), '—', 'unknown stat value is an em dash');
 eq(workspaceStatValue(Number.NaN, 'kk'), '—', 'non-finite stat value is an em dash');
-for (const key of ['overviewAria', 'statRooms', 'statDevices', 'statTypes', 'colRoom', 'colDevices', 'colState', 'colActions', 'openAction', 'guideDemoTitle', 'guideDemoBody'] as const) {
+for (const key of ['overviewAria', 'statRooms', 'statDevices', 'statTypes', 'colRoom', 'colDevices', 'colState', 'colActions', 'openAction', 'guideDemoTitle', 'guideDemoBody', 'kindBreakdownCaption'] as const) {
   check(`dashboard copy key ${key} exists in EN/RU/KK`, ['en', 'ru', 'kk'].every((locale) => workspaceTranslate(locale as Locale, key).trim().length > 0));
 }
+
+// Localized component kind labels (used by the workspace kind breakdown)
+eq(workspaceKindLabel('rack', 'en'), 'Server rack', 'EN rack kind label');
+eq(workspaceKindLabel('switch', 'en'), 'Switch', 'EN switch kind label');
+eq(workspaceKindLabel('pc', 'en'), 'Workstation', 'EN pc kind label');
+eq(workspaceKindLabel('monitor', 'en'), 'Monitor', 'EN monitor kind label');
+eq(workspaceKindLabel('nas', 'en'), 'NAS', 'EN NAS kind label');
+eq(workspaceKindLabel('cam', 'en'), 'Camera', 'EN camera kind label');
+eq(workspaceKindLabel('iot', 'en'), 'IoT hub', 'EN iot kind label');
+eq(workspaceKindLabel('other', 'en'), 'Other', 'EN other kind label');
+eq(workspaceKindLabel('pc', 'ru'), 'Рабочая станция', 'RU workstation kind label');
+eq(workspaceKindLabel('switch', 'ru'), 'Коммутатор', 'RU switch kind label');
+eq(workspaceKindLabel('other', 'ru'), 'Другое', 'RU other kind label');
+eq(workspaceKindLabel('pc', 'kk'), 'Жұмыс станциясы', 'KK workstation kind label');
+eq(workspaceKindLabel('other', 'kk'), 'Басқа', 'KK other kind label');
+check(
+  'every known kind has a localized label in EN/RU/KK',
+  (['rack', 'switch', 'pc', 'monitor', 'nas', 'cam', 'iot', 'other'] as const).every((kind) =>
+    (['en', 'ru', 'kk'] as const).every((locale) => workspaceKindLabel(kind, locale).trim().length > 0),
+  ),
+);
 
 // Known UI statuses translate; unknown backend badge and raw records stay unchanged
 const rawSpace = { title: 'HQ «Lab» <02> & Co', components: twoDevices, badge: 'Shared', custom: true };

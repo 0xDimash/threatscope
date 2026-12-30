@@ -63,6 +63,45 @@ export function workspaceDeviceSummary(
   return { rooms: spaces.length, devices, types };
 }
 
+export interface WorkspaceKindBreakdownItem {
+  kind: ComponentKind | 'other';
+  count: number;
+}
+
+const KNOWN_KIND_ORDER: readonly ComponentKind[] = ['rack', 'switch', 'pc', 'monitor', 'nas', 'cam', 'iot'];
+
+/**
+ * Counts actually loaded component kinds across available spaces. Returns null when any layout is
+ * missing/unknown or when there are no placed components, so the UI never shows partial totals.
+ */
+export function workspaceKindBreakdown(
+  spaces: ReadonlyArray<{ components?: readonly RoomComponent[]; meta?: string }>,
+): WorkspaceKindBreakdownItem[] | null {
+  if (spaces.length === 0) return null;
+  if (!spaces.every((space) => Array.isArray(space.components))) return null;
+  const counts = new Map<ComponentKind | 'other', number>();
+  let total = 0;
+  for (const space of spaces) {
+    for (const component of placedComponents(space.components ?? [])) {
+      const kind =
+        typeof component.kind === 'string' && KINDS.has(component.kind)
+          ? (component.kind as ComponentKind)
+          : 'other';
+      counts.set(kind, (counts.get(kind) ?? 0) + 1);
+      total += 1;
+    }
+  }
+  if (total === 0) return null;
+  const items: WorkspaceKindBreakdownItem[] = [];
+  for (const kind of KNOWN_KIND_ORDER) {
+    const count = counts.get(kind);
+    if (count) items.push({ kind, count });
+  }
+  const other = counts.get('other');
+  if (other) items.push({ kind: 'other', count: other });
+  return items;
+}
+
 /** Header summary: only totals backed by loaded data. Missing layouts drop the device total. */
 export function workspaceSummary(spaces: ReadonlyArray<{ components?: readonly RoomComponent[]; meta?: string }>): string {
   const rooms = `${spaces.length} ${spaces.length === 1 ? 'room' : 'rooms'}`;
